@@ -53,6 +53,7 @@ public sealed partial class TokensWindowTests
         T Find<T>(string name) => (T)window.FindName(name);
         var (list, chosen, open, restore, more) = (Find<ListBox>("List"), Find<TextBlock>("ChosenText"), Find<Button>("OpenButton"), Find<Button>("RestoreButton"), Find<Button>("MoreButton"));
         Button[] groups = [Find<Button>("SortButton"), Find<Button>("CopyButton"), Find<Button>("DeleteButton")];
+        await Settle(window);
         var height = list.ActualHeight;
         // Its picture has no letter, and the key works all the same.
         foreach (var now in new Chat[][] { [One(1)], [One(1), One(2)] })

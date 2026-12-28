@@ -346,6 +346,31 @@ public sealed class ChatsCodexTests : IDisposable
         Assert.Equal(Id(8), Assert.Single(ChatFiles.Sharing(list.Single(c => c.Id == Id(9)), new HashSet<string>(), default)).Id);
     }
 
+    [Fact]
+    public void TheSearchForSecretsReadsHelpersAndWhatWasTakenBack()
+    {
+        string Made(char last) => "gh" + "p_" + string.Concat(Enumerable.Range(0, 35).Select(i => (char)(i * 7 % 26 + (i % 3 == 0 ? 'A' : 'a')))) + last;
+        var one = Meta(1) + User("One " + Made('1'));
+        var end = ordinal;
+        Save(1, one + User("Old " + Made('2')));
+        ordinal = end;
+        Save(1, Meta(1, Base(1, end, one.Length)) + User("New"), "_" + Id(91), 1);
+        ordinal = 0;
+        // One of its helpers, one that a helper started, and one whose conversation is gone.
+        Save(7, Meta(7, ("thread_source", "subagent"), ("agent_path", "/root/tests"), ("parent_thread_id", Id(1))) + Reply(Made('3')), minute: 2);
+        ordinal = 0;
+        Save(8, Meta(8, ("thread_source", "subagent"), ("parent_thread_id", Id(7))) + Reply(Made('4')), minute: 3);
+        ordinal = 0;
+        Save(9, Meta(9, ("thread_source", "subagent"), ("parent_thread_id", Id(50))) + Reply(Made('5')), minute: 4);
+        var (all, chats) = (new List<SecretHit>(), ChatFiles.List(account, default).Chats);
+        Assert.Equal(default, SecretSearch.Find([], chats, SecretMarks.New(), hits => { lock (all) all.AddRange(hits); }, new Progress<double>(), default));
+        Assert.Equal(5, all.Count);
+        Assert.All(all, h => Assert.NotNull(ChatFiles.Step(h.Chat, h.Place)));
+        // The older version tells only what the conversation has no more.
+        Assert.Single(all, h => h.Chat.Version.Length > 0 && h.Chat.Id == Id(1) && !h.IsOfHelper);
+        Assert.Equal((3, 2), (all.Count(h => h.IsOfHelper), all.Count(h => h.Of?.Id == Id(1))));
+    }
+
     /// Taken back twice, both times to a place that two of the files have.
     private string[] TakenBack()
     {

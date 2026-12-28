@@ -98,6 +98,7 @@ public sealed partial class LookTests
     [InlineData("main")]
     [InlineData("conversation")]
     [InlineData("helpers")]
+    [InlineData("secrets")]
     public void A_window_that_grows_with_the_zoom_stays_on_its_screen(string which) => TokensWindowTests.OnWindowThread(async () =>
     {
         TextSize.Scale = 1;
@@ -107,6 +108,7 @@ public sealed partial class LookTests
         {
             "main" => new MainWindow(model),
             "conversation" => new ChatWindow(new ChatModel(new FakeBackend(), ChatModelTests.Made)),
+            "secrets" => new SecretsWindow(new SecretsModel(new FakeBackend(), () => Task.FromResult(SecretsModelTests.All([])), () => AppTests.Now, default)),
             _ => new HelpersWindow(new HelpersModel(new FakeBackend(), "Title", [], [], () => AppTests.Now)),
         };
         (window.WindowStartupLocation, window.ShowActivated) = (WindowStartupLocation.Manual, false);

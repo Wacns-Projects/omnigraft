@@ -390,6 +390,20 @@ internal sealed partial class ChatsModel : Observable
     /// After the conversations were searched, or when the search in the helpers was stopped.
     public bool CanSearchHelpers => LooksInside && loaded && !loading && !searching && (stopped ? amongHelpers : !amongHelpers) && Listed().Any(l => l.Chats.Any(ChatSearch.HasHelpers));
 
+    /// Every conversation of every account, once the list was read, and what isn't among them.
+    public async Task<AllChats> AllAsync()
+    {
+        if (!loaded && !loading) _ = LoadAsync();
+        while (loading) await listing.Task;
+        return new(lists.Values.SelectMany(l => l.Chats).DistinctBy(c => c.Key).ToList(), accounts.Sum(a => lists.TryGetValue(Key(a), out var its) ? SecretSearch.LostIn(a, its) : 0), () => string.Join(" ", new[]
+        {
+            away, unread, Unlisted,
+        }.Where(t => t.Length > 0))) { Homes = accounts.Except(gone).ToList() };
+    }
+    public SecretsModel Secrets() => new(backend, AllAsync, now, closed.Token);
+    /// Not beside the answer of a search, which is about something else.
+    public bool CanLookForSecrets => loaded && !loading && words.Count == 0 && view != Deleted && lists.Values.Any(l => l.Chats.Count > 0);
+
     /// Titles, folders and ids are matched at once, and the text only from this length on.
     private bool LooksInside => words.Sum(w => w.Length) >= ShortestSearch;
 
@@ -582,6 +596,8 @@ internal sealed partial class ChatsModel : Observable
                 LookAtViews();
                 Show();
             }
+            // Before whoever waits for the list goes on.
+            (failed, gone) = (unlisted, lost);
         }
         catch (OperationCanceledException)
         {
@@ -598,7 +614,6 @@ internal sealed partial class ChatsModel : Observable
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { } // what was read before stays
         LookAtViews();
         (loaded, read) = (true, now());
-        (failed, gone) = (unlisted, lost);
         if (LooksInside) await LookInsideAsync(TimeSpan.Zero, keeps: true);
         else { Show(); Told?.Invoke(); }
         if (Problem.Length > 0) Changed(nameof(Problem));
@@ -756,7 +771,7 @@ internal sealed partial class ChatsModel : Observable
         if (wished is not null && !rows.ContainsKey(wished.Chat.Key)) wished = at >= 0 && wanted.Count > 0 ? wanted[Math.Min(at, wanted.Count - 1)] : null;
         selected = wished is not null && Rows.Contains(wished) ? wished : null;
         showing = false;
-        foreach (var name in new[] { nameof(Selected), nameof(CanOpen), nameof(CanSort), nameof(IsSearching), nameof(Status), nameof(EmptyText), nameof(CanClear), nameof(CanSearchHelpers), nameof(KeepText) }) Changed(name);
+        foreach (var name in new[] { nameof(Selected), nameof(CanOpen), nameof(CanSort), nameof(IsSearching), nameof(Status), nameof(EmptyText), nameof(CanClear), nameof(CanSearchHelpers), nameof(CanLookForSecrets), nameof(KeepText) }) Changed(name);
         Shown?.Invoke();
     }
 

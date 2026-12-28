@@ -15,6 +15,7 @@ public sealed class ChatSearchTests : IDisposable
     /// A line has a list of texts, and a command has JSON that is saved as text.
     private sealed class MadeUp : ChatReader
     {
+        public override IEnumerable<SecretRoot> Roots(Account home) => [];
         public int Lines;
         public Action? OnLine;
         public override ChatList List(Account account, CancellationToken cancel) => new([]);

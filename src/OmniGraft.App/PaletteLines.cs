@@ -107,6 +107,8 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
         yield return new(new("\uE789", "What’s new", app, () => window.ShowNews(window, new())), "changes version release notes");
         yield return new(new("\uE897", "How to use OmniGraft", app, () => window.ShowHelp(null)) { Keys = model.Keys.Text(KeyAction.Help) }, "help guide manual instructions learn questions");
         yield return new(new("\uE765", "Keyboard shortcuts", app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), "keys hotkeys help change");
+        if (window.Reachable.Any(p => p is { Place: Place.Conversations, IsReady: true }))
+            yield return new(new("\uE72E", "Look for keys and passwords in conversations", "On this PC alone", () => (window.GoTo(Place.Conversations) as ChatsPage)?.LookForSecrets()), "secrets tokens leaked find scan credentials safety");
         if (window.Quit is { } quit) yield return new(new("\uE7E8", "Quit OmniGraft…", app, () => { if (window.Confirm(QuitQuestion)) quit(); }) { IsLast = true }, "exit close end stop");
     }
 

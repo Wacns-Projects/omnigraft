@@ -137,6 +137,7 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft resume agy default 1 ", "")]
     [InlineData("omnigraft resume ", "claude chatgpt antigravity kimi grok")]
     [InlineData("omnigraft chat ", "claude chatgpt antigravity kimi grok")]
+    [InlineData("omnigraft secrets ", "claude chatgpt antigravity kimi grok --json")]
     [InlineData("omnigraft usage --json --", "")]
     [InlineData("omnigraft usage --watch --", "--every")]
     [InlineData("omnigraft tokens --today --", "--model --project --by-model --by-project --by-day --json --csv --out")]

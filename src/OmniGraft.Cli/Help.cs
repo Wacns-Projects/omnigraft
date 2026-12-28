@@ -55,6 +55,10 @@ internal static class Help
                                              Only for Claude and ChatGPT
               --as <name>                    As another account of Claude, with its limits. The tokens count for the
                                              account that holds the conversation
+          secrets [<app> [<name>]]           Look for keys and passwords left in conversations, on this PC alone. They
+                                             are shown masked, nothing is sent, and no key is tried out. Finding
+                                             nothing is no proof. See the exit codes below
+              --json                         The same for scripts, masked too
 
         Command line
           run <app> [<name>] [--] [args...]  Run claude, codex, agy, kimi or grok as an account. Without a name, as the one that this
@@ -144,6 +148,8 @@ internal static class Help
         'run' adds the terminal options you saved for the account in OmniGraft when you give no arguments, and when you
         continue a conversation by its ID, such as with -- --resume <id>. With other arguments, only yours count.
         'usage' fails only when no account could be read.
+        'secrets' returns 0 when nothing was found, 3 when something was, and 4 when nothing was found but not
+        everything could be read, also because a folder is gone.
         'check' returns 0 when enough is left, 3 when less is left, and 4 when that isn't known or the figures are too
         old. A script that goes on only after 0 is safe: omnigraft check claude work --least 20 && npm run agent
         """;

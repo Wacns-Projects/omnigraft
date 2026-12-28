@@ -57,7 +57,11 @@ public sealed record HelperUse(string Model, long Tokens)
 }
 
 /// <summary>The chats of one account. Copies counts those of Codex that were left out because their original in Claude is still here.</summary>
-public sealed record ChatList(IReadOnlyList<Chat> Chats, int Unreadable = 0, int Copies = 0);
+public sealed record ChatList(IReadOnlyList<Chat> Chats, int Unreadable = 0, int Copies = 0)
+{
+    /// How many of the unreadable ones are copies that OmniGraft kept.
+    public int LostCopies { get; init; }
+}
 
 /// <summary>What a part of a conversation is. Change is a command that edits a file, and Note is what the app added by itself.</summary>
 public enum StepKind { Prompt, Reply, Thinking, Command, Result, Change, Picture, Note }
@@ -108,7 +112,7 @@ internal sealed record ChatPart(string File, long Until = long.MaxValue, bool St
 
 /// <summary>What differs between the apps. Steps gives the whole text, for reading and for the search, so that whatever is
 /// found can be shown too.</summary>
-internal abstract class ChatReader
+internal abstract partial class ChatReader
 {
     protected const string OnlyWithItsChat = "A helper agent did this work, so it can’t be continued by itself. Continue the conversation that started it.";
 
@@ -274,7 +278,7 @@ public static class ChatFiles
         }
     }
 
-    private static bool IsAfter(JsonElement line, ChatPart part) => part.Until < long.MaxValue && line.Field("ordinal").Number() >= part.Until;
+    internal static bool IsAfter(JsonElement line, ChatPart part) => part.Until < long.MaxValue && line.Field("ordinal").Number() >= part.Until;
 
     internal static ChatStep Cut(ChatStep step)
     {

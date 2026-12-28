@@ -243,6 +243,9 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
 /// <summary>Reads the records that Exports wrote.</summary>
 internal sealed class ExportedChats : ChatReader
 {
+    /// The one file is read through its list.
+    public override IEnumerable<SecretRoot> Roots(Account home) => [];
+
     internal const string OnlyInTheExport = "This conversation is from an export, so it can be read here, but not continued.";
 
     internal static string Site(Provider app) => app == Provider.ChatGpt ? "chatgpt.com" : "claude.ai";

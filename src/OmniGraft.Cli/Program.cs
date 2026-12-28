@@ -124,6 +124,12 @@ static async Task<int> Dispatch(string[] args)
             var (models, projects) = (TakeValues(ref rest, "--model", "a model name"), TakeValues(ref rest, "--project", "a folder"));
             return Tokens(Read(rest, "omnigraft tokens [<app> [<name>]] [--today|--week|--month|--from <date> --to <date>] [--model <model>] [--project <folder>] [--by-model|--by-project|--by-day] [--json|--csv [--out <file>]]", 0, 2,
                 "--today", "--week", "--month", "--by-model", "--by-project", "--by-day", "--json", "--csv"), file, from, to, models, projects);
+        case "secrets":
+            var asked = Read(rest, SecretsCommand.Usage, 0, 2, "--json");
+            var (home, known) = (Store().Root, Store().All());
+            var places = known.Concat(TokenPlaces.Accounts(TokenChoices.Load(home), known)).Concat(new Exports(home).All()).Where(a => asked.Words.Length == 0 || a.Provider == App(asked.Words[0])).ToList();
+            if (asked.Words.Length == 2) places = places.Where(a => a.Name.Equals(asked.Words[1], StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } its ? its : [Chosen(asked)];
+            return SecretsCommand.Run(home, places, asked.Has("--json"), Console.Out, Console.IsErrorRedirected ? null : Console.Error);
         case "rename": return Rename(Read(rest, "omnigraft rename <app> <old> <new>", 3, 3));
         case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
         case "import": RefuseTypedPassword(rest); return Import(Read(rest, "omnigraft import claude-graft|codex-switcher|<file> [--with-logins] [--yes]", 1, 1, "--with-logins", "--yes"));

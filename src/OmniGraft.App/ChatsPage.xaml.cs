@@ -68,7 +68,7 @@ internal partial class ChatsPage : AppPage
         };
         model.Showing += () => anchor = isComingBack ? FirstOnScreen() : null;
         model.Shown += () => { if (anchor is { } place) Return(place); };
-        Closed += (_, _) => { helpers?.Close(); model.Close(); };
+        Closed += (_, _) => { helpers?.Close(); secrets?.Close(); model.Close(); };
     }
 
     public Task<Chat?> FindAsync(ChatLink link) => model.FindAsync(link);
@@ -88,13 +88,16 @@ internal partial class ChatsPage : AppPage
         (var row, var column, var span, SearchPart.MaxWidth, SearchPart.Margin) = !IsNarrow ? (0, 1, 1, 640, new Thickness(24, 0, 16, 0))
             : isAlone ? (0, 0, 2, double.PositiveInfinity, new Thickness(0, 0, 8, 0)) : (1, 0, 3, double.PositiveInfinity, new Thickness(0, isShort ? 6 : 12, 0, 0));
         TitleText.Visibility = isAlone ? Visibility.Collapsed : Visibility.Visible;
-        (StatusText.TextWrapping, StatusText.MaxWidth) = isShort ? (model.IsIncomplete ? TextWrapping.Wrap : TextWrapping.NoWrap, Math.Max(100, width - 48 - (model.KeepText.Length > 0 ? 250 : 0) - (model.IsSearching ? 70 : model.CanSearchHelpers ? 190 : 0))) : (TextWrapping.Wrap, double.PositiveInfinity);
+        var closed = IsNarrow && FilterButton.IsChecked != true;
+        // With hardly any height the list needs its line, and it comes with the filters.
+        var looksForSecrets = model.CanLookForSecrets && !(isShort && closed);
+        SecretsButton.Visibility = looksForSecrets ? Visibility.Visible : Visibility.Collapsed;
+        (StatusText.TextWrapping, StatusText.MaxWidth) = isShort ? (model.IsIncomplete ? TextWrapping.Wrap : TextWrapping.NoWrap, Math.Max(100, width - 48 - (model.KeepText.Length > 0 ? 250 : 0) - (model.IsSearching ? 70 : model.CanSearchHelpers ? 190 : looksForSecrets ? 220 : 0))) : (TextWrapping.Wrap, double.PositiveInfinity);
         AppFont.SetMost(StatusText, isShort ? 34 : double.PositiveInfinity);
         Grid.SetRow(SearchPart, row);
         Grid.SetColumn(SearchPart, column);
         Grid.SetColumnSpan(SearchPart, span);
         FilterButton.Visibility = IsNarrow ? Visibility.Visible : Visibility.Collapsed;
-        var closed = IsNarrow && FilterButton.IsChecked != true;
         Boxes.Visibility = closed ? Visibility.Collapsed : Visibility.Visible;
         FilterText.Text = LeftOut;
         FilterText.Visibility = closed && LeftOut.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -199,7 +202,7 @@ internal partial class ChatsPage : AppPage
         var held = Held;
         // The list itself takes the keyboard from a row that is made anew.
         var inList = IsInList(held);
-        if (!inList && held != StopButton && held != KeepButton && held != ClearButton && held != HelpersButton) return;
+        if (!inList && held != StopButton && held != KeepButton && held != ClearButton && held != HelpersButton && held != SecretsButton) return;
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
             // A place chosen meanwhile is left alone. Without one, the window still names the old one, the list or itself.
@@ -215,10 +218,11 @@ internal partial class ChatsPage : AppPage
     }
 
     public override void TakeKeyboard() => SearchBox.Focus();
-    public override void TimesChanged() { model.TimesChanged(); ShowButtons(); helpers?.TimesChanged(); }
+    public override void TimesChanged() { model.TimesChanged(); ShowButtons(); helpers?.TimesChanged(); secrets?.WriteAgain(); }
     public override void NamesChanged()
     {
         model.NamesChanged();
+        secrets?.WriteAgain();
         ShowButtons();
     }
 
@@ -511,6 +515,23 @@ internal partial class ChatsPage : AppPage
         helpers = new(list) { Owner = Host, OpenChat = (chat, _, _) => OpenChat(chat, words, placeIn(chat)) };
         helpers.Closed += (sender, _) => { if (helpers == sender) helpers = null; };
         helpers.Show();
+    }
+
+    private SecretsWindow? secrets;
+
+    private void LookForSecrets(object sender, RoutedEventArgs e) => LookForSecrets();
+
+    /// One window, which keeps what it found until it is closed.
+    internal void LookForSecrets()
+    {
+        if (secrets is null)
+        {
+            secrets = new(model.Secrets()) { Owner = Host, OpenChat = (chat, place) => OpenChat(chat, "", place) };
+            secrets.Closed += (_, _) => secrets = null;
+            secrets.Show();
+        }
+        if (secrets.WindowState == WindowState.Minimized) secrets.WindowState = WindowState.Normal;
+        WindowFamily.BringForward(secrets);
     }
 
     private async void SearchHelpers(object sender, RoutedEventArgs e) => await model.SearchHelpersAsync();

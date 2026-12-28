@@ -170,6 +170,7 @@
         <Button x:Name="StopButton" Content="S_top" Click="Stop" FontSize="12" Padding="8,3" Margin="0,4,12,4" AutomationProperties.Name="Stop searching" Visibility="{Binding IsSearching, Converter={StaticResource Shown}}" />
         <Button x:Name="HelpersButton" Content="Search _helper agents too" Click="SearchHelpers" FontSize="12" Padding="8,3" Margin="0,4,12,4" ToolTip="They can hold far more text than the conversations, so this can take a while" Visibility="{Binding CanSearchHelpers, Converter={StaticResource Shown}}" />
         <Button x:Name="KeepButton" Content="{Binding KeepText}" Click="KeepEnding" FontSize="12" Padding="8,3" Margin="0,4,12,4" ToolTip="Claude Code deletes conversations that were not used for some time. Copies stay in OmniGraft’s folder" Visibility="{Binding KeepText, Converter={StaticResource HasText}}" />
+        <Button x:Name="SecretsButton" Content="Look for keys and pass_words…" Click="LookForSecrets" FontSize="12" Padding="8,3" Margin="0,4,12,4" ToolTip="Finds keys and passwords that were left in conversations, on this PC alone" />
         <TextBlock x:Name="KeptAboveText" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
       </WrapPanel>
     </StackPanel>

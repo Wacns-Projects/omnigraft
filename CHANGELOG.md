@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.41
+
+- **Find keys and passwords left in conversations**: **Look for keys and passwords…** above the list of **Conversations** looks through the conversations of Claude, ChatGPT, Antigravity, Kimi and Grok, with helper agents, attached files, long output and what was taken back, for keys, tokens, private keys and passwords. It does so only when you ask and only on this PC. Nothing is sent, and no key is tried out.
+- What is found is always masked, and the title of its conversation is shown only as far as it is surely harmless. From each find you get to its place in the conversation, read what to do, and can mark it as harmless. What was found is forgotten when you close the window.
+- **Finding nothing is no proof.** Few false alarms count more than finding everything, so only known kinds are found, and what looks like an example is left out. Not found, for example: a password in a sentence or behind `-p`, one in `Authorization: Basic`, an Azure key outside a connection string, an AWS key behind `--aws-secret-access-key`, and anything in pictures.
+- **“Nothing found” never hides a gap.** All files in the folders where the apps keep conversations are read, also those that belong to no listed conversation. The result counts each file and folder that couldn’t be read to the end and each link that wasn’t followed. Of a file beside a conversation only the first 64 MB are read. Pictures, sound, films, PDFs and archives are left out without being counted, and so is what lies outside these folders. The search was only tried with made-up conversations, not with real ones.
+- `omnigraft secrets` does the same in a terminal, with `--json` for other programs, masked too. It returns 3 when something was found, 4 when nothing was found but not everything was read, and 0 otherwise.
+
 ## 0.7.40
 
 - What you are typing in Settings, such as words to warn about or a colour of your own, is no longer lost when OmniGraft refreshes the usage at that moment. Other changes that come from outside don’t write over it either.

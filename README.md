@@ -144,6 +144,7 @@ letters, digits, `-` and `_`.
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
 | `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. Kimi and Grok do it only in the folder it belongs to. With `--copy`, as a new one, and for Claude with `--as <name>` as another account |
 | `omnigraft programs` | Shows the programs that agents started and that still run although the session has ended. `omnigraft programs stop <number>` stops one after you agree. Add `--json` to the list for other programs |
+| `omnigraft secrets` | Looks for keys and passwords left in conversations, on this PC alone, and shows them masked. Add `--json` for other programs. Returns 3 when it found something |
 | `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
 | `omnigraft hooks` | Shows for which accounts Claude Code or Codex can be answered in OmniGraft, or Claude Code sent messages. `omnigraft hooks remove` takes the entries for that out of their settings everywhere |
 | `omnigraft web claude work` | Opens claude.ai in a browser only for that account |
@@ -371,6 +372,8 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   and OmniGraft deletes it as it starts again ([more](docs/how-it-works.md#updates-of-omnigraft)). What you copy goes to the Windows clipboard, whose
   history may keep it. Turn off **Settings > Conversations > Show conversations** to take **Conversations** and **Agents** out of the menu and close open conversations.
   **Usage and cost** still reads the same files for its counts, as described above.
+  **Look for keys and passwords…** there, and `omnigraft secrets`, read all of them only when you ask. What is found is shown masked, sent nowhere and forgotten when you close the window.
+  If you mark one as harmless, a code from which nobody can tell the key is kept in `.omnigraft\harmless.json`.
   While this is on, the installed app also tells Windows, for your user only, that it opens `omnigraft://` links. A link only shows a conversation that is
   on this PC.
   **Resume in a terminal** starts the tool's own command, which works with its service as usual and adds to the conversation.
