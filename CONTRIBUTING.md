@@ -11,10 +11,8 @@ Everybody is welcome to help, and much of it needs no code. Please keep to the [
 - **Translate.** A language is one file of texts. [Languages](docs/languages.md) shows how. The Arabic draft needs somebody who
   speaks Arabic to read it.
 - **Improve the documentation** where it is unclear, wrong or missing something.
-- **Fix a bug or build a feature.** Look for the label
-  [good first issue](https://github.com/Wacns-Projects/omnigraft/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or
-  [help wanted](https://github.com/Wacns-Projects/omnigraft/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22), or take
-  something from the [roadmap](ROADMAP.md).
+- **Fix a bug or build a feature.** The [roadmap](ROADMAP.md) shows what is planned and still open. Take something from there, or
+  fix what bothers you.
 
 You can send a small fix right away. For anything larger, open an issue first so we can agree on it and nobody works for
 nothing. What stands under **Parked** or **Won't build** on the roadmap isn't taken without that.
