@@ -744,7 +744,7 @@ Tried with made-up accounts only so far, not with real ones.
 ### The app itself
 
 - [ ] **Interface languages** *(partly there)*: Show the app in your own language or follow the system language, including right-to-left languages. The groundwork came with 0.7.37. Every text of the app can be translated now, with the names of keys and the news of each version. A new language is [one file](docs/languages.md) without a change to the code, and OmniGraft offers it by itself once nearly all of it is translated. No language is that far yet.
-- [ ] **Translate in the browser with Crowdin**: Anybody can translate OmniGraft on a web page, without GitHub or a file. What is approved there comes back as a pull request.
+- [ ] **Translate in the browser**: Anybody can translate OmniGraft on a web page, without GitHub or a file. What is approved there comes back as a pull request.
 - [ ] **Arabic, read by a native speaker**: The first language. Its words so far are a draft.
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
