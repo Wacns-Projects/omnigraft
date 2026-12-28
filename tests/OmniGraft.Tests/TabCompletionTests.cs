@@ -45,7 +45,7 @@ public sealed class TabCompletionTests : IDisposable
         Assert.True(cases.Count > 25);
         // One written in another way would be missed here. Only the version is, below.
         Assert.Equal(cases.Count + 1, Regex.Matches(switched, @"^ {0,8}case ", RegexOptions.Multiline).Count);
-        cases["resume"] += Regex.Match(program, @"static int Resume\(.*?\n\}", RegexOptions.Singleline).Value;
+        cases["resume"] += Regex.Match(Source("RunCommands.cs"), @"static int Resume\(.*?\n    \}", RegexOptions.Singleline).Value;
         static string Options(IEnumerable<string> all) => string.Join(' ', all.Distinct().Order(StringComparer.Ordinal));
         // "run" stands before the others, as what follows it isn't ours. The version has other spellings too.
         Assert.Equal(Options(cases.Keys.Concat(["run", "help", "--version"])), Options(Forms.Select(f => f.Command)));

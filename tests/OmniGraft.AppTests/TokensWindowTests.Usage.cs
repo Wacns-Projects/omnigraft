@@ -329,8 +329,8 @@ public sealed partial class TokensWindowTests
         foreach (var (budget, columns) in new[] { ("", 3), ("50", 4) })
         {
             await Choose(window, "PlansTab");
-            model.BudgetText = budget;
-            model.SaveBudget();
+            model.MonthBudget.Text = budget;
+            model.MonthBudget.Save();
             await Counted(window, model);
             await Choose(window, "OverviewTab");
             Assert.Equal(columns, page.FigureColumns);

@@ -168,14 +168,18 @@ internal partial class TokensPage : AppPage
             var text = e.PropertyName switch
             {
                 nameof(TokensModel.Problem) when model.Problem.Length > 0 => ProblemText,
-                nameof(TokensModel.BudgetAnswer) when model.BudgetAnswer.Length > 0 => BudgetAnswer,
                 nameof(TokensModel.OnAnswer) when model.OnAnswer.Length > 0 => OnAnswer,
                 nameof(TokensModel.DateProblem) when model.DateProblem.Length > 0 => DateText,
                 _ => null,
             };
             if (text is not null) MainWindow.Announce(text);
+        };
+        model.MonthBudget.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(TokenBudget.Answer) || model.MonthBudget.Answer.Length == 0) return;
+            MainWindow.Announce(BudgetAnswer);
             // It can take a line of its own, below what is on screen.
-            if (text == BudgetAnswer) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => BudgetAnswer.BringIntoView());
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => BudgetAnswer.BringIntoView());
         };
         Calendar.Moved += () =>
         {
@@ -376,12 +380,12 @@ internal partial class TokensPage : AppPage
     }
 
     private void MakePicture(object sender, RoutedEventArgs e) => new SharePictureDialog(model) { Owner = Host }.ShowDialog();
-    private void SaveBudget(object sender, RoutedEventArgs e) => model.SaveBudget();
+    private void SaveBudget(object sender, RoutedEventArgs e) => model.MonthBudget.Save();
     private void BudgetKey(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
         e.Handled = true;
-        model.SaveBudget();
+        model.MonthBudget.Save();
     }
     private void ShowSubscriptions(object sender, RoutedEventArgs e) => OpenSubscriptions();
     private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = Host }.ShowDialog();

@@ -617,11 +617,13 @@ msgstr ""
 #: ActivityYear.cs
 #: LimitLook.cs
 #: Recap.cs
+#: TokenLines.cs
 #: TokensModel.cs
 msgid "{0} tokens"
 msgstr ""
 
 #: ActivityYear.cs
+#: TokenLines.cs
 #: TokensModel.cs
 msgid "no known price"
 msgstr ""
@@ -3100,8 +3102,8 @@ msgstr ""
 #: BrowserSignIn.cs
 #: ChatModel.cs
 #: HandOverModel.cs
+#: MainModel.Accounts.cs
 #: MainModel.Terminals.cs
-#: MainModel.cs
 #: Rows.cs
 #: StoppedModel.cs
 #: StoppedSessions.cs
@@ -3259,7 +3261,7 @@ msgid "Starting…"
 msgstr ""
 
 #: BrowserSignIn.cs
-#: MainModel.cs
+#: MainModel.Accounts.cs
 msgid "The browser couldn’t be opened."
 msgstr ""
 
@@ -5652,7 +5654,7 @@ msgstr ""
 #: PlacesDialog.xaml.cs
 #: SharePictureDialog.xaml.cs
 #: SubscriptionsPage.xaml.cs
-#: TokensModel.cs
+#: TokenBudget.cs
 msgid "Saved."
 msgstr ""
 
@@ -5685,7 +5687,7 @@ msgstr ""
 
 #. {0}: row.FullName
 #: ClaudeUpdates.cs
-#: MainModel.cs
+#: MainModel.Accounts.cs
 msgid "{0} couldn’t be opened."
 msgstr ""
 
@@ -8472,7 +8474,7 @@ msgid "Counting…"
 msgstr ""
 
 #: HelpersModel.cs
-#: TokensModel.cs
+#: TokenLines.cs
 msgid "tokens not recorded"
 msgstr ""
 
@@ -10721,6 +10723,204 @@ msgstr ""
 msgid "A file on another computer"
 msgstr ""
 
+#. {0}: row.FullName
+#: MainModel.Accounts.cs
+msgid "{0} couldn’t be closed."
+msgstr ""
+
+#. {0}: row.Name
+#: MainModel.Accounts.cs
+msgid "“{0}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu."
+msgstr ""
+
+#. {0}: row.FullName
+#: MainModel.Accounts.cs
+msgid "{0} isn’t in the list any more, so nothing was done."
+msgstr ""
+
+#. {0}: row.FullName
+#: MainModel.Accounts.cs
+msgid "{0} couldn’t be stopped."
+msgstr ""
+
+#. {0}: HiddenNames.Name(account)
+#: MainModel.Accounts.cs
+msgid "Added “{0}”. Choose “Sign in” in its menu next."
+msgstr ""
+
+#. {0}: HiddenNames.Name(account)
+#. {1}: Providers.Label(provider)
+#: MainModel.Accounts.cs
+msgid "Added “{0}”. {1} for Windows isn’t installed, so for now only a terminal can use it."
+msgstr ""
+
+#: MainModel.Accounts.cs
+#: MainModel.Folder.cs
+msgid "The account couldn’t be added."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "The accounts couldn’t be exported."
+msgstr ""
+
+#. {0}: HiddenNames.Folder(Path.GetFileName(file))
+#: MainModel.Accounts.cs
+msgid "Saved 1 account in {0}."
+msgid_plural "Saved {count} accounts in {0}."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+msgstr[5] ""
+
+#: MainModel.Accounts.cs
+msgid "None of them has a login of ChatGPT to take along."
+msgstr ""
+
+#. {0}: Listed(saved.Logins.Select(HiddenNames.Name).ToList())
+#: MainModel.Accounts.cs
+msgid "The login of {0} is in it."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "Import it on the other PC, and don’t use that account here any more."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "Import it on the other PC, and don’t use those accounts here any more."
+msgstr ""
+
+#. {0}: name
+#: MainModel.Accounts.cs
+msgid "“{0}” went without its login."
+msgstr ""
+
+#. {0}: string.Join(Phrase.Comma, names.SkipLast(1).Select(n => $"“{n}”"))
+#. {1}: names[^1]
+#: MainModel.Accounts.cs
+#: ShortDialog.xaml.cs
+msgid "{0} and “{1}”"
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "The file couldn’t be read."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "The accounts couldn’t be imported."
+msgstr ""
+
+#. {0}: Names(added)
+#: MainModel.Accounts.cs
+msgid "Imported {0}."
+msgstr ""
+
+#. {0}: Names(toSignIn)
+#: MainModel.Accounts.cs
+msgid "Open {0} and sign in once."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "Keep the file: it still has the login of 1 account, which you didn’t import."
+msgid_plural "Keep the file: it still has the login of {count} accounts, which you didn’t import."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+msgstr[5] ""
+
+#. {0}: Listed(left)
+#: MainModel.Accounts.cs
+msgid "Keep the file: it still has the login of {0}, which you didn’t import."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "Now delete the file: it still holds the login, also in the Recycle Bin and in backups."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "The folder couldn’t be added."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "The account couldn’t be renamed."
+msgstr ""
+
+#. {0}: row.Name
+#: MainModel.Accounts.cs
+msgid "Renamed to “{0}”."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "Desktop shortcuts made before this still use the old name."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "The initials and the colour couldn’t be saved."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "The details couldn’t be saved."
+msgstr ""
+
+#. {0}: row.Name
+#: MainModel.Accounts.cs
+msgid "“{0}” is being opened or closed. Try again in a moment."
+msgstr ""
+
+#: MainModel.Accounts.cs
+msgid "The account couldn’t be removed."
+msgstr ""
+
+#. {0}: row.Name
+#: MainModel.Accounts.cs
+msgid "Removed “{0}” from the list. Its folder stays as it is."
+msgstr ""
+
+#. {0}: row.Name
+#: MainModel.Accounts.cs
+msgid "Removed “{0}” and deleted what OmniGraft made for it. The files of Claude Graft are still there."
+msgstr ""
+
+#. {0}: row.Name
+#: MainModel.Accounts.cs
+msgid "Removed “{0}” and deleted its files."
+msgstr ""
+
+#. {0}: row.Name
+#: MainModel.Accounts.cs
+msgid "Removed “{0}” from the list. Its files are still there."
+msgstr ""
+
+#. {0}: HiddenNames.Name(account)
+#: MainModel.Accounts.cs
+msgid "The login for “{0}” couldn’t be brought."
+msgstr ""
+
+#. {0}: string.Join(Phrase.Comma, shown.Select(HiddenNames.Name))
+#: MainModel.Accounts.cs
+msgid "Imported {0}. The other tools keep their own accounts."
+msgstr ""
+
+#. {0}: OwnBrowser.Site(row.Account.Provider).Name
+#. {1}: browser
+#: MainModel.Accounts.cs
+msgid "Opened {0} in {1}."
+msgstr ""
+
+#. {0}: HiddenNames.Name(account)
+#. {1}: Providers.Label(provider)
+#: MainModel.Accounts.cs
+msgid "Added “{0}”. Sign in once in the {1} window that opens."
+msgstr ""
+
+#. {0}: name
+#: MainModel.Accounts.cs
+msgid "“{0}” went without its login:"
+msgstr ""
+
 #: MainModel.Alerts.cs
 msgid "Choose two different times. Until then, nothing is held back."
 msgstr ""
@@ -11166,26 +11366,6 @@ msgstr ""
 msgid "Windows’ notification sound"
 msgstr ""
 
-#. {0}: Wording.At(at, at)
-#: MainModel.cs
-msgid "Last looked {0}: nothing new to keep."
-msgstr ""
-
-#. {0}: Wording.At(at, at)
-#: MainModel.cs
-msgid "Last looked {0}: 1 copy was made."
-msgid_plural "Last looked {0}: {count} copies were made."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
-msgstr[4] ""
-msgstr[5] ""
-
-#: MainModel.cs
-msgid "Copies couldn’t be made."
-msgstr ""
-
 #: MainModel.cs
 msgid "The OmniGraft logo"
 msgstr "شعار OmniGraft"
@@ -11207,102 +11387,6 @@ msgstr "حساب غير موجود في القائمة"
 msgid "Couldn’t change whether OmniGraft starts with Windows."
 msgstr ""
 
-#: MainModel.Updates.cs
-#: MainModel.cs
-msgid "Checking for updates…"
-msgstr ""
-
-#. {0}: Version
-#: MainModel.cs
-msgid "{0}. Offline, so no updates are looked for."
-msgstr ""
-
-#. {0}: Version
-#. {1}: Skipped
-#: MainModel.cs
-msgid "{0}. You skipped {1}."
-msgstr ""
-
-#. {0}: Version
-#: MainModel.cs
-msgid "Updated to {0}."
-msgstr ""
-
-#: MainModel.cs
-msgid "Restart now"
-msgstr ""
-
-#: MainModel.cs
-msgid "Install and restart"
-msgstr ""
-
-#: MainModel.cs
-msgid "Restart OmniGraft to install the update"
-msgstr ""
-
-#: MainModel.cs
-msgid "Install the update and restart OmniGraft"
-msgstr ""
-
-#: MainModel.cs
-msgid "Couldn’t check for updates."
-msgstr ""
-
-#. {0}: version
-#: MainModel.cs
-msgid "OmniGraft {0} is ready. Restart to install it."
-msgstr ""
-
-#. {0}: version
-#: MainModel.cs
-msgid "OmniGraft {0} is available."
-msgstr ""
-
-#. {0}: version
-#: MainModel.cs
-msgid "Downloading OmniGraft {0}…"
-msgstr ""
-
-#. {0}: version
-#. {1}: done
-#: MainModel.cs
-msgid "Downloading OmniGraft {0}… {1}%"
-msgstr ""
-
-#. {0}: version
-#: MainModel.Quiet.cs
-#: MainModel.cs
-msgid "OmniGraft was updated to {0}"
-msgstr ""
-
-#. {0}: version
-#. {1}: VersionNumber
-#: MainModel.cs
-msgid "OmniGraft {0} couldn’t be installed, so this is still {1}. Quit the accounts that are open and try again, or restart the PC."
-msgstr ""
-
-#. {0}: version
-#: MainModel.cs
-msgid "Installing OmniGraft {0}…"
-msgstr ""
-
-#: MainModel.cs
-msgid "OmniGraft is still at work on your accounts, and restarts when that is done."
-msgstr ""
-
-#: MainModel.cs
-msgid "The update waits until OmniGraft is done erasing its data."
-msgstr ""
-
-#: MainModel.cs
-msgid "Restart OmniGraft for the update?"
-msgstr ""
-
-#: MainModel.Quiet.cs
-#: MainModel.cs
-msgid "The update couldn’t be installed."
-msgstr ""
-
 #: MainModel.cs
 msgid "Couldn’t save the settings."
 msgstr ""
@@ -11320,357 +11404,8 @@ msgstr ""
 msgid "The account list can’t be read."
 msgstr ""
 
-#. {0}: Wording.At(noted, at)
-#: MainModel.cs
-#: MiniLimits.cs
-msgid "As of {0}"
-msgstr ""
-
-#. {0}: app
-#. {1}: Wording.When(end, at)
-#: MainModel.cs
-msgid "{0} asked OmniGraft to wait until {1}."
-msgstr ""
-
-#. {0}: app
-#: MainModel.cs
-msgid "{0} hasn’t written anything newer."
-msgstr ""
-
-#: MainModel.cs
-msgid "Nothing was read."
-msgstr ""
-
-#: MainModel.cs
-msgid "Not checked, so that Antigravity isn’t interrupted."
-msgstr ""
-
-#: MainModel.cs
-msgid "Checked less than a minute ago. Try again shortly."
-msgstr ""
-
-#. {0}: UpdatedAt(at)
-#: MainModel.cs
-msgid "{0}, but not every account"
-msgstr ""
-
-#: MainModel.cs
-msgid "Usage couldn’t be read"
-msgstr ""
-
-#: MainModel.cs
-msgid "Choose “Sign in” in the menu of this account to use it."
-msgstr ""
-
-#. {0}: Providers.Label(account.Provider)
-#: MainModel.cs
-msgid "Open {0} here to sign in."
-msgstr ""
-
-#. {0}: Providers.Label(account.Provider)
-#: MainModel.cs
-msgid "OmniGraft can’t read the limits of {0} yet."
-msgstr ""
-
-#: MainModel.cs
-msgid "There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to."
-msgstr ""
-
-#: MainModel.cs
-msgid "Once you have signed in to this account, choose Refresh to see its usage."
-msgstr ""
-
-#: MainModel.Internet.cs
-#: MainModel.cs
-msgid "Choose Refresh to see this account’s usage."
-msgstr ""
-
-#: MainModel.cs
-msgid "Reading usage…"
-msgstr ""
-
-#. {0}: Providers.Label(account.Provider)
-#: MainModel.cs
-msgid "{0} reports no usage limits for this account."
-msgstr ""
-
-#. {0}: Providers.Label(row.Account.Provider)
-#: MainModel.cs
-msgid "{0} took too long to answer."
-msgstr ""
-
-#: MainModel.cs
-#: Rows.cs
-msgid "Usage couldn’t be read."
-msgstr ""
-
-#. {0}: app
-#. {1}: Wording.When(at + wait, at)
-#: MainModel.cs
-msgid "{0} is getting too many usage checks and asked to wait. OmniGraft can read it again from {1}."
-msgstr ""
-
-#. {0}: refused
-#. {1}: Wording.When(at + wait, at)
-#: MainModel.cs
-msgid "{0} OmniGraft can ask again from {1}."
-msgstr ""
-
-#. {0}: Wording.At(last, at)
-#. {1}: why()
-#: MainModel.cs
-msgid "Shown as of {0}. {1}"
-msgstr ""
-
-#: MainModel.cs
-msgid "The list of subscriptions couldn’t be read."
-msgstr ""
-
-#: MainModel.cs
-msgid "The list of subscriptions couldn’t be saved."
-msgstr ""
-
-#: MainModel.cs
-msgid "The history couldn’t be cleared."
-msgstr ""
-
-#. {0}: Wording.At(read, now())
-#: MainModel.cs
-msgctxt "after a figure"
-msgid "as of {0}"
-msgstr ""
-
-#: MainModel.cs
-msgid "The limits have reset since they were last read. Choose Refresh to see them."
-msgstr ""
-
-#. {0}: Inside(l.Name)
-#. {1}: Wording.When(l.End!.Value, now())
-#: MainModel.cs
-msgid "At this pace, the {0} limit runs out about {1}."
-msgstr ""
-
-#: MainModel.cs
-msgid "This account has no 5-hour limit."
-msgstr ""
-
-#: MainModel.cs
-msgid "Every limit of this account is hidden. Choose in Settings which ones to show."
-msgstr ""
-
-#: MainModel.cs
-#: Usage.cs
-msgid "Usage checks are off for this account."
-msgstr ""
-
-#. {0}: row.FullName
-#: MainModel.cs
-msgid "{0} couldn’t be closed."
-msgstr ""
-
-#. {0}: row.Name
-#: MainModel.cs
-msgid "“{0}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu."
-msgstr ""
-
-#. {0}: row.FullName
-#: MainModel.cs
-msgid "{0} isn’t in the list any more, so nothing was done."
-msgstr ""
-
-#. {0}: row.FullName
-#: MainModel.cs
-msgid "{0} couldn’t be stopped."
-msgstr ""
-
-#. {0}: HiddenNames.Name(account)
-#: MainModel.cs
-msgid "Added “{0}”. Choose “Sign in” in its menu next."
-msgstr ""
-
-#. {0}: HiddenNames.Name(account)
-#. {1}: Providers.Label(provider)
-#: MainModel.cs
-msgid "Added “{0}”. {1} for Windows isn’t installed, so for now only a terminal can use it."
-msgstr ""
-
-#: MainModel.Folder.cs
-#: MainModel.cs
-msgid "The account couldn’t be added."
-msgstr ""
-
-#: MainModel.cs
-msgid "The accounts couldn’t be exported."
-msgstr ""
-
-#. {0}: HiddenNames.Folder(Path.GetFileName(file))
-#: MainModel.cs
-msgid "Saved 1 account in {0}."
-msgid_plural "Saved {count} accounts in {0}."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
-msgstr[4] ""
-msgstr[5] ""
-
-#: MainModel.cs
-msgid "None of them has a login of ChatGPT to take along."
-msgstr ""
-
-#. {0}: Listed(saved.Logins.Select(HiddenNames.Name).ToList())
-#: MainModel.cs
-msgid "The login of {0} is in it."
-msgstr ""
-
-#: MainModel.cs
-msgid "Import it on the other PC, and don’t use that account here any more."
-msgstr ""
-
-#: MainModel.cs
-msgid "Import it on the other PC, and don’t use those accounts here any more."
-msgstr ""
-
-#. {0}: name
-#: MainModel.cs
-msgid "“{0}” went without its login."
-msgstr ""
-
-#. {0}: string.Join(Phrase.Comma, names.SkipLast(1).Select(n => $"“{n}”"))
-#. {1}: names[^1]
-#: MainModel.cs
-#: ShortDialog.xaml.cs
-msgid "{0} and “{1}”"
-msgstr ""
-
-#: MainModel.cs
-msgid "The file couldn’t be read."
-msgstr ""
-
-#: MainModel.cs
-msgid "The accounts couldn’t be imported."
-msgstr ""
-
-#. {0}: Names(added)
-#: MainModel.cs
-msgid "Imported {0}."
-msgstr ""
-
-#. {0}: Names(toSignIn)
-#: MainModel.cs
-msgid "Open {0} and sign in once."
-msgstr ""
-
-#: MainModel.cs
-msgid "Keep the file: it still has the login of 1 account, which you didn’t import."
-msgid_plural "Keep the file: it still has the login of {count} accounts, which you didn’t import."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
-msgstr[4] ""
-msgstr[5] ""
-
-#. {0}: Listed(left)
-#: MainModel.cs
-msgid "Keep the file: it still has the login of {0}, which you didn’t import."
-msgstr ""
-
-#: MainModel.cs
-msgid "Now delete the file: it still holds the login, also in the Recycle Bin and in backups."
-msgstr ""
-
-#: MainModel.cs
-msgid "The folder couldn’t be added."
-msgstr ""
-
-#: MainModel.cs
-msgid "The account couldn’t be renamed."
-msgstr ""
-
-#. {0}: row.Name
-#: MainModel.cs
-msgid "Renamed to “{0}”."
-msgstr ""
-
-#: MainModel.cs
-msgid "Desktop shortcuts made before this still use the old name."
-msgstr ""
-
-#: MainModel.cs
-msgid "The initials and the colour couldn’t be saved."
-msgstr ""
-
-#: MainModel.cs
-msgid "The details couldn’t be saved."
-msgstr ""
-
-#. {0}: row.Name
-#: MainModel.cs
-msgid "“{0}” is being opened or closed. Try again in a moment."
-msgstr ""
-
-#: MainModel.cs
-msgid "The account couldn’t be removed."
-msgstr ""
-
-#. {0}: row.Name
-#: MainModel.cs
-msgid "Removed “{0}” from the list. Its folder stays as it is."
-msgstr ""
-
-#. {0}: row.Name
-#: MainModel.cs
-msgid "Removed “{0}” and deleted what OmniGraft made for it. The files of Claude Graft are still there."
-msgstr ""
-
-#. {0}: row.Name
-#: MainModel.cs
-msgid "Removed “{0}” and deleted its files."
-msgstr ""
-
-#. {0}: row.Name
-#: MainModel.cs
-msgid "Removed “{0}” from the list. Its files are still there."
-msgstr ""
-
-#. {0}: HiddenNames.Name(account)
-#: MainModel.cs
-msgid "The login for “{0}” couldn’t be brought."
-msgstr ""
-
-#. {0}: string.Join(Phrase.Comma, shown.Select(HiddenNames.Name))
-#: MainModel.cs
-msgid "Imported {0}. The other tools keep their own accounts."
-msgstr ""
-
-#. {0}: OwnBrowser.Site(row.Account.Provider).Name
-#. {1}: browser
-#: MainModel.cs
-msgid "Opened {0} in {1}."
-msgstr ""
-
 #: MainModel.cs
 msgid "Offline."
-msgstr ""
-
-#: MainModel.cs
-msgid "Usage shows here once you sign in: open this account, or choose “Sign in” in its menu."
-msgstr ""
-
-#: MainModel.cs
-msgid "Usage shows here once you open this account and sign in."
-msgstr ""
-
-#. {0}: HiddenNames.Name(account)
-#. {1}: Providers.Label(provider)
-#: MainModel.cs
-msgid "Added “{0}”. Sign in once in the {1} window that opens."
-msgstr ""
-
-#. {0}: name
-#: MainModel.cs
-msgid "“{0}” went without its login:"
 msgstr ""
 
 #: MainModel.Edge.cs
@@ -11684,6 +11419,46 @@ msgstr "حلقات عند الحافة اليسرى"
 #: MainModel.Edge.cs
 msgid "Rings at the right edge"
 msgstr "حلقات عند الحافة اليمنى"
+
+#: MainModel.Figures.cs
+msgid "The history couldn’t be cleared."
+msgstr ""
+
+#. {0}: Wording.At(read, now())
+#: MainModel.Figures.cs
+#: MainModel.Reading.cs
+#: MiniLimits.cs
+msgid "As of {0}"
+msgstr ""
+
+#. {0}: Wording.At(read, now())
+#: MainModel.Figures.cs
+msgctxt "after a figure"
+msgid "as of {0}"
+msgstr ""
+
+#: MainModel.Figures.cs
+msgid "The limits have reset since they were last read. Choose Refresh to see them."
+msgstr ""
+
+#. {0}: Inside(l.Name)
+#. {1}: Wording.When(l.End!.Value, now())
+#: MainModel.Figures.cs
+msgid "At this pace, the {0} limit runs out about {1}."
+msgstr ""
+
+#: MainModel.Figures.cs
+msgid "This account has no 5-hour limit."
+msgstr ""
+
+#: MainModel.Figures.cs
+msgid "Every limit of this account is hidden. Choose in Settings which ones to show."
+msgstr ""
+
+#: MainModel.Figures.cs
+#: Usage.cs
+msgid "Usage checks are off for this account."
+msgstr ""
 
 #: MainModel.Folder.cs
 msgid "The folder can’t be read."
@@ -11946,6 +11721,11 @@ msgstr[2] ""
 msgstr[3] ""
 msgstr[4] ""
 msgstr[5] ""
+
+#: MainModel.Internet.cs
+#: MainModel.Reading.cs
+msgid "Choose Refresh to see this account’s usage."
+msgstr ""
 
 #: MainModel.Internet.cs
 msgid "Updates weren’t looked for."
@@ -12327,6 +12107,11 @@ msgstr "حسب التطبيق ما دامت الأسماء مخفية، لأن �
 msgid "By app until an account has a tag. “Colour, tags and note…” of an account adds one"
 msgstr "حسب التطبيق إلى أن يحمل حساب وسمًا. يضيف الأمر “Colour, tags and note…” في الحساب وسمًا"
 
+#: MainModel.Quiet.cs
+#: MainModel.Updating.cs
+msgid "The update couldn’t be installed."
+msgstr ""
+
 #. {0}: version
 #: MainModel.Quiet.cs
 msgid "OmniGraft {0} couldn’t be installed by itself"
@@ -12336,8 +12121,113 @@ msgstr ""
 msgid "It isn’t tried again without you. Open OmniGraft to install it."
 msgstr ""
 
+#. {0}: version
+#: MainModel.Quiet.cs
+#: MainModel.Updating.cs
+msgid "OmniGraft was updated to {0}"
+msgstr ""
+
 #: MainModel.Quiet.cs
 msgid "It was installed by itself, as you chose in Settings."
+msgstr ""
+
+#. {0}: app
+#. {1}: Wording.When(end, at)
+#: MainModel.Reading.cs
+msgid "{0} asked OmniGraft to wait until {1}."
+msgstr ""
+
+#. {0}: app
+#: MainModel.Reading.cs
+msgid "{0} hasn’t written anything newer."
+msgstr ""
+
+#: MainModel.Reading.cs
+msgid "Nothing was read."
+msgstr ""
+
+#: MainModel.Reading.cs
+msgid "Not checked, so that Antigravity isn’t interrupted."
+msgstr ""
+
+#: MainModel.Reading.cs
+msgid "Checked less than a minute ago. Try again shortly."
+msgstr ""
+
+#. {0}: UpdatedAt(at)
+#: MainModel.Reading.cs
+msgid "{0}, but not every account"
+msgstr ""
+
+#: MainModel.Reading.cs
+msgid "Usage couldn’t be read"
+msgstr ""
+
+#: MainModel.Reading.cs
+msgid "Choose “Sign in” in the menu of this account to use it."
+msgstr ""
+
+#. {0}: Providers.Label(account.Provider)
+#: MainModel.Reading.cs
+msgid "Open {0} here to sign in."
+msgstr ""
+
+#. {0}: Providers.Label(account.Provider)
+#: MainModel.Reading.cs
+msgid "OmniGraft can’t read the limits of {0} yet."
+msgstr ""
+
+#: MainModel.Reading.cs
+msgid "There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to."
+msgstr ""
+
+#: MainModel.Reading.cs
+msgid "Once you have signed in to this account, choose Refresh to see its usage."
+msgstr ""
+
+#: MainModel.Reading.cs
+msgid "Reading usage…"
+msgstr ""
+
+#. {0}: Providers.Label(account.Provider)
+#: MainModel.Reading.cs
+msgid "{0} reports no usage limits for this account."
+msgstr ""
+
+#. {0}: Providers.Label(row.Account.Provider)
+#: MainModel.Reading.cs
+msgid "{0} took too long to answer."
+msgstr ""
+
+#: MainModel.Reading.cs
+#: Rows.cs
+msgid "Usage couldn’t be read."
+msgstr ""
+
+#. {0}: app
+#. {1}: Wording.When(at + wait, at)
+#: MainModel.Reading.cs
+msgid "{0} is getting too many usage checks and asked to wait. OmniGraft can read it again from {1}."
+msgstr ""
+
+#. {0}: refused
+#. {1}: Wording.When(at + wait, at)
+#: MainModel.Reading.cs
+msgid "{0} OmniGraft can ask again from {1}."
+msgstr ""
+
+#. {0}: Wording.At(last, at)
+#. {1}: why()
+#: MainModel.Reading.cs
+msgid "Shown as of {0}. {1}"
+msgstr ""
+
+#: MainModel.Reading.cs
+msgid "Usage shows here once you sign in: open this account, or choose “Sign in” in its menu."
+msgstr ""
+
+#: MainModel.Reading.cs
+msgid "Usage shows here once you open this account and sign in."
 msgstr ""
 
 #: MainModel.Resets.cs
@@ -12626,23 +12516,6 @@ msgstr ""
 msgid "This folder is tied to another account by now, so nothing was changed."
 msgstr ""
 
-#. {0}: SoundName(path)
-#. {1}: problem
-#: MainModel.Sounds.cs
-msgid "“{0}” wasn’t taken. {1}"
-msgstr ""
-
-#. {0}: SoundName(path)
-#. {1}: problem
-#: MainModel.Sounds.cs
-msgid "“{0}” can’t be played. {1} You hear Windows’ notification sound instead."
-msgstr ""
-
-#. {0}: SoundFile.Longest.TotalSeconds:0
-#: MainModel.Sounds.cs
-msgid "It is long. Only its first {0} seconds are played."
-msgstr ""
-
 #: MainModel.Stopped.cs
 msgid "still at its limit"
 msgstr ""
@@ -12681,28 +12554,6 @@ msgstr ""
 
 #: MainModel.Sync.cs
 msgid "Settings, Backup and reset can put back what was here."
-msgstr ""
-
-#. {0}: Terminals.NameOf(chosen)
-#: MainModel.Terminals.cs
-msgid "{0} (not found)"
-msgstr ""
-
-#. {0}: Terminals.NameOf(chosen)
-#: MainModel.Terminals.cs
-msgid "{0} isn’t on this PC any more, so no terminal opens until you choose another one."
-msgstr ""
-
-#: MainModel.Terminals.cs
-msgid "The terminals couldn’t be looked up."
-msgstr ""
-
-#: MainModel.Terminals.cs
-msgid "The terminal couldn’t be saved."
-msgstr ""
-
-#: MainModel.Terminals.cs
-msgid "The choice couldn’t be saved."
 msgstr ""
 
 #: MainModel.Terminals.cs
@@ -12781,6 +12632,11 @@ msgstr "{0}: {1}، منخفض"
 msgid "Also in the menu of the icon by the clock"
 msgstr "أيضًا في قائمة الأيقونة بجانب الساعة"
 
+#: MainModel.Updates.cs
+#: MainModel.Updating.cs
+msgid "Checking for updates…"
+msgstr ""
+
 #. {0}: newVersion
 #: MainModel.Updates.cs
 msgid "OmniGraft {0} is out by now."
@@ -12834,6 +12690,86 @@ msgstr ""
 #. {0}: version
 #: MainModel.Updates.cs
 msgid "OmniGraft {0} is available"
+msgstr ""
+
+#. {0}: Version
+#: MainModel.Updating.cs
+msgid "{0}. Offline, so no updates are looked for."
+msgstr ""
+
+#. {0}: Version
+#. {1}: Skipped
+#: MainModel.Updating.cs
+msgid "{0}. You skipped {1}."
+msgstr ""
+
+#. {0}: Version
+#: MainModel.Updating.cs
+msgid "Updated to {0}."
+msgstr ""
+
+#: MainModel.Updating.cs
+msgid "Restart now"
+msgstr ""
+
+#: MainModel.Updating.cs
+msgid "Install and restart"
+msgstr ""
+
+#: MainModel.Updating.cs
+msgid "Restart OmniGraft to install the update"
+msgstr ""
+
+#: MainModel.Updating.cs
+msgid "Install the update and restart OmniGraft"
+msgstr ""
+
+#: MainModel.Updating.cs
+msgid "Couldn’t check for updates."
+msgstr ""
+
+#. {0}: version
+#: MainModel.Updating.cs
+msgid "OmniGraft {0} is ready. Restart to install it."
+msgstr ""
+
+#. {0}: version
+#: MainModel.Updating.cs
+msgid "OmniGraft {0} is available."
+msgstr ""
+
+#. {0}: version
+#: MainModel.Updating.cs
+msgid "Downloading OmniGraft {0}…"
+msgstr ""
+
+#. {0}: version
+#. {1}: done
+#: MainModel.Updating.cs
+msgid "Downloading OmniGraft {0}… {1}%"
+msgstr ""
+
+#. {0}: version
+#. {1}: VersionNumber
+#: MainModel.Updating.cs
+msgid "OmniGraft {0} couldn’t be installed, so this is still {1}. Quit the accounts that are open and try again, or restart the PC."
+msgstr ""
+
+#. {0}: version
+#: MainModel.Updating.cs
+msgid "Installing OmniGraft {0}…"
+msgstr ""
+
+#: MainModel.Updating.cs
+msgid "OmniGraft is still at work on your accounts, and restarts when that is done."
+msgstr ""
+
+#: MainModel.Updating.cs
+msgid "The update waits until OmniGraft is done erasing its data."
+msgstr ""
+
+#: MainModel.Updating.cs
+msgid "Restart OmniGraft for the update?"
 msgstr ""
 
 #. {0}: version
@@ -13555,11 +13491,48 @@ msgstr ""
 msgid "{0}, this version"
 msgstr ""
 
+#. {0}: NameOf(path)
+#. {1}: problem
+#: NoticeSound.cs
+msgid "“{0}” wasn’t taken. {1}"
+msgstr ""
+
+#. {0}: NameOf(path)
+#. {1}: problem
+#: NoticeSound.cs
+msgid "“{0}” can’t be played. {1} You hear Windows’ notification sound instead."
+msgstr ""
+
+#. {0}: SoundFile.Longest.TotalSeconds:0
+#: NoticeSound.cs
+msgid "It is long. Only its first {0} seconds are played."
+msgstr ""
+
 #. {0}: typed
 #. {1}: whole
 #. {2}: parted
 #: Numbers.cs
 msgid "“{0}” can be read in two ways. Type {1} or {2}."
+msgstr ""
+
+#. {0}: Wording.At(at, at)
+#: OldChats.cs
+msgid "Last looked {0}: nothing new to keep."
+msgstr ""
+
+#. {0}: Wording.At(at, at)
+#: OldChats.cs
+msgid "Last looked {0}: 1 copy was made."
+msgid_plural "Last looked {0}: {count} copies were made."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+msgstr[4] ""
+msgstr[5] ""
+
+#: OldChats.cs
+msgid "Copies couldn’t be made."
 msgstr ""
 
 #. {0}: option
@@ -14022,7 +13995,7 @@ msgid "exit close end stop"
 msgstr ""
 
 #: PaletteLines.cs
-#: Program.cs
+#: Session.cs
 msgid "Quit OmniGraft?"
 msgstr ""
 
@@ -14677,7 +14650,7 @@ msgid "{0} isn’t saved. Close again to leave it as it was."
 msgstr ""
 
 #: PricesDialog.xaml.cs
-#: TokensModel.cs
+#: TokenBudget.cs
 msgid "Nothing has changed yet."
 msgstr ""
 
@@ -14725,24 +14698,6 @@ msgstr ""
 #: Program.cs
 msgid "The Claude app of another account is open and lists conversations that this one lists too. Don’t continue the same conversation in both: parts of it can be lost."
 msgstr ""
-
-#: Program.cs
-msgid "Something went wrong. If OmniGraft misbehaves, quit it and open it again."
-msgstr ""
-
-#: Program.cs
-msgid "Open it from its icon by the clock. To stop it, right-click the icon and choose Quit."
-msgstr ""
-
-#: Program.cs
-msgid "OmniGraft is still running"
-msgstr ""
-
-#. {0}: key
-#: Program.cs
-#: UsageKey.cs
-msgid "Another program already uses {0}."
-msgstr "يستخدم برنامج آخر {0} بالفعل."
 
 #: Program.cs
 msgid "Open it anyway?"
@@ -15897,6 +15852,12 @@ msgstr "حفظ ملف سمة"
 msgid "My colours"
 msgstr "ألواني"
 
+#. {0}: key
+#: Screenshot.cs
+#: UsageKey.cs
+msgid "Another program already uses {0}."
+msgstr "يستخدم برنامج آخر {0} بالفعل."
+
 #. {0}: folder
 #: SecretsModel.cs
 msgid "File in {0}"
@@ -16184,6 +16145,18 @@ msgstr ""
 
 #: SecretsWindow.xaml
 msgid "Found keys and passwords"
+msgstr ""
+
+#: Session.cs
+msgid "Something went wrong. If OmniGraft misbehaves, quit it and open it again."
+msgstr ""
+
+#: Session.cs
+msgid "Open it from its icon by the clock. To stop it, right-click the icon and choose Quit."
+msgstr ""
+
+#: Session.cs
+msgid "OmniGraft is still running"
 msgstr ""
 
 #. {0}: choice
@@ -20297,6 +20270,14 @@ msgstr ""
 msgid "That date is too far away. Check the year."
 msgstr ""
 
+#: SubscriptionList.cs
+msgid "The list of subscriptions couldn’t be read."
+msgstr ""
+
+#: SubscriptionList.cs
+msgid "The list of subscriptions couldn’t be saved."
+msgstr ""
+
 #. It is a name.
 #: SubscriptionsPage.xaml
 msgid "Your list can’t be shown"
@@ -21236,7 +21217,32 @@ msgstr "أُنشئت بإصدار أحدث من OmniGraft. حدّث OmniGraft أ
 msgid "Its colours have to be written with # and six digits or letters from A to F, such as #1E6FC4."
 msgstr "يجب أن تُكتب ألوانها بالعلامة # وستة أرقام أو حروف من A إلى F، مثل ‎#1E6FC4."
 
-#: TokensModel.cs
+#. {0}: choices().Currency
+#: TokenBudget.cs
+msgid "Budget for a month, in {0}"
+msgstr ""
+
+#. {0}: text
+#. {1}: Numbers.Example(80.5)
+#: TokenBudget.cs
+msgid "“{0}” was typed before the form of numbers changed, so it could mean another number now. Type it again, like {1}."
+msgstr ""
+
+#. {0}: text
+#. {1}: Numbers.Example(80.5)
+#: TokenBudget.cs
+msgid "“{0}” isn’t an amount. Type a number above 0, like {1}."
+msgstr ""
+
+#: TokenBudget.cs
+msgid "Type an amount first."
+msgstr ""
+
+#: TokenBudget.cs
+msgid "The budget is removed."
+msgstr ""
+
+#: TokenLines.cs
 msgctxt "a limit"
 msgid "Not known"
 msgstr ""
@@ -21244,13 +21250,13 @@ msgstr ""
 #. {0}: Name
 #. {1}: LimitText
 #. {2}: Read?.SpokenMark
-#: TokensModel.cs
+#: TokenLines.cs
 msgid "{0} limit, {1}{2}"
 msgstr ""
 
 #. {0}: Name
 #. {1}: Detail
-#: TokensModel.cs
+#: TokenLines.cs
 msgid "Show the replies of {0}, {1}"
 msgstr ""
 
@@ -21336,31 +21342,6 @@ msgstr ""
 #. {2}: Choices.Currency
 #: TokensModel.cs
 msgid "Your budget is {0}. To compare it, choose {1} under More > Prices and currency, or save an amount in {2}."
-msgstr ""
-
-#. {0}: Choices.Currency
-#: TokensModel.cs
-msgid "Budget for a month, in {0}"
-msgstr ""
-
-#. {0}: text
-#. {1}: Numbers.Example(80.5)
-#: TokensModel.cs
-msgid "“{0}” was typed before the form of numbers changed, so it could mean another number now. Type it again, like {1}."
-msgstr ""
-
-#. {0}: text
-#. {1}: Numbers.Example(80.5)
-#: TokensModel.cs
-msgid "“{0}” isn’t an amount. Type a number above 0, like {1}."
-msgstr ""
-
-#: TokensModel.cs
-msgid "Type an amount first."
-msgstr ""
-
-#: TokensModel.cs
-msgid "The budget is removed."
 msgstr ""
 
 #: TokensModel.cs
@@ -22370,6 +22351,28 @@ msgstr "اختصار لوحة المفاتيح تركيبة لوحة"
 #: UsageKeyBox.xaml
 msgid "Turn off the shortcut key for usage"
 msgstr "إيقاف مفتاح اختصار الاستخدام"
+
+#. {0}: Terminals.NameOf(chosen)
+#: UsualTerminal.cs
+msgid "{0} (not found)"
+msgstr ""
+
+#. {0}: Terminals.NameOf(chosen)
+#: UsualTerminal.cs
+msgid "{0} isn’t on this PC any more, so no terminal opens until you choose another one."
+msgstr ""
+
+#: UsualTerminal.cs
+msgid "The terminals couldn’t be looked up."
+msgstr ""
+
+#: UsualTerminal.cs
+msgid "The terminal couldn’t be saved."
+msgstr ""
+
+#: UsualTerminal.cs
+msgid "The choice couldn’t be saved."
+msgstr ""
 
 #: Wallpaper.cs
 msgid "It is no PNG, JPEG or BMP picture. Save it as one of these first, for example with Paint."

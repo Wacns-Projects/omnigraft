@@ -5,84 +5,6 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-internal enum Period { Today, Week, Month, All, Own }
-internal enum SplitBy { Account, Model, Project, Chat }
-
-/// <summary>One column of the chart. Height is a part of the highest, from 0 to 1.</summary>
-internal sealed record TokenBar(string Spoken, double Height)
-{
-    public GridLength Above => new(1 - Height, GridUnitType.Star);
-    public GridLength Filled => new(Height, GridUnitType.Star);
-    /// How the column is made up, from the bottom, in parts that add up to 1. Empty for one that isn't split by app.
-    public IReadOnlyList<(Provider App, double Share)> Parts { get; init; } = [];
-    public override string ToString() => Spoken;
-}
-
-/// <summary>An app in the legend.</summary>
-internal sealed record AppKey(Provider Provider)
-{
-    public string Name => Providers.Label(Provider);
-}
-
-/// <summary>The limits of one account that are running now.</summary>
-internal sealed record LimitGroup(string Name, Provider Provider, IReadOnlyList<TokenLine> Lines);
-
-/// <summary>One line of the list. Share is a percentage of the largest line. Chat is the key of a chat that can be opened; it holds a folder, so it is never shown.</summary>
-internal sealed record TokenLine(string Name, string Detail, string Tokens, string Price, double Share, string Chat = "")
-{
-    /// Whether it is compared with the largest line, by a bar.
-    public bool Compares { get; init; } = true;
-    /// The app the whole line belongs to, for its colour. Null for one that several apps share, and where nothing is coloured.
-    public Provider? Provider { get; init; }
-    /// The names of its apps, where the name of the line doesn't have them.
-    public string Apps { get; init; } = "";
-    /// The limit and its account apart, where the line is about one.
-    public string Limit { get; init; } = "";
-    public string Owner { get; init; } = "";
-    public LimitRow? Read { get; init; }
-    public bool IsRead => Read is not null;
-    public string AsOf { get; init; } = "";
-    /// What is left or used of the limit, in words.
-    public string LimitText => Read is { } read ? read.LeftText + AsOf : Phrase.Of("Not known", "a limit");
-    public string LimitSpoken => Phrase.Of($"{Name} limit, {LimitText}{Read?.SpokenMark}");
-    public string Under => string.Join(Phrase.Comma, new[] { Apps, Detail }.Where(t => t.Length > 0));
-    public bool Opens => Chat.Length > 0;
-    public string OpenText => Phrase.Of($"Show the replies of {Name}, {Detail}");
-    public string PriceText => Price.Length > 0 ? Price : "-";
-    /// Without a number, the app saved none, and that isn't zero.
-    public string TokensText => Tokens.Length > 0 ? Phrase.Of($"{Tokens} tokens") : Phrase.Of("tokens not recorded");
-    public override string ToString() => Tokens.Length == 0 ? $"{Name}, {TokensText}" : $"{Name}, {TokensText}, {(Price.Length > 0 ? Price : Phrase.Of("no known price"))}";
-}
-
-/// <summary>The window of a limit that is running now: from its last reset to the next. Used is whether any of the limit is gone.</summary>
-internal sealed record WindowStart(Account Account, string Label, DateTimeOffset Start, DateTimeOffset Resets, bool Used = true)
-{
-    /// The limit itself, as last read. Null when it isn't known.
-    public LimitRow? Read { get; init; }
-    /// When that was, once it matters.
-    public string AsOf { get; init; } = "";
-}
-
-/// <summary>A model or project the window can be narrowed to. Name is its path when two projects have the same name. Chosen is shared by the whole list.</summary>
-internal sealed class FilterChoice((string Key, string Name, string Path) what, HashSet<string> chosen, Action changed) : Observable
-{
-    public (string Key, string Name, string Path) What => what;
-    public string Name => what.Name;
-    /// Null, or an empty tip would show.
-    public string? Path => what.Path.Length > 0 ? what.Path : null;
-    public bool IsChosen
-    {
-        get => chosen.Contains(what.Key);
-        set
-        {
-            if (value ? !chosen.Add(what.Key) : !chosen.Remove(what.Key)) return;
-            Changed();
-            changed();
-        }
-    }
-    public void Look() => Changed(nameof(IsChosen));
-}
-
 /// <summary>The tokens window: what was used in a period, over time and split up. Used from the UI thread only.</summary>
 internal sealed partial class TokensModel : Observable
 {
@@ -188,6 +110,9 @@ internal sealed partial class TokensModel : Observable
     {
         (this.backend, this.listed, this.now, this.windows) = (backend, listed, now, windows ?? (() => []));
         this.plans = plans ?? (() => ([], ""));
+        MonthBudget = new(() => Choices, Save);
+        // When everything here may have changed, so may what it shows.
+        PropertyChanged += (_, e) => { if (e.PropertyName is "") MonthBudget.Again(); };
         var today = now().LocalDateTime.Date;
         own = (ownFrom, ownTo) = (today.AddDays(-29), today);
         LookAtAccounts();
@@ -367,55 +292,8 @@ internal sealed partial class TokensModel : Observable
     public string MonthText => IsOff ? "" : Month is { } month ? month.Reached ? Phrase.Of($"This month: {month.Amounts}. The budget is reached.") : Phrase.Of($"This month: {month.Amounts}.")
         : Choices.Budget is not { } budget ? ""
         : Budget.Compares(Choices) ? "" : Phrase.Of($"Your budget is {Budget.Written(budget)}. To compare it, choose {budget.Currency} under More > Prices and currency, or save an amount in {Choices.Currency}.");
-    public string BudgetLabel => Phrase.Of($"Bu_dget for a month, in {Choices.Currency}");
-    public string BudgetName => Phrase.Of($"Budget for a month, in {Choices.Currency}");
-    private string budgetText = "", filledIn = "", budgetAnswer = "";
-    /// What is in the box, saved or not.
-    /// Not saved yet.
-    public bool HasTypedBudget => budgetText.Trim() != filledIn;
-    public string BudgetText { get => budgetText; set { if (value == budgetText) return; isFromBefore = false; Set(ref budgetText, value); AnswerBudget(""); } }
-    /// Beside the button.
-    public string BudgetAnswer => budgetAnswer;
-    private void AnswerBudget(string text, bool refuses = false) { (budgetAnswer, isRefused) = (text, refuses); Changed(nameof(BudgetAnswer)); }
-    /// The amount in the box was refused, and it is still there.
-    private bool isRefused;
-    /// It couldn't be read before the form of numbers changed. Read in the new one it could be another number than was meant, so it waits until the person types it again.
-    private bool isFromBefore;
-    private void RefuseBudget(string text) => AnswerBudget((isFromBefore ? Phrase.Of($"“{text}” was typed before the form of numbers changed, so it could mean another number now. Type it again, like {Numbers.Example(80.5)}.")
-        : Numbers.Read(text).Unclear is { Length: > 0 } unclear ? unclear : Phrase.Of($"“{text}” isn’t an amount. Type a number above 0, like {Numbers.Example(80.5)}.")) + " " + Phrase.Of("Nothing has changed yet."), refuses: true);
-
-    public bool TellBudget
-    {
-        get => Choices.TellBudget;
-        set
-        {
-            if (value != Choices.TellBudget) AnswerBudget(Save(now => now with { TellBudget = value }));
-            Changed();
-        }
-    }
-
-    /// What was typed and not saved yet stays.
-    private void FillBudget()
-    {
-        var saved = Choices.Budget is { } budget && budget.Currency == Choices.Currency ? Numbers.ToType(budget.Amount) : "";
-        if (budgetText == filledIn) budgetText = saved;
-        filledIn = saved;
-        // By chance it is what is saved.
-        if (budgetText == filledIn && isFromBefore) { isFromBefore = false; AnswerBudget(""); }
-    }
-
-    /// An empty box takes the budget away.
-    public void SaveBudget()
-    {
-        var (text, currency) = (budgetText.Trim(), Choices.Currency);
-        // First, or a number too large for the other kind would fail.
-        var amount = !isFromBefore && Wording.Number(text) is { } number && number < (double)TokenChoices.BudgetLimit ? Math.Round((decimal)number, 2, MidpointRounding.AwayFromZero) : 0;
-        if (text.Length == 0 && Choices.Budget is null) { AnswerBudget(Phrase.Of("Type an amount first.")); return; }
-        if (text.Length > 0 && !TokenChoices.FitsBudget(amount)) { RefuseBudget(text); return; }
-        var problem = Save(now => now with { Budget = text.Length == 0 ? null : new(amount, currency) });
-        if (problem.Length == 0) { budgetText = filledIn; Changed(nameof(BudgetText)); }
-        AnswerBudget(problem.Length > 0 ? problem : Phrase.Of(text.Length == 0 ? "The budget is removed." : "Saved."));
-    }
+    /// The amount beside that, which can be typed and saved.
+    public TokenBudget MonthBudget { get; }
 
     /// Every model that was counted, whatever is chosen here, and every one with a price of its own. Those without a price come first.
     public IReadOnlyList<string> PricedModels() =>
@@ -431,7 +309,7 @@ internal sealed partial class TokensModel : Observable
         try { (Choices, ChoicesProblem) = (backend.LoadTokenChoices(), ""); }
         catch (GraftException e) { (Choices, ChoicesProblem) = (new() { Places = Choices.Places }, e.Message + " " + Phrase.Of("Until then, list prices and US dollars are used, new chats aren’t counted and folders you added may be missing.")); }
         prices = new(Choices);
-        FillBudget();
+        MonthBudget.Fill();
     }
 
     /// The file may have been put right since the last count.
@@ -449,7 +327,7 @@ internal sealed partial class TokensModel : Observable
         try { (Choices, ChoicesProblem) = (backend.ChangeTokenChoices(change), ""); }
         catch (Exception e) when (IsUnreadable(e)) { return App.Problem.Describe(e, Phrase.Of("This couldn’t be saved.")); }
         prices = new(Choices);
-        FillBudget();
+        MonthBudget.Fill();
         _ = ShowAsync();
         return "";
     }
@@ -604,22 +482,13 @@ internal sealed partial class TokensModel : Observable
         await CountAsync();
     }
 
-    /// Another clock or form of numbers was chosen. What was typed for the budget and isn't saved yet is written in the new form too, or it would be read as another number.
+    /// Another clock or form of numbers was chosen.
     public Task TimesChanged()
     {
-        if (budgetForm != Numbers.Of() && budgetText != filledIn && budgetText.Trim().Length > 0)
-        {
-            if (!isFromBefore && Numbers.Read(budgetText, budgetForm).Exact is { } typed) budgetText = Numbers.ToType(typed);
-            else isFromBefore = true;
-        }
-        budgetForm = Numbers.Of();
-        FillBudget();
-        if (isFromBefore || isRefused) RefuseBudget(budgetText.Trim());
+        MonthBudget.FormChanged();
         Changed("");
         return ShowAsync();
     }
-    /// The form that the box for the budget is written in.
-    private NumberFormatInfo budgetForm = Numbers.Of();
 
     /// The names were hidden, or can be seen again. Everything with one is added up anew.
     public Task NamesChanged()

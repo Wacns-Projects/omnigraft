@@ -8,7 +8,7 @@ internal sealed partial class MainModel
     /// Every account that has something to come, in the person's order, and then the plans that are for none of them.
     public IReadOnlyList<ResetRow> ResetRows()
     {
-        var plans = Subscriptions.Where(s => !s.HasEnded(Today)).ToList();
+        var plans = Subscriptions.All.Where(s => !s.HasEnded(Today)).ToList();
         var rows = new List<ResetRow>();
         foreach (var (row, same) in ResetAccounts())
         {
@@ -85,7 +85,7 @@ internal sealed partial class MainModel
     public IReadOnlyList<CalendarEntry> CalendarEntries()
     {
         if (Settings.CalendarId.Length == 0) { Settings.CalendarId = Guid.NewGuid().ToString("N"); SaveSettings(); }
-        var plans = Subscriptions.ToDictionary(s => s.Id);
+        var plans = Subscriptions.All.ToDictionary(s => s.Id);
         return [.. ResetRows().SelectMany(row => row.All.SelectMany(mark => mark.What.Plan is not { } id ? [Entry(row, mark)]
             : ComingResets.Of(plans[id], Today, Today.AddYears(1)).DefaultIfEmpty(mark.What).Select(r => Entry(row, PlanMark(plans[id], r)))))];
 

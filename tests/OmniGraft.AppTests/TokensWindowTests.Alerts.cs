@@ -42,7 +42,7 @@ public sealed partial class TokensWindowTests
         var model = new MainModel(new DemoBackend());
         await model.LoadAsync();
         List<string> played = [];
-        model.PlaySound = played.Add;
+        model.Sound.Play = played.Add;
         var window = new PageWindow(new SettingsPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
         window.Show();
         window.PageAs<SettingsPage>().Choose(window.PageAs<SettingsPage>().Notifications);
@@ -53,7 +53,7 @@ public sealed partial class TokensWindowTests
         var play = Inside<Button>(window).Single(b => AutomationProperties.GetName(b) == "Play the sound");
         Assert.False(play.IsEnabled);
         // Not every Windows has the sounds.
-        if (model.LimitSoundChoices.Select(c => c.Key).FirstOrDefault(k => k.EndsWith(".wav")) is { } file)
+        if (model.Sound.Choices.Select(c => c.Key).FirstOrDefault(k => k.EndsWith(".wav")) is { } file)
         {
             ((ComboBox)window.FindName("LimitSoundChoice")).SelectedValue = file;
             await Settle();
@@ -115,7 +115,7 @@ public sealed partial class TokensWindowTests
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         foreach (var name in new[] { "QuietFromChoice", "QuietToChoice" })
             Assert.Contains(model.QuietTimes[0].Value, await Spoken((ComboBox)window.FindName(name)));
-        Assert.Equal(model.LimitSoundChoices.Select(c => c.Value), await Spoken((ComboBox)window.FindName("LimitSoundChoice")));
+        Assert.Equal(model.Sound.Choices.Select(c => c.Value), await Spoken((ComboBox)window.FindName("LimitSoundChoice")));
         var page = window.PageAs<SettingsPage>();
         page.Choose(page.Look);
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);

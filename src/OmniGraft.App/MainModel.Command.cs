@@ -60,6 +60,8 @@ internal sealed partial class MainModel
             case nameof(Settings.TestVersions): GetsTestVersions = on; break;
             case nameof(Settings.NoGraphicsCard): UsesGraphicsCard = !on; break;
             case nameof(Settings.BackUpDaily): BacksUpDaily = on; break;
+            case nameof(Settings.MuteSounds): Sound.IsMuted = on; break;
+            case nameof(Settings.KeepOldChats): OldChats.IsOn = on; break;
             default:
                 var property = typeof(MainModel).GetProperty(its.Property)!;
                 property.SetValue(this, value.Node.Deserialize(property.PropertyType));

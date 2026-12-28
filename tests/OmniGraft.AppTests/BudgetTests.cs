@@ -183,7 +183,7 @@ public sealed class BudgetTests
         backend.Choices = Eighty with { Currency = "EUR", Budget = new(80, "GBP") };
         await model.LookAtChoicesAsync();
         Assert.StartsWith("Your budget is 80.00 GBP. To compare it, choose GBP under ", model.MonthText);
-        Assert.Equal(("", "Budget for a month, in EUR"), (model.BudgetText, model.BudgetName));
+        Assert.Equal(("", "Budget for a month, in EUR"), (model.MonthBudget.Text, model.MonthBudget.Name));
     }
 
     [Fact]
@@ -192,24 +192,24 @@ public sealed class BudgetTests
         var (main, backend, _, _) = await Loaded(new() { Currency = "EUR" }, At(5, 14));
         var model = main.Tokens();
         await model.CountAsync();
-        string Save(string text) { model.BudgetText = text; Assert.Equal("", text.Length > 0 ? model.BudgetAnswer : ""); model.SaveBudget(); return model.BudgetAnswer; }
+        string Save(string text) { model.MonthBudget.Text = text; Assert.Equal("", text.Length > 0 ? model.MonthBudget.Answer : ""); model.MonthBudget.Save(); return model.MonthBudget.Answer; }
         Assert.Equal("Type an amount first.", Save(""));
         foreach (var wrong in new[] { "0", "-5", "0.001", "10,00", "abc", "1000000000000", "9" + new string('0', 19) })
             Assert.StartsWith($"“{wrong}” isn’t an amount.", Save(wrong));
         Assert.StartsWith("“1,000” can be read in two ways. Type 1000 or 1.000.", Save("1,000"));
         Assert.Null(backend.Choices.Budget);
-        Assert.Equal(("Saved.", new Money(80.5m, "EUR"), "80.5"), (Save(" 80.50 "), backend.Choices.Budget, model.BudgetText));
+        Assert.Equal(("Saved.", new Money(80.5m, "EUR"), "80.5"), (Save(" 80.50 "), backend.Choices.Budget, model.MonthBudget.Text));
         // What isn't saved yet stays through a count.
-        model.BudgetText = "12";
+        model.MonthBudget.Text = "12";
         await model.CountAsync();
-        Assert.Equal(("12", new Money(80.5m, "EUR")), (model.BudgetText, backend.Choices.Budget));
+        Assert.Equal(("12", new Money(80.5m, "EUR")), (model.MonthBudget.Text, backend.Choices.Budget));
         backend.ChoicesProblem = new GraftException("The file can't be read.");
         Assert.Equal("The file can't be read.", Save("12"));
-        model.TellBudget = false;
-        Assert.Equal((true, "The file can't be read."), (model.TellBudget, model.BudgetAnswer));
+        model.MonthBudget.Tells = false;
+        Assert.Equal((true, "The file can't be read."), (model.MonthBudget.Tells, model.MonthBudget.Answer));
         backend.ChoicesProblem = null;
-        model.TellBudget = false;
-        Assert.Equal((false, false, ""), (model.TellBudget, backend.Choices.TellBudget, model.BudgetAnswer));
+        model.MonthBudget.Tells = false;
+        Assert.Equal((false, false, ""), (model.MonthBudget.Tells, backend.Choices.TellBudget, model.MonthBudget.Answer));
         Assert.Equal(("The budget is removed.", null), (Save(""), backend.Choices.Budget));
     }
 }

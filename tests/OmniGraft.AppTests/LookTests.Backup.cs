@@ -82,9 +82,9 @@ public sealed partial class LookTests
                     Assert.Equal(font, window.FontFamily.Source ?? window.FontFamily.FamilyMaps[0].Target.Split(',')[0]);
                 // The same amount in the new form. Pressing Save without typing changes nothing.
                 var tokens = (TokensModel)own.Page.DataContext;
-                Assert.Equal(budget, tokens.BudgetText);
-                tokens.SaveBudget();
-                Assert.Equal(("Saved.", 1234.5m), (tokens.BudgetAnswer, backend.Choices.Budget!.Amount));
+                Assert.Equal(budget, tokens.MonthBudget.Text);
+                tokens.MonthBudget.Save();
+                Assert.Equal(("Saved.", 1234.5m), (tokens.MonthBudget.Answer, backend.Choices.Budget!.Amount));
                 foreach (var window in new Window[] { mini, own, main }) window.Close();
             }
             await Look(NextKind.Reset, NumberForm.Windows, AppFont.Usual.Source, 1, "1234.5");

@@ -29,7 +29,7 @@ internal sealed partial class MainModel
     /// What was read already about one limit of an account, of every entry that certainly uses it and of the others of the app, without the counts. Null when the account no longer shows a limit of that name.
     private async Task<LimitCase?> StoryAsync(Account account, string label)
     {
-        await saving;
+        await saves.Done;
         if (AllRows.FirstOrDefault(r => Key(r.Account) == Key(account)) is not { } row || LimitOf(row, label) is not var (limit, read, limits)) return null;
         IReadOnlyList<AccountRow> with = row.Joined.Count > 0 ? row.Joined : [row];
         var isClaude = account.Provider == Provider.Claude;

@@ -2664,7 +2664,7 @@ public class AppTests
         // A price that was changed shows when the window is used again.
         model.Account = "";
         await Until(() => model.Plans.Count == 1);
-        await main.SaveSubscriptionAsync(backend.Subscriptions[0] with { Price = new(840, "USD"), Every = Every.Year });
+        await main.Subscriptions.SaveAsync(backend.Subscriptions[0] with { Price = new(840, "USD"), Every = Every.Year });
         await model.LookAgainAsync();
         Assert.Equal(("60% of the plan price", "Estimated API price: $42.10. Pro: $70.00 a month, paid by the year."), (model.Plans.Single().Result, model.Plans.Single().Detail));
         clock.Now = Now.AddDays(11);
@@ -2672,7 +2672,7 @@ public class AppTests
         Assert.Empty(model.Plans);
 
         backend.SubscriptionsProblem = new GraftException("It can't be read.");
-        await main.LoadSubscriptionsAsync();
+        await main.Subscriptions.LoadAsync();
         await model.LookAgainAsync();
         Assert.Equal("It can't be read.", model.PlansNote);
     }

@@ -34,7 +34,7 @@ internal sealed class BackNotice : IDisposable
         if (its is null) return false;
         popped[(back.Whose, back.Group)] = (back, its);
         model.NoteOffer();
-        if (sound.Length > 0) model.PlaySound(sound);
+        if (sound.Length > 0) model.Sound.Play(sound);
         return true;
     }
 

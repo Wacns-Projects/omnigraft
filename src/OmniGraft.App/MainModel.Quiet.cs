@@ -64,7 +64,7 @@ internal sealed partial class MainModel
     /// Everything that a restart would cut off, or that OmniGraft would forget by it. Whatever is built later and sends, starts or waits for something by itself belongs here too.
     internal bool IsAtWork => !ShowsList || !Several.IsIdle || Several.IsQuitting || backup?.IsAtWork == true || Storage.IsBusy || Health.IsRunning
         || Dictation.IsDownloading || Dictation.CanCancel || Dictation.HasWords
-        || opening > 0 || AllRows.Any(r => r.SigningIn || r.Reading || r.Busy) || keepingOld || !running.IsCompleted || commandUpdates.Values.Any(u => !u.Ended.IsCompleted)
+        || opening > 0 || AllRows.Any(r => r.SigningIn || r.Reading || r.Busy) || OldChats.IsAtWork || !running.IsCompleted || commandUpdates.Values.Any(u => !u.Ended.IsCompleted)
         || !ClaudeUpdates.IsIdle || !ClaudeUpdates.Settled.IsCompleted || ClaudeUpdates.HasWaiting || ClaudeUpdates.CanOpenAgain || ClaudeUpdates.HasStray
         || Asks.Current is not null || messages.All.Any(t => t.IsInUse)
         // Each is only in memory: a web page of Kimi, which ends with OmniGraft, hours of keeping the PC awake, what is told once the quiet hours are over, what a notification left out, and what isn't saved yet.
@@ -115,7 +115,7 @@ internal sealed partial class MainModel
                 return;
             }
             // What was told just now is still being added to the past notifications, and would be missing there.
-            while (!saving.IsCompleted) await saving;
+            while (!saves.Done.IsCompleted) await saves.Done;
             // Everything can have changed meanwhile. From here on nothing else gets a turn until OmniGraft ends.
             // One that was closed just now is waited for like any other.
             if (!MayRestart(version) || HasWindow() != isLeft) return;

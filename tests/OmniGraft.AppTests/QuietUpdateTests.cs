@@ -100,7 +100,7 @@ public sealed partial class QuietUpdateTests
         if (what == "opening an account") model.AllRows.First().Busy = true;
         if (what == "the PC is kept awake") model.Awake.Choice = 2;
         if (what == "work of a page") model.Watched(0, _ => true);
-        if (what == "a budget that is typed") model.Tokens().BudgetText = "250";
+        if (what == "a budget that is typed") model.Tokens().MonthBudget.Text = "250";
         if (what == "a dictation") model.Dictation.Example("");
         if (what == "dictated words that wait") model.Dictation.Example("Hello.");
         if (what == "a speech model being downloaded") model.Dictation.ExampleSetup();

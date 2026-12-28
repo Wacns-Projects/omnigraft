@@ -230,18 +230,18 @@ public sealed partial class LookTests
         var backend = new FakeBackend { Choices = new() { Budget = new(1234.5m, "USD") } };
         var model = new TokensModel(backend, backend.Accounts, () => AppTests.Now, default);
         await model.LookAtChoicesAsync();
-        Assert.Equal("1234.5", model.BudgetText);
+        Assert.Equal("1234.5", model.MonthBudget.Text);
         Numbers.Choice = NumberForm.PointComma;
         await model.TimesChanged();
-        Assert.Equal("1234,5", model.BudgetText);
+        Assert.Equal("1234,5", model.MonthBudget.Text);
         // Not saved yet. Left as it was, 2,345 would be a thousand times as much, or as little.
-        model.BudgetText = "2,345";
+        model.MonthBudget.Text = "2,345";
         Numbers.Choice = NumberForm.CommaPoint;
         await model.TimesChanged();
-        Assert.Equal("2.345", model.BudgetText);
-        model.BudgetText = "2,345";
-        model.SaveBudget();
-        Assert.Equal(("“2,345” can be read in two ways. Type 2345 or 2.345. Nothing has changed yet.", 1234.5m), (model.BudgetAnswer, backend.Choices.Budget!.Amount));
+        Assert.Equal("2.345", model.MonthBudget.Text);
+        model.MonthBudget.Text = "2,345";
+        model.MonthBudget.Save();
+        Assert.Equal(("“2,345” can be read in two ways. Type 2345 or 2.345. Nothing has changed yet.", 1234.5m), (model.MonthBudget.Answer, backend.Choices.Budget!.Amount));
     }
 
     [Theory]
@@ -256,23 +256,23 @@ public sealed partial class LookTests
             var backend = new FakeBackend { Choices = new() { Budget = new(50, "USD") } };
             var model = new TokensModel(backend, backend.Accounts, () => AppTests.Now, default);
             await model.LookAtChoicesAsync();
-            model.BudgetText = text;
-            if (triedBefore) model.SaveBudget();
+            model.MonthBudget.Text = text;
+            if (triedBefore) model.MonthBudget.Save();
             Numbers.Choice = Enum.Parse<NumberForm>(shownIn);
             await model.TimesChanged();
             // Beside the button, with an example in the form that is shown now.
             var said = $"“{text}” was typed before the form of numbers changed, so it could mean another number now. Type it again, like {Numbers.Example(80.5)}. Nothing has changed yet.";
-            Assert.Equal((text, said), (model.BudgetText, model.BudgetAnswer));
-            model.SaveBudget();
+            Assert.Equal((text, said), (model.MonthBudget.Text, model.MonthBudget.Answer));
+            model.MonthBudget.Save();
             await model.TimesChanged();
-            model.SaveBudget();
-            Assert.Equal((said, 50m), (model.BudgetAnswer, backend.Choices.Budget!.Amount));
+            model.MonthBudget.Save();
+            Assert.Equal((said, 50m), (model.MonthBudget.Answer, backend.Choices.Budget!.Amount));
             // Typed anew it counts, also the same.
-            model.BudgetText = "";
-            Assert.Equal("", model.BudgetAnswer);
-            model.BudgetText = text;
-            model.SaveBudget();
-            Assert.Equal(("Saved.", 1.23m), (model.BudgetAnswer, backend.Choices.Budget!.Amount));
+            model.MonthBudget.Text = "";
+            Assert.Equal("", model.MonthBudget.Answer);
+            model.MonthBudget.Text = text;
+            model.MonthBudget.Save();
+            Assert.Equal(("Saved.", 1.23m), (model.MonthBudget.Answer, backend.Choices.Budget!.Amount));
         }
     }
 
@@ -283,17 +283,17 @@ public sealed partial class LookTests
         var backend = new FakeBackend { Choices = new() { Budget = new(50, "USD") } };
         var model = new TokensModel(backend, backend.Accounts, () => AppTests.Now, default);
         await model.LookAtChoicesAsync();
-        model.BudgetText = "0.0";
-        model.SaveBudget();
-        Assert.Equal("“0.0” isn’t an amount. Type a number above 0, like 80.50. Nothing has changed yet.", model.BudgetAnswer);
+        model.MonthBudget.Text = "0.0";
+        model.MonthBudget.Save();
+        Assert.Equal("“0.0” isn’t an amount. Type a number above 0, like 80.50. Nothing has changed yet.", model.MonthBudget.Answer);
         Numbers.Choice = NumberForm.PointComma;
         await model.TimesChanged();
-        Assert.Equal("“0” isn’t an amount. Type a number above 0, like 80,50. Nothing has changed yet.", model.BudgetAnswer);
-        model.BudgetText = "60,5";
-        model.SaveBudget();
+        Assert.Equal("“0” isn’t an amount. Type a number above 0, like 80,50. Nothing has changed yet.", model.MonthBudget.Answer);
+        model.MonthBudget.Text = "60,5";
+        model.MonthBudget.Save();
         Numbers.Choice = NumberForm.CommaPoint;
         await model.TimesChanged();
-        Assert.Equal(("60.5", "Saved."), (model.BudgetText, model.BudgetAnswer));
+        Assert.Equal(("60.5", "Saved."), (model.MonthBudget.Text, model.MonthBudget.Answer));
     }
 
     [Fact]

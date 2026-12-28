@@ -174,28 +174,9 @@ internal sealed partial class MainModel
         Changed(nameof(BackNote));
     }
 
-    private byte[]? picture;
-    private bool hasLooked;
-    private (bool IsDark, Brush? Its)? painted;
-    private byte[]? KeptPicture
-    {
-        get
-        {
-            if (!hasLooked) (hasLooked, picture) = (true, backend.Wallpaper());
-            return picture;
-        }
-        set => (hasLooked, picture, painted) = (true, value, null);
-    }
-    public bool HasPicture => KeptPicture is not null;
+    public bool HasPicture => picture.Has;
     /// Null unless a picture is chosen and there.
-    internal Brush? PictureBrush(bool isDark)
-    {
-        if (!ShowsPicture || KeptPicture is not { } its) return null;
-        if (painted is not { } ready || ready.IsDark != isDark) painted = ready = (isDark, Wallpaper.Paint(its, isDark));
-        // A damaged one is as good as none.
-        if (ready.Its is null) KeptPicture = null;
-        return ready.Its;
-    }
+    internal Brush? PictureBrush(bool isDark) => ShowsPicture ? picture.Brush(isDark) : null;
 
     private string pictureState = "";
     public string PictureState => pictureState;
@@ -212,8 +193,7 @@ internal sealed partial class MainModel
         {
             var made = await Task.Run(() => CopyPicture(file));
             if (turn != pictureTurn) return false;
-            backend.KeepWallpaper(made);
-            TakePicture(made);
+            picture.Keep(made);
             Dye(() => Settings.WindowBack = WindowBack.Picture);
             pictureState = Phrase.Of("OmniGraft made a small copy. Your file stays as it is, and can be moved or deleted.");
         }
@@ -228,14 +208,13 @@ internal sealed partial class MainModel
     /// Replaced by tests, which have no slow drive.
     internal Func<string, byte[]> CopyPicture { get; set; } = Wallpaper.Copy;
 
-    internal void TakePicture(byte[] copy) => KeptPicture = copy;
+    internal void TakePicture(byte[] copy) => picture.Take(copy);
 
     public void RemovePicture()
     {
         pictureTurn++;
-        try { backend.DropWallpaper(); }
+        try { picture.Drop(); }
         catch (Exception e) when (e is not OutOfMemoryException) { SayPicture(Problem.Describe(e, Phrase.Of("The copy couldn’t be deleted."))); return; }
-        KeptPicture = null;
         Dye(() => { if (ShowsPicture) Settings.WindowBack = WindowBack.Windows; });
         SayPicture(Phrase.Of("OmniGraft’s copy is deleted. Your own file was not touched."));
     }

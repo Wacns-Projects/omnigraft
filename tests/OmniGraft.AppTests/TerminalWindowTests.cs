@@ -141,14 +141,14 @@ public sealed partial class TokensWindowTests
     public void The_last_choice_of_a_terminal_wins() => OnWindowThread(async () =>
     {
         var (backend, model, _) = await WithTerminals();
-        await model.LookForTerminalsAsync();
+        await model.Terminal.LookAsync();
         async Task Try(string first, string second)
         {
             using var isGoing = new ManualResetEventSlim();
             var saved = new ConcurrentQueue<string>();
             backend.SavingTerminal = key => { if (key == first) isGoing.Wait(TimeSpan.FromSeconds(20)); saved.Enqueue(key); };
-            model.Terminal = first;
-            model.Terminal = second;
+            model.Terminal.Key = first;
+            model.Terminal.Key = second;
             await Task.Delay(100);
             isGoing.Set();
             for (var i = 0; saved.Count < 2 || backend.Terminal != second; i++) { Assert.True(i < 1500, $"Saved {string.Join(", ", saved)}, and now it is {backend.Terminal}."); await Task.Delay(10); }
@@ -156,7 +156,7 @@ public sealed partial class TokensWindowTests
             await Task.Delay(100);
             backend.SavingTerminal = null;
             Assert.Equal([first, second], saved);
-            Assert.Equal((second, second), (backend.Terminal, model.Terminal));
+            Assert.Equal((second, second), (backend.Terminal, model.Terminal.Key));
         }
         // Back to what it was, and on to another one.
         await Try("pwsh", "");
