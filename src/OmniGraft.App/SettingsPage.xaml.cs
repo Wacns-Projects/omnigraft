@@ -19,9 +19,9 @@ internal sealed class AppLine(MainModel model, Provider app) : Observable
     public bool Shown { get => model.Shows(app); set => model.Show(app, value); }
     public bool CanGoUp => model.Settings.AppOrder[0] != app;
     public bool CanGoDown => model.Settings.AppOrder[^1] != app;
-    public string ShowSpoken => $"Show {Providers.Label(app)}";
-    public string UpSpoken => $"Move {Providers.Label(app)} up";
-    public string DownSpoken => $"Move {Providers.Label(app)} down";
+    public string ShowSpoken => Phrase.Of($"Show {Providers.Label(app)}");
+    public string UpSpoken => Phrase.Of($"Move {Providers.Label(app)} up");
+    public string DownSpoken => Phrase.Of($"Move {Providers.Label(app)} down");
     /// The search of Settings finds the line by this.
     public override string ToString() => Label;
     public void Moved() => Changed("");
@@ -46,10 +46,12 @@ internal partial class SettingsPage : AppPage
     {
         this.model = model;
         DataContext = model;
-        (Title, Wanted, Least) = ("Settings", new(860, 760), new(360, 320));
+        (Title, Wanted, Least) = (Phrase.Of("Settings"), new(860, 760), new(360, 320));
         InitializeComponent();
         TypedText.Keep(SearchBox);
+        Languages.Dress(this);
         StartSearch();
+        if (Languages.Ready.Count > 0) (LanguageCard.Visibility, LanguageChoice.ItemsSource) = (Visibility.Visible, Languages.Choices);
         HelpPart.HealthPart.Leads += Lead;
         HowToPart.Leads += Lead;
         Closed += (_, _) => Keep();
@@ -101,18 +103,22 @@ internal partial class SettingsPage : AppPage
     }
 
     private IEnumerable<SettingLine> Opened => AccountsPage.Parts(Category).OfType<SettingLine>().Where(l => l.Named is Unfold);
+    /// Not by the words on screen, which another version or language can say in another way.
+    private static string KeyOf(SettingLine line) => (line.English ?? line.Text).Replace("_", "");
     internal override LeftPage? Noted() => model.CanPutThemeBack ? null : new()
     {
-        Part = Category.Title, Search = SearchBox.Text, Scrolled = Scroller.VerticalOffset, Opened = [.. Opened.Where(l => ((Unfold)l.Named!).IsChecked == true).Select(l => l.Text)],
+        Part = Category.Name, Search = SearchBox.Text, Scrolled = Scroller.VerticalOffset, Opened = [.. Opened.Where(l => ((Unfold)l.Named!).IsChecked == true).Select(KeyOf)],
     };
 
     protected override async Task PutBackAsync(LeftPage left)
     {
         // Another category was chosen meanwhile, or something is looked for.
         if (CategoryList.SelectedIndex != 0 || SearchBox.Text.Length > 0) return;
-        if (Categories.Children.OfType<SettingCategory>().FirstOrDefault(c => c.Title == left.Part) is { } category) Choose(category);
+        // Version 0.7.36 wrote the title down.
+        if (Categories.Children.OfType<SettingCategory>().FirstOrDefault(c => c.Name == left.Part || c.Title == left.Part) is { } category) Choose(category);
         UpdateLayout();
-        foreach (var line in Opened.Where(l => left.Opened.Contains(l.Text)).ToList()) ((Unfold)line.Named!).IsChecked = true;
+        var opened = left.Opened.Select(o => o.Replace("_", "")).ToList();
+        foreach (var line in Opened.Where(l => opened.Contains(KeyOf(l))).ToList()) ((Unfold)line.Named!).IsChecked = true;
         SearchBox.Text = left.Search;
         await ScrollBackAsync(() => Scroller, left.Scrolled);
     }
@@ -245,13 +251,13 @@ internal partial class SettingsPage : AppPage
 
     private void ChooseSound(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Sound (*.wav)|*.wav", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media") };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = Phrase.Of("Sound (*.wav)") + "|*.wav", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media") };
         if (dialog.ShowDialog(Host) == true) model.AgentSound = dialog.FileName;
     }
 
     private async void ChooseLimitSound(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Sound (*.wav)|*.wav" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = Phrase.Of("Sound (*.wav)") + "|*.wav" };
         if (dialog.ShowDialog(Host) == true) await TakeSoundAsync(dialog.FileName);
     }
 

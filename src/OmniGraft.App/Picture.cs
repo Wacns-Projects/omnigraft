@@ -18,6 +18,8 @@ internal static class Picture
             pen.DrawRectangle((Brush)part.FindResource("SolidBackgroundFillColorBaseBrush"), null, whole);
             // What is painted behind the pages is a part of the window, and not of what is in it.
             if (Window.GetWindow(part) is { } window && window != part && window.Background is { } back) pen.DrawRectangle(back, null, whole);
+            // The window turns round as a whole from right to left, and a part of it alone would be the wrong way round.
+            if (part.FlowDirection == FlowDirection.RightToLeft) pen.PushTransform(new ScaleTransform(-1, 1, size.Width / 2, 0));
             pen.DrawRectangle(new VisualBrush(part) { Stretch = Stretch.Fill }, null, whole);
         }
         var bitmap = new RenderTargetBitmap((int)(size.Width * sharpness), (int)(size.Height * sharpness), 96 * sharpness, 96 * sharpness, PixelFormats.Pbgra32);

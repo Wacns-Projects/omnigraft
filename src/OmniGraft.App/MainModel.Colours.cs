@@ -7,9 +7,18 @@ namespace OmniGraft.App;
 /// <summary>Colour schemes, colours of the person's own, theme files, and what is behind the pages.</summary>
 internal sealed partial class MainModel
 {
-    public static IReadOnlyList<Choice<Scheme>> Schemes { get; } = [.. Enum.GetValues<Scheme>().Select(s => new Choice<Scheme>(s, s switch { Scheme.Original => "The original", Scheme.Own => "Your own colours", _ => $"{s}" }))];
-    public static IReadOnlyList<Choice<WindowBack>> WindowBacks { get; } =
-        [new(WindowBack.Windows, "Same as Windows"), new(WindowBack.SeeThrough, "See-through"), new(WindowBack.Solid, "One colour"), new(WindowBack.Picture, "Your own picture")];
+    public static IReadOnlyList<Choice<Scheme>> Schemes => [.. Enum.GetValues<Scheme>().Select(s => new Choice<Scheme>(s, NameOf(s)))];
+    private static string NameOf(Scheme its) => its switch
+    {
+        Scheme.Original => Phrase.Of("The original"), Scheme.Sea => Phrase.Of("Sea"), Scheme.Forest => Phrase.Of("Forest"), Scheme.Dusk => Phrase.Of("Dusk"),
+        Scheme.Sand => Phrase.Of("Sand"), Scheme.Slate => Phrase.Of("Slate"), _ => Phrase.Of("Your own colours"),
+    };
+    public static string NameOf(Accent its) => its switch
+    {
+        Accent.Blue => Phrase.Of("Blue"), Accent.Teal => Phrase.Of("Teal"), Accent.Violet => Phrase.Of("Violet"), Accent.Grey => Phrase.Of("Grey"), _ => Phrase.Of("Same as Windows"),
+    };
+    public static IReadOnlyList<Choice<WindowBack>> WindowBacks =>
+        [new(WindowBack.Windows, Phrase.Of("Same as Windows")), new(WindowBack.SeeThrough, Phrase.Of("See-through")), new(WindowBack.Solid, Phrase.Of("One colour")), new(WindowBack.Picture, Phrase.Of("Your own picture"))];
 
     private void Dye(Action change)
     {
@@ -39,7 +48,7 @@ internal sealed partial class MainModel
     }
     public bool HasOwnColours => Scheme == Scheme.Own;
     public bool CanChooseAccent => Scheme == Scheme.Original;
-    public string AccentNote => Scheme switch { Scheme.Original => "", Scheme.Own => OwnAccent.Length > 0 ? "Your own accent colour above is used." : "That of Windows is used, until you choose one of your own above.", _ => $"“{Scheme}” has its own. Choose “The original” above to have this one." };
+    public string AccentNote => Scheme switch { Scheme.Original => "", Scheme.Own => OwnAccent.Length > 0 ? Phrase.Of("Your own accent colour above is used.") : Phrase.Of("That of Windows is used, until you choose one of your own above."), _ => Phrase.Of($"“{NameOf(Scheme)}” has its own. Choose “The original” above to have this one.") };
 
     /// What is typed. A colour that can't be read as one stays out, and the line says how to write it.
     public string OwnPage { get => Settings.OwnPage; set => ChooseOwn(value, isPage: true); }
@@ -49,7 +58,7 @@ internal sealed partial class MainModel
     {
         typed = typed.Trim();
         var colour = Shade.Clean(typed.StartsWith('#') ? typed : "#" + typed);
-        var problem = colour.Length > 0 ? "" : $"“{typed}” is no colour. Write # and six digits or letters from A to F, such as #1E6FC4. The one before stays.";
+        var problem = colour.Length > 0 ? "" : Phrase.Of($"“{typed}” is no colour. Write # and six digits or letters from A to F, such as #1E6FC4. The one before stays.");
         wrong = isPage ? (problem, wrong.Accent) : (wrong.Page, problem);
         themeState = () => "";
         if (colour.Length > 0) beforeTheme = null;
@@ -60,8 +69,8 @@ internal sealed partial class MainModel
     public Brush? OwnPageFill => Shade.Read(OwnPage) is { } its ? AppColours.Fixed(its) : null;
     public Brush? OwnAccentFill => AppColours.Fixed(Shade.Read(OwnAccent) ?? System.Windows.SystemColors.AccentColor);
     /// Which shades came of a colour, as text has to be read on it.
-    public string OwnPageNote => wrong.Page.Length > 0 ? wrong.Page : Shade.Read(OwnPage) is not { } page ? "The original one is used."
-        : $"{Shades(page, Shade.Page(page, false), Shade.Page(page, true))}, so that every text can be read on it.";
+    public string OwnPageNote => wrong.Page.Length > 0 ? wrong.Page : Shade.Read(OwnPage) is not { } page ? Phrase.Of("The original one is used.")
+        : ShadesOfPage(page, Shade.Page(page, false), Shade.Page(page, true));
     /// Unless they say why what was typed wasn't taken.
     public bool PageSaysAgain => wrong.Page.Length == 0;
     public bool AccentSaysAgain => wrong.Accent.Length == 0;
@@ -70,17 +79,33 @@ internal sealed partial class MainModel
         get
         {
             if (wrong.Accent.Length > 0) return wrong.Accent;
-            if (Shade.Read(OwnAccent) is not { } own || App.Schemes.Of(Settings).Accent is not { } its) return "That of Windows is used.";
-            var looks = new[] { (Name: "light", IsLike: Shade.IsLikeWarning(its.Light, false), ForMost: Shade.LooksLikeWarning(its.Light, false)), (Name: "dark", IsLike: Shade.IsLikeWarning(its.Dark, true), ForMost: Shade.LooksLikeWarning(its.Dark, true)) }.Where(l => l.IsLike).ToList();
+            if (Shade.Read(OwnAccent) is not { } own || App.Schemes.Of(Settings).Accent is not { } its) return Phrase.Of("That of Windows is used.");
+            // Which looks have a shade like a warning, and whether everybody takes it for one or only people who see colours differently.
+            var (light, dark) = (Shade.IsLikeWarning(its.Light, false), Shade.IsLikeWarning(its.Dark, true));
+            var forMost = light && Shade.LooksLikeWarning(its.Light, false) || dark && Shade.LooksLikeWarning(its.Dark, true);
             // Many people have neither Kimi nor Grok, and then no chart has their colours.
             var apps = Enum.GetValues<Provider>().Where(p => p is not (Provider.Kimi or Provider.Grok) || Counted.Any(a => a.Provider == p)).ToList();
-            return $"{Shades(own, its.Light, its.Dark)}, so that buttons and links can be read."
-                + (looks.Count == 0 || ClearColours ? "" : $" {(looks.Any(l => l.ForMost) ? "It is close to" : "People who see little red, green or blue could take it for")} the amber or red of a low limit, so bars of limits are blue in the {string.Join(" and the ", looks.Select(l => l.Name))} look.")
-                + ((Shade.LikeApp(its.Light, false, apps) ?? Shade.LikeApp(its.Dark, true, apps)) is { } app ? $" It is close to the colour of {Providers.Label(app)}, so go by the names in charts." : "");
+            return ShadesOfAccent(own, its.Light, its.Dark) + (ClearColours || !light && !dark ? "" : " " + LikeWarning(light, dark, forMost))
+                + ((Shade.LikeApp(its.Light, false, apps) ?? Shade.LikeApp(its.Dark, true, apps)) is { } app ? " " + Phrase.Of($"It is close to the colour of {Providers.Label(app)}, so go by the names in charts.") : "");
         }
     }
-    private static string Shades(Color own, Color light, Color dark) => light == own ? $"Used as it is in the light look, and as {Shade.Write(dark)} in the dark one" : dark == own ? $"Used as it is in the dark look, and as {Shade.Write(light)} in the light one"
-        : $"Used as {Shade.Write(light)} in the light look and {Shade.Write(dark)} in the dark one";
+    private static string LikeWarning(bool light, bool dark, bool forMost) => (light, dark, forMost) switch
+    {
+        (true, true, true) => Phrase.Of("It is close to the amber or red of a low limit, so bars of limits are blue in the light and the dark look."),
+        (true, _, true) => Phrase.Of("It is close to the amber or red of a low limit, so bars of limits are blue in the light look."),
+        (_, _, true) => Phrase.Of("It is close to the amber or red of a low limit, so bars of limits are blue in the dark look."),
+        (true, true, _) => Phrase.Of("People who see little red, green or blue could take it for the amber or red of a low limit, so bars of limits are blue in the light and the dark look."),
+        (true, _, _) => Phrase.Of("People who see little red, green or blue could take it for the amber or red of a low limit, so bars of limits are blue in the light look."),
+        _ => Phrase.Of("People who see little red, green or blue could take it for the amber or red of a low limit, so bars of limits are blue in the dark look."),
+    };
+    private static string ShadesOfPage(Color own, Color light, Color dark) =>
+        light == own ? Phrase.Of($"Used as it is in the light look, and as {Shade.Write(dark)} in the dark one, so that every text can be read on it.")
+        : dark == own ? Phrase.Of($"Used as it is in the dark look, and as {Shade.Write(light)} in the light one, so that every text can be read on it.")
+        : Phrase.Of($"Used as {Shade.Write(light)} in the light look and {Shade.Write(dark)} in the dark one, so that every text can be read on it.");
+    private static string ShadesOfAccent(Color own, Color light, Color dark) =>
+        light == own ? Phrase.Of($"Used as it is in the light look, and as {Shade.Write(dark)} in the dark one, so that buttons and links can be read.")
+        : dark == own ? Phrase.Of($"Used as it is in the dark look, and as {Shade.Write(light)} in the light one, so that buttons and links can be read.")
+        : Phrase.Of($"Used as {Shade.Write(light)} in the light look and {Shade.Write(dark)} in the dark one, so that buttons and links can be read.");
 
     private Func<string> themeState = () => "";
     public string ThemeState => themeState();
@@ -95,10 +120,10 @@ internal sealed partial class MainModel
         if (beforeTheme is not { } its) return;
         Forget();
         Dye(() => (Settings.Scheme, Settings.OwnPage, Settings.OwnAccent) = its);
-        SayTheme(() => "The colours of before are back.");
+        SayTheme(() => Phrase.Of("The colours of before are back."));
     }
     public bool CanSaveTheme => Scheme != Scheme.Original;
-    public string ThemeNote => (CanSaveTheme ? "" : "To save one, choose a colour scheme first. ") + "It holds two colours and nothing else. Opening one replaces your own colours.";
+    public string ThemeNote => (CanSaveTheme ? "" : Phrase.Of("To save one, choose a colour scheme first.") + " ") + Phrase.Of("It holds two colours and nothing else. Opening one replaces your own colours.");
 
     public async Task SaveThemeAsync(string file)
     {
@@ -106,19 +131,19 @@ internal sealed partial class MainModel
         // One of the two can be missing after a restore.
         var (usualPage, usualAccent) = App.Schemes.Begin(Scheme.Original, Accent.Windows);
         try { await Task.Run(() => ThemeFile.Save(file, page.Length > 0 ? page : usualPage, accent.Length > 0 ? accent : usualAccent)); }
-        catch (Exception e) when (e is not OutOfMemoryException) { var why = Problem.Describe(e, "The theme couldn’t be saved."); SayTheme(() => why); return; }
-        SayTheme(() => $"Saved as {HiddenNames.Folder(Path.GetFileName(file))}.");
+        catch (Exception e) when (e is not OutOfMemoryException) { var why = Problem.Describe(e, Phrase.Of("The theme couldn’t be saved.")); SayTheme(() => why); return; }
+        SayTheme(() => Phrase.Of($"Saved as {HiddenNames.Folder(Path.GetFileName(file))}."));
     }
 
     public async Task OpenThemeAsync(string file)
     {
         (string Page, string Accent) its;
         try { its = await Task.Run(() => ThemeFile.Read(file)); }
-        catch (Exception e) when (e is not OutOfMemoryException) { var why = Problem.Describe(e, "The file couldn’t be opened."); SayTheme(() => $"The theme wasn’t taken. {why}"); return; }
+        catch (Exception e) when (e is not OutOfMemoryException) { var why = Problem.Describe(e, Phrase.Of("The file couldn’t be opened.")); SayTheme(() => Phrase.Of($"The theme wasn’t taken. {why}")); return; }
         Forget();
         beforeTheme = (Settings.Scheme, Settings.OwnPage, Settings.OwnAccent);
         Dye(() => (Settings.Scheme, Settings.OwnPage, Settings.OwnAccent) = (Scheme.Own, its.Page, its.Accent));
-        SayTheme(() => $"These are the colours of {HiddenNames.Folder(Path.GetFileName(file))} now.");
+        SayTheme(() => Phrase.Of($"These are the colours of {HiddenNames.Folder(Path.GetFileName(file))} now."));
     }
 
     public WindowBack WindowBack
@@ -135,12 +160,12 @@ internal sealed partial class MainModel
     public bool ShowsPicture => WindowBack == WindowBack.Picture;
     /// Why Windows lets nothing shine through now, or "".
     public string TransparencyOff { get; private set; } = "";
-    public string BackNote => System.Windows.SystemParameters.HighContrast ? "High contrast is on in Windows, so windows have its one colour." : WindowBack switch
+    public string BackNote => System.Windows.SystemParameters.HighContrast ? Phrase.Of("High contrast is on in Windows, so windows have its one colour.") : WindowBack switch
     {
-        WindowBack.SeeThrough => TransparencyOff.Length > 0 ? TransparencyOff : "A little of what is behind the window shines through, softly enough for every text to be read.",
-        WindowBack.Solid => "The panel by the clock and the mini window always have one.",
-        WindowBack.Picture => HasPicture ? "Shown pale in the light look and dim in the dark one, so that text can be read on it." : "Choose a picture below. Until then windows have one colour.",
-        _ => TransparencyOff.Length > 0 ? TransparencyOff : "Windows lets a little of your desktop’s colours through.",
+        WindowBack.SeeThrough => TransparencyOff.Length > 0 ? TransparencyOff : Phrase.Of("A little of what is behind the window shines through, softly enough for every text to be read."),
+        WindowBack.Solid => Phrase.Of("The panel by the clock and the mini window always have one."),
+        WindowBack.Picture => HasPicture ? Phrase.Of("Shown pale in the light look and dim in the dark one, so that text can be read on it.") : Phrase.Of("Choose a picture below. Until then windows have one colour."),
+        _ => TransparencyOff.Length > 0 ? TransparencyOff : Phrase.Of("Windows lets a little of your desktop’s colours through."),
     };
     /// Said by what dresses the app, which asked Windows.
     internal void TellColours(string whyNot)
@@ -182,7 +207,7 @@ internal sealed partial class MainModel
     public async Task<bool> ChoosePictureAsync(string file)
     {
         var turn = ++pictureTurn;
-        SayPicture("Making a copy of the picture… You can choose another one meanwhile.");
+        SayPicture(Phrase.Of("Making a copy of the picture… You can choose another one meanwhile."));
         try
         {
             var made = await Task.Run(() => CopyPicture(file));
@@ -190,12 +215,12 @@ internal sealed partial class MainModel
             backend.KeepWallpaper(made);
             TakePicture(made);
             Dye(() => Settings.WindowBack = WindowBack.Picture);
-            pictureState = "OmniGraft made a small copy. Your file stays as it is, and can be moved or deleted.";
+            pictureState = Phrase.Of("OmniGraft made a small copy. Your file stays as it is, and can be moved or deleted.");
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             if (turn != pictureTurn) return false;
-            pictureState = $"The picture wasn’t taken. {Problem.Describe(e, "It couldn’t be saved.")}";
+            pictureState = Phrase.Of($"The picture wasn’t taken. {Problem.Describe(e, Phrase.Of("It couldn’t be saved."))}");
         }
         Changed("");
         return true;
@@ -209,9 +234,9 @@ internal sealed partial class MainModel
     {
         pictureTurn++;
         try { backend.DropWallpaper(); }
-        catch (Exception e) when (e is not OutOfMemoryException) { SayPicture(Problem.Describe(e, "The copy couldn’t be deleted.")); return; }
+        catch (Exception e) when (e is not OutOfMemoryException) { SayPicture(Problem.Describe(e, Phrase.Of("The copy couldn’t be deleted."))); return; }
         KeptPicture = null;
         Dye(() => { if (ShowsPicture) Settings.WindowBack = WindowBack.Windows; });
-        SayPicture("OmniGraft’s copy is deleted. Your own file was not touched.");
+        SayPicture(Phrase.Of("OmniGraft’s copy is deleted. Your own file was not touched."));
     }
 }

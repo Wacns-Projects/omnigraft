@@ -27,7 +27,7 @@ internal sealed class MenuPlace(Place place, string label, string icon) : Observ
     /// How many there need the person. Empty for none.
     public string Count { get => count; set { if (count == value) return; count = value; Changed(""); } }
     public string Keys { get => keys; set { if (keys == value) return; keys = value; Changed(""); } }
-    public string Hint => KeyTip.In(isLeftOut || isOut ? $"{Label}{{key}}{(isLeftOut ? ". In the menu only while it is open" : "")}{(isOut ? ". In its own window" : "")}" : Label, keys, "");
+    public string Hint => KeyTip.In(isLeftOut || isOut ? $"{Label}{{key}}{(isLeftOut ? ". " + Phrase.Of("In the menu only while it is open") : "")}{(isOut ? ". " + Phrase.Of("In its own window") : "")}" : Label, keys, "");
     public bool IsReady { get => isReady; set => Set(ref isReady, value); }
     /// Hidden by the person, and here only while it is open.
     public bool IsLeftOut { get => isLeftOut; set { if (isLeftOut == value) return; isLeftOut = value; Changed(""); } }
@@ -36,7 +36,8 @@ internal sealed class MenuPlace(Place place, string label, string icon) : Observ
     public bool IsDragged { get => isDragged; set => Set(ref isDragged, value); }
     /// Where the page that is dragged would land beside this one.
     public Drop Drop { get => drop; set => Set(ref drop, value); }
-    public string Spoken => (count.Length > 0 ? $"{Label}, {count} waiting for you" : Label) + (isLeftOut ? ", in the menu only while it is open" : "") + (isOut ? ", in its own window" : "");
+    public string Spoken => (count.Length > 0 ? Phrase.Count(int.TryParse(count, CultureInfo.CurrentCulture, out var waits) ? waits : 0, $"{Label}, {count} waiting for you", $"{Label}, {count:count} waiting for you") : Label)
+        + (isLeftOut ? Phrase.Comma + Phrase.Of("in the menu only while it is open") : "") + (isOut ? Phrase.Comma + Phrase.Of("in its own window") : "");
     public override string ToString() => Spoken;
 }
 
@@ -60,6 +61,7 @@ internal partial class MainWindow : Window
         KeyTip.SetKeys(this, model.Keys);
         WindowFamily.Follow(this, model);
         InitializeComponent();
+        Languages.Dress(this);
         GrowingWindow.Follow(this, Root, () => Least, () => { if (IsLoaded) Fit(); });
         Width = Math.Min(1180 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(780 * TextSize.Scale, SystemParameters.WorkArea.Height);
@@ -297,7 +299,7 @@ internal partial class MainWindow : Window
     internal void SwitchNames(Window? from = null)
     {
         model.HideNames = !model.HideNames;
-        Tell(from ?? this, model.HideNames ? "Names are hidden" : "Names are shown");
+        Tell(from ?? this, model.HideNames ? Phrase.Of("Names are hidden") : Phrase.Of("Names are shown"));
     }
 
     private void FindOrDo(Window? from)
@@ -358,7 +360,7 @@ internal partial class MainWindow : Window
     /// From outside the app. It only ever shows a conversation.
     public async Task OpenLinkAsync(ChatLink link)
     {
-        if (!model.ShowConversations) { model.Say("Conversations are turned off. Turn on Show conversations in Settings to open this link.", true); return; }
+        if (!model.ShowConversations) { model.Say(Phrase.Of("Conversations are turned off. Turn on Show conversations in Settings to open this link."), true); return; }
         if (GoTo(Place.Conversations) is not ChatsPage chats) return;
         if (await chats.FindAsync(link) is not { } chat || !model.ShowConversations) return;
         StepPlace? place = null;

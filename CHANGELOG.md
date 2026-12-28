@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.37
+
+- Nothing looks or works differently. This version changes how OmniGraft keeps its texts inside, so that later versions can build on it.
+
 ## 0.7.36
 
 - **A forgotten window no longer holds back updates**: with **Install updates by itself** on, an update now also installs when the window was out of sight behind other windows, or on another virtual desktop, for an hour. OmniGraft comes back behind the same windows, without taking the keyboard, and with the same page, position, search, filters and choice. If you come back to it in the last moment, it opens in front.

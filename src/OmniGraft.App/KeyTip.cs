@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -47,7 +48,8 @@ internal static class KeyTip
 
     internal static string In(string text, string key, string also)
     {
-        var keys = string.Join(" or ", new[] { key, also }.Where(k => k.Length > 0));
+        // The plus of “Ctrl++” would go to the other end from right to left.
+        var keys = key.Length > 0 && also.Length > 0 ? Phrase.Of($"{key} or {also}") : Phrase.Apart(key + also);
         if (text.Length == 0) return keys;
         return (text.Contains("{key}") ? text : text + "{key}").Replace("{key}", keys.Length > 0 ? $" ({keys})" : "");
     }

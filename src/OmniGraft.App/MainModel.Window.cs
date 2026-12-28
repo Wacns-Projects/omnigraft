@@ -31,7 +31,7 @@ internal sealed partial class MainModel
     private const string InTaskbarText = "It is in the taskbar, as before.";
     public string OutNote => ShowsTrayIcon ? "The icon by the clock brings it back. Minimizing then hides it as well." : "Not while the icon by the clock is hidden, as nothing would bring it back";
     /// Under the choices about the icon.
-    public string TrayCardNote => ShowsTrayIcon ? "" : "The icon is hidden now. You can show it again under Windows and updates.";
+    public string TrayCardNote => ShowsTrayIcon ? "" : Phrase.Of("The icon is hidden now. You can show it again under Windows and updates.");
     public bool ClickOpensWindow { get => Settings.ClickOpensWindow; set => Choose(() => Settings.ClickOpensWindow = value); }
     public bool ShowAtSignIn { get => Settings.ShowAtSignIn; set => Choose(() => Settings.ShowAtSignIn = value); }
 

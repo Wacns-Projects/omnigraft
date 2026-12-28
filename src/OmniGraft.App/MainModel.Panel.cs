@@ -22,14 +22,14 @@ internal sealed class PanelGroup(string key) : Observable
     public Provider? Provider { get; init; }
     public bool HasApp => Provider is not null;
     public ObservableCollection<AccountRow> Rows { get; } = [];
-    public string Spoken => label.Length > 0 ? label : "Accounts";
+    public string Spoken => label.Length > 0 ? label : Phrase.Of("Accounts");
     public override string ToString() => Spoken;
 }
 
 /// What the panel by the clock shows. It goes by the settings only, never by a search or filter of the main window.
 internal sealed partial class MainModel
 {
-    internal const string Untagged = "Without a tag";
+    internal static string Untagged => Phrase.Of("Without a tag");
 
     public PanelGrouping PanelGrouping { get => Settings.PanelGrouping; set => Choose(() => Settings.PanelGrouping = value); }
     public PanelSize PanelSize { get => Settings.PanelSize; set => Choose(() => Settings.PanelSize = value); }
@@ -43,8 +43,8 @@ internal sealed partial class MainModel
         // While names are hidden there are no tags either, and one big group “without a tag” would say nothing.
         var hasTags = rows.Any(r => r.Tags.Count > 0);
         var by = Settings.PanelGrouping == PanelGrouping.Tag && !hasTags ? PanelGrouping.App : Settings.PanelGrouping;
-        var note = Settings.PanelGrouping != PanelGrouping.Tag ? "" : hasTags ? "An account stands under its first tag"
-            : HiddenNames.Hides ? "By app while names are hidden, as tags are hidden too" : "By app until an account has a tag. “Colour, tags and note…” of an account adds one";
+        var note = Settings.PanelGrouping != PanelGrouping.Tag ? "" : hasTags ? Phrase.Of("An account stands under its first tag")
+            : HiddenNames.Hides ? Phrase.Of("By app while names are hidden, as tags are hidden too") : Phrase.Of("By app until an account has a tag. “Colour, tags and note…” of an account adds one");
         if (note != PanelNote) { PanelNote = note; Changed(nameof(PanelNote)); }
         foreach (var row in rows) row.ShowInPanel(namesApp: by != PanelGrouping.App, isCompact: Settings.PanelSize == PanelSize.Compact);
 

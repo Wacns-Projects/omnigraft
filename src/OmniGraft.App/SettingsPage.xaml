@@ -66,6 +66,12 @@
       <!-- A new category only needs to be added here. How a line is made is told in SettingLine.cs. -->
       <Grid x:Name="Categories" MaxWidth="860" HorizontalAlignment="Stretch" Margin="24,0,24,0">
         <local:SettingCategory x:Name="Look" Title="Look" Icon="&#xE790;">
+          <!-- Not there until a language is ready. -->
+          <local:SettingCard x:Name="LanguageCard" Heading="Language" Visibility="Collapsed">
+            <local:SettingLine Text="Language of OmniGraft" Words="translation translate english arabic interface locale region" Note="{Binding LanguageNote, Mode=OneWay}">
+              <ComboBox x:Name="LanguageChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Language}" />
+            </local:SettingLine>
+          </local:SettingCard>
           <local:SettingCard Heading="Theme and colours">
             <local:SettingLine Text="_Theme" Words="mode colour color appearance night black white">
               <ComboBox x:Name="ThemeChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Theme}">

@@ -90,10 +90,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.34 | Tokens and conversations of Kimi and Grok | Done |
 | 0.7.35 | When limits reset | Done |
 | 0.7.36 | A forgotten window | Done |
+| 0.7.37 | Groundwork for languages | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 4 |
+| 0.8 | The app itself | 5 |
 | 0.8.1 | More of Kimi and Grok | 7 |
 | 0.8.2 | Closer looks at limits and sessions | 13 |
 | 0.9 | Tools, providers and remote access | 39 |
@@ -670,6 +671,10 @@ Tried with made-up accounts only so far, not with real ones.
 
 - [x] **A forgotten window doesn’t hold back updates**: An update that installs by itself also does so when the window was out of sight behind others for an hour. The window comes back behind them, with its page, search and choices. Text that you typed and didn’t save, or a message that only this run can show, still holds it back.
 
+## 0.7.37: Groundwork for languages
+
+- [x] **Groundwork for interface languages**: Texts can come from a language file, with the right form for each number, and the window can turn from right to left. The menu and Settings > Look are in Arabic as a draft. Nobody can choose a language yet.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -747,7 +752,8 @@ Tried with made-up accounts only so far, not with real ones.
 
 ## 0.8: The app itself
 
-- [ ] **Interface languages**: Show the app in your own language or follow the system language, including right-to-left languages.
+- [ ] **Interface languages** *(partly there)*: Show the app in your own language or follow the system language, including right-to-left languages. The groundwork came with 0.7.37. The choice appears once enough is translated. [What is left](docs/languages.md#areas), area by area.
+- [ ] **Arabic, read by a native speaker**: The first language. Its words so far are a draft.
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.

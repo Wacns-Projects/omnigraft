@@ -59,6 +59,8 @@ internal sealed class ResetTrack : Panel
 
     public ResetTrack()
     {
+        // Time goes from left to right in every language.
+        FlowDirection = FlowDirection.LeftToRight;
         SetResourceReference(LineProperty, "ControlStrokeColorDefaultBrush");
         SetResourceReference(InkProperty, "TextFillColorSecondaryBrush");
     }

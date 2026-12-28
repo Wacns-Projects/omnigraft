@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -21,8 +22,8 @@ internal partial class SettingsPage
     public override void NamesChanged()
     {
         if (HiddenNames.Hides) { SearchBox.Clear(); results.Show([], null); FoundText.Text = ""; }
-        HelpPart.LogProblem.Text = HiddenNames.Said(HelpPart.LogProblem.Text, "The log couldn’t be shown.");
-        HelpPart.ProjectText.Text = HiddenNames.Said(HelpPart.ProjectText.Text, "The page couldn’t be opened.");
+        HelpPart.LogProblem.Text = HiddenNames.Said(HelpPart.LogProblem.Text, Phrase.Of("The log couldn’t be shown."));
+        HelpPart.ProjectText.Text = HiddenNames.Said(HelpPart.ProjectText.Text, Phrase.Of("The page couldn’t be opened."));
         SearchChanged(this, null);
     }
 
@@ -47,9 +48,8 @@ internal partial class SettingsPage
         var lines = Find(text).Select(f => Line(f)).ToList();
         (FoundText.Text, FoundHelp.Visibility) = lines.Count switch
         {
-            0 => ($"No setting fits “{text}”.", Visibility.Visible),
-            1 => ("1 setting", Visibility.Collapsed),
-            _ => ($"{lines.Count} settings", Visibility.Collapsed),
+            0 => (Phrase.Of($"No setting fits “{text}”."), Visibility.Visible),
+            _ => (Phrase.Count(lines.Count, $"1 setting", $"{Numbers.Count(lines.Count):count} settings"), Visibility.Collapsed),
         };
         results.Show(lines, lines.Count == 0 ? $"{FoundText.Text} {FoundHelp.Text}" : FoundText.Text + ".");
     }
@@ -103,20 +103,20 @@ internal partial class SettingsPage
     /// Where a how-to page leads: a setting by its name, or another page.
     private void Lead(HowTo its)
     {
-        if (its.Setting is { } name) Go(SettingFinder.All(Categories.Children.OfType<SettingCategory>()).First(s => s.Name == name && s.Category != HowTo));
+        if (its.Setting is { } name) Go(SettingFinder.All(Categories.Children.OfType<SettingCategory>()).First(s => s.Key == name && s.Category != HowTo));
         else model.GoToPage?.Invoke(its.Place);
     }
 
     /// The help, with one of its pages open.
     internal void ShowHowTo(HowTo? its)
     {
-        if (its is not null && SettingFinder.All([HowTo]).FirstOrDefault(s => s.Name == its.Title) is { } found) Go(found);
+        if (its is not null && SettingFinder.All([HowTo]).FirstOrDefault(s => s.Key == its.Title) is { } found) Go(found);
         else GoTo(HowTo);
     }
 
     internal void OpenInfo(string name)
     {
-        var its = SettingFinder.All(Categories.Children.OfType<SettingCategory>()).First(s => s.Name == name);
+        var its = SettingFinder.All(Categories.Children.OfType<SettingCategory>()).First(s => s.Key == name);
         Go(its);
         its.Line.ShowInfo();
     }

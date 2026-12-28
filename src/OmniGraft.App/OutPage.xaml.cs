@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -13,6 +14,7 @@ internal partial class OutPage : AppPage
     {
         (this.go, this.back) = (go, back);
         InitializeComponent();
+        Languages.Dress(this);
     }
 
     public void StandFor(Place page)
@@ -20,7 +22,7 @@ internal partial class OutPage : AppPage
         place = page;
         var label = MenuPages.Label(page);
         Heading.Text = label;
-        Where.Text = $"{label} is open in its own window.";
+        Where.Text = Phrase.Of($"{label} is open in its own window.");
         AutomationProperties.SetName(this, Where.Text);
         // Both say “its” and “it”, which nobody hears who comes to them by Tab.
         AutomationProperties.SetHelpText(GoButton, Where.Text);

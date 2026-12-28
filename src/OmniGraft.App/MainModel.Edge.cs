@@ -1,3 +1,5 @@
+using OmniGraft.Core;
+
 namespace OmniGraft.App;
 
 /// The mini window as rings at the edge of the screen.
@@ -6,8 +8,8 @@ internal sealed partial class MainModel
     /// The screens that are there. Replaced by tests.
     internal static Func<IReadOnlyList<ScreenNow>> Screens = ScreenNow.All;
 
-    public static IReadOnlyList<Choice<MiniForm>> MiniForms { get; } =
-        [new(MiniForm.Window, "A small window"), new(MiniForm.LeftEdge, "Rings at the left edge"), new(MiniForm.RightEdge, "Rings at the right edge")];
+    public static IReadOnlyList<Choice<MiniForm>> MiniForms =>
+        [new(MiniForm.Window, Phrase.Of("A small window")), new(MiniForm.LeftEdge, Phrase.Of("Rings at the left edge")), new(MiniForm.RightEdge, Phrase.Of("Rings at the right edge"))];
     public MiniForm MiniForm { get => Settings.MiniForm; set { if (value != Settings.MiniForm) Choose(() => Settings.MiniForm = value); } }
     public bool MiniIsAtEdge => Settings.MiniForm != MiniForm.Window;
     /// Out of the way until the mouse comes to the edge.

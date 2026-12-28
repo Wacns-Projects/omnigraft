@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -14,7 +15,7 @@ internal abstract class OrderLine : Observable
     /// It can't be hidden.
     public abstract bool Stays { get; }
     /// Stands there in place of the switch.
-    public virtual string StaysText => "Always shown";
+    public virtual string StaysText => Phrase.Of("Always shown");
     public abstract bool Shown { get; set; }
     public virtual bool CanHide => !Stays;
     public abstract string Note { get; }
@@ -25,9 +26,9 @@ internal abstract class OrderLine : Observable
     public bool CanGoDown { get; private set; }
     /// Its name inside a sentence.
     protected virtual string Spoken => Label;
-    public string ShowSpoken => $"Show {Spoken} in the menu";
-    public string UpSpoken => $"Move {Spoken} up";
-    public string DownSpoken => $"Move {Spoken} down";
+    public string ShowSpoken => Phrase.Of($"Show {Spoken} in the menu");
+    public string UpSpoken => Phrase.Of($"Move {Spoken} up");
+    public string DownSpoken => Phrase.Of($"Move {Spoken} down");
     /// The search of Settings finds the line by this.
     public override string ToString() => Label;
     public void Again(int at, int of) { (CanGoUp, CanGoDown) = (at > 0, at < of - 1); Changed(""); }
@@ -42,6 +43,7 @@ internal abstract partial class OrderBox : UserControl
     protected OrderBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         List.ItemsSource = lines;
         DataContextChanged += (_, _) => { if (IsVisible) Follow(DataContext as MainModel); else Fill(); };
         // One that isn't on screen isn't kept alive for this. The menu can change it meanwhile.
@@ -80,7 +82,7 @@ internal abstract partial class OrderBox : UserControl
         var line = (OrderLine)((FrameworkElement)sender).DataContext;
         if (!line.Move(up)) return;
         MovedLine.FocusArrow(List, lines.IndexOf(line), up);
-        MainWindow.Tell(List, $"{line.Label}: place {lines.IndexOf(line) + 1} of {lines.Count}");
+        MainWindow.Tell(List, Phrase.Of($"{line.Label}: place {lines.IndexOf(line) + 1} of {lines.Count}"));
     }
 
     private void PutBack(object sender, RoutedEventArgs e)
@@ -89,6 +91,6 @@ internal abstract partial class OrderBox : UserControl
         PutBack(its);
         // The button is off now and can't keep the keyboard.
         MovedLine.FocusArrow(List, 0, up: false);
-        MainWindow.Tell(List, "The original order is back");
+        MainWindow.Tell(List, Phrase.Of("The original order is back"));
     }
 }

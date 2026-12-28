@@ -24,7 +24,12 @@ internal static class Program
             VelopackApp.Build().OnAfterInstallFastCallback(_ => SetUpShorts()).OnBeforeUninstallFastCallback(_ => { RemoveHooks(); RemoveShorts(); ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
 
         Options options;
-        try { options = Options.Parse(args); }
+        try
+        {
+            options = Options.Parse(args);
+            // Before anything makes a text that stays.
+            if (options.Language is { } language) Languages.Try(language);
+        }
         catch (GraftException e) { return Fail(e.Message, args.Contains("--screenshot")); }
 
         // A picture's file name counts from where the command was typed.
@@ -201,6 +206,8 @@ internal static class Program
 
         var model = new MainModel(backend) { ConfirmOpen = Confirms };
         HiddenNames.Follow(model);
+        // A language that is tried is there since the options were read.
+        if (!options.Demo) Languages.Start(model.Settings.Language);
         model.TakeLook();
         // A picture has the size it was asked for.
         if (options.TextScale is null) TextSize.Zoom = model.Zoom / 100.0;
