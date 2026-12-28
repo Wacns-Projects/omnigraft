@@ -59,7 +59,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
 
     public bool CanTurnOn => IsSupported();
     public bool On { get => settings.On && CanTurnOn; set { settings.On = value; Chosen(); } }
-    public IEnumerable<string> Keys => DictationSettings.Keys.Select(k => k.Name);
+    public IReadOnlyList<KeyValuePair<string, string>> Keys => [.. DictationSettings.Keys.Select(k => new KeyValuePair<string, string>(k.Name, KeyCombination.InWords(k.Name)))];
+    public string KeyShown => KeyCombination.InWords(settings.Key);
     /// A list without the saved choice hands back null.
     public string? Key { get => settings.Key; set { if (value is null) return; settings.Key = value; Chosen(); } }
     public IReadOnlyList<KeyValuePair<string, string>> Languages => DictationSettings.Languages;
@@ -88,8 +89,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         : desk is null ? Phrase.Of("Dictation doesn’t work in the demo.")
         : !HasModel ? Phrase.Of("Not ready yet. Download the speech model first.")
         : IsKeyUsed ? $"{Phrase.Of("Not ready yet.")} {KeyProblem}"
-        : !keyWorks ? Phrase.Of($"{settings.Key} is already in use by another program. Choose another key.")
-        : Phrase.Of($"Ready. Hold {settings.Key}, speak, then let go.");
+        : !keyWorks ? Phrase.Of($"{KeyShown} is already in use by another program. Choose another key.")
+        : Phrase.Of($"Ready. Hold {KeyShown}, speak, then let go.");
     /// A check mark when it is ready, and a sign for a notice when something is missing.
     public string StateSign => IsReady ? "\uE73E" : "\uE946";
 
@@ -103,14 +104,14 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     /// Why dictation doesn't have its key, beside the choice, or "". It never takes one by itself that the person gave to something else.
     public string KeyProblem { get; private set; } = "";
     public bool IsKeyUsed => KeyProblem.Length > 0;
-    public string KeyWays => isTakenTwice ? $"{KeyProblem} {Phrase.Of("Choose another key above.")}" : $"{KeyProblem} {Phrase.Of($"Choose another key above, or use {settings.Key} for dictation.")} {AfterGivingUp(settings.Key)}";
-    public string TakeKeyText => Phrase.Of($"Use {settings.Key} for dictation");
+    public string KeyWays => isTakenTwice ? $"{KeyProblem} {Phrase.Of("Choose another key above.")}" : $"{KeyProblem} {Phrase.Of($"Choose another key above, or use {KeyShown} for dictation.")} {AfterGivingUp(settings.Key)}";
+    public string TakeKeyText => Phrase.Of($"Use {KeyShown} for dictation");
     /// Windows is asked first, so that the action keeps its key when dictation can't have it either. False then.
     public bool TakeKey()
     {
         if (desk?.TakeKey(Number) != true)
         {
-            KeyProblem = $"{UsedFor(settings.Key)} {Phrase.Of($"Another program uses {settings.Key} too, so dictation can’t have it.")}";
+            KeyProblem = $"{UsedFor(settings.Key)} {Phrase.Of($"Another program uses {KeyShown} too, so dictation can’t have it.")}";
             isTakenTwice = true;
             Changed("");
             return false;
@@ -199,7 +200,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
 
     public DictationStage Stage { get; private set; }
     /// While it listens.
-    public string LetGo => Phrase.Of($"Let go of {settings.Key} when you have finished");
+    public string LetGo => Phrase.Of($"Let go of {KeyShown} when you have finished");
     /// Above the words, if there are any left.
     public string Message { get; private set; } = "";
     /// What couldn't be typed.
@@ -270,7 +271,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         if (current is not null)
         {
             if (Stage != DictationStage.Writing) return;
-            Show(DictationStage.Writing, isLate ? Late : Phrase.Of($"Still writing the last words. Let go of {settings.Key}, and hold it again when they are there."));
+            Show(DictationStage.Writing, isLate ? Late : Phrase.Of($"Still writing the last words. Let go of {KeyShown}, and hold it again when they are there."));
             Told?.Invoke();
             return;
         }
@@ -325,9 +326,9 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
             var spoken = TimeSpan.FromSeconds((double)samples.Length / SpeechText.Rate);
             var isMissing = held - spoken > MayBeMissing;
             if (spoken < Shortest && isMissing) throw new GraftException(Phrase.Of("The microphone stopped before it heard anything. Check that it is connected, then try again."));
-            if (spoken < Shortest) throw new GraftException(Phrase.Of($"Hold {settings.Key} while you speak, and let go when you have finished."));
+            if (spoken < Shortest) throw new GraftException(Phrase.Of($"Hold {KeyShown} while you speak, and let go when you have finished."));
             if (SpeechText.IsSilent(samples)) throw new GraftException(Phrase.Of("Nothing was heard. Check in Windows’ settings that the right microphone is chosen, that it isn’t muted, and that desktop apps may use it."));
-            Show(DictationStage.Writing, isFull ? Phrase.Of($"2 minutes are over. Let go of {settings.Key}. Writing…") : Phrase.Of("Writing…"));
+            Show(DictationStage.Writing, isFull ? Phrase.Of($"2 minutes are over. Let go of {KeyShown}. Writing…") : Phrase.Of("Writing…"));
             var text = SpeechText.Clean(await ReadAsync(desk, model, samples, spoken, cancel));
             if (text.Length == 0) throw new GraftException(Phrase.Of("No words were recognised."));
             await WriteAsync(desk, place, await asked, text, isMissing, cancel);

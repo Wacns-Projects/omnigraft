@@ -16,7 +16,7 @@ internal partial class DemoBackend
     /// Nothing is saved or restored: it only shows what it looks like.
     internal sealed class DemoBackups(DemoBackend demo) : IBackups
     {
-        private const string Refused = "The demo changes nothing.";
+        private static string Refused => Phrase.Of("The demo changes nothing.");
         private static DateTimeOffset Day(int ago) => DateTimeOffset.Now.Date.AddDays(-ago).AddHours(9).AddMinutes(12);
 
         public IReadOnlyList<MadeBackup> Made() => [.. new[] { 0, 1, 3, 4, 8 }.Select(d => new MadeBackup($"{d}", Day(d)) { IsLastGood = demo.HasLostFiles && d == 3, IsKept = demo.HasLostFiles && d == 8 })];
@@ -40,7 +40,7 @@ internal partial class DemoBackend
         public EraseLook LookAtErase()
         {
             var accounts = demo.Accounts().Where(a => !a.IsDefault).ToList();
-            return new(accounts, 2, 214, demo.EraseIsBlocked ? [new(accounts[0], "It is open. Quit it first.")] : []) { OnlyListed = [.. accounts.Where(a => a.LimitsOnly)], Stays = 2, Bytes = 6_800_000_000, Others = [new(null, ["my-app", "notes.txt"], 48, 12_400_000)] };
+            return new(accounts, 2, 214, demo.EraseIsBlocked ? [new(accounts[0], Phrase.Of("It is open. Quit it first."))] : []) { OnlyListed = [.. accounts.Where(a => a.LimitsOnly)], Stays = 2, Bytes = 6_800_000_000, Others = [new(null, ["my-app", "notes.txt"], 48, 12_400_000)] };
         }
     }
 }

@@ -1,4 +1,5 @@
 using System.Text;
+using OmniGraft.Core;
 using OmniGraft.Tests;
 
 namespace OmniGraft.AppTests;
@@ -23,7 +24,7 @@ internal static class LanguageTemplate
     public static string Of(IEnumerable<TextsInCode.Text> known, out List<string> problems)
     {
         // The letter for Alt is another in each language, so it says nothing.
-        var all = known.Select(t => t with { Its = t.Its.Replace("_", ""), One = t.One.Replace("_", "") }).ToList();
+        var all = known.Select(t => t with { Its = PhraseBook.Plain(t.Its), One = PhraseBook.Plain(t.One) }).ToList();
         problems = [.. all.GroupBy(t => t.Its).Where(g => g.Select(t => (t.Counts, t.One)).Distinct().Count() > 1).Select(g => $"“{g.Key}” is there as {string.Join(" and as ", g.Select(t => $"{(t.Counts ? $"“{t.One}” and more" : "a plain text")} in {t.File}").Distinct())}"),
             // What a file finds a text by is the one for one thing.
             .. all.GroupBy(t => (t.About, Id: Id(t))).Where(g => g.Select(t => t.Its).Distinct().Count() > 1).Select(g => $"“{g.Key.Id}” is the same for {string.Join(" and for ", g.Select(t => $"“{t.Its}” in {t.File}").Distinct())}"),

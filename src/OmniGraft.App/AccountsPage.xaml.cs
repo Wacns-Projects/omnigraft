@@ -47,6 +47,8 @@ internal partial class AccountsPage : AppPage
             // It was removed, or its app was hidden.
             if (chosen is not null && !model.Groups.Any(g => g.Listed.Contains(chosen))) Choose(null);
             ExplainMark();
+            // The words beside the bars came or changed.
+            if (Phrase.Book is not null && Needed() != needed) Fit();
         };
         ExplainMark();
         StartSeveral();
@@ -90,8 +92,8 @@ internal partial class AccountsPage : AppPage
         new(SeveralWork.Account, "\uE713", _ => Phrase.Of("Terminal _options…"), r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new StartDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE943", _ => Phrase.Of("S_hort command and project folders…"), r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new ShortDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE8AC", _ => Phrase.Of("Re_name…"), r => r.IsExtra, r => { if (HiddenNames.MayShowReal(Host)) NameDialog.Rename(Host, model, r).ShowDialog(); }),
-        new(ActionGroup.Arrange, "\uE74A", _ => Phrase.Of("Move _up"), r => r.ShowsMove, async r => await MoveAsync(r, up: true)) { Keys = "Alt+Up" },
-        new(ActionGroup.Arrange, "\uE74B", _ => Phrase.Of("Move do_wn"), r => r.ShowsMove, async r => await MoveAsync(r, up: false)) { Keys = "Alt+Down" },
+        new(ActionGroup.Arrange, "\uE74A", _ => Phrase.Of("Move _up"), r => r.ShowsMove, async r => await MoveAsync(r, up: true)) { Keys = KeyCombination.InWords("Alt+Up") },
+        new(ActionGroup.Arrange, "\uE74B", _ => Phrase.Of("Move do_wn"), r => r.ShowsMove, async r => await MoveAsync(r, up: false)) { Keys = KeyCombination.InWords("Alt+Down") },
         new(ActionGroup.Arrange, "\uE8E5", _ => Phrase.Of("Create _desktop shortcut"), r => r.OpensApart, async r => await model.DoAsync(b => b.CreateShortcut(r.Account), () => Phrase.Of($"A shortcut to “{r.Name}” is on your desktop."), Phrase.Of("The shortcut couldn’t be created."))),
         new(SeveralWork.Remove, "\uE74D", _ => Phrase.Of("_Remove…"), r => r.IsExtra, r => { if (HiddenNames.MayShowReal(Host)) new RemoveDialog(Host, model, r).ShowDialog(); }) { IsLast = true },
     ];
@@ -103,6 +105,24 @@ internal partial class AccountsPage : AppPage
         if (model.HasBrowser(row) && (problem = await model.OpenBrowserAsync(row)) is null) return;
         new BrowserDialog(Host, model, row, problem).ShowDialog();
     }
+
+    /// How wide the list has to be for the bars to stand beside the names. In English that is known. The words of other languages are measured, so that none is cut.
+    /// Below is what they need under the names. With less, each bar gets a line of its own.
+    private (double Beside, double Below) Needed()
+    {
+        const double usual = 720, tight = 500, names = 190, edges = 48 + 32 + 2, bar = 40 + 3 * 12, gaps = 16 + 16, more = 6 + 34, padding = 26, least = 76;
+        if (Phrase.Book is null) return (usual, tight);
+        var rows = model.Groups.SelectMany(g => g.Listed).ToList();
+        var limits = rows.SelectMany(r => r.Limits).ToList();
+        if (limits.Count == 0) return (usual, tight);
+        var face = AppFont.Drawn(this);
+        var bold = new Typeface(face.FontFamily, face.Style, FontWeights.SemiBold, face.Stretch);
+        double Widest(IEnumerable<string> texts, double size, Typeface with) => texts.Distinct().Select(t => new FormattedText(t, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, with, size, Brushes.Black, 1).Width).DefaultIfEmpty().Max();
+        var below = Math.Ceiling(edges + bar + Widest(limits.Select(l => l.Name), 12, face) + Widest(limits.Select(l => l.LeftText), 12, bold) + Widest(limits.Select(l => l.Resets), 12, face));
+        var beside = Math.Ceiling(below + names + gaps + Math.Max(least, Widest(rows.Select(r => r.Action), 14, face) + padding) + more + (rows.Any(r => r.CanFold) ? more : 0));
+        return (Math.Max(usual, beside), Math.Max(tight, below));
+    }
+    private (double Beside, double Below) needed;
 
     /// The widths are those before the text size counts, as the whole page is made larger.
     private void Fit()
@@ -132,16 +152,18 @@ internal partial class AccountsPage : AppPage
         var width = ActualWidth - PaneColumn.Width.Value;
         // The words would push Add account out of the window. The tooltip and a screen reader still have them.
         NamesText.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
-        var isShort = width < (model.HideNames ? 435 : 380);
+        var isShort = width < (Phrase.Book is not null ? 660 : model.HideNames ? 435 : 380);
         (AddWords.Visibility, AddIcon.Visibility) = (isShort ? Visibility.Collapsed : Visibility.Visible, isShort ? Visibility.Visible : Visibility.Collapsed);
-        // The words beside the bars are longer in most languages.
-        (IsNarrow, IsTight, CardColumns) = (width < (Phrase.Book is null ? 720 : 860), width < 500, Math.Max(1, (int)((width - 48) / 350)));
+        needed = Needed();
+        (IsNarrow, IsTight, CardColumns) = (width < needed.Beside, width < needed.Below, Math.Max(1, (int)((width - 48) / 350)));
         // What came of a refresh gets a line of its own when it would push the title away.
-        var below = width < 620;
+        var below = width < 620 || Phrase.Book is not null && IsNarrow;
         (int row, int column, int span) = below ? (1, 0, 3) : (0, 1, 1);
         Grid.SetRow(RefreshText, row);
         Grid.SetColumn(RefreshText, column);
         Grid.SetColumnSpan(RefreshText, span);
+        // A title that is too long ends in dots there, and the buttons stay whole.
+        Grid.SetColumnSpan(Heading, below ? 2 : 1);
         RefreshText.HorizontalAlignment = below ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         RefreshText.Margin = below ? new(0, 4, 0, 0) : new(16, 4, 12, 0);
         ExplainMark();

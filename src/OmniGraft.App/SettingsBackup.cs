@@ -26,7 +26,7 @@ internal static class SettingsBackup
         Settings.OnlyByHand => Phrase.Of("Only by hand"), Settings.WhenShown => Phrase.Of("When the window is shown"), _ => Phrase.Count((int)v!, $"Every minute", $"Every {Numbers.Count((int)v!):count} minutes"),
     };
     private static string Days(object? v) => v switch { 0 => Phrase.Of("Every 15 minutes"), 1 => Phrase.Of("Once a day"), _ => Phrase.Of("Once a week") };
-    private static string Key(object? v) => v is "" ? Phrase.Of("Off") : $"{v}";
+    private static string Key(object? v) => v is "" ? Phrase.Of("Off") : KeyCombination.InWords($"{v}");
     private static string Cost(object? v) => v is 0 ? Phrase.Of("Never") : Phrase.Of($"${v} an hour");
     private static string ThemeOf(object? v) => v switch { Theme.Light => Phrase.Of("Light"), Theme.Dark => Phrase.Of("Dark"), _ => Phrase.Of("Same as Windows") };
     private static string In(object? v) => v switch { ClockFormat.Hours24 => Phrase.Of("24 hours"), ClockFormat.Hours12 => Phrase.Of("12 hours, AM and PM"), _ => Phrase.Of("Same as Windows") };
@@ -226,7 +226,7 @@ internal static class SettingsBackup
 
     private static IReadOnlyList<(string Name, Func<DictationSettings, string> Say)> InDictation =>
     [
-        (Phrase.Of("Type what I say while I hold a key"), d => Phrase.Of(d.On ? "On" : "Off")), (Phrase.Of("Fast or accurate"), d => SpeechModel.All.First(m => m.Id == d.Model).Name), (Phrase.Of("Key to hold"), d => d.Key),
+        (Phrase.Of("Type what I say while I hold a key"), d => Phrase.Of(d.On ? "On" : "Off")), (Phrase.Of("Fast or accurate"), d => SpeechModel.All.First(m => m.Id == d.Model).Name), (Phrase.Of("Key to hold"), d => KeyCombination.InWords(d.Key)),
         (Phrase.Of("Language I speak"), d => DictationSettings.Languages.First(l => l.Key == d.Language).Value), (Phrase.Of("Also leave the words on the clipboard"), d => Phrase.Of(d.AlsoCopy ? "On" : "Off")),
     ];
 

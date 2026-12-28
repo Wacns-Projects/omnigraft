@@ -28,5 +28,18 @@ public sealed record KeyCombination(bool Ctrl, bool Alt, bool Shift, int Key)
         return key != 0 && read.ToString().Equals(text, StringComparison.OrdinalIgnoreCase) ? read : null;
     }
 
+    /// As people read it: on a German keyboard, Ctrl is Strg. What is saved is ToString, which is the same in every language.
+    public string Shown => InWords(ToString());
+
+    /// The same for one that is written in the code, such as Alt+Up.
+    public static string InWords(string written) => string.Join("+", written.Split('+').Select(Named));
+    private static string Named(string key) => key switch
+    {
+        "Ctrl" => Phrase.Of("Ctrl", "a key"), "Alt" => Phrase.Of("Alt", "a key"), "Shift" => Phrase.Of("Shift", "a key"), "Enter" => Phrase.Of("Enter", "a key"), "Space" => Phrase.Of("Space", "a key"),
+        "Page Up" => Phrase.Of("Page Up", "a key"), "Page Down" => Phrase.Of("Page Down", "a key"), "End" => Phrase.Of("End", "a key"), "Home" => Phrase.Of("Home", "a key"), "Insert" => Phrase.Of("Insert", "a key"),
+        "Left" => Phrase.Of("Left", "a key"), "Up" => Phrase.Of("Up", "a key"), "Right" => Phrase.Of("Right", "a key"), "Down" => Phrase.Of("Down", "a key"),
+        _ => key,
+    };
+
     public override string ToString() => $"{(Ctrl ? "Ctrl+" : "")}{(Alt ? "Alt+" : "")}{(Shift ? "Shift+" : "")}{Names.GetValueOrDefault(Key, "?")}";
 }

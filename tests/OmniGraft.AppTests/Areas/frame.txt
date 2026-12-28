@@ -97,7 +97,21 @@ no: Moonshot AI
 no: Claude Graft
 no: Codex Account Switcher
 no: Set-Location -LiteralPath {0} -ErrorAction Stop; & {1} {2}
-# The names of keys stay English, as docs/languages.md says.
+# The names of keys as they are saved. People read KeyCombination.Shown.
+no: Ctrl
+no: Alt
+no: Shift
+no: Enter
+no: Space
+no: Page Up
+no: Page Down
+no: End
+no: Home
+no: Left
+no: Up
+no: Right
+no: Down
+no: Insert
 no: Space|Page Up|Page Down|End|Home|Left|Up|Right|Down|||||Insert
 no: Claude Code
 no: Business

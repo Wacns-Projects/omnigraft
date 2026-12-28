@@ -683,15 +683,18 @@ msgstr ""
 
 #. {0}: Providers.Label(news[0].Home.Provider)
 #: AgentAlerts.cs
+#: DemoBackend.Notices.cs
 msgid "{0} waits for you"
 msgstr ""
 
 #. {0}: Providers.Label(news[0].Home.Provider)
 #: AgentAlerts.cs
+#: DemoBackend.Notices.cs
 msgid "{0} has finished"
 msgstr ""
 
 #: AgentAlerts.cs
+#: DemoBackend.Notices.cs
 msgid "1 agent waits for you or has finished"
 msgid_plural "{count} agents wait for you or have finished"
 msgstr[0] ""
@@ -1511,7 +1514,7 @@ msgstr ""
 msgid "None"
 msgstr ""
 
-#. {0}: key
+#. {0}: key.Shown
 #. {1}: problem
 #: AnywhereKey.cs
 msgid "{0} doesn’t work now. {1} OmniGraft keeps trying."
@@ -1521,12 +1524,12 @@ msgstr ""
 msgid "Press another combination."
 msgstr ""
 
-#. {0}: Saved
+#. {0}: Text
 #: AnywhereKey.cs
 msgid "{0} still works."
 msgstr ""
 
-#. {0}: name
+#. {0}: KeyCombination.InWords(name)
 #: AnywhereKey.cs
 msgid "{0} is your key for dictation. Hold two of Ctrl, Alt and Shift with a key."
 msgstr ""
@@ -1598,7 +1601,7 @@ msgstr ""
 msgid "Open {0}"
 msgstr ""
 
-#. {0}: key
+#. {0}: key.Shown
 #. {1}: Does(holder)
 #: AppKeys.cs
 msgid "{0} already does this in OmniGraft: {1}."
@@ -1620,12 +1623,12 @@ msgstr ""
 msgid "Hold Ctrl with it, as this key types something by itself."
 msgstr ""
 
-#. {0}: key
+#. {0}: key.Shown
 #: AppKeys.cs
 msgid "{0} keeps the use it has in every program."
 msgstr ""
 
-#. {0}: key
+#. {0}: key.Shown
 #: AppKeys.cs
 msgid "{0} is for editing text."
 msgstr ""
@@ -1634,7 +1637,7 @@ msgstr ""
 msgid "That page then has no key, as it is hidden from the menu."
 msgstr ""
 
-#. {0}: original
+#. {0}: original.Shown
 #: AppKeys.cs
 msgid "That then has no key, as something else has {0}."
 msgstr ""
@@ -2070,6 +2073,7 @@ msgstr ""
 
 #. {0}: account.Name
 #: Backend.cs
+#: DemoBackend.cs
 #: RemoveDialog.xaml.cs
 msgid "“{0}” is open. Close it first, then remove it."
 msgstr ""
@@ -2148,6 +2152,8 @@ msgid "The file isn’t there any more."
 msgstr ""
 
 #: Backend.Secrets.cs
+#: DemoBackend.Space.cs
+#: DemoBackend.cs
 msgid "The demo has no folders to show."
 msgstr ""
 
@@ -3130,6 +3136,7 @@ msgstr ""
 #. {0}: cost
 #. {1}: Written(budget)
 #: Budget.cs
+#: DemoBackend.Notices.cs
 msgctxt "spent of a budget"
 msgid "{0} of {1}"
 msgstr ""
@@ -5471,7 +5478,7 @@ msgid "What it is told"
 msgstr ""
 
 #: CommandDialog.xaml
-msgid "One that isn’t known is missing. In names, any sign that a script could take for a command is replaced by ."
+msgid "One that isn’t known is missing. In names, any sign that a script could take for a command is replaced by _."
 msgstr ""
 
 #. It is a name.
@@ -5754,6 +5761,7 @@ msgid "Open {0}’s page about {1}"
 msgstr ""
 
 #: CommandsDialog.xaml.cs
+#: DemoBackend.Help.cs
 msgid "The demo opens no browser."
 msgstr ""
 
@@ -5917,9 +5925,248 @@ msgstr ""
 msgid "A day off, and no working day comes before the reset."
 msgstr ""
 
+#: DemoBackend.Backup.cs
+msgid "The demo changes nothing."
+msgstr ""
+
+#: DemoBackend.Backup.cs
+#: Erase.cs
+msgid "It is open. Quit it first."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "Shared by the design team"
+msgstr ""
+
+#: DemoBackend.cs
+msgid "Billed to the client"
+msgstr ""
+
+#: DemoBackend.cs
+msgid "Only for the weekly checks"
+msgstr ""
+
+#: DemoBackend.cs
+msgid "accounts.json can’t be read, so nothing was changed. Another program may be using it."
+msgstr ""
+
+#: DemoBackend.cs
+#: Usage.Claude.cs
+msgid "The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "ChatGPT didn't answer. Check your connection; OmniGraft tries again by itself."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "For the train"
+msgstr ""
+
+#. {0}: Made(Provider.ChatGpt, "work").Name
+#: AccountFile.cs
+#: DemoBackend.cs
+msgid "Already here as “{0}”"
+msgstr ""
+
+#. {0}: Path.Combine(@"C:\Users\you\.omnigraft", "tags.json")
+#: AccountTags.cs
+#: DemoBackend.cs
+msgid "Tags can’t be changed now, as {0} can’t be read. Fix it or move it aside. Everything else here can be saved."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "The demo doesn’t open a terminal."
+msgstr ""
+
+#. {0}: folder[0]
+#: DemoBackend.cs
+#: StartFolder.cs
+msgid "Drive {0}: isn’t there now."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "The demo updates nothing."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "The demo has no conversation to continue."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "The demo doesn’t open a browser."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "The demo saves nothing."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "The demo opens no files."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "The demo copies nothing."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "The demo shows nothing in ChatGPT."
+msgstr ""
+
+#: DemoBackend.cs
+msgid "Until the project ends"
+msgstr ""
+
+#: DemoBackend.cs
+msgid "Design tool"
+msgstr ""
+
+#: AccountStore.cs
+#: DemoBackend.cs
+msgid "Use 1 to 40 letters, digits, '-' or '_' for a name, not starting with '-'."
+msgstr ""
+
+#. {0}: Providers.Label(provider)
+#. {1}: name
+#: AccountStore.cs
+#: DemoBackend.cs
+msgid "There is already a {0} account called '{1}'."
+msgstr ""
+
+#: DemoBackend.Help.cs
+msgid "The demo doesn’t open the settings of Windows."
+msgstr ""
+
+#: DemoBackend.Help.cs
+msgid "The demo opens nothing in Windows."
+msgstr ""
+
+#: DemoBackend.Help.cs
+msgid "The demo writes no log."
+msgstr ""
+
 #: DemoBackend.Left.cs
 #: LeftPrograms.Proof.cs
 msgid "What started it had ended before OmniGraft saw it, so it isn’t certain that it comes from an agent."
+msgstr ""
+
+#. {0}: Wording.LimitName("Weekly")
+#. {1}: Wording.Within(left, false)
+#: DemoBackend.Notices.cs
+#: MainModel.Alerts.cs
+msgid "{0} limit, {1}."
+msgstr ""
+
+#. {0}: version
+#: DemoBackend.Notices.cs
+#: MainModel.Updates.cs
+msgid "OmniGraft {0} is ready"
+msgstr ""
+
+#. {0}: Providers.Label(Provider.ChatGpt)
+#: DemoBackend.Notices.cs
+#: MainModel.Usable.cs
+msgid "{0} account can be used again"
+msgstr ""
+
+#. {0}: Providers.Label(Provider.Claude)
+#: DemoBackend.Notices.cs
+#: MainModel.Alerts.cs
+msgid "{0} limit may run out early"
+msgstr ""
+
+#: DemoBackend.Notices.cs
+#: MainModel.cs
+msgid "Token budget reached"
+msgstr ""
+
+#. {0}: Spent()
+#: DemoBackend.Notices.cs
+#: MainModel.cs
+msgid "{0} this month, estimated at API prices. This is not a bill."
+msgstr ""
+
+#. {0}: Providers.Label(Provider.Antigravity)
+#: DemoBackend.Notices.cs
+#: MainModel.Alerts.cs
+msgid "{0} limit used up"
+msgstr ""
+
+#. {0}: Wording.LimitName("5-hour")
+#: DemoBackend.Notices.cs
+#: MainModel.Alerts.cs
+msgid "{0} limit."
+msgstr ""
+
+#. {0}: Providers.Label(Provider.Claude)
+#: DemoBackend.Notices.cs
+#: MainModel.Alerts.cs
+msgid "{0} usage is low"
+msgstr ""
+
+#: DemoBackend.Notices.cs
+#: MainModel.Waits.cs
+msgid "Restart OmniGraft to install it. Your accounts stay open."
+msgstr ""
+
+#. {0}: $@"C:\Tools\{suggested}.cmd"
+#: DemoBackend.Short.cs
+#: ShortCommands.cs
+msgid "Terminals start another program of that name instead: {0}. Choose another name."
+msgstr ""
+
+#. {0}: Path.Combine(@"C:\Tools", "omnigraft.exe")
+#: DemoBackend.Short.cs
+#: ShortCommands.cs
+msgid "Terminals start another omnigraft instead: {0}."
+msgstr ""
+
+#: DemoBackend.Short.cs
+#: ShortCommands.cs
+msgid "The file of omnigraft is missing or was replaced. Add it again."
+msgstr ""
+
+#: DemoBackend.Short.cs
+#: TabProfiles.cs
+msgctxt "PowerShell"
+msgid "it isn’t allowed to run scripts"
+msgstr ""
+
+#: DemoBackend.Stopped.cs
+#: WhatGoesOn.cs
+msgid "A task was scheduled in it. Claude Code starts it by itself, without a message from you, at the next time it was set for, unless that has expired."
+msgid_plural "{count} tasks were scheduled in it. Claude Code starts them by itself, without a message from you, at the next time it was set for, unless that has expired."
+msgstr[0] ""
+msgstr[1] ""
+
+#: DemoBackend.Stopped.cs
+#: WhatGoesOn.cs
+msgid "It has a goal that is still active (/goal), and Codex goes on with it as soon as it opens."
+msgstr ""
+
+#: DemoBackend.Stopped.cs
+#: WhatGoesOn.cs
+msgid "Continue it from Conversations if you want that."
+msgstr ""
+
+#. {0}: old.Chat.Folder
+#: ChatResume.cs
+#: DemoBackend.Stopped.cs
+msgid "{0} isn’t there any more, so the conversation can’t be continued."
+msgstr ""
+
+#: DemoBackend.Stopped.cs
+#: StoppedSessions.cs
+msgid "It was opened already."
+msgstr ""
+
+#: DemoChats.cs
+msgid "The Claude app’s own agents can’t be continued in a terminal."
+msgstr ""
+
+#: Chats.cs
+#: DemoChats.cs
+msgid "A helper agent did this work, so it can’t be continued by itself. Continue the conversation that started it."
 msgstr ""
 
 #: DemoMark.cs
@@ -6240,17 +6487,17 @@ msgstr ""
 msgid "Not ready yet. Download the speech model first."
 msgstr ""
 
-#. {0}: settings.Key
+#. {0}: KeyShown
 #: Dictation.cs
 msgid "{0} is already in use by another program. Choose another key."
 msgstr ""
 
-#. {0}: settings.Key
+#. {0}: KeyShown
 #: Dictation.cs
 msgid "Ready. Hold {0}, speak, then let go."
 msgstr ""
 
-#. {0}: settings.Key
+#. {0}: KeyShown
 #: Dictation.cs
 msgid "Use {0} for dictation"
 msgstr ""
@@ -6280,7 +6527,7 @@ msgstr ""
 msgid "The download didn’t work."
 msgstr ""
 
-#. {0}: settings.Key
+#. {0}: KeyShown
 #: Dictation.cs
 msgid "Let go of {0} when you have finished"
 msgstr ""
@@ -6305,7 +6552,7 @@ msgstr ""
 msgid "The words are on the clipboard."
 msgstr ""
 
-#. {0}: settings.Key
+#. {0}: KeyShown
 #: Dictation.cs
 msgid "Still writing the last words. Let go of {0}, and hold it again when they are there."
 msgstr ""
@@ -6350,7 +6597,7 @@ msgstr ""
 msgid "The microphone stopped before it heard anything. Check that it is connected, then try again."
 msgstr ""
 
-#. {0}: settings.Key
+#. {0}: KeyShown
 #: Dictation.cs
 msgid "Hold {0} while you speak, and let go when you have finished."
 msgstr ""
@@ -6359,7 +6606,7 @@ msgstr ""
 msgid "Nothing was heard. Check in Windows’ settings that the right microphone is chosen, that it isn’t muted, and that desktop apps may use it."
 msgstr ""
 
-#. {0}: settings.Key
+#. {0}: KeyShown
 #: Dictation.cs
 msgid "2 minutes are over. Let go of {0}. Writing…"
 msgstr ""
@@ -6420,12 +6667,12 @@ msgstr ""
 msgid "Choose another key above."
 msgstr ""
 
-#. {0}: settings.Key
+#. {0}: KeyShown
 #: Dictation.cs
 msgid "Choose another key above, or use {0} for dictation."
 msgstr ""
 
-#. {0}: settings.Key
+#. {0}: KeyShown
 #: Dictation.cs
 msgid "Another program uses {0} too, so dictation can’t have it."
 msgstr ""
@@ -8257,7 +8504,7 @@ msgstr[1] ""
 
 #. {0}: line.Name
 #: ImportAccountsDialog.xaml.cs
-msgid "“{0}” can’t be the name of an account. Use 1 to 40 letters, digits, “-” or “”, without spaces, not starting with “-”."
+msgid "“{0}” can’t be the name of an account. Use 1 to 40 letters, digits, “-” or “_”, without spaces, not starting with “-”."
 msgstr ""
 
 #: ImportAccountsDialog.xaml.cs
@@ -8356,6 +8603,7 @@ msgstr ""
 msgid "Clear a search, or close what was opened last"
 msgstr ""
 
+#: KeyCombination.cs
 #: KeyList.cs
 msgctxt "a key"
 msgid "Alt"
@@ -8413,6 +8661,7 @@ msgstr ""
 msgid "Choose the next account as well"
 msgstr ""
 
+#: KeyCombination.cs
 #: KeyList.cs
 msgctxt "a key"
 msgid "Enter"
@@ -8483,7 +8732,7 @@ msgstr ""
 msgid "Show your usage. You choose it in Settings, Look"
 msgstr ""
 
-#. {0}: model.Dictation.Key
+#. {0}: model.Dictation.KeyShown
 #: KeyList.cs
 msgid "Hold {0}"
 msgstr ""
@@ -9826,21 +10075,6 @@ msgstr ""
 
 #. {0}: app
 #: MainModel.Alerts.cs
-msgid "{0} usage is low"
-msgstr ""
-
-#. {0}: app
-#: MainModel.Alerts.cs
-msgid "{0} limit used up"
-msgstr ""
-
-#. {0}: app
-#: MainModel.Alerts.cs
-msgid "{0} limit may run out early"
-msgstr ""
-
-#. {0}: app
-#: MainModel.Alerts.cs
 msgid "Much is left of a {0} limit"
 msgstr ""
 
@@ -9848,12 +10082,6 @@ msgstr ""
 #: MainModel.Alerts.cs
 #: MainModel.Usable.cs
 msgid "{0} limit is back"
-msgstr ""
-
-#. {0}: Wording.LimitName(label)
-#. {1}: Wording.Within(limit.Remaining, false)
-#: MainModel.Alerts.cs
-msgid "{0} limit, {1}."
 msgstr ""
 
 #. {0}: Inside(label)
@@ -9910,11 +10138,6 @@ msgstr ""
 
 #: MainModel.Alerts.cs
 msgid "The program couldn’t be started."
-msgstr ""
-
-#. {0}: Wording.LimitName(label)
-#: MainModel.Alerts.cs
-msgid "{0} limit."
 msgstr ""
 
 #: MainModel.Backup.cs
@@ -10542,15 +10765,6 @@ msgstr ""
 msgid "Usage checks are off for this account."
 msgstr ""
 
-#: MainModel.cs
-msgid "Token budget reached"
-msgstr ""
-
-#. {0}: Wording.Capital(state.Amounts)
-#: MainModel.cs
-msgid "{0} this month, estimated at API prices. This is not a bill."
-msgstr ""
-
 #. {0}: row.FullName
 #: MainModel.cs
 msgid "{0} couldn’t be closed."
@@ -11081,13 +11295,13 @@ msgstr ""
 msgid "Messages and errors can be copied. Right-click one."
 msgstr ""
 
-#. {0}: key
+#. {0}: key.Shown
 #. {1}: its.Name
 #: MainModel.Keys.cs
 msgid "{0} is {1}."
 msgstr ""
 
-#. {0}: key
+#. {0}: key.Shown
 #: MainModel.Keys.cs
 msgid "{0} is your key for dictation."
 msgstr ""
@@ -11885,16 +12099,6 @@ msgid "OmniGraft {0} is available"
 msgstr ""
 
 #. {0}: version
-#: MainModel.Updates.cs
-msgid "OmniGraft {0} is ready"
-msgstr ""
-
-#. {0}: app
-#: MainModel.Usable.cs
-msgid "{0} account can be used again"
-msgstr ""
-
-#. {0}: version
 #: MainModel.Waits.cs
 msgid "OmniGraft {0} is ready, but waits while its window is open."
 msgstr ""
@@ -12043,10 +12247,6 @@ msgstr ""
 
 #: MainModel.Waits.cs
 msgid "At the last try, a terminal or session that uses OmniGraft was in the way too."
-msgstr ""
-
-#: MainModel.Waits.cs
-msgid "Restart OmniGraft to install it. Your accounts stay open."
 msgstr ""
 
 #. {0}: newVersion
@@ -16655,7 +16855,7 @@ msgid "Warnings"
 msgstr ""
 
 #: SettingsPage.xaml
-msgid "Such as .env, idrsa or credentials.json. You are told afterwards, and nothing is stopped."
+msgid "Such as .env, id_rsa or credentials.json. You are told afterwards, and nothing is stopped."
 msgstr ""
 
 #: SettingsPage.xaml
@@ -21027,13 +21227,13 @@ msgstr ""
 msgid "{0} shows the limits by the clock from any program, and puts them away again. A program that uses it only in its own window doesn’t get it any more."
 msgstr ""
 
-#. {0}: key
+#. {0}: key.Shown
 #. {1}: sign
 #: UsageKey.cs
 msgid "On your keyboard, {0} types “{1}”."
 msgstr ""
 
-#. {0}: key
+#. {0}: key.Shown
 #. {1}: new Win32Exception(error).Message
 #: UsageKey.cs
 msgid "Windows didn’t accept {0}: {1}"
@@ -21431,7 +21631,15 @@ msgid "A working day"
 msgstr ""
 
 #: ZoomKeys.cs
+msgid "Ctrl+Plus"
+msgstr ""
+
+#: ZoomKeys.cs
 msgid "Ctrl+Plus of the number pad"
+msgstr ""
+
+#: ZoomKeys.cs
+msgid "Ctrl+Minus"
 msgstr ""
 
 #: ZoomKeys.cs
@@ -21442,12 +21650,12 @@ msgstr ""
 msgid "Also with Ctrl+Plus, Ctrl+Minus and Ctrl+0."
 msgstr ""
 
-#. {0}: plus
+#. {0}: plus.Shown
 #: ZoomKeys.cs
 msgid "On your keyboard, the plus beside the letters is {0}, which already does something else, so use that of the number pad."
 msgstr ""
 
-#. {0}: minus
+#. {0}: minus.Shown
 #: ZoomKeys.cs
 msgid "On your keyboard, the minus beside the letters is {0}, which already does something else, so use that of the number pad."
 msgstr ""
@@ -21552,11 +21760,6 @@ msgstr ""
 #. {0}: here!.Name
 #: AccountFile.cs
 msgid "“{0}” has a login here already, which is kept"
-msgstr ""
-
-#. {0}: (here ?? user)!.Name
-#: AccountFile.cs
-msgid "Already here as “{0}”"
 msgstr ""
 
 #: AccountFile.cs
@@ -21833,19 +22036,9 @@ msgstr ""
 msgid "No {0} account called '{1}'."
 msgstr ""
 
-#: AccountStore.cs
-msgid "Use 1 to 40 letters, digits, '-' or '' for a name, not starting with '-'."
-msgstr ""
-
 #. {0}: name
 #: AccountStore.cs
 msgid "'{0}' is reserved. Choose another name."
-msgstr ""
-
-#. {0}: Providers.Label(provider)
-#. {1}: name
-#: AccountStore.cs
-msgid "There is already a {0} account called '{1}'."
 msgstr ""
 
 #. {0}: e.Message
@@ -22039,11 +22232,6 @@ msgstr ""
 #. {1}: variable
 #: AccountStore.Own.cs
 msgid "Nothing of {0} was found there. Choose the folder itself that {1} led to, with “sessions” in it."
-msgstr ""
-
-#. {0}: FileIn(root)
-#: AccountTags.cs
-msgid "Tags can’t be changed now, as {0} can’t be read. Fix it or move it aside. Everything else here can be saved."
 msgstr ""
 
 #: AgentGuard.cs
@@ -22453,11 +22641,6 @@ msgstr ""
 msgid "{0} isn’t on a drive of this PC, so the conversation can’t be continued here."
 msgstr ""
 
-#. {0}: chat.Folder
-#: ChatResume.cs
-msgid "{0} isn’t there any more, so the conversation can’t be continued."
-msgstr ""
-
 #: ChatResume.cs
 msgid "That isn’t the ID of a conversation."
 msgstr ""
@@ -22620,10 +22803,6 @@ msgstr ""
 
 #: Chats.cs
 msgid "A part that is too large to show"
-msgstr ""
-
-#: Chats.cs
-msgid "A helper agent did this work, so it can’t be continued by itself. Continue the conversation that started it."
 msgstr ""
 
 #: Chats.Kimi.cs
@@ -23134,10 +23313,6 @@ msgid "Windows doesn’t say whether a command runs in it. Try again in a moment
 msgstr ""
 
 #: Erase.cs
-msgid "It is open. Quit it first."
-msgstr ""
-
-#: Erase.cs
 msgid "One of its conversations is open in Claude Code. Close it first."
 msgstr ""
 
@@ -23607,7 +23782,7 @@ msgid "Codex uses {0} instead of your sign-in."
 msgstr ""
 
 #: HealthCheck.cs
-msgid "Kimi Code can use KIMIMODELAPIKEY instead of your sign-in, and a key is billed apart from your plan."
+msgid "Kimi Code can use KIMI_MODEL_API_KEY instead of your sign-in, and a key is billed apart from your plan."
 msgstr ""
 
 #. {0}: And(its)
@@ -24011,7 +24186,7 @@ msgid "None of the sites that were asked could be reached."
 msgstr ""
 
 #: HealthCheck.cs
-msgid "The environment variable HTTPPROXY is set, so OmniGraft doesn't use the proxy settings of Windows."
+msgid "The environment variable HTTP_PROXY is set, so OmniGraft doesn't use the proxy settings of Windows."
 msgstr ""
 
 #: HealthCheck.cs
@@ -24347,6 +24522,66 @@ msgstr ""
 
 #: KeyCombination.cs
 msgid "Hold two of Ctrl, Alt and Shift with the key."
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Ctrl"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Shift"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Space"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Page Up"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Page Down"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "End"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Home"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Insert"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Left"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Up"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Right"
+msgstr ""
+
+#: KeyCombination.cs
+msgctxt "a key"
+msgid "Down"
 msgstr ""
 
 #: KimiCopy.cs
@@ -25065,20 +25300,6 @@ msgstr ""
 msgid "The file of {0} is missing or was replaced. Save another name, or remove the short command."
 msgstr ""
 
-#. {0}: other
-#: ShortCommands.cs
-msgid "Terminals start another program of that name instead: {0}. Choose another name."
-msgstr ""
-
-#. {0}: other
-#: ShortCommands.cs
-msgid "Terminals start another omnigraft instead: {0}."
-msgstr ""
-
-#: ShortCommands.cs
-msgid "The file of omnigraft is missing or was replaced. Add it again."
-msgstr ""
-
 #. {0}: Apps.CliName(account.Provider)
 #: ShortCommands.cs
 msgid "Use only letters a to z, digits and at least one hyphen between them, such as {0}-work. That keeps it apart from other commands."
@@ -25308,11 +25529,6 @@ msgstr ""
 msgid "Write the whole path of the folder, such as C:\\Projects."
 msgstr ""
 
-#. {0}: char.ToUpperInvariant(folder[0])
-#: StartFolder.cs
-msgid "Drive {0}: isn’t there now."
-msgstr ""
-
 #. {0}: folder
 #: StartFolder.cs
 msgid "{0} is a file and not a folder."
@@ -25382,7 +25598,7 @@ msgid "{0} can change which service is used, who pays, and what is done without 
 msgstr ""
 
 #: StartVariables.cs
-msgid "A name has only the letters A to Z, digits and , and doesn’t begin with a digit."
+msgid "A name has only the letters A to Z, digits and _, and doesn’t begin with a digit."
 msgstr ""
 
 #. {0}: name
@@ -25444,10 +25660,6 @@ msgstr ""
 msgid "It wasn’t opened, as it would open in {0} now. Choose it again if you want it."
 msgstr ""
 
-#: StoppedSessions.cs
-msgid "It was opened already."
-msgstr ""
-
 #: Subscriptions.cs
 msgid "The list of subscriptions couldn't be saved."
 msgstr ""
@@ -25485,11 +25697,6 @@ msgstr ""
 #. {0}: file
 #: TabProfiles.cs
 msgid "The profile is signed, so nothing was changed: {0}"
-msgstr ""
-
-#: TabProfiles.cs
-msgctxt "PowerShell"
-msgid "it isn’t allowed to run scripts"
 msgstr ""
 
 #: TabProfiles.cs
@@ -25600,10 +25807,6 @@ msgstr ""
 
 #: Usage.Claude.cs
 msgid "Claude is getting too many usage checks. Wait a few minutes, then try again."
-msgstr ""
-
-#: Usage.Claude.cs
-msgid "The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing."
 msgstr ""
 
 #. {0}: (int)response.StatusCode
@@ -25823,7 +26026,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: WhatGoesOn.cs
-msgid "Claude Code is set to go on by itself with work that was cut off (CLAUDECODERESUMEINTERRUPTEDTURN), so this wouldn’t only open it."
+msgid "Claude Code is set to go on by itself with work that was cut off (CLAUDE_CODE_RESUME_INTERRUPTED_TURN), so this wouldn’t only open it."
 msgstr ""
 
 #: WhatGoesOn.cs
@@ -25835,21 +26038,11 @@ msgid "The project has scheduled tasks, which Claude Code can start while a sess
 msgstr ""
 
 #: WhatGoesOn.cs
-msgid "A task was scheduled in it. Claude Code starts it by itself, without a message from you, at the next time it was set for, unless that has expired."
-msgid_plural "{count} tasks were scheduled in it. Claude Code starts them by itself, without a message from you, at the next time it was set for, unless that has expired."
-msgstr[0] ""
-msgstr[1] ""
-
-#: WhatGoesOn.cs
 msgid "Codex is set to keep its goals and queues elsewhere, so OmniGraft can’t tell whether it would go on by itself."
 msgstr ""
 
 #: WhatGoesOn.cs
 msgid "Codex’s server in the background was at work on it, and goes on with it by itself when Codex starts."
-msgstr ""
-
-#: WhatGoesOn.cs
-msgid "It has a goal that is still active (/goal), and Codex goes on with it as soon as it opens."
 msgstr ""
 
 #: WhatGoesOn.cs
@@ -25867,10 +26060,6 @@ msgid "A task was scheduled in it. Grok starts it by itself, without a message f
 msgid_plural "{count} tasks were scheduled in it. Grok starts them by itself, without a message from you, when it is due."
 msgstr[0] ""
 msgstr[1] ""
-
-#: WhatGoesOn.cs
-msgid "Continue it from Conversations if you want that."
-msgstr ""
 
 #. {0}: name
 #: Wsl.cs

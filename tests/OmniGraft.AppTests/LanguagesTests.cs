@@ -66,7 +66,7 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     [Fact]
     public void No_language_file_has_anything_wrong_in_it()
     {
-        var known = Translatable().Select(t => t.Its.Replace("_", "")).ToHashSet();
+        var known = Translatable().Select(t => PhraseBook.Plain(t.Its)).ToHashSet();
         // So that a reader of code that finds nothing doesn't pass.
         Assert.True(known.Count > 350, $"{known.Count}");
         Assert.Contains("ar", Languages.Files);
@@ -285,6 +285,51 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
         Assert.Equal(5, spoken.Distinct().Count());
         Assert.All(spoken, OneText);
     });
+
+    [Fact]
+    public void A_key_is_shown_in_the_language_and_saved_as_before() => TokensWindowTests.OnWindowThread(() =>
+    {
+        Languages.Use(MadeUpLanguages.Long);
+        var settings = new Settings();
+        var keys = new AppKeys(settings, () => { });
+        var key = KeyCombination.Read("Ctrl+Shift+J")!;
+        Assert.Null(keys.Choose(KeyAction.Refresh, key));
+        Assert.Equal(("Ctrl+Shift+J", key.Shown), (settings.Keys[nameof(KeyAction.Refresh)], keys.Text(KeyAction.Refresh)));
+        Assert.NotEqual("Ctrl+Shift+J", key.Shown);
+        // One key for two things is still found, although neither is compared by what is shown.
+        var model = new MainModel(new DemoBackend());
+        model.UsageKey.Start(_ => null);
+        model.UsageKey.Choose(KeyCombination.Read("Ctrl+Shift+U")!);
+        Assert.Contains(KeyCombination.InWords("Ctrl+Shift+U"), model.UsageKey.Text);
+        model.OpenKey.Start(_ => null);
+        model.OpenKey.Choose(KeyCombination.Read("Ctrl+Shift+U")!);
+        Assert.Equal((true, false), (model.UsageKey.IsOn, model.OpenKey.IsOn));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void News_that_is_translated_is_shown_and_the_rest_in_English()
+    {
+        var english = News.Parse("## 3.0.0\n\n- New\n\n## 2.0.0\n\n- One\n- Two\n\n## 1.0.0\n\n- Old");
+        // The version 3.0.0 isn't there yet, and in 2.0.0 a line is missing.
+        var shown = News.In(News.Parse("## 2.0.0\n\n- Eins\n\n## 1.0.0\n\n- Alt"), english);
+        Assert.Equal(["3.0.0: New", "2.0.0: One, Two", "1.0.0: Alt"], shown.Select(v => $"{v.Version}: {string.Join(", ", v.Lines.Select(l => l.Texts[0].Text))}"));
+        // Without a file for the language, all of it is English.
+        Languages.Use(MadeUpLanguages.Right);
+        Assert.Equal(MainModel.VersionNumber, News.All()[0].Version);
+    }
+
+    [Fact]
+    public void A_sign_in_a_sentence_is_no_letter_for_Alt()
+    {
+        Assert.Equal(("Refresh usage", "HTTP_PROXY is set."), (PhraseBook.Plain("Refr_esh usage"), PhraseBook.Plain("HTTP_PROXY is set.")));
+        Assert.Equal("Tell me when it is reached.", PhraseBook.Plain("_Tell me when it is reached."));
+        Languages.Use(PhraseBook.Read(Po.Of("de", ("HTTP_PROXY is set.", "HTTP_PROXY ist gesetzt."))));
+        Assert.Equal("HTTP_PROXY ist gesetzt.", Phrase.Of("HTTP_PROXY is set."));
+        // The letter for Alt can be anywhere in the translation. What a screen reader says of it has none.
+        Languages.Use(PhraseBook.Read(Po.Of("de", ("Tell me when it is reached.", "Sag mir _Bescheid, wenn es erreicht ist."))));
+        Assert.Equal(("Sag mir _Bescheid, wenn es erreicht ist.", "Sag mir Bescheid, wenn es erreicht ist."), (Phrase.Of("_Tell me when it is reached."), Phrase.Of("Tell me when it is reached.")));
+    }
 
     /// Not put together from texts, each of which would have brackets of its own.
     private static void OneText(string text) => Assert.True(text.Count(c => c == '[') == 1 && text[0] == '[', text);

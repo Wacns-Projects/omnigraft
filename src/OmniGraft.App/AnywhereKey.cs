@@ -19,7 +19,8 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
     /// Reads State out. Set while the box for the combination has the keyboard.
     public Action? Choosing { get; set; }
 
-    public string Text => IsOn ? Saved : Phrase.Of("None");
+    public string Text => IsOn ? KeyCombination.InWords(Saved) : Phrase.Of("None");
+    public bool Is(KeyCombination key) => Saved == key.ToString();
     public bool IsOn => Saved.Length > 0;
     /// Windows has it, and no other program does.
     public bool Works => IsOn && works;
@@ -40,7 +41,7 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
         if (works || KeyCombination.Parse(Saved) is not { } key) return;
         var problem = take(key);
         works = problem is null;
-        var state = works ? On : Phrase.Of($"{key} doesn’t work now. {problem} OmniGraft keeps trying.");
+        var state = works ? On : Phrase.Of($"{key.Shown} doesn’t work now. {problem} OmniGraft keeps trying.");
         if (state != State) State = state;
     }
 
@@ -49,7 +50,7 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
         if (works && key.ToString() == Saved) { State = On; return; }
         if ((key.Problem ?? IsUsed(key) ?? take(key)) is { } problem)
         {
-            Refuse(problem + (key.Problem is null ? " " + Phrase.Of("Press another combination.") : "") + (works ? " " + Phrase.Of($"{Saved} still works.") : ""));
+            Refuse(problem + (key.Problem is null ? " " + Phrase.Of("Press another combination.") : "") + (works ? " " + Phrase.Of($"{Text} still works.") : ""));
             return;
         }
         (Saved, works) = (key.ToString(), true);
@@ -70,7 +71,7 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
     public bool IsDictationKey(string name)
     {
         if (Choosing is not { } tell) return false;
-        Refuse(Phrase.Of($"{name} is your key for dictation. Hold two of Ctrl, Alt and Shift with a key.") + (works ? " " + Phrase.Of($"{Saved} still works.") : ""));
+        Refuse(Phrase.Of($"{KeyCombination.InWords(name)} is your key for dictation. Hold two of Ctrl, Alt and Shift with a key.") + (works ? " " + Phrase.Of($"{Text} still works.") : ""));
         tell();
         return true;
     }

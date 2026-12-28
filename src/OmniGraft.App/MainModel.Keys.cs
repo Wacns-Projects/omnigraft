@@ -51,9 +51,8 @@ internal sealed partial class MainModel
     /// Which key for every program this is, other than the one that is asked for.
     private string? Whose(KeyCombination key, AnywhereKey? but)
     {
-        var name = key.ToString();
-        return new AnywhereKey[] { UsageKey, OpenKey }.FirstOrDefault(k => k != but && k.IsOn && k.Text == name) is { } its ? Phrase.Of($"{key} is {its.Name}.")
-            : Dictation.Works && Dictation.Key == name ? Phrase.Of($"{key} is your key for dictation.") : null;
+        return new AnywhereKey[] { UsageKey, OpenKey }.FirstOrDefault(k => k != but && k.Is(key)) is { } its ? Phrase.Of($"{key.Shown} is {its.Name}.")
+            : Dictation.Works && Dictation.Key == key.ToString() ? Phrase.Of($"{key.Shown} is your key for dictation.") : null;
     }
 
     /// A key is being pressed in a box now, so it does nothing else.

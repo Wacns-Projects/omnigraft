@@ -274,7 +274,7 @@ public sealed partial class TokensWindowTests
             part.OnBox.IsChecked = true;
             Assert.True(model.Settings.Dictation.On);
             await Idle(window);
-            Assert.Equal(("F9", 0), (part.KeyChoice.SelectedItem, part.ModelChoice.SelectedIndex));
+            Assert.Equal(("F9", 0), (part.KeyChoice.SelectedValue, part.ModelChoice.SelectedIndex));
             Assert.True(part.LanguageChoice.SelectedIndex >= 0);
             void Fits() => Assert.All(Inside<FrameworkElement>(part).Where(e => e is ComboBox or Button or TextBlock && e.IsVisible),
                 e => Assert.InRange(e.TransformToAncestor(part).TransformBounds(new(0, 0, e.ActualWidth, 1)).Right, 0, part.ActualWidth + 0.5));

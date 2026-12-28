@@ -181,8 +181,8 @@ public sealed partial class PhraseBook
         return found;
     }
 
-    /// The letters that go with Alt are others in each language, so they don’t count.
-    private static string Plain(string text) => text.Replace("_", "");
+    /// The letters that go with Alt are others in each language, so they don’t count. In a sentence only the first letter can be one, and any other _ stands for itself, as in HTTP_PROXY.
+    public static string Plain(string text) => text.EndsWith('.') ? text.TrimStart('_') : text.Replace("_", "");
 
     internal string? Find(string key, long? count, string counted, IReadOnlyList<string> parts)
     {
@@ -196,7 +196,7 @@ public sealed partial class PhraseBook
             said = (form < forms.Length ? forms[form] : null) ?? forms[^1]!;
         }
         // A name for a screen reader has no letter for Alt, also where the button has the same text.
-        if (!key.Contains('_')) said = Plain(said);
+        if (!key.Contains('_')) said = said.Replace("_", "");
         return parts.Count == 0 && count is null ? said : Fill(said, counted, parts);
     }
 

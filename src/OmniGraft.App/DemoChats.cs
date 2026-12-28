@@ -44,7 +44,7 @@ internal static class DemoChats
             chats[7] = chats[7] with { ListedBy = new() { Provider = Provider.Claude, Name = "work", DataDir = @"C:\Users\you\work", HomeDir = @"C:\Users\you\work-home" } };
             chats[3] = chats[3] with { EndsOn = DateTimeOffset.Now.AddDays(3.5), File = Path.Combine(chats[3].Home.HomeDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude"), "demo.jsonl") };
             chats[2] = chats[2] with { HasCopy = true };
-            chats[8] = chats[8] with { OnlyRead = "The Claude app’s own agents can’t be continued in a terminal." };
+            chats[8] = chats[8] with { OnlyRead = Phrase.Of("The Claude app’s own agents can’t be continued in a terminal.") };
         }
         return new(chats, Unreadable: account.Provider == Provider.ChatGpt && account.IsDefault ? 1 : 0, Copies: account.Provider == Provider.ChatGpt && account.IsDefault ? 12 : 0);
     }
@@ -60,7 +60,7 @@ internal static class DemoChats
         {
             ("Find every place that takes off a discount", new Helper("h1", "Explore")), ("Check the prices in the shop’s own tests", new Helper("h2", "general-purpose")),
             ("Review the totals", new Helper("wf_demo", "", "review-changes")), ("Review the rounding", new Helper("wf_demo", "", "review-changes")), ("Check what was found", new Helper("wf_demo", "", "review-changes")),
-        }.Select((h, i) => chat with { Id = $"{chat.Id}/agent-{i}", File = $"{chat.File}.{i}", Title = h.Item1, Last = chat.Last.AddMinutes(-40 + i * 6), Helper = h.Item2, OnlyRead = "A helper agent did this work, so it can’t be continued by itself." }).ToList();
+        }.Select((h, i) => chat with { Id = $"{chat.Id}/agent-{i}", File = $"{chat.File}.{i}", Title = h.Item1, Last = chat.Last.AddMinutes(-40 + i * 6), Helper = h.Item2, OnlyRead = Phrase.Of("A helper agent did this work, so it can’t be continued by itself. Continue the conversation that started it.") }).ToList();
     }
 
     /// One in each state.
