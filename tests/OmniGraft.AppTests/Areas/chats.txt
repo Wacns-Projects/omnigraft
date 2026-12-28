@@ -1,6 +1,7 @@
 # Conversations: the list, one of them, what is done with them, and the dialog of keyboard shortcuts.
 # ChatExport and HandOver aren't here. What they write into a file or send to an app stays English.
 ChatsModel
+OldChats
 ChatModel
 ChatsPage
 ChatWindow

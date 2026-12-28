@@ -21,6 +21,7 @@ OrderBox
 PagesBox
 MainModel.Look
 MainModel.Colours
+BackPicture
 MainModel.Panel
 MainModel.Tray
 MainModel.TrayMenu

@@ -1,5 +1,11 @@
 # Limits and what is told of them, the icon, the mini window and the rings by the clock, updates, and the start of an account.
 MainModel
+MainModel.Updating
+MainModel.Reading
+MainModel.Figures
+MainModel.Accounts
+SaveQueue
+LimitMemory
 LimitLook
 Usage.Claude
 PastNoticesModel
@@ -52,7 +58,7 @@ OwnLevels
 TrayAccountsDialog
 AppText
 EdgeRings
-MainModel.Sounds
+NoticeSound
 MiniLimitsDialog
 WorkDaysBox
 LimitHistory

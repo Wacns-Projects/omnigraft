@@ -359,13 +359,13 @@ public sealed class LimitAlertsTests
     {
         var model = await Loaded();
         List<string> played = [];
-        model.PlaySound = played.Add;
-        model.LimitSound = "chimes.wav";
-        model.TryLimitSound();
+        model.Sound.Play = played.Add;
+        model.Sound.Choice = "chimes.wav";
+        model.Sound.Try();
         Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media", "chimes.wav"), Assert.Single(played));
-        Assert.Contains(model.LimitSoundChoices, c => c.Key == "chimes.wav");
+        Assert.Contains(model.Sound.Choices, c => c.Key == "chimes.wav");
         Assert.Equal("x.wav", model.Heard("x.wav"));
-        model.MuteSounds = true;
+        model.Sound.IsMuted = true;
         Assert.Equal(Settings.Silent, model.Heard("x.wav"));
     }
 

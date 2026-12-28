@@ -57,7 +57,7 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { model.ForgetStartAnswers(); ShowTrayChoices(); ShowScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); _ = LookForOmniGraftAsync(); return; }
+            if (IsVisible) { model.ForgetStartAnswers(); ShowTrayChoices(); ShowScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.Sound.LookAsync(); _ = model.Terminal.LookAsync(); _ = LookForOmniGraftAsync(); return; }
             Keep();
         };
         // The person comes back from the settings of Windows. Nobody tells what was changed there.
@@ -70,14 +70,14 @@ internal partial class SettingsPage : AppPage
             wasBlocked = isBlocked;
             if (isBlocked) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (BlockedText.IsVisible) MainWindow.Announce(BlockedText); });
         };
-        model.KeepAnswered += () => MainWindow.Announce(KeepState);
+        model.OldChats.Answered += () => MainWindow.Announce(KeepState);
         model.NamesChanged += ShowTrayChoices;
         model.ClockChanged += ShowQuietTimes;
         model.ScreensChanged += ShowScreens;
         // The search asks which lines there are before the page is shown.
         ShowScreens();
         Closed += (_, _) => { model.NamesChanged -= ShowTrayChoices; model.ClockChanged -= ShowQuietTimes; model.ScreensChanged -= ShowScreens; };
-        model.SoundAnswered += () => { if (IsVisible) MainWindow.Announce(LimitSoundState); };
+        model.Sound.Answered += () => { if (IsVisible) MainWindow.Announce(LimitSoundState); };
         SizeChanged += (_, _) => Fit();
         CategoryList.ItemsSource = CategoryChoice.ItemsSource = Categories.Children.OfType<SettingCategory>().Select(c => new CategoryLine(c)).ToList();
         CategoryList.SelectedIndex = 0;
@@ -180,7 +180,7 @@ internal partial class SettingsPage : AppPage
     private void ShowLevels(object sender, RoutedEventArgs e) => new LevelsDialog(model) { Owner = Host }.ShowDialog();
     private void ShowNotices(object sender, RoutedEventArgs e) { if (Host is MainWindow window) window.ShowNotices(); else new PastNoticesDialog(model) { Owner = Host }.ShowDialog(); }
     private void ShowCommand(object sender, RoutedEventArgs e) => new CommandDialog(model) { Owner = Host }.ShowDialog();
-    private void TrySound(object sender, RoutedEventArgs e) => model.TryLimitSound();
+    private void TrySound(object sender, RoutedEventArgs e) => model.Sound.Try();
 
     private void ShowAnswers(object sender, RoutedEventArgs e) => new AnswersDialog(model) { Owner = Host }.ShowDialog();
 
@@ -272,10 +272,10 @@ internal partial class SettingsPage : AppPage
 
     internal async Task TakeSoundAsync(string path)
     {
-        await model.ChooseSoundFileAsync(path);
-        LimitSoundChoice.ItemsSource = model.LimitSoundChoices;
+        await model.Sound.TakeAsync(path);
+        LimitSoundChoice.ItemsSource = model.Sound.Choices;
         LimitSoundChoice.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();
-        if (model.LimitSoundState.Length > 0) MainWindow.Announce(LimitSoundState);
+        if (model.Sound.State.Length > 0) MainWindow.Announce(LimitSoundState);
     }
 
     private async void ShowStartupApps(object sender, RoutedEventArgs e)

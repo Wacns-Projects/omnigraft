@@ -36,15 +36,15 @@ public sealed class SubscriptionsTests
         Assert.StartsWith("Paid until ", paid);
         Assert.Equal("", work.Subscribed);
         var plan = Made("Pro", 3, renews: false, MainModel.LinkTo(work), new(20, "USD"));
-        Assert.Null(await model.SaveSubscriptionAsync(plan));
+        Assert.Null(await model.Subscriptions.SaveAsync(plan));
         Assert.Equal((paid, "In your own list: Pro, ends 17 May, $20.00 a month"), (work.PaidText, work.Subscribed));
         Assert.Contains(work.Subscribed, work.Spoken);
         // Once over, it would deny the line above.
         clock.Now = clock.Now.AddDays(4);
         model.ShowUsage();
         Assert.Equal((paid, ""), (work.PaidText, work.Subscribed));
-        Assert.Single(model.Subscriptions);
-        await model.SaveSubscriptionAsync(plan with { Renews = true });
+        Assert.Single(model.Subscriptions.All);
+        await model.Subscriptions.SaveAsync(plan with { Renews = true });
         Assert.Equal("In your own list: Pro, renews 17 June, $20.00 a month", work.Subscribed);
         Assert.Equal("", model.Rows.Single(r => r.Name == "new").Subscribed);
         Assert.Equal(1, backend.Reads.Count(r => r == "work"));
@@ -55,7 +55,7 @@ public sealed class SubscriptionsTests
     {
         var backend = new FakeBackend { Subscriptions = [Made("a", 1), Made("b", 2)] };
         var (model, _) = await Loaded(backend);
-        await Task.WhenAll(model.RemoveSubscriptionAsync(model.Subscriptions[0]), model.RemoveSubscriptionAsync(model.Subscriptions[1]), model.SaveSubscriptionAsync(Made("c", 3)));
+        await Task.WhenAll(model.Subscriptions.RemoveAsync(model.Subscriptions.All[0]), model.Subscriptions.RemoveAsync(model.Subscriptions.All[1]), model.Subscriptions.SaveAsync(Made("c", 3)));
         Assert.Equal(["c"], backend.Subscriptions.Select(s => s.Name));
     }
 
@@ -64,12 +64,12 @@ public sealed class SubscriptionsTests
     {
         var backend = new FakeBackend { SubscriptionsProblem = new GraftException("Broken.") };
         var (model, work) = await Loaded(backend);
-        Assert.Equal(("", "Broken.", true), (model.LoadError, model.SubscriptionsProblem, work.HasLimits));
-        Assert.Equal("Broken.", await model.SaveSubscriptionAsync(Made("a", 1)));
+        Assert.Equal(("", "Broken.", true), (model.LoadError, model.Subscriptions.Problem, work.HasLimits));
+        Assert.Equal("Broken.", await model.Subscriptions.SaveAsync(Made("a", 1)));
         backend.SubscriptionsProblem = null;
         backend.Subscriptions = [Made("a", 1)];
-        await model.LoadSubscriptionsAsync();
-        Assert.Equal(("", 1), (model.SubscriptionsProblem, model.Subscriptions.Count));
+        await model.Subscriptions.LoadAsync();
+        Assert.Equal(("", 1), (model.Subscriptions.Problem, model.Subscriptions.All.Count));
     }
 
     [Fact]
@@ -78,11 +78,11 @@ public sealed class SubscriptionsTests
         var model = new MainModel(new DemoBackend());
         await model.LoadAsync();
         var row = model.Rows.Single(r => r.Account is { Provider: Provider.ChatGpt, Name: "research" });
-        await model.SaveSubscriptionAsync(Made("Plus", 1, account: MainModel.LinkTo(row)));
-        Assert.Equal(row.FullName, model.AccountOf(model.Subscriptions[^1]));
+        await model.Subscriptions.SaveAsync(Made("Plus", 1, account: MainModel.LinkTo(row)));
+        Assert.Equal(row.FullName, model.AccountOf(model.Subscriptions.All[^1]));
         Assert.Null(await model.RemoveAsync(row, deleteFiles: false));
-        Assert.Equal(("Plus", null), (model.Subscriptions[^1].Name, model.Subscriptions[^1].Account));
-        Assert.Equal(3, model.Subscriptions.Count(s => s.Account is not null));
+        Assert.Equal(("Plus", null), (model.Subscriptions.All[^1].Name, model.Subscriptions.All[^1].Account));
+        Assert.Equal(3, model.Subscriptions.All.Count(s => s.Account is not null));
     }
 
     [Fact]
@@ -90,9 +90,9 @@ public sealed class SubscriptionsTests
     {
         var backend = new FakeBackend();
         var (model, work) = await Loaded(backend);
-        await model.SaveSubscriptionAsync(Made("Pro", 1, account: MainModel.LinkTo(work) with { Created = AppTests.Now.AddYears(-1) }));
+        await model.Subscriptions.SaveAsync(Made("Pro", 1, account: MainModel.LinkTo(work) with { Created = AppTests.Now.AddYears(-1) }));
         Assert.Equal("", work.Subscribed);
-        Assert.Equal("", model.AccountOf(model.Subscriptions[0]));
+        Assert.Equal("", model.AccountOf(model.Subscriptions.All[0]));
     }
 
     [Fact]

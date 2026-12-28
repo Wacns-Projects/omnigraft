@@ -93,7 +93,7 @@ public sealed class ResetsTests
         var model = await Loaded();
         var work = model.Rows.Single(r => r.Name == "work");
         backend.Subscriptions = [Plan("Max", 5, MainModel.LinkTo(work)), Plan("Music", 9, renews: false), Plan("Over", -2, renews: false)];
-        await model.LoadSubscriptionsAsync();
+        await model.Subscriptions.LoadAsync();
         var rows = model.ResetRows();
         Assert.Equal(2, rows.Count);
         Assert.Equal([ResetKind.Short, ResetKind.Long, ResetKind.Renewal], rows[0].All.Select(m => m.What.Kind));
@@ -110,7 +110,7 @@ public sealed class ResetsTests
     {
         var model = await Loaded();
         backend.Subscriptions = [Plan("Max", 5)];
-        await model.LoadSubscriptionsAsync();
+        await model.Subscriptions.LoadAsync();
         var first = model.CalendarEntries();
         // Two limits, and every month of a year.
         Assert.Equal((2, 12), (first.Count(e => e.At is not null), first.Count(e => e.At is null)));

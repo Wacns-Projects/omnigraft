@@ -328,16 +328,16 @@
             </local:SettingLine>
             <local:SettingLine Text="Sound of notifications" Words="audio ring tone" Note="About limits, the budget and new versions of OmniGraft" Control="{Binding ElementName=LimitSoundChoice}">
               <WrapPanel Margin="0,0,-8,0">
-                <ComboBox x:Name="LimitSoundChoice" Style="{StaticResource Choice}" Margin="0,2,8,2" ItemsSource="{Binding LimitSoundChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding LimitSound}" />
-                <Button Content="Play" local:Languages.About="a button" Click="TrySound" IsEnabled="{Binding HasLimitSound}" Margin="0,2,8,2" AutomationProperties.Name="Play the sound" />
+                <ComboBox x:Name="LimitSoundChoice" Style="{StaticResource Choice}" Margin="0,2,8,2" ItemsSource="{Binding Sound.Choices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Sound.Choice}" />
+                <Button Content="Play" local:Languages.About="a button" Click="TrySound" IsEnabled="{Binding Sound.IsOn}" Margin="0,2,8,2" AutomationProperties.Name="Play the sound" />
                 <Button Content="Choose a file…" Click="ChooseLimitSound" Margin="0,2,8,2" AutomationProperties.Name="Choose a sound file for limits" AutomationProperties.HelpText="A .wav file" />
               </WrapPanel>
               <local:SettingLine.Below>
-                <TextBlock x:Name="LimitSoundState" local:Messages.SaysAgain="{Binding LimitSoundSaysAgain}" Text="{Binding LimitSoundState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding LimitSoundState, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="LimitSoundState" local:Messages.SaysAgain="{Binding Sound.SaysAgain}" Text="{Binding Sound.State}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Sound.State, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Mute every sound of OmniGraft" Words="silent quiet volume audio" Note="Notifications are still shown, also those about agents">
-              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MuteSounds}" />
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding Sound.IsMuted}" />
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard x:Name="PastCard" Note="At most 200 from the last 30 days, on this PC only and never with a conversation or a question. Older ones are deleted about a week later, or at once with Clear list…, also after you turn this off." Heading="Past notifications">
@@ -372,10 +372,10 @@
             </local:SettingLine>
             <local:SettingLine Text="Keep copies of conversations before Claude Code deletes them" IsEnabled="{Binding ShowConversations}"
                          Note="Claude Code deletes conversations that were not used for 30 days, or as long as its settings say. Copies are plain text in OmniGraft’s folder.">
-              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepOldChats}" />
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding OldChats.IsOn}" />
               <local:SettingLine.Below>
                 <StackPanel>
-                  <TextBlock x:Name="KeepState" local:Messages.SaysAgain="True" Text="{Binding KeepState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding KeepState, Converter={StaticResource HasText}}" />
+                  <TextBlock x:Name="KeepState" local:Messages.SaysAgain="True" Text="{Binding OldChats.State}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding OldChats.State, Converter={StaticResource HasText}}" />
                   <local:StartOfferBox DataContext="{Binding StartForCopies}" />
                 </StackPanel>
               </local:SettingLine.Below>
@@ -580,9 +580,9 @@
           <local:SettingCard Heading="Command-line tools">
             <local:SettingLine Text="T_erminal" Words="powershell cmd command prompt shell console"
                          Note="Used to open an account, to sign in and to continue a conversation. Each account you added has a folder and options of its own, under Terminal options.">
-              <ComboBox x:Name="TerminalChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TerminalChoices}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Terminal}" />
+              <ComboBox x:Name="TerminalChoice" Style="{StaticResource Choice}" ItemsSource="{Binding Terminal.Choices}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Terminal.Key}" />
               <local:SettingLine.Below>
-                <TextBlock x:Name="TerminalState" local:Messages.Announces="True" local:Messages.SaysAgain="{Binding TerminalSaysAgain}" Text="{Binding TerminalState}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding TerminalState, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="TerminalState" local:Messages.Announces="True" local:Messages.SaysAgain="{Binding Terminal.SaysAgain}" Text="{Binding Terminal.State}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Terminal.State, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Commands of the apps" Words="claude codex agy kimi grok install" Info="With claude, codex, agy, kimi and grok you use Claude Code, Codex, Antigravity, Kimi Code and Grok Build in a terminal. They are programs of their own, and their updates don’t come with those of the apps."

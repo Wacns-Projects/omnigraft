@@ -62,7 +62,7 @@ internal sealed partial class MainModel
     private bool Uses(StartFeature feature) => feature switch
     {
         StartFeature.Limits => AlertsAtAll, StartFeature.Agents => ShowConversations && (AlertWhenAgentWaits || AlertWhenAgentIsDone), StartFeature.Backup => BacksUpDaily,
-        StartFeature.Copies => ShowConversations && KeepOldChats, _ => Dictation.On,
+        StartFeature.Copies => ShowConversations && OldChats.IsOn, _ => Dictation.On,
     };
 
     internal bool OffersStart(StartFeature feature) => !Settings.StartAnswered.Contains(feature.ToString()) && Uses(feature) && !StartsWithWindows;

@@ -41,10 +41,10 @@ public sealed partial class TokensWindowTests
 
             var today = DateOnly.FromDateTime(AppTests.Now.DateTime);
             Subscription Made(string name, int days) => new(Guid.NewGuid(), name, new(20, "USD"), Every.Month, today.AddDays(days)) { Account = MainModel.LinkTo(model.Rows.First()), Note = "A note that takes more than one line where there isn’t much room" };
-            await model.SaveSubscriptionAsync(Made("First", 1));
-            await model.SaveSubscriptionAsync(Made("Second_plan-with-a-long-name-that-has-no-spaces", 2));
+            await model.Subscriptions.SaveAsync(Made("First", 1));
+            await model.Subscriptions.SaveAsync(Made("Second_plan-with-a-long-name-that-has-no-spaces", 2));
             // Started on the 31st and shown as another day.
-            await model.SaveSubscriptionAsync(Made("Third", 3) with { Next = new(2030, 1, 31) });
+            await model.Subscriptions.SaveAsync(Made("Third", 3) with { Next = new(2030, 1, 31) });
             await Settle(window);
             Assert.Equal(3, list.Items.Count);
             Assert.Equal((false, true, "3"), (Find<FrameworkElement>("Nothing").IsVisible, Find<FrameworkElement>("Figures").IsVisible, Find<TextBlock>("PlanCount").Text));
@@ -63,7 +63,7 @@ public sealed partial class TokensWindowTests
             Assert.Equal(3, months.SelectedIndex);
             Arrow(Key.Left);
             Assert.Equal(2, months.SelectedIndex);
-            await model.SaveSubscriptionAsync(backend.Subscriptions[0] with { Price = new(30, "USD") });
+            await model.Subscriptions.SaveAsync(backend.Subscriptions[0] with { Price = new(30, "USD") });
             await Settle(window);
             Assert.Equal((chosen.Month, "$70.00"), (((MonthColumn)months.SelectedItem).Month, Find<TextBlock>("MonthSums").Text));
 
@@ -112,7 +112,7 @@ public sealed partial class TokensWindowTests
             if (window.IsActive) Assert.Equal("Edit Third", AutomationProperties.GetName((DependencyObject)FocusManager.GetFocusedElement(window)));
 
             backend.SubscriptionsProblem = new GraftException("Can’t be read.");
-            await model.LoadSubscriptionsAsync();
+            await model.Subscriptions.LoadAsync();
             Assert.Equal(("Can’t be read.", false, false), (Find<TextBlock>("ProblemText").Text, add.IsEnabled, list.IsVisible));
             await Press(Find<Button>("AgainButton"), () => Find<TextBlock>("AgainAnswer").Text.Length > 0);
             Assert.Equal("It still can’t be read.", Find<TextBlock>("AgainAnswer").Text);

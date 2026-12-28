@@ -137,7 +137,7 @@ public sealed partial class TokensWindowTests
             await Idle(window);
             Assert.Equal((WindowsSounds.Own, "mine.wav", false), (page.LimitSoundChoice.SelectedValue, page.LimitSoundChoice.Text, page.LimitSoundState.IsVisible));
             page.LimitSoundChoice.SelectedValue = App.Settings.Silent;
-            Assert.Equal(App.Settings.Silent, model.LimitSound);
+            Assert.Equal(App.Settings.Silent, model.Sound.Choice);
         }
         finally { System.IO.Directory.Delete(folder, true); }
         // While the page is looked at, OmniGraft is in front.
@@ -200,10 +200,10 @@ public sealed partial class TokensWindowTests
     {
         var (window, page, model) = await Settings();
         page.Choose(page.Notifications);
-        model.LookAtFile = _ => ("", default);
+        model.Sound.LookAtFile = _ => ("", default);
         await page.TakeSoundAsync("mine.wav");
         await Idle(window);
-        model.LookAtFile = _ => ("It isn’t there any more.", default);
+        model.Sound.LookAtFile = _ => ("It isn’t there any more.", default);
         List<string> read = [];
         void Note(System.Windows.UIElement text) { if (text == page.LimitSoundState) read.Add(page.LimitSoundState.Text); }
         MainWindow.Announced += Note;
@@ -223,7 +223,7 @@ public sealed partial class TokensWindowTests
             page.LimitSoundChoice.SelectedValue = WindowsSounds.Own;
             await Heard(2);
             // Nobody asked when the page only opens.
-            await model.LookAtSoundAsync();
+            await model.Sound.LookAsync();
             await Heard(2);
             // A file that isn't taken is read out once too.
             read.Clear();

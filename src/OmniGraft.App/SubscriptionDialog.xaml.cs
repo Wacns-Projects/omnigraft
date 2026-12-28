@@ -70,7 +70,7 @@ internal partial class SubscriptionDialog : Window
     {
         if (Read() is not { } changed) return;
         Accept.IsEnabled = false;
-        var problem = await model.SaveSubscriptionAsync(changed);
+        var problem = await model.Subscriptions.SaveAsync(changed);
         Accept.IsEnabled = true;
         if (problem is null) { Saved = changed.Name; Close(); }
         else Refuse(problem, Accept);

@@ -32,6 +32,7 @@ OwnBrowser
 SameAccount
 CodexSwitcher
 MainModel.Terminals
+UsualTerminal
 StartOffers
 AccountStore.Backup
 Shortcuts

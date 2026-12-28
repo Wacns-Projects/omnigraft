@@ -51,7 +51,7 @@ internal partial class SubscriptionsPage : AppPage
         model.UsageShown += ShowList;
         Closed += (_, _) => model.UsageShown -= ShowList;
         // The file may have been put right meanwhile, and an account renamed.
-        Activated += async (_, _) => { ShowList(); FindPlace(); await model.LoadSubscriptionsAsync(); };
+        Activated += async (_, _) => { ShowList(); FindPlace(); await model.Subscriptions.LoadAsync(); };
     }
 
     public override void TakeKeyboard() => AddButton.Focus();
@@ -78,7 +78,7 @@ internal partial class SubscriptionsPage : AppPage
 
     private void ShowList()
     {
-        var (list, today, broken) = (model.Subscriptions, model.Today, model.SubscriptionsProblem);
+        var (list, today, broken) = (model.Subscriptions.All, model.Today, model.Subscriptions.Problem);
         AddButton.IsEnabled = broken.Length == 0;
         (Broken.Visibility, Scroller.Visibility) = broken.Length > 0 ? (Visibility.Visible, Visibility.Collapsed) : (Visibility.Collapsed, Visibility.Visible);
         if (ProblemText.Text != broken)
@@ -164,7 +164,7 @@ internal partial class SubscriptionsPage : AppPage
         Grid.SetColumnSpan(Status, span);
         (Status.HorizontalAlignment, Status.TextAlignment) = below ? (HorizontalAlignment.Left, TextAlignment.Left) : (HorizontalAlignment.Right, TextAlignment.Right);
         (Status.Margin, Status.MaxHeight) = below ? (new Thickness(0, 4, 0, 0), double.PositiveInfinity) : (new Thickness(16, 4, 12, 0), 34.0);
-        ShowMonths(model.Subscriptions, model.Today);
+        ShowMonths(model.Subscriptions.All, model.Today);
     }
 
     /// Also of an account without a row, whose app has only its command here.
@@ -179,8 +179,8 @@ internal partial class SubscriptionsPage : AppPage
 
     private async void TryAgain(object sender, RoutedEventArgs e)
     {
-        await model.LoadSubscriptionsAsync();
-        if (model.SubscriptionsProblem.Length == 0) { AddButton.Focus(); return; }
+        await model.Subscriptions.LoadAsync();
+        if (model.Subscriptions.Problem.Length == 0) { AddButton.Focus(); return; }
         AgainAnswer.Text = Phrase.Of("It still can’t be read.");
         MainWindow.Announce(AgainAnswer);
     }
@@ -220,7 +220,7 @@ internal partial class SubscriptionsPage : AppPage
         var one = One(sender);
         Say("");
         if (HiddenNames.Has(one.Name) && !HiddenNames.MayShowReal(Host) || !Confirm(Phrase.Of($"Remove “{one.Name}” from your list?") + "\n\n" + Phrase.Of("This doesn’t cancel the subscription itself."))) return;
-        if (await model.RemoveSubscriptionAsync(one) is { } problem) Answer(one.Id, problem);
+        if (await model.Subscriptions.RemoveAsync(one) is { } problem) Answer(one.Id, problem);
         else Say(Phrase.Of($"Removed “{HiddenNames.Own(one.Name)}”."));
     }
 

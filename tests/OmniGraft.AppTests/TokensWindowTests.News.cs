@@ -323,13 +323,13 @@ public sealed partial class TokensWindowTests
         Task<List<UIElement>> Look() => Heard(async () =>
         {
             clock.Now += TimeSpan.FromHours(7);
-            await model.KeepOldChatsAsync();
+            await model.OldChats.LookAsync();
             await Idle(window);
         });
-        Assert.Equal([page.KeepState], await Heard(async () => { model.KeepOldChats = true; await Until(window, () => model.KeepState.Length > 0); await Idle(window); }));
-        var before = model.KeepState;
+        Assert.Equal([page.KeepState], await Heard(async () => { model.OldChats.IsOn = true; await Until(window, () => model.OldChats.State.Length > 0); await Idle(window); }));
+        var before = model.OldChats.State;
         Assert.Empty(await Look());
-        Assert.NotEqual(before, model.KeepState);
+        Assert.NotEqual(before, model.OldChats.State);
         backend.KeepProblem = new GraftException("The disk is full.");
         Assert.Equal([page.KeepState], await Look());
         Assert.Contains("The disk is full.", await Newest(window));

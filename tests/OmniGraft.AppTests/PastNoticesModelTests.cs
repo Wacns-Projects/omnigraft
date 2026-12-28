@@ -433,7 +433,7 @@ public sealed class PastNoticesModelTests
     {
         var model = await Loaded(s => s.AgentSound = @"C:\Sounds\bell.wav");
         List<string> played = [];
-        model.PlaySound = played.Add;
+        model.Sound.Play = played.Add;
         using var input = System.Text.Json.JsonDocument.Parse("""{"command":"dir"}""");
         AskModel Ask(Provider app) => AskModel.Of(new("", "", "Bash", input.RootElement.Clone(), "", "", "default", "", "") { App = app }, () => "work")!;
         model.TellsOfClaude = false;

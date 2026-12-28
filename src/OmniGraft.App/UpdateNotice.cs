@@ -30,7 +30,7 @@ internal sealed class UpdateNotice(MainModel model, Action show, Func<string, Ac
         if (its is null) return false;
         (popped, offers) = (its, version);
         model.PropertyChanged += Look;
-        if (sound.Length > 0) model.PlaySound(sound);
+        if (sound.Length > 0) model.Sound.Play(sound);
         return true;
     }
 

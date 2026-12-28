@@ -80,7 +80,7 @@ internal partial class ResetsBox : UserControl
         var without = model.WithoutReset();
         Put(UnknownList, without, (a, b) => a == b);
         Unknown.Visibility = If(without.Count > 0);
-        PlansProblem.Text = model.SubscriptionsProblem.Length > 0 ? Phrase.Of("Renewals are missing here.") + " " + model.SubscriptionsProblem : "";
+        PlansProblem.Text = model.Subscriptions.Problem.Length > 0 ? Phrase.Of("Renewals are missing here.") + " " + model.Subscriptions.Problem : "";
         PlansProblem.Visibility = If(PlansProblem.Text.Length > 0);
     }
 

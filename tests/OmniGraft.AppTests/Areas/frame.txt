@@ -1,6 +1,8 @@
 # What stands around the pages: search with Ctrl+K, the list of keys, the start, messages, and what the core says of files, folders and the internet.
 PaletteLines
 Program
+Session
+Screenshot
 KeyList
 Space
 Options

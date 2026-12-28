@@ -350,7 +350,7 @@ public sealed partial class TokensWindowTests
             case "a search that waits for the names": model.Search = "wor"; model.Hiding = Hiding.Names; Assert.True(model.HasSearchAside); break;
             case "a colour that wasn't taken": model.Scheme = Scheme.Own; await Settle(window); Assert.NotNull(Seen(window)); model.OwnPage = "blue-ish"; break;
             case "a key that wasn't taken": model.UsageKey.Choosing = () => { }; Assert.True(model.UsageKey.IsDictationKey("F8")); break;
-            case "a sound that wasn't taken": await model.ChooseSoundFileAsync(@"C:\nowhere\none.wav"); break;
+            case "a sound that wasn't taken": await model.Sound.TakeAsync(@"C:\nowhere\none.wav"); break;
             case "an opened terminal": model.Rows.Last().Opened = "Opened a terminal."; break;
             case "a message that nobody thought of":
                 var said = new TextBlock { Text = "It didn’t work.", Visibility = Visibility.Collapsed };
@@ -368,7 +368,7 @@ public sealed partial class TokensWindowTests
                     tabs.SelectedIndex = i;
                     await Settle(window);
                     if (i > 0) continue;
-                    if (what == "erased counts") Field(usage, "answer", "The counts are erased."); else Call(usage, "AnswerBudget", "That is no amount.", true);
+                    if (what == "erased counts") Field(usage, "answer", "The counts are erased."); else Call(usage.MonthBudget, "Say", "That is no amount.", true);
                 }
                 break;
             case "a message to a session":

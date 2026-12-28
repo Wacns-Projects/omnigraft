@@ -70,7 +70,7 @@ public sealed partial class TokensWindowTests
         Left(40);
         backend.Subscriptions = [Plan("Music", 4), Plan("Films", 5)];
         var (window, model, box) = await Resets(backend, now: () => clock.Now);
-        await model.LoadSubscriptionsAsync();
+        await model.Subscriptions.LoadAsync();
         window.Height = 320;
         await Idle(window);
         DependencyObject up = box;
@@ -128,7 +128,7 @@ public sealed partial class TokensWindowTests
 
         // A line more, above where the page stands.
         backend.Subscriptions = [.. backend.Subscriptions, Plan("Books", 2)];
-        await model.LoadSubscriptionsAsync();
+        await model.Subscriptions.LoadAsync();
         await Idle(window);
         Assert.Equal((at, 0, true, true), (page.VerticalOffset, focused, Item("work").IsSelected, Item("work").IsKeyboardFocused));
         Assert.Equal(model.ResetRows().Select(r => r.Key), box.Lines.Items.Cast<ResetRow>().Select(r => r.Key));
@@ -139,14 +139,14 @@ public sealed partial class TokensWindowTests
         await Away("Music");
         (at, focused) = (page.VerticalOffset, 0);
         backend.Subscriptions = [Plan("Music", 4) with { Id = backend.Subscriptions.Single(s => s.Name == "Music").Id }, .. backend.Subscriptions.Where(s => s.Name != "Music").Select(s => s with { Next = s.Name == "Books" ? s.Next.AddDays(9) : s.Next.AddDays(-3) })];
-        await model.LoadSubscriptionsAsync();
+        await model.Subscriptions.LoadAsync();
         await Idle(window);
         Assert.Equal((at, 0, true), (page.VerticalOffset, focused, Item("Music").IsKeyboardFocused));
         Assert.Equal(["Films", "Music", "Books"], box.Lines.Items.Cast<ResetRow>().Select(r => r.Name).Where(n => n is "Films" or "Music" or "Books"));
 
         // Without that line, the one in its place gets the keyboard.
         backend.Subscriptions = [.. backend.Subscriptions.Where(s => s.Name != "Music")];
-        await model.LoadSubscriptionsAsync();
+        await model.Subscriptions.LoadAsync();
         await Idle(window);
         Assert.True(Item("Books").IsKeyboardFocused);
         window.Close();

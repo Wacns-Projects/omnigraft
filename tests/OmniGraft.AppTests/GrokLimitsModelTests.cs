@@ -220,7 +220,7 @@ public sealed class GrokLimitsModelTests
         var (backend, main, clock, row) = await Made(TimeSpan.FromHours(3));
         backend.Tokens["side"] = [Used(clock.Now.AddDays(-1), 1_000_000)];
         backend.Subscriptions = [new(Guid.NewGuid(), "Grok SuperGrok", new(10, "USD"), Every.Month, DateOnly.FromDateTime(clock.Now.LocalDateTime).AddDays(9)) { Account = MainModel.LinkTo(row) }];
-        await main.LoadSubscriptionsAsync();
+        await main.Subscriptions.LoadAsync();
         Assert.Contains(main.Payable, p => p.Link == MainModel.LinkTo(row));
         var model = main.Tokens();
         await model.CountAsync();
@@ -238,7 +238,7 @@ public sealed class GrokLimitsModelTests
         backend.Tokens["side"] = [Used(clock.Now.AddDays(-40), 7000)];
         backend.LastUse = clock.Now.AddDays(day);
         backend.Subscriptions = [new(Guid.NewGuid(), "Grok SuperGrok", new(10, "USD"), Every.Month, DateOnly.FromDateTime(clock.Now.LocalDateTime).AddDays(9)) { Account = MainModel.LinkTo(row) }];
-        await main.LoadSubscriptionsAsync();
+        await main.Subscriptions.LoadAsync();
         var model = main.Tokens();
         await model.CountAsync();
         var line = Assert.Single(model.SinceReset, l => l.Provider == Provider.Grok);
@@ -261,7 +261,7 @@ public sealed class GrokLimitsModelTests
         var (backend, main, clock, row) = await Made(TimeSpan.Zero);
         backend.Tokens["side"] = [Used(clock.Now.AddDays(-1), 1_000_000)];
         backend.Subscriptions = [new(Guid.NewGuid(), "Grok SuperGrok", new(10, "USD"), Every.Month, DateOnly.FromDateTime(clock.Now.LocalDateTime).AddDays(9)) { Account = MainModel.LinkTo(row) }];
-        await main.LoadSubscriptionsAsync();
+        await main.Subscriptions.LoadAsync();
         var model = main.Tokens();
         await model.CountAsync();
         Assert.Contains(model.SinceReset, l => l.Provider == Provider.Grok);

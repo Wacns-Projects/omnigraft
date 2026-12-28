@@ -517,13 +517,13 @@
                       </Style>
                     </UniformGrid.Style>
                     <StackPanel Margin="0,0,0,8">
-                      <Label Target="{Binding ElementName=BudgetBox}" Padding="0,0,0,4"><AccessText Text="{Binding BudgetLabel}" TextWrapping="Wrap" /></Label>
+                      <Label Target="{Binding ElementName=BudgetBox}" Padding="0,0,0,4"><AccessText Text="{Binding MonthBudget.Label}" TextWrapping="Wrap" /></Label>
                       <WrapPanel>
-                        <TextBox x:Name="BudgetBox" Text="{Binding BudgetText, UpdateSourceTrigger=PropertyChanged}" Width="130" MaxLength="20" KeyDown="BudgetKey" Margin="0,2,8,2"
-                                 AutomationProperties.Name="{Binding BudgetName}" AutomationProperties.HelpText="Leave it empty and save to remove the budget" ToolTip="Leave it empty and save to remove the budget" />
+                        <TextBox x:Name="BudgetBox" Text="{Binding MonthBudget.Text, UpdateSourceTrigger=PropertyChanged}" Width="130" MaxLength="20" KeyDown="BudgetKey" Margin="0,2,8,2"
+                                 AutomationProperties.Name="{Binding MonthBudget.Name}" AutomationProperties.HelpText="Leave it empty and save to remove the budget" ToolTip="Leave it empty and save to remove the budget" />
                         <Button x:Name="BudgetButton" Content="Sa_ve" Click="SaveBudget" Margin="0,2,12,2" AutomationProperties.Name="Save the budget" />
-                        <TextBlock x:Name="BudgetAnswer" Text="{Binding BudgetAnswer}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"
-                                   Visibility="{Binding BudgetAnswer, Converter={StaticResource HasText}}" />
+                        <TextBlock x:Name="BudgetAnswer" Text="{Binding MonthBudget.Answer}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"
+                                   Visibility="{Binding MonthBudget.Answer, Converter={StaticResource HasText}}" />
                       </WrapPanel>
                     </StackPanel>
                     <!-- Never above the box, or its first appearance would push the answer out of sight. -->
@@ -534,7 +534,7 @@
                       </ProgressBar>
                     </StackPanel>
                   </UniformGrid>
-                  <CheckBox x:Name="BudgetBell" IsChecked="{Binding TellBudget}" AutomationProperties.Name="Tell me when the budget is reached. For this, OmniGraft counts new chats once an hour while it runs.">
+                  <CheckBox x:Name="BudgetBell" IsChecked="{Binding MonthBudget.Tells}" AutomationProperties.Name="Tell me when the budget is reached. For this, OmniGraft counts new chats once an hour while it runs.">
                     <AccessText Text="_Tell me when the budget is reached. For this, OmniGraft counts new chats once an hour while it runs." TextWrapping="Wrap" />
                   </CheckBox>
                 </StackPanel>

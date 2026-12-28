@@ -41,7 +41,7 @@ internal sealed partial class MainModel
         : Phrase.Of("OmniGraft tells you nothing about an app that is off, and what you miss is lost, because the list of past notifications is off."))
         + " " + Phrase.Of("Questions of its agents still open, without a sound.");
     /// For a question of an agent, whose window opens in any case.
-    public void PlayForQuestion(AskModel question) { if (!Mutes(question.App)) PlaySound(Heard(Settings.AgentSound)); }
+    public void PlayForQuestion(AskModel question) { if (!Mutes(question.App)) Sound.Play(Heard(Settings.AgentSound)); }
 
     public bool HideDetails { get => Settings.HideDetails; set => Choose(() => Settings.HideDetails = value); }
     /// What the notification that is raised now says while details are hidden.
@@ -107,26 +107,16 @@ internal sealed partial class MainModel
     private static string NotAdded => Phrase.Of("The last notification couldn’t be added to the list.");
     public event Action? NoticesChanged;
 
-    public Task<(IReadOnlyList<PastNotice> Notices, bool Whole, IReadOnlyList<Guid> LeftOut)> LoadNoticesAsync() { var at = now(); return InTurn(() => backend.LoadNotices(at)); }
+    public Task<(IReadOnlyList<PastNotice> Notices, bool Whole, IReadOnlyList<Guid> LeftOut)> LoadNoticesAsync() { var at = now(); return saves.InTurn(() => backend.LoadNotices(at)); }
     public async Task RemoveNoticesAsync(IReadOnlySet<Guid> ids)
     {
-        await InTurn(() => { backend.RemoveNotices(ids); return true; });
+        await saves.InTurn(() => { backend.RemoveNotices(ids); return true; });
         foreach (var id in ids) sessions.Remove(id);
         NoticesProblem = "";
         ShowNotices();
     }
     /// A list on screen that can't be read again undoes nothing of what was saved or deleted.
     private void ShowNotices() { try { NoticesChanged?.Invoke(); } catch (Exception e) when (e is not OutOfMemoryException) { } }
-
-    /// Off the window's thread, as another program can hold the file for seconds. In order, so that one that is still being saved isn't missing or comes back.
-    private async Task<T> InTurn<T>(Func<T> action)
-    {
-        var (result, problem) = (default(T), (Exception?)null);
-        Save(() => { try { result = action(); } catch (Exception e) { problem = e; } });
-        await saving;
-        if (problem is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(problem);
-        return result!;
-    }
 
     /// The sessions that notifications since the start were about. Never saved, as they name the conversation.
     private readonly Dictionary<Guid, Agent> sessions = [];
@@ -148,7 +138,7 @@ internal sealed partial class MainModel
         {
             var (notices, at) = (which(), now());
             if (notices.Count == 0) return;
-            await InTurn(() => { backend.AddNotices(notices, at); return true; });
+            await saves.InTurn(() => { backend.AddNotices(notices, at); return true; });
             NoticesProblem = "";
         }
         catch (Exception e) when (e is not OutOfMemoryException) { NoticesProblem = Problem.Describe(e, NotAdded); return; }

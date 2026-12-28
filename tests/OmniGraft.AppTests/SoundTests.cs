@@ -85,9 +85,9 @@ public sealed class SoundTests
         await playing;
         Assert.Equal([null], played);
         var stopped = 0;
-        var model = new MainModel(new DemoBackend()) { StopSound = () => stopped++ };
-        model.MuteSounds = true;
-        model.MuteSounds = false;
+        var model = new MainModel(new DemoBackend()) { Sound = { Stop = () => stopped++ } };
+        model.Sound.IsMuted = true;
+        model.Sound.IsMuted = false;
         Assert.Equal(1, stopped);
     }
 
@@ -98,23 +98,23 @@ public sealed class SoundTests
         File.WriteAllBytes(good, Wave(31));
         File.WriteAllText(bad, "no");
         List<string> played = [];
-        var model = new MainModel(new DemoBackend()) { PlaySound = played.Add, LimitSound = "chimes.wav" };
-        await model.ChooseSoundFileAsync(bad);
-        Assert.Equal("chimes.wav", model.LimitSound);
-        Assert.StartsWith("“bad.wav” wasn’t taken. It isn’t a .wav file", model.LimitSoundState);
-        await model.ChooseSoundFileAsync(good);
-        Assert.Equal((WindowsSounds.Own, good, "It is long. Only its first 30 seconds are played."), (model.LimitSound, model.LimitSoundPath, model.LimitSoundState));
-        model.TryLimitSound();
+        var model = new MainModel(new DemoBackend()) { Sound = { Play = played.Add, Choice = "chimes.wav" } };
+        await model.Sound.TakeAsync(bad);
+        Assert.Equal("chimes.wav", model.Sound.Choice);
+        Assert.StartsWith("“bad.wav” wasn’t taken. It isn’t a .wav file", model.Sound.State);
+        await model.Sound.TakeAsync(good);
+        Assert.Equal((WindowsSounds.Own, good, "It is long. Only its first 30 seconds are played."), (model.Sound.Choice, model.Sound.FullPath, model.Sound.State));
+        model.Sound.Try();
         Assert.Equal(good, Assert.Single(played));
         model.Settings.Save(folder);
         Assert.Equal((WindowsSounds.Own, good), (Settings.Load(folder).LimitSound, Settings.Load(folder).LimitSoundFile));
         File.Delete(good);
-        await model.LookAtSoundAsync();
-        Assert.StartsWith("“mine.wav” can’t be played. It isn’t there any more. You hear Windows’ notification sound", model.LimitSoundState);
+        await model.Sound.LookAsync();
+        Assert.StartsWith("“mine.wav” can’t be played. It isn’t there any more. You hear Windows’ notification sound", model.Sound.State);
         // Another sound can be chosen, and the file stays in the list.
-        model.LimitSound = "";
-        Assert.Equal("", model.LimitSoundState);
-        Assert.Contains(model.LimitSoundChoices, c => c == new Choice<string>(WindowsSounds.Own, "mine.wav"));
+        model.Sound.Choice = "";
+        Assert.Equal("", model.Sound.State);
+        Assert.Contains(model.Sound.Choices, c => c == new Choice<string>(WindowsSounds.Own, "mine.wav"));
         File.WriteAllText(Path.Combine(folder, "settings.json"), """{ "LimitSound": "own", "LimitSoundFile": null }""");
         Assert.Equal("", Settings.Load(folder).LimitSound);
     });
@@ -127,30 +127,30 @@ public sealed class SoundTests
     {
         using var newRead = new ManualResetEventSlim();
         using var oldRead = new ManualResetEventSlim();
-        var model = new MainModel(new DemoBackend()) { LookAtFile = _ => ("", default) };
-        await model.ChooseSoundFileAsync("old.wav");
-        model.LookAtFile = path =>
+        var model = new MainModel(new DemoBackend()) { Sound = { LookAtFile = _ => ("", default) } };
+        await model.Sound.TakeAsync("old.wav");
+        model.Sound.LookAtFile = path =>
         {
             Assert.True((path == "old.wav" ? oldRead : newRead).Wait(TimeSpan.FromSeconds(30)));
             return (path == "old.wav" ? "It isn’t there any more." : problem, default);
         };
-        var choosing = model.ChooseSoundFileAsync("new.wav");
-        var looking = model.LookAtSoundAsync();
+        var choosing = model.Sound.TakeAsync("new.wav");
+        var looking = model.Sound.LookAsync();
         newRead.Set();
         await choosing;
-        var said = model.LimitSoundState;
+        var said = model.Sound.State;
         Assert.Equal(problem.Length > 0 ? "“new.wav” wasn’t taken. It is broken." : "", said);
         Assert.Equal(problem.Length > 0 ? "old.wav" : "new.wav", model.Settings.LimitSoundFile);
         // What the look at the old one found comes too late to replace that.
         oldRead.Set();
         await looking;
-        Assert.Equal(said, model.LimitSoundState);
+        Assert.Equal(said, model.Sound.State);
         // Another choice in the meantime is what the person wants.
         newRead.Reset();
-        choosing = model.ChooseSoundFileAsync("late.wav");
-        model.LimitSound = "chimes.wav";
+        choosing = model.Sound.TakeAsync("late.wav");
+        model.Sound.Choice = "chimes.wav";
         newRead.Set();
         await choosing;
-        Assert.Equal(("chimes.wav", ""), (model.LimitSound, model.LimitSoundState));
+        Assert.Equal(("chimes.wav", ""), (model.Sound.Choice, model.Sound.State));
     }
 }

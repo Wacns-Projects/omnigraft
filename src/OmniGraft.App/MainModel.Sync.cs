@@ -57,7 +57,7 @@ internal sealed partial class MainModel
         Forget();
         TextSize.Zoom = Settings.Zoom / 100.0;
         if (properties.Contains(nameof(Settings.WindowBack))) (pictureTurn, pictureState) = (pictureTurn + 1, "");
-        if (Settings.MuteSounds) StopSound();
+        if (Settings.MuteSounds) Sound.Stop();
         OrderGroups();
         WriteAnew(TakeLook);
         Keys.Again();
