@@ -222,6 +222,17 @@ public sealed class ChatsModelTests
         Assert.Single(backend.Deleted);
         await model.FinishDeletingAsync([model.Rows[0].Chat]);
         Assert.Single(backend.Finished);
+
+        // One that is back, of which earlier versions of files are left.
+        backend.Deleted.Clear();
+        backend.Deleted.Add(In(one, "One", 1) with { Deleted = new("x", AppTests.Now, true, @"x\older") });
+        await model.LoadAsync();
+        model.View = ChatsModel.Deleted;
+        Assert.Contains("restored, earlier versions of files left", model.Rows[0].Detail);
+        await model.RestoreAsync([model.Rows[0].Chat]);
+        Assert.Single(backend.Deleted);
+        await model.ForgetDeletedAsync([model.Rows[0].Chat]);
+        Assert.Empty(backend.Deleted);
     }
 
     private static string TokenHome(Account account) => account.HomeDir!;

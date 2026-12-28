@@ -40,6 +40,18 @@ public sealed class AgentAlertsTests
     }
 
     [Fact]
+    public async Task Kimi_and_Grok_are_told_of_like_the_others_but_not_that_an_old_turn_was_cut_off()
+    {
+        Agent Of(Provider app, AgentState state, string waitsFor = "") => new(new Account { Provider = app, Name = "work", DataDir = @"C:\a", HomeDir = @"C:\b" }, "x", state, null) { Folder = @"C:\work\shop", WaitingFor = waitsFor };
+        await Look(Of(Provider.Kimi, AgentState.Working), Of(Provider.Grok, AgentState.Unknown) with { Otherwise = AgentState.Idle });
+        await Look(Of(Provider.Kimi, AgentState.Waiting, "a permission"), Of(Provider.Grok, AgentState.Idle));
+        Assert.Equal([("Kimi waits for you", "shop: a permission", 1)], told);
+        await Look(Of(Provider.Kimi, AgentState.Idle), Of(Provider.Grok, AgentState.Working));
+        await Look(Of(Provider.Kimi, AgentState.Idle), Of(Provider.Grok, AgentState.Idle));
+        Assert.Equal(["Kimi waits for you", "Kimi has finished", "Grok has finished"], told.Select(t => t.Title));
+    }
+
+    [Fact]
     public async Task AnEndIsNotToldAgainAfterAHelperAsked()
     {
         await Look(One("a", AgentState.Working), One("b", AgentState.Working));
@@ -189,7 +201,7 @@ public sealed class AgentAlertsTests
     {
         // Two are open, so nothing tells in which one it is.
         backend.Codex.AddRange([1, 2]);
-        await Look(One("a", AgentState.Waiting));
+        await Look(One("a", AgentState.Waiting) with { Home = Home with { Provider = Provider.ChatGpt } });
         Assert.Empty(backend.Marks);
         backend.Windows["a"] = 7;
         await alerts.LookAsync();

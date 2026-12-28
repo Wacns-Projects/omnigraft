@@ -421,7 +421,7 @@ internal sealed partial class CodexChats : ChatReader
         return data is not null && Convert.TryFromBase64String(data[(data.IndexOf(',') + 1)..], bytes, out var length) ? bytes[..length] : null;
     }
 
-    private const string TypedCommand = "Command";
+    private const string TypedCommand = ChatStep.Typed;
 
     /// It stands in the lines above the output, in either form.
     [GeneratedRegex(@"\A(?:(?:Chunk ID|Wall time|Total output lines|Original token count)[^\n]*\n)*(?:Exit code:|Process exited with code) (-?\d+)\r?$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
@@ -471,7 +471,7 @@ internal sealed partial class CodexChats : ChatReader
             case "CollabAgentToolCall": return [New(StepKind.Command, item.Field("tool").Text() ?? "", Whole(item.Field("prompt"))) with { Call = call, Failed = failed }];
             case "SubAgentActivity": return [New(StepKind.Note, "Helper agent", $"{item.Field("kind").Text()} {item.Field("agent_path").Text()}".Trim()) with { Call = item.Field("kind").Text() == "started" ? item.Field("agent_thread_id").Text() ?? "" : "" }];
             case "FileChange":
-                var changes = item.Field("changes") is { ValueKind: JsonValueKind.Object } files ? files.EnumerateObject().Select(f => Changed(NameOf(f), f.Value) with { Call = call, Failed = failed }) : [];
+                var changes = item.Field("changes") is { ValueKind: JsonValueKind.Object } files ? files.EnumerateObject().Select(f => Changed(NameOf(f), f.Value) with { Call = call, Failed = failed, IsDone = !failed }) : [];
                 return failed ? changes.Append(New(StepKind.Result, "", Whole(item.Field("stderr"))) with { Call = call, Failed = true }) : changes;
             // The picture itself is in what was sent to the model.
             case "ImageView": return [New(StepKind.Command, "view_image", Whole(item.Field("path"))) with { Call = call }];
@@ -528,7 +528,10 @@ internal sealed partial class CodexChats : ChatReader
         var (sign, whole) = (change.Field("type").Text() == "delete" ? "-" : "+", Whole(change.Field("content")));
         // A new or deleted file is saved without marks.
         var text = change.Field("unified_diff") is { } patch ? Whole(patch) : whole.Length == 0 ? "" : sign + (whole.EndsWith('\n') ? whole[..^1] : whole).Replace("\n", "\n" + sign);
-        return New(StepKind.Change, Plain(file), change.Field("move_path").Text() is { } moved ? $"Moved to {Plain(moved)}\n{text}" : text);
+        return New(StepKind.Change, Plain(file), change.Field("move_path").Text() is { } moved ? $"Moved to {Plain(moved)}\n{text}" : text) with
+        {
+            MovedTo = change.Field("move_path").Text() is { } to ? Plain(to) : null, Deletes = change.Field("type").Text() == "delete",
+        };
     }
 
     /// The command alone when a shell was only started for it.

@@ -145,7 +145,7 @@ public static class Internet
     public static IReadOnlyList<InternetPlace> Places { get; } =
     [
         new(InternetUse.Limits, "limits and usage", ["api.anthropic.com"]),
-        new(InternetUse.Faults, "faults of the services", ["status.claude.com", "status.openai.com"]),
+        new(InternetUse.Faults, "faults of the services", ["status.claude.com", "status.openai.com", "status.moonshot.cn", "status.x.ai"]),
         new(InternetUse.Updates, "updates of OmniGraft", ["github.com", "api.github.com"]),
         new(InternetUse.Speech, "the speech model", ["huggingface.co"]),
         new(InternetUse.Check, "the health check and the test of the connection", ["status.claude.com", "status.openai.com", "github.com"]),

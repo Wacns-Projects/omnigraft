@@ -218,6 +218,10 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     /// Those limits as they were read then, for the closer look at one. A new reading takes their place.
     public (IReadOnlyList<Limit> Limits, DateTimeOffset Read)? Over { get; set; }
     public SavedResets? SavedResets { get; set; }
+    /// How many there are, also when that is none. Null when it isn't known, and until the first reading of this run.
+    public int? SavedCount { get; set; }
+    /// What this entry read last since OmniGraft started, for resets that come early.
+    public IReadOnlyList<LimitReading> Seen { get; set; } = [];
     public Spending? Spending { get; set; }
     public string? Stopped { get; set; }
     /// The sign-in these figures were read with, as in UsageReport.
@@ -285,7 +289,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     /// For what is saved or handed on, and never for the screen.
     public string RealName => account.IsDefault ? "Default" : account.Name;
     public string RealFullName => account.IsDefault ? FullName : $"{App} account {account.Name}";
-    public string Origin => account.IsDefault ? $"{App}’s own account" : account.LimitsOnly ? "Limits only, from another folder" : account.Imported ? "From Claude Graft" : "";
+    public string Origin => account.IsDefault ? $"{App}’s own account" : account.LimitsOnly ? "Limits only, from another folder" : account.IsPersonsFolder ? Phrase.Of("In a folder of yours") : account.Imported ? "From Claude Graft" : "";
     public string Identity => signIn switch
     {
         null => "Checking sign-in…",
@@ -299,7 +303,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     };
     /// Of its app only the command is known, which opens in a terminal. Nobody can tell whether that is still open.
     public bool IsInTerminal => !AppParts.HasDesktop(account.Provider);
-    public string State => account.LimitsOnly || IsInTerminal ? "" : isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
+    public string State => account.LimitsOnly || IsInTerminal ? PageIsOn ? "Web page on" : "" : isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
     public bool ShowsOpen => isOpen == true;
     public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? plan + (UsageReport.TeamPlan(plan) ? " plan, team account" : " plan") : "";
     public string PaidText => signIn?.SignedIn != false ? paid : "";
@@ -308,15 +312,21 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     private IReadOnlyList<string>? tags;
     public string TagText => Tags.Count == 0 ? "" : $"{(Tags.Count == 1 ? "Tag" : "Tags")}: {string.Join(", ", Tags)}";
     public string Note => HiddenNames.Hides ? "" : account.Note ?? "";
+    /// Kimi Code brings a web page of its own. OmniGraft started it, and it ends with OmniGraft.
+    public bool PageIsOn { get => pageIsOn; set { if (pageIsOn != value) { pageIsOn = value; Changed(""); } } }
+    private bool pageIsOn;
+    public bool HasOwnPage => KimiPages.Fits(account);
+    public string PageAction => pageIsOn ? "O_pen web page again" : "O_pen web page of Kimi Code";
+    public string PageNote => !pageIsOn ? "" : "Kimi’s web page is on until you stop it or OmniGraft ends. Until then, don’t use this account in a terminal: two Kimis at once can each renew the sign-in, and the account could be signed out.";
     /// The default account is the app's own, so it can't be renamed, moved or removed here.
     public bool IsExtra => !account.IsDefault;
     /// False for a folder of another tool, of which only the limits are shown.
     public bool CanOpen => !account.LimitsOnly;
     public bool OpensApart => IsExtra && CanOpen;
     /// Antigravity has no sign-in outside its own window.
-    public bool SignsIn => OpensApart && account.Provider != Provider.Antigravity;
+    public bool SignsIn => OpensApart && AppParts.SignsInByCommand(account.Provider);
     /// In a window of OmniGraft and not in a terminal.
-    public bool CanSignInHere => OpensApart && account.Provider == Provider.ChatGpt;
+    public bool CanSignInHere => OpensApart && AppParts.SignsInHere(account.Provider);
     public string SignInAction => account.Provider == Provider.Claude ? "_Sign in to Claude Code…" : signIn?.SignedIn == true ? "_Sign in again…" : "_Sign in…";
     public string BrowserAction => $"O_pen {OwnBrowser.Site(account.Provider).Name} as this account";
 

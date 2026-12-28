@@ -94,7 +94,15 @@ public sealed partial class TokensWindowTests
         double Cut(int week) => week < -5 ? 10_000 : 6_000;
         var (model, _) = Looks(Weeks(11), WeeksOfUse(11, Cut));
         var look = await LookAt(model);
-        Assert.Matches("^Since about .+, one percent seems to buy about 40% less than before. The service or your plan may have changed, but steady use elsewhere would look the same.$", look.Change);
+        Assert.Matches(@"^Since about .+, one percent seems to buy about 40% less than before\. By list price it was about \$0\.10 in the 6 windows before, and about \$0\.06 in the 6 since then\. The service or your plan may have changed, but steady use elsewhere would look the same\.$", look.Change);
+        Assert.Equal("", look.Early);
+        // The plan is known to be the same, and the week before last was given back on its fourth day. Less than a cent is too little to compare.
+        var weeks = Weeks(11);
+        LimitReading Early(LimitReading r) => r.At > LookNow.AddDays(-12) && r.At < LookNow.AddDays(-9) ? r with { Left = 100, Resets = LookNow.AddDays(-2) } : r;
+        (model, _) = Looks(weeks with { With = [weeks.With[0] with { History = [.. weeks.With[0].History.Select(r => Early(r with { Plan = "Pro", Saved = 1 }))] }] }, WeeksOfUse(11, w => Cut(w) / 10));
+        look = await LookAt(model);
+        Assert.Contains("This compares the 6 windows since then with the 6 before. The service may have changed", look.Change);
+        Assert.Matches(@"^1 reset came before its time. It was seen .+ with 60% left, and was due .+[0-9M]\.$", look.Early);
         Assert.StartsWith("An estimate from 6 windows", look.WorthNote);
 
         (model, _) = Looks(Weeks(2), WeeksOfUse(2, _ => 5_000));

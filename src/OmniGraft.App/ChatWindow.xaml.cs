@@ -22,7 +22,7 @@ internal partial class ChatWindow : Window
         (this.model, this.copy) = (model, copy ?? Clipboard.SetText);
         DataContext = model;
         InitializeComponent();
-        Confirm = text => QuestionBox.Asks(this, $"{text}{(this.model.CanResumeCopy ? " “Resume as a copy” is safe." : "")}\n\nResume it anyway?", "Resume in a terminal");
+        Confirm = text => QuestionBox.Asks(this, $"{text}{(this.model.IsCopySafe ? " “Resume as a copy” is safe." : "")}\n\nResume it anyway?", "Resume in a terminal");
         ChooseFolder = () =>
         {
             var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder in which it goes on" };
@@ -45,12 +45,12 @@ internal partial class ChatWindow : Window
         Root.SizeChanged += (_, _) =>
         {
             var isWide = Root.ActualWidth >= 480;
-            DockPanel.SetDock(HelpersButton, isWide ? Dock.Right : Dock.Bottom);
-            HelpersButton.Margin = isWide ? new(16, 0, 0, 0) : new(0, 0, 0, 10);
+            PlaceButtons();
             ResumeText.Margin = new(isWide ? 100 : 0, 2, 0, 6);
         };
         model.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is "" or nameof(ChatModel.HelpersText)) PlaceButtons();
             if (e.PropertyName is "") ShowRows();
             // Windows tells a screen reader only when asked to. How far the reading is would be too much.
             else if (e.PropertyName is nameof(ChatModel.Problem) && model.Problem.Length > 0) MainWindow.Announce(ProblemText);
@@ -65,8 +65,8 @@ internal partial class ChatWindow : Window
             List.Focus();
             await model.ReadAsync();
         };
-        // A file that is being written would be cut off.
-        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && isSaving;
+        // A file that is being written would be cut off, and a dialog that stays would go with its owner without being asked.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && (isSaving || OwnedWindows.Cast<Window>().Any(Covered.Is));
         Closed += (_, _) => model.Close();
     }
 
@@ -78,6 +78,7 @@ internal partial class ChatWindow : Window
         GoToBox.SelectedItem = model.PromptOf(model.Selected);
         choosing = false;
         helpers?.TimesChanged();
+        files?.TimesChanged();
     }
 
     public Chat Chat => model.Chat;
@@ -404,6 +405,15 @@ internal partial class ChatWindow : Window
     private async void ResumeAsLister(object sender, RoutedEventArgs e) => Say(await model.ResumeAsync(Confirm, asLister: true), steps: false);
     private async void ResumeCopy(object sender, RoutedEventArgs e) => Say(await model.ResumeCopyAsync(), steps: false);
     private async void ResumeElsewhere(object sender, RoutedEventArgs e) { if (ChooseFolder() is { } folder) Say(await model.ResumeAsync(Confirm, folder), steps: false); }
+    private async void HandOver(object sender, RoutedEventArgs e) => await HandOverAsync(its => new HandOverDialog(this, its, copy).ShowDialog());
+
+    /// It can have gone on since it was read, such as in a window that was left open.
+    internal async Task HandOverAsync(Action<HandOverModel> show)
+    {
+        if (!model.CanHandOver) return;
+        await model.ReadAsync();
+        if (IsVisible && !Covered.Is(this) && model.CanHandOver && model.Problem.Length == 0) show(model.HandOver());
+    }
     private async void CopyCommand(object sender, RoutedEventArgs e) => Say(await model.CopyResumeAsync(copy), steps: false);
 
     private bool aboutSteps;

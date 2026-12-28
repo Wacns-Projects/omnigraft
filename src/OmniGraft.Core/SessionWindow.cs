@@ -54,7 +54,7 @@ public static class SessionWindow
     {
         if (agent.Process > 0) return windowOf(agent.Process);
         if (agent.Terminal > 0 && windowOf(agent.Terminal) is { } its) return its;
-        return guesses && codex().Select(windowOf).Distinct().ToList() is [{ } only] ? only : null;
+        return guesses && agent.Home.Provider == Provider.ChatGpt && codex().Select(windowOf).Distinct().ToList() is [{ } only] ? only : null;
     }
 
     /// A terminal hosts consoles of programs it didn't start, and can have several windows, so the console is asked first.

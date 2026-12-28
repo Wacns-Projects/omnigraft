@@ -15,15 +15,15 @@ public sealed partial class TokensWindowTests
 {
     private static readonly Provider[] Newer = [Provider.Kimi, Provider.Grok];
 
-    private static async Task<(FakeBackend Backend, MainModel Model)> KimiAndGrok()
+    internal static async Task<(FakeBackend Backend, MainModel Model)> KimiAndGrok()
     {
         var backend = new FakeBackend { KimiGrok = true, HasChatGpt = true, NewerOnes = { (Provider.Kimi, "moon"), (Provider.Grok, "side") } };
         return (backend, await GuideOf(backend));
     }
 
-    private static async Task Comes(Func<bool> done) { for (var i = 0; !done(); i++) { Assert.True(i < 1000); await Task.Delay(10); } }
+    internal static async Task Comes(Func<bool> done) { for (var i = 0; !done(); i++) { Assert.True(i < 1000); await Task.Delay(10); } }
 
-    private static AccountRow RowOf(MainModel model, Provider app, string name) => model.AllRows.Single(r => r.Account.Provider == app && r.Name == name);
+    internal static AccountRow RowOf(MainModel model, Provider app, string name) => model.AllRows.Single(r => r.Account.Provider == app && r.Name == name);
 
     [Fact]
     public async Task Kimi_and_Grok_are_nowhere_on_a_PC_without_them()
@@ -259,7 +259,7 @@ public sealed partial class TokensWindowTests
         var chats = new ChatsModel(backend, () => [.. model.AllRows.Select(r => r.Account)], () => AppTests.Now, CancellationToken.None) { Pause = TimeSpan.FromMilliseconds(20) };
         await chats.LoadAsync();
         Assert.Equal(["Fix the total", "Add returns"], chats.Rows.Select(r => r.Title));
-        // Moving, packing and deleting would write into their folders.
+        // Nothing goes from one app to the other.
         Assert.Empty(chats.TargetsFor([.. chats.Rows.Select(r => r.Chat)]));
         Assert.DoesNotContain(chats.Receivers, a => a.Provider is Provider.Kimi or Provider.Grok);
         foreach (var row in chats.Rows.ToList())
@@ -267,9 +267,9 @@ public sealed partial class TokensWindowTests
             var chat = new ChatModel(backend, row.Chat, now: () => AppTests.Now) { Pause = TimeSpan.Zero };
             await chat.ReadAsync();
             await Comes(() => chat.ResumeText.Length > 0);
-            Assert.Equal((true, false, false, true), (chat.CanResume, chat.CanResumeCopy, chat.CanResumeElsewhere, chat.CanLink));
+            Assert.Equal((true, true, false, true), (chat.CanResume, chat.CanResumeCopy, chat.CanResumeElsewhere, chat.CanLink));
             // A button that is off doesn’t say why.
-            Assert.EndsWith($"\nOmniGraft can’t continue conversations of {Providers.Label(row.Chat.Home.Provider)} as a copy or in another folder.", chat.ResumeText);
+            Assert.EndsWith($"\nOmniGraft can’t continue conversations of {Providers.Label(row.Chat.Home.Provider)} in another folder.", chat.ResumeText);
             chat.Close();
         }
         chats.Account = chats.AccountChoices.Single(c => c.Value == "Kimi: moon").Key;
@@ -427,7 +427,7 @@ public sealed partial class TokensWindowTests
         var (_, window) = await OpenFrame(backend);
         window.GoTo(Place.Agents);
         await Settle(window);
-        Assert.Contains(Inside<TextBlock>(window), t => t.Name == "NoteText" && t.Text.EndsWith("Sessions of Antigravity, Kimi and Grok aren’t listed yet."));
+        Assert.Contains(Inside<TextBlock>(window), t => t.Name == "NoteText" && t.Text.EndsWith("Sessions of Antigravity aren’t listed yet."));
         window.GoTo(Place.Accounts);
         await Settle(window);
         // An email is one long word, and would be broken in the middle in a narrow window.

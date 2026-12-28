@@ -1,6 +1,6 @@
 namespace OmniGraft.App;
 
-internal enum HeldKind { Resets, RunsOut, Expires, FirstExpires }
+internal enum HeldKind { Resets, RunsOut, Expires, FirstExpires, WasDue }
 
 /// <summary>A time that a notification names after its text.</summary>
 internal sealed record HeldTime(HeldKind Kind, DateTimeOffset At)
@@ -14,6 +14,7 @@ internal sealed record HeldTime(HeldKind Kind, DateTimeOffset At)
             HeldKind.RunsOut => over ? $"At that pace, it was to run out about {Wording.At(At, now)}." : $"At this pace, it runs out about {Wording.When(At, now)}.",
             HeldKind.Expires => over ? "It has expired since." : $"It expires {Wording.When(At, now)}.",
             HeldKind.FirstExpires => over ? "The first has expired since." : $"The first expires {Wording.When(At, now)}.",
+            HeldKind.WasDue => $"The reset was due {Wording.Due(At, now)}.",
             _ => over ? "It has reset since." : Wording.Resets(At, now) + ".",
         };
     }

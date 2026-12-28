@@ -124,6 +124,33 @@ public sealed partial class SyncTests : IDisposable
     }
     private async Task Round() { foreach (var pc in new[] { a, b, a, b }) { pc.Now = pc.Now.AddMinutes(1); await pc.Its.LookAsync(); } }
 
+    /// The settings are written into the chosen folder, so never into one of an account, whatever it is called on the way there.
+    [Fact]
+    public void A_folder_that_the_person_made_for_an_account_is_refused_through_a_link_too()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(root, "person", "kimi")).FullName;
+        System.IO.File.WriteAllText(Path.Combine(folder, "tui.toml"), "");
+        var store = new AccountStore(a.Root);
+        var its = store.UseFolder(Provider.Kimi, "side", folder);
+        var (link, around) = (Path.Combine(root, "link"), Path.Combine(root, "around"));
+        Core.Files.CreateJunction(link, folder);
+        Core.Files.CreateJunction(around, Path.Combine(root, "person"));
+        foreach (var name in new[] { folder, link, Path.Combine(around, "kimi") }) Assert.Contains("one of your accounts", a.Files.Refuses(name));
+        Assert.Null(a.Files.Refuses(Path.Combine(root, "person")));
+        Assert.Equal([Path.Combine(its.HomeDir!, "tui.toml")], Directory.GetFileSystemEntries(its.HomeDir!));
+        foreach (var name in new[] { link, around }) Directory.Delete(name);
+    }
+
+    [Fact]
+    public async Task The_folder_in_which_the_settings_are_kept_is_no_folder_for_an_account()
+    {
+        System.IO.File.WriteAllText(Path.Combine(cloud, "tui.toml"), "");
+        var store = new AccountStore(a.Root);
+        store.LookAtFolder(Provider.Kimi, cloud);
+        await a.Its.TurnOnAsync(cloud, Usual);
+        Assert.Contains("several PCs", Assert.Throws<GraftException>(() => store.LookAtFolder(Provider.Kimi, cloud)).Message);
+    }
+
     // What may go along
 
     [Fact]
@@ -610,6 +637,42 @@ public sealed partial class SyncTests : IDisposable
         await a.Its.RemoveAsync();
         Assert.Empty(All);
         Assert.True(Directory.Exists(inside));
+    }
+
+    /// A power cut while the file is written leaves one with another name behind.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_a_power_cut_left_goes_with_the_file_and_that_of_other_PCs_stays(bool isFileThere)
+    {
+        await a.Its.TurnOnAsync(cloud, Usual);
+        string Left(string file) { var its = $"{file}.{Guid.NewGuid():N}.tmp"; File.WriteAllText(its, "{"); return its; }
+        var (own, others, similar) = (Left(a.File), Left(Path.Combine(Files, $"pc-{Guid.NewGuid():N}.json")), a.File + ".old.tmp");
+        File.WriteAllText(similar, "mine");
+        if (!isFileThere) File.Delete(a.File);
+        a.Its.TurnOff();
+        await a.Its.RemoveAsync();
+        Assert.False(File.Exists(own));
+        Assert.Equal(new[] { others, similar }.Order(), All.Order());
+        foreach (var file in All) File.Delete(file);
+        // Without those the folder goes too.
+        await a.Its.TurnOnAsync(cloud, Usual);
+        Left(a.File);
+        a.Its.TurnOff();
+        await a.Its.RemoveAsync();
+        Assert.False(Directory.Exists(Files));
+    }
+
+    /// One of today can be of a PC with a copy of this folder, which writes at this moment.
+    [Fact]
+    public async Task What_a_power_cut_left_goes_with_the_next_writing_once_it_is_a_day_old()
+    {
+        await a.Its.TurnOnAsync(cloud, Usual);
+        var (old, fresh, others) = ($"{a.File}.{Guid.NewGuid():N}.tmp", $"{a.File}.{Guid.NewGuid():N}.tmp", Path.Combine(Files, $"pc-{Guid.NewGuid():N}.json.{Guid.NewGuid():N}.tmp"));
+        foreach (var file in new[] { old, fresh, others }) File.WriteAllText(file, "{");
+        foreach (var file in new[] { old, others }) File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-2));
+        await a.Set(s => s.Theme = Theme.Dark);
+        Assert.Equal(new[] { a.File, fresh, others }.Order(), All.Order());
     }
 
     [Theory]

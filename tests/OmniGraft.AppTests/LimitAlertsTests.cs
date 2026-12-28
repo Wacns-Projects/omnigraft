@@ -346,7 +346,7 @@ public sealed class LimitAlertsTests
         {
             void Write(string text) => File.WriteAllText(Path.Combine(folder, "settings.json"), text);
             Write("""{ "AlertBelow": 20 }""");
-            Assert.True(Settings.Load(folder) is { AlertWhenTooFast: false, AlertWhenMuchLeft: false, AlertBeforeExpiry: false, MuteSounds: false, QuietAtNight: false, RunsCommand: false, LimitSound: "", OwnLevels.Count: 0 });
+            Assert.True(Settings.Load(folder) is { AlertWhenTooFast: false, AlertWhenMuchLeft: false, AlertBeforeExpiry: false, AlertWhenResetEarly: false, AlertWhenWorthChanges: false, MuteSounds: false, QuietAtNight: false, RunsCommand: false, LimitSound: "", OwnLevels.Count: 0 });
             Write("""{ "LimitSound": "C:\\other.wav", "QuietFrom": 9999, "QuietTo": 61, "OwnLevels": [null, { "Account": "a", "Below": "7" }, { "Account": "a", "Long": true, "Below": "20 5" }], "Held": [null], "CommandProgram": null, "MuteSounds": true }""");
             var bad = Settings.Load(folder);
             Assert.Equal(("", 1320, 420, 1, 0, "", true), (bad.LimitSound, bad.QuietFrom, bad.QuietTo, bad.OwnLevels.Count, bad.Held.Count, bad.CommandProgram, bad.MuteSounds));

@@ -72,8 +72,10 @@ internal partial class AccountsPage : AppPage
     private IReadOnlyList<AccountAction> MakeActions() =>
     [
         new("Open", "\uE756", _ => "Open _terminal as this account", r => r.OpensApart && !r.IsInTerminal, async r => await model.OpenTerminalAsync(r)),
-        new("Open", "\uE838", _ => "Open terminal in _another folder…", r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
+        new("Open", "\uE838", _ => "Open terminal in _another folder…", r => r.OpensApart && !r.PageIsOn, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
         new("Open", "\uE774", r => r.BrowserAction, r => r.OpensApart && AppParts.HasPage(r.Provider), OpenBrowser),
+        new("Open", "\uE774", r => r.PageAction, r => r.HasOwnPage, async r => await model.OpenPageAsync(r)),
+        new("Open", "\uE71A", _ => "Stop we_b page…", r => r.PageIsOn, async r => { if (QuestionBox.Asks(Host, MainModel.StopPageQuestion(r), image: MessageBoxImage.Question)) await model.StopPageAsync(r); }),
         new("Open", "\uE8B7", _ => "Show _folder", _ => true, async r => await model.DoAsync(b => b.ShowFolder(r.Account), null, "The folder couldn’t be opened.")),
         // Every letter of it is taken.
         new("Open", "\uE777", _ => "Restart…", r => r.CanQuit, r => End([r], restarts: true, [])),

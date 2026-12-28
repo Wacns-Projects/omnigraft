@@ -19,7 +19,7 @@ internal static class SyncGroups
         new("limits", true,
             ["ShowUsed", "ShowCountdown", "Rings", "ShowPace", "DaysOff", "Limits", "TightestFirst", "ListOnce", "AmberBelow", "RedBelow"]),
         new("notices", true,
-            ["AlertBelow", "AlertWhenUsedUp", "AlertWhenBack", "AlertWhenTooFast", "AlertWhenMuchLeft", "AlertBeforeExpiry", "QuietInFront", "LimitSound"]),
+            ["AlertBelow", "AlertWhenUsedUp", "AlertWhenBack", "AlertWhenTooFast", "AlertWhenMuchLeft", "AlertBeforeExpiry", "AlertWhenResetEarly", "AlertWhenWorthChanges", "QuietInFront", "LimitSound"]),
         // These also hold back the warnings about agents, so each person ticks them.
         new("quiet", false, ["MutedApps", "QuietAtNight", "QuietFrom", "QuietTo", "MuteSounds"]),
         new("pc", false,
@@ -120,7 +120,7 @@ internal static class SyncGroups
         static int Hours(Settings its) => !its.QuietAtNight ? 0 : (its.QuietTo - its.QuietFrom + 1440) % 1440;
         List<string> less =
         [
-            .. new[] { nameof(Settings.AlertWhenUsedUp), nameof(Settings.AlertWhenBack), nameof(Settings.AlertWhenTooFast), nameof(Settings.AlertWhenMuchLeft), nameof(Settings.AlertBeforeExpiry) }.Where(p => IsOn(was, p) && !IsOn(now, p)),
+            .. new[] { nameof(Settings.AlertWhenUsedUp), nameof(Settings.AlertWhenBack), nameof(Settings.AlertWhenTooFast), nameof(Settings.AlertWhenMuchLeft), nameof(Settings.AlertBeforeExpiry), nameof(Settings.AlertWhenResetEarly), nameof(Settings.AlertWhenWorthChanges) }.Where(p => IsOn(was, p) && !IsOn(now, p)),
             .. new[] { nameof(Settings.QuietAtNight), nameof(Settings.QuietInFront), nameof(Settings.MuteSounds) }.Where(p => !IsOn(was, p) && IsOn(now, p)),
         ];
         if (now.AlertBelow < was.AlertBelow) less.Add(nameof(Settings.AlertBelow));

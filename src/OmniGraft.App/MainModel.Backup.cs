@@ -14,7 +14,7 @@ internal sealed partial class MainModel
         // Nobody knows whether the person wants any while their settings can't be read.
         () => Settings.BackUpDaily && !Settings.AreNotOwn,
         () => !Several.IsIdle ? "Waits until OmniGraft is done with several accounts." : Storage.IsBusy ? "Waits until Storage is done."
-            : Dictation.IsDownloading ? "Waits until the speech model is downloaded." : Dictation.CanCancel ? "Waits until your dictation is written." : IsUpdating ? "Waits until the update is ready." : "", QuietAsync, LoadAsync, quitting.Token) { IsSynced = () => Sync.IsOn };
+            : Dictation.IsDownloading ? "Waits until the speech model is downloaded." : Dictation.CanCancel ? "Waits until your dictation is written." : IsUpdating ? "Waits until the update is ready." : "", QuietAsync, LoadAsync, quitting.Token) { IsSynced = () => Sync.IsOn, WhyNoRestart = () => HoldsPages ? "OmniGraft restarts for this, which would end Kimi’s web page. Stop that page first, in the menu of its account." : "" };
         its.Gone += TakeRow;
         backend.Backups.Hides = () => (Settings.HideNames, Settings.HideEmails);
         Storage.PropertyChanged += (_, _) => its.Again();

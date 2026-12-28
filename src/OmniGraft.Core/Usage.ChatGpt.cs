@@ -114,6 +114,9 @@ public static partial class Usage
             ?? throw new GraftException(refused ?? "ChatGPT couldn't report usage. Check that this account is signed in with a ChatGPT plan, not an API key.");
     }
 
+    /// The name of the limit in money that a workspace sets for a person.
+    internal const string PersonalSpending = "Personal spending";
+
     internal static UsageReport ParseCodex(JsonElement result)
     {
         var byName = result.Field("rateLimitsByLimitId");
@@ -129,11 +132,12 @@ public static partial class Usage
         var unread = new[] { "primary", "secondary" }.Select(n => limits.Field(n)).Where(w => w is not null && w.Field("usedPercent").Number() is null).Select(w => DurationName(MinutesOf(w))).ToList();
         var personal = limits.Field("individualLimit");
         if (personal.Field("remainingPercent").Number() is { } left)
-            found.Add(new("Personal spending", Math.Clamp(left, 0, 100), personal.Field("resetsAt").Date(), Extra: true));
-        else if (personal is not null) unread.Add("Personal spending");
+            found.Add(new(PersonalSpending, Math.Clamp(left, 0, 100), personal.Field("resetsAt").Date(), Extra: true));
+        else if (personal is not null) unread.Add(PersonalSpending);
         return found.Count > 0 ? new(found, ChatGptPlan(limits.Field("planType").Text()), ParseSavedResets(result.Field("rateLimitResetCredits")))
         {
             Spending = ParseCredits(limits.Field("credits")), Allowance = result.Field("accountId").Text(), Unread = unread,
+            SavedCount = result.Field("rateLimitResetCredits").Field("availableCount").Number() is >= 0 and <= 1000 and var count ? (int)count : null,
             Stopped = limits.Field("rateLimitReachedType").Text() switch
             {
                 "workspace_owner_credits_depleted" or "workspace_member_credits_depleted" => "The workspace has no credits left.",

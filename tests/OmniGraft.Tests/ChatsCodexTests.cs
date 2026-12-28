@@ -587,6 +587,20 @@ public sealed class ChatsCodexTests : IDisposable
             (StepKind.Change, @"C:\a.cs", ""), (StepKind.Result, "", "No such line"),
         ], steps.Select(Seen));
         Assert.Equal([false, false, false, true, true], steps.Select(s => s.Failed));
+        // It needs no answer. What was refused in the end changes nothing.
+        Assert.Equal([@"C:\new.cs", @"C:\b.cs"], MadeFilesTests.Of(steps));
+    }
+
+    [Fact]
+    public void TheFilesOfALongPatchAreAllFound()
+    {
+        var lines = string.Concat(Enumerable.Repeat("+line\n", 2000));
+        Save(1, Meta(1, ("history_mode", null))
+            + Sent("custom_tool_call", ("name", "apply_patch"), ("call_id", "d"), ("input", $"*** Begin Patch\n*** Add File: a.cs\n{lines}*** Add File: b.cs\n+x\n*** End Patch"))
+            + Sent("custom_tool_call_output", ("call_id", "d"), ("output", "{\"output\":\"Success. Updated the following files:\\nA a.cs\\nA b.cs\\n\",\"metadata\":{\"exit_code\":0}}")));
+        var made = Read(Only()).Made;
+        Assert.Equal([Shop + @"\b.cs", Shop + @"\a.cs"], made.Select(f => f.Path));
+        Assert.Equal(Noon.AddMinutes(2), made[0].Written);
     }
 
     [Theory]

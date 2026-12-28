@@ -60,11 +60,18 @@ internal sealed partial class McpAnswers(string root, Func<DateTimeOffset> now, 
                 new("app", "Only the accounts of this app. All if left out.", AppKeys),
             ], false, (chosen, cancel) => Task.FromResult(Tokens(chosen.GetValueOrDefault("period", "week"), chosen.GetValueOrDefault("by", "account"), AppOf(chosen), cancel))),
         new("get_service_faults", "Faults of the services",
-            "Shows which faults Anthropic and OpenAI report now on their public status pages. Nothing about the person is sent. " + Data,
-            [new("app", "Only this one. Both if left out.", [Providers.Key(Provider.Claude), Providers.Key(Provider.ChatGpt)])], true, (chosen, cancel) => FaultsAsync(AppOf(chosen), cancel)),
+            "Shows which faults Anthropic, OpenAI, Moonshot AI (Kimi) and xAI (Grok) report now on their public status pages. Nothing about the person is sent. " + Data,
+            [new("app", "Only this one. If left out, Claude and ChatGPT, and Kimi and Grok if the person has them.", [.. ServiceStatus.Apps.Select(Providers.Key)])], true, (chosen, cancel) => FaultsAsync(AppOf(chosen), cancel)),
     ];
 
     private static Provider? AppOf(IReadOnlyDictionary<string, string> chosen) => chosen.TryGetValue("app", out var app) ? Providers.Parse(app) : null;
+
+    private bool HasAccount(Provider app)
+    {
+        try { return Accounts().Any(a => a.Provider == app && (!a.IsDefault || isHere(app))); }
+        // The pages of the others can still be read.
+        catch (McpProblem) { return false; }
+    }
 
     private IReadOnlyList<Account> Accounts()
     {
@@ -156,7 +163,9 @@ internal sealed partial class McpAnswers(string root, Func<DateTimeOffset> now, 
             if (count is not null) uses.AddRange(count.Uses.Where(u => u.At.LocalDateTime >= first).Select(u => (account, name, u)));
         }
         var prices = new PriceTable(choices);
-        var groups = uses.GroupBy(u => by switch
+        // A copied conversation is at two accounts, and was paid for once.
+        var once = TokenCopies.Once(uses.Select(u => ((u.Account, u.Name), u.Use))).Select(u => (u.From.Account, u.From.Name, u.Use)).ToList();
+        var groups = (by == "account" ? uses : once).GroupBy(u => by switch
         {
             // An added folder can have the name of an account.
             "account" => (Providers.Label(u.Account.Provider), u.Name, u.Account.IsPlace), "app" => (Providers.Label(u.Account.Provider), "", false),
@@ -165,13 +174,14 @@ internal sealed partial class McpAnswers(string root, Func<DateTimeOffset> now, 
         groups = [.. by == "day" ? groups.OrderByDescending(g => g.Key.Item2, StringComparer.Ordinal) : groups.OrderByDescending(g => g.Sum.Total)];
         var answer = new JsonObject
         {
-            ["now"] = Time(at), ["period"] = period, ["counted"] = until, ["total"] = Sum([], TokenSum.Of(uses.Select(u => u.Use), prices)),
+            ["now"] = Time(at), ["period"] = period, ["counted"] = until, ["total"] = Sum([], TokenSum.Of(once.Select(u => u.Use), prices)),
             ["groups"] = new JsonArray([.. groups.Take(MostRows).Select(g => (JsonNode)Sum(by switch
             {
                 "account" => Named(g.Key.Item1, g.Key.Item2, g.Key.Item3), "app" => new() { ["app"] = g.Key.Item1 }, _ => new() { [by] = g.Key.Item2 },
             }, g.Sum))]),
             ["costIs"] = $"US dollars at list prices of {Prices.Checked.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}{(choices.Changes > 0 ? " and prices the person typed" : "")}. An estimate, not a bill.",
         };
+        if (by == "account" && once.Count < uses.Count) answer["note"] = "The accounts add up to more than the total, because a copied conversation counts at each account that has it, and once in the total.";
         if (period != "all") answer["from"] = first.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         if (groups.Count > MostRows) answer["groupsLeftOut"] = groups.Count - MostRows;
         return answer;
@@ -203,7 +213,7 @@ internal sealed partial class McpAnswers(string root, Func<DateTimeOffset> now, 
         if (!AsksForFaults()) throw new McpProblem("The person turned this off in OmniGraft, under Settings, Limits, Faults of the services.");
         if (InternetChoice.In(root).Refusal is { } why) throw new McpProblem(why);
         var said = new JsonArray();
-        foreach (var app in new[] { Provider.Claude, Provider.ChatGpt }.Where(a => only is null || a == only))
+        foreach (var app in ServiceStatus.Apps.Where(a => only is null ? AppParts.HasDesktop(a) || HasAccount(a) : a == only))
         {
             // An assistant can ask often. The pages aren't, also when one couldn't be read. One that is asked goes on when the assistant gives up.
             if (!faults.TryGetValue(app, out var known) || (now() - known.At).Duration() >= AsksEvery) faults[app] = known = (now(), readFaults(app));

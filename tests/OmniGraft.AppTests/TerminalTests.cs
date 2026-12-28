@@ -163,6 +163,18 @@ public sealed class TerminalTests : IDisposable
         Assert.Equal([Terminals.Usual, Terminals.Windows, Terminals.Newer, Terminals.Older], Terminals.Find(root, root, root, root).Select(t => t.Key));
     }
 
+    [Fact]
+    public void Nothing_opens_as_an_account_that_may_not_start_now()
+    {
+        var (work, other) = (store.Add(Provider.Claude, "busy"), store.Add(Provider.Claude, "free"));
+        var opener = new TerminalOpener(store, _ => @"X:\omnigraft.exe") { Find = () => [Cmd], Start = started.Add, Refuse = a => { if (a.Name == "busy") throw new GraftException("Its page is on."); } };
+        foreach (var start in new Action[] { () => opener.Open(work), () => opener.Open(work, root), () => opener.SignIn(work) })
+            Assert.Equal("Its page is on.", Assert.Throws<GraftException>(start).Message);
+        Assert.Empty(started);
+        opener.Open(other);
+        Assert.Single(started);
+    }
+
     private TerminalOpener Opener(params TerminalApp[] found) => new(store, _ => @"X:\omnigraft.exe") { Find = () => found, Start = started.Add };
     private static readonly TerminalApp Cmd = new("", "Command Prompt", @"X:\cmd.exe"), Pwsh = new("pwsh", "PowerShell 7", @"X:\pwsh.exe");
 

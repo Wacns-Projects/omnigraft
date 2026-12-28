@@ -749,6 +749,9 @@ public sealed class UsageTests : IDisposable
         Assert.Equal(new SavedResets(3, DateTimeOffset.FromUnixTimeSeconds(1798000000)), report.SavedResets);
         foreach (var none in new[] { "null", "{}", """{"availableCount":0,"credits":[]}""", """{"availableCount":-1}""" })
             Assert.Null(Usage.ParseCodex(Json("{" + limits + $$""","rateLimitResetCredits":{{none}}}""")).SavedResets);
+        // None is something else than not known.
+        foreach (var (given, count) in new (string, int?)[] { ("null", null), ("{}", null), ("""{"availableCount":0,"credits":[]}""", 0), ("""{"availableCount":-1}""", null), ("""{"availableCount":2}""", 2) })
+            Assert.Equal(count, Usage.ParseCodex(Json("{" + limits + $$""","rateLimitResetCredits":{{given}}}""")).SavedCount);
         Assert.Equal(new SavedResets(2, null), Usage.ParseCodex(Json("{" + limits + ""","rateLimitResetCredits":{"availableCount":2,"credits":null}}""")).SavedResets);
     }
 

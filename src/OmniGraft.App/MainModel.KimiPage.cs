@@ -1,0 +1,79 @@
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// Kimi's own web page: started, shown and stopped for one account. It lives as long as OmniGraft does.
+internal sealed partial class MainModel
+{
+    /// Asked before something ends that the person may still use. Set by the running app.
+    internal Func<string, bool> AgreesTo { get; set; } = _ => true;
+
+    /// Those that are being started or stopped.
+    private readonly HashSet<AccountRow> pagesAtWork = [];
+    private IEnumerable<AccountRow> WithPage => AllRows.Where(r => r.PageIsOn);
+    private bool HoldsPages => pagesAtWork.Count > 0 || WithPage.Any();
+
+    /// One can end by itself, such as when Kimi has a fault.
+    private void ShowPages()
+    {
+        var changed = false;
+        foreach (var row in AllRows)
+        {
+            var isOn = row.HasOwnPage && backend.KimiPageIsOn(row.Account);
+            if (row.PageIsOn == isOn) continue;
+            (row.PageIsOn, changed) = (isOn, true);
+            if (!isOn && !pagesAtWork.Contains(row) && !Several.IsQuitting) SayPage(row, () => "Kimi ended its web page by itself.");
+        }
+        if (changed) LookWhyItWaits();
+    }
+
+    /// Without its account in the list, nobody could stop it any more.
+    private void StopPageOf(AccountRow gone) { if (gone.PageIsOn) _ = Task.Run(() => backend.StopKimiPage(gone.Account)); }
+
+    private void SayPage(AccountRow row, Func<string> words) { row.SayOpened(words); row.OpenedAt = now(); }
+
+    public async Task OpenPageAsync(AccountRow row)
+    {
+        if (!pagesAtWork.Add(row)) return;
+        if (!row.PageIsOn) SayPage(row, () => "Starting Kimi’s web page…");
+        try
+        {
+            RefuseWhileErasing(row.Account);
+            await Task.Run(() => backend.OpenKimiPage(row.Account));
+            SayPage(row, () => "Kimi’s web page opens in your browser.");
+        }
+        catch (Exception e) { SayPage(row, () => HiddenNames.Said(Problem.Describe(e, "Kimi’s web page couldn’t be opened."), "Kimi’s web page couldn’t be opened.")); }
+        ShowPages();
+        // The account left the list while the page was starting.
+        if (!AllRows.Contains(row)) { row.PageIsOn = backend.KimiPageIsOn(row.Account); StopPageOf(row); }
+        pagesAtWork.Remove(row);
+    }
+
+    public async Task StopPageAsync(AccountRow row)
+    {
+        if (!pagesAtWork.Add(row)) return;
+        SayPage(row, () => "Stopping Kimi’s web page…");
+        try
+        {
+            await Task.Run(() => backend.StopKimiPage(row.Account));
+            SayPage(row, () => "Kimi’s web page was stopped.");
+        }
+        catch (Exception e) { SayPage(row, () => HiddenNames.Said(Problem.Describe(e, "Kimi’s web page couldn’t be stopped."), "Kimi’s web page couldn’t be stopped.")); }
+        ShowPages();
+        pagesAtWork.Remove(row);
+    }
+
+    internal static string StopPageQuestion(AccountRow row) => $"Stop Kimi’s web page of “{row.Name}”?\n\n{WhatEnds}";
+    private const string WhatEnds = "What Kimi is still doing there is cut off, and its tabs in the browser stop working. The conversations stay.";
+
+    /// Quitting then has a question of its own, and one is enough.
+    public bool AsksToEndPages => WithPage.Any();
+
+    /// Before OmniGraft ends because the person wants it to. True when nothing is lost by it or they agree.
+    public bool MayEndPages(string why)
+    {
+        var all = WithPage.ToList();
+        if (all.Count == 0) return true;
+        return AgreesTo($"{why}\n\n{(all.Count == 1 ? $"Kimi’s web page of “{all[0].Name}” is on and ends" : $"Kimi’s web pages of {all.Count} accounts are on and end")} with OmniGraft. {WhatEnds}");
+    }
+}

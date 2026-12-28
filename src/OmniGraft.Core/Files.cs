@@ -130,7 +130,10 @@ public static class Files
 
     /// The text of a file that WriteAtomic replaces, or null without one. For a moment Windows can say that a file isn't there while it is
     /// replaced, so one that was there before counts as gone only when it stays away for half a second.
-    public static string? ReadIfThere(string path, Encoding? encoding = null) => ReadIfThere(path, encoding, FileShare.Read);
+    public static string? ReadIfThere(string path, Encoding? encoding = null) => ReadIfThere(path, encoding, FileShare.Read | FileShare.Delete);
+
+    /// Whoever reads lets the file be replaced meanwhile and goes on reading the old one.
+    internal static FileStream OpenToRead(string path, FileShare share = FileShare.Read | FileShare.Delete) => new(path, FileMode.Open, FileAccess.Read, share);
 
     internal static string? ReadIfThere(string path, Encoding? encoding, FileShare share)
     {
@@ -140,7 +143,7 @@ public static class Files
             {
                 var text = Retry(() =>
                 {
-                    using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, share), encoding ?? Encoding.UTF8);
+                    using var reader = new StreamReader(OpenToRead(path, share), encoding ?? Encoding.UTF8);
                     return reader.ReadToEnd();
                 });
                 Seen[path] = true;
@@ -191,9 +194,24 @@ public static class Files
                 file.Flush(flushToDisk: true);
             }
             if (isChecked && !bytes.SequenceEqual(Retry(() => File.ReadAllBytes(temp)))) throw new InvalidDataException();
-            Retry(() => { File.Move(temp, path, replace); return true; });
+            Retry(() => { if (!replace || !TakePlace(temp, path)) File.Move(temp, path, replace); return true; });
         }
         finally { File.Delete(temp); }
+    }
+
+    /// Puts a file in the place of another at once, also while that one is being read. File.Move waits for a moment in which nobody reads it, and with several readers
+    /// that could take seconds. False when Windows or the drive can't, or a program has it open and doesn't allow it.
+    private static bool TakePlace(string from, string to)
+    {
+        using var handle = CreateFile(AsItIs(Full(from)), 0x10000, 7, 0, 3, 0x00200000, 0); // DELETE, and a link itself
+        if (handle.IsInvalid) return false;
+        var name = Encoding.Unicode.GetBytes(AsItIs(Full(to)));
+        // FILE_RENAME_INFO: the flags, no folder that the name begins at, its length and the name, with an end.
+        var info = new byte[20 + name.Length + 2];
+        BitConverter.TryWriteBytes(info, 0x1 | 0x2); // REPLACE_IF_EXISTS, POSIX_SEMANTICS
+        BitConverter.TryWriteBytes(info.AsSpan(16), name.Length);
+        name.CopyTo(info, 20);
+        return SetFileInformationByHandle(handle, 22, info, info.Length); // FileRenameInfoEx
     }
 
     private static void OnlyForMe(string file)
@@ -284,6 +302,9 @@ public static class Files
 
     [DllImport("kernel32.dll")]
     private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int kind, [Out] byte[] data, int size);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool SetFileInformationByHandle(SafeFileHandle handle, int kind, byte[] data, int size);
 
     [DllImport("kernel32.dll", EntryPoint = "GetVolumeInformationByHandleW")]
     private static extern bool GetVolumeInformationByHandle(SafeFileHandle handle, nint name, int nameSize, out uint serial, nint longest, nint flags, nint system, int systemSize);

@@ -160,7 +160,7 @@ internal sealed partial class GrokChats : ChatReader
             case "user_message_chunk":
                 if (IsPicture(content)) return [New(StepKind.Picture, "", "") with { IsSent = isOfPerson }];
                 var isCommand = content.Field("_meta").Field("bash_command") is not null;
-                return Typed(content).SelectMany(t => Said(isOfPerson && !isCommand ? StepKind.Prompt : StepKind.Note, !isOfPerson ? "Added by the app" : isCommand ? "Command" : "", t));
+                return Typed(content).SelectMany(t => Said(isOfPerson && !isCommand ? StepKind.Prompt : StepKind.Note, !isOfPerson ? "Added by the app" : isCommand ? ChatStep.Typed : "", t));
             case "agent_message_chunk": return IsPicture(content) ? [New(StepKind.Picture, "", "")] : Said(StepKind.Reply, "", CodexChats.Whole(content.Field("text")));
             case "agent_thought_chunk": return Said(StepKind.Thinking, "", CodexChats.Whole(content.Field("text")));
             case "tool_call":
@@ -179,7 +179,7 @@ internal sealed partial class GrokChats : ChatReader
         ChatStep Result()
         {
             var texts = content.Items().Select(c => CodexChats.Whole(c.Field("content").Field("text"))).Where(t => t.Length > 0).ToList();
-            return New(StepKind.Result, "", texts.Count > 0 ? string.Join("\n", texts) : CodexChats.Asked(update.Field("rawOutput")), call) with { Failed = update.Field("status").Text() == "failed" };
+            return New(StepKind.Result, "", texts.Count > 0 ? string.Join("\n", texts) : CodexChats.Asked(update.Field("rawOutput")), call) with { Failed = update.Field("status").Text() == "failed", IsDone = update.Field("status").Text() == "completed" };
         }
     }
 

@@ -146,6 +146,9 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft login claude work --", "")]
     [InlineData("omnigraft login kimi x --", "--region")]
     [InlineData("omnigraft login kimi x --region ", "global mainland-cn")]
+    [InlineData("omnigraft add kimi x --", "--folder")]
+    [InlineData("omnigraft add kimi x --folder ", " FILES")]
+    [InlineData("omnigraft add claude x --", "")]
     [InlineData("omnigraft completion ", "powershell bash")]
     [InlineData("dir; omnigraft open claude w", "work Web-shop")]
     [InlineData("omnigraft tags claude work client,berlin ", "--add --remove")]
@@ -195,6 +198,20 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal("default tool", Offered("omnigraft move claude work --before "));
         Assert.Equal("--yes", Offered("omnigraft remove claude TOOL "));
         Assert.Equal("--delete-data --yes", Offered("omnigraft remove claude work "));
+    }
+
+    /// The command never deletes a folder that the person made.
+    [Fact]
+    public void Deleting_the_files_is_not_offered_for_a_folder_of_ones_own()
+    {
+        var store = Store();
+        store.Add(Provider.Kimi, "ours");
+        temp.File("", "mine", "tui.toml");
+        store.UseFolder(Provider.Kimi, "side", temp.At("mine"));
+        Assert.Equal("--yes", Offered("omnigraft remove kimi SIDE "));
+        Assert.Equal("--delete-data --yes", Offered("omnigraft remove kimi ours "));
+        // All else is, as with any other.
+        foreach (var command in new[] { "open", "run", "login", "remove" }) Assert.Contains("side", Offered($"omnigraft {command} kimi "));
     }
 
     [Fact]
@@ -513,30 +530,38 @@ public sealed class TabCompletionTests : IDisposable
             if (Test-Path $env:NOTED) { 'STARTED' }
             $env:PATH = $real
             function Tab($line, $at = $line.Length) { [Management.Automation.CommandCompletion]::CompleteInput($line, $at, $null) }
+            # The command offers nothing when it isn't ready within a second, as on a PC with much else to do. Then the person presses Tab again, and so does this.
+            function Again($line) {
+                foreach ($time in 1..5) {
+                    $r = Tab $line
+                    if (@($r.CompletionMatches | Where-Object { $line.Remove($r.ReplacementIndex, $r.ReplacementLength).Insert($r.ReplacementIndex, $_.CompletionText).TrimEnd() -cne $line.TrimEnd() }).Count) { break }
+                }
+                $r
+            }
             # A profile can ask for this, and no program has run yet.
             Set-StrictMode -Version Latest
-            'STRICT ' + (Tab 'omnigraft doc').CompletionMatches[0].CompletionText
+            'STRICT ' + (Again 'omnigraft doc').CompletionMatches[0].CompletionText
             Set-StrictMode -Off
             $global:LASTEXITCODE = 7
             foreach ($line in {{string.Join(", ", typed.Select(t => $"'{t.Replace("'", "''")}'"))}}) {
-                $r = Tab $line
+                $r = Again $line
                 "COUNT $($r.CompletionMatches.Count)"
                 $env:PATH = $only
                 foreach ($m in $r.CompletionMatches) { Invoke-Expression ($line.Remove($r.ReplacementIndex, $r.ReplacementLength).Insert($r.ReplacementIndex, $m.CompletionText)); $global:LASTEXITCODE = 7 }
                 $env:PATH = $real
             }
             "LAST $global:LASTEXITCODE"
-            foreach ($line in 'omnigraft open cl', 'omnigraft open claude ', 'omnigraft list --j', 'omnigraft add claude ', 'omnigraft add claude ne', 'omnigraft tags claude work $x', 'omnigraft.exe hoo', 'omnigraft tags claude work a,b') { "$line => " + ((Tab $line).CompletionMatches.CompletionText -join '|') }
+            foreach ($line in 'omnigraft open cl', 'omnigraft open claude ', 'omnigraft list --j', 'omnigraft add claude ', 'omnigraft add claude ne', 'omnigraft tags claude work $x', 'omnigraft.exe hoo', 'omnigraft tags claude work a,b') { "$line => " + ((Again $line).CompletionMatches.CompletionText -join '|') }
             # What the line is after Tab. | is the cursor.
             $tab = "`t"
             foreach ($typed in {{string.Join(", ", Kept.Select(k => $"\"{k.Replace("`", "``").Replace("\"", "`\"").Replace("$", "`$").Replace("\t", "$tab").Replace("\n", "`n")}\""))}}) {
                 $at = $typed.IndexOf('|'); $line = $typed.Remove($at, 1); $r = Tab $line $at
                 if (@($r.CompletionMatches | Where-Object { $line.Remove($r.ReplacementIndex, $r.ReplacementLength).Insert($r.ReplacementIndex, $_.CompletionText)-replace ' (?= )' -replace ' $' -cne ($line -replace ' $') }).Count) { "CHANGED $typed $($r.CompletionMatches.CompletionText -join '#')" } else { 'KEPT' }
             }
-            'QUOTED ' + ((Tab "omnigraft open claude 'wo").CompletionMatches.CompletionText -join '|') + ' ' + ((Tab 'omnigraft open claude "wo"').CompletionMatches.CompletionText -join '|')
-            'BOTH ' + ((Tab 'omnigraft import c').CompletionMatches.CompletionText -join '|')
-            'FILES ' + ((Tab 'omnigraft export fi').CompletionMatches.CompletionText -join '|')
-            'ABOUT ' + (Tab 'omnigraft doc').CompletionMatches[0].ToolTip
+            'QUOTED ' + ((Again "omnigraft open claude 'wo").CompletionMatches.CompletionText -join '|') + ' ' + ((Again 'omnigraft open claude "wo"').CompletionMatches.CompletionText -join '|')
+            'BOTH ' + ((Again 'omnigraft import c').CompletionMatches.CompletionText -join '|')
+            'FILES ' + ((Again 'omnigraft export fi').CompletionMatches.CompletionText -join '|')
+            'ABOUT ' + (Again 'omnigraft doc').CompletionMatches[0].ToolTip
             """, "tab.ps1");
         temp.File("", "here", "file of mine.txt");
         temp.File("", "here", "client.omnigraft");

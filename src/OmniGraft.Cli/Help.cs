@@ -8,6 +8,7 @@ internal static class Help
         Accounts
           list [--json]                      Show every account, and which are open and signed in
           add <app> <name>                   Add an account
+              --folder <folder>              Only for Kimi and Grok: use a data folder that you made yourself, where it is
           rename <app> <old> <new>           Give an account another name
           remove <app> <name>                Take an account off the list and keep its files
               --delete-data                  Delete its files too, after asking
@@ -39,8 +40,8 @@ internal static class Help
                                              folder then holds a live web sign-in
 
         Conversations
-          agents [--json]                    Show which sessions of Claude Code and Codex are open, and whether each is
-                                             working, has finished or waits for you
+          agents [--json]                    Show which sessions of Claude Code, Codex, Kimi and Grok are open, and
+                                             whether each is working, has finished or waits for you
           stopped [--json]                   Show the sessions that were cut off at work or stopped at a limit, and are open
                                              nowhere now. 'resume' continues one
           programs [--json]                  Show the programs that agents started and that still run although the session
@@ -54,7 +55,7 @@ internal static class Help
           resume <app> <name> <id>           Continue a conversation in this folder, as the account that holds it.
                                              Kimi and Grok do it only in the folder it belongs to
               --copy                         In a new conversation. The old one stays as it is.
-                                             Only for Claude and ChatGPT
+                                             Not for Antigravity
               --as <name>                    As another account of Claude, with its limits. The tokens count for the
                                              account that holds the conversation
           secrets [<app> [<name>]]           Look for keys and passwords left in conversations, on this PC alone. They
@@ -97,8 +98,9 @@ internal static class Help
                                              of Claude Code or agy, which then run this command
           mcp --setup                        Show how Claude Code, the Claude app or Codex can look up your limits and tokens
                                              here, and what they then get. They run 'omnigraft mcp', which only reads
-          status [<app>] [--json]            Show whether Anthropic or OpenAI reports a fault, from status.claude.com and
-                                             status.openai.com. Nothing about you or your accounts is sent
+          status [<app>] [--json]            Show whether Anthropic, OpenAI, Moonshot AI (Kimi) or xAI (Grok) reports a fault,
+                                             from status.claude.com, status.openai.com, status.moonshot.cn and status.x.ai.
+                                             Nothing about you or your accounts is sent
           tokens [<app> [<name>]]            Count the tokens used, and what they would cost through the API.
                                              Folders added in the window count too, by the name they have there.
                                              One with the same name as an account counts together with it

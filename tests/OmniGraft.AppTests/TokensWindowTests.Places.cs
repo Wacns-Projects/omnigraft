@@ -31,6 +31,8 @@ public sealed partial class TokensWindowTests
             SetActiveWindow(new System.Windows.Interop.WindowInteropHelper(dialog).Handle);
             T Named<T>(string name) => (T)dialog.FindName(name);
             var (add, status, list, body) = (Named<Button>("AddButton"), Named<TextBlock>("Status"), Named<ItemsControl>("List"), Named<FrameworkElement>("Root"));
+            // Nobody has to leave a folder out because of copies.
+            Assert.Contains("the total counts them once", string.Join(" ", Inside<TextBlock>(body).Select(t => t.Text)));
             async Task Settled(Func<bool> done)
             {
                 for (var i = 0; !done() || !model.CanCount; i++) { Assert.True(i < 1000); await Task.Delay(5); }

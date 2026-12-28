@@ -3,7 +3,7 @@ namespace OmniGraft.App;
 /// Why an update that installs by itself doesn't do so yet, and what the person can do about it. Said wherever the update is shown.
 internal sealed partial class MainModel
 {
-    private enum Holds { Nothing, Window, OtherWindow, Windows, Awake, Work, Command }
+    private enum Holds { Nothing, Window, OtherWindow, Windows, Awake, Page, Work, Command }
 
     /// Whether its own window is on screen, also behind others. Set by the running app.
     public Func<bool> ShowsWindow { get; set; } = () => false;
@@ -22,7 +22,7 @@ internal sealed partial class MainModel
     /// Each minute, and when a window of OmniGraft comes or goes.
     public void LookWhyItWaits()
     {
-        var work = Awake.Choice > 0 ? Holds.Awake : busyLooks > 1 ? Holds.Work : commandHeld ? Holds.Command : Holds.Nothing;
+        var work = Awake.Choice > 0 ? Holds.Awake : WithPage.Any() ? Holds.Page : busyLooks > 1 ? Holds.Work : commandHeld ? Holds.Command : Holds.Nothing;
         var now = !WouldInstall ? default : (ShowsWindow(), HasDialog()) switch
         {
             (true, true) => (Holds.Windows, work),
@@ -46,6 +46,7 @@ internal sealed partial class MainModel
         Holds.Windows => ("while several of its windows are open", QuitOnClose ? "minimize this one and close the others for 5 minutes" : "close them for 5 minutes"),
         Holds.OtherWindow => ("while a page or dialog of it is open in a window", "close that window for 5 minutes"),
         Holds.Awake => ("while the PC is kept awake", "end that"),
+        Holds.Page => ("while Kimi’s web page is on", "stop that page in the menu of its account"),
         Holds.Work => ($"for {CutOff}, such as a sign-in or a dictation", "finish that"),
         Holds.Command => ("for a terminal or session that uses OmniGraft", "close that"),
         _ => null,
@@ -56,6 +57,7 @@ internal sealed partial class MainModel
     private string Also => held.Also switch
     {
         Holds.Awake => " It also waits while the PC is kept awake.",
+        Holds.Page => " It also waits while Kimi’s web page is on.",
         Holds.Work => $" It also waits for {CutOff}, such as a sign-in or a dictation.",
         Holds.Command => " At the last try, a terminal or session that uses OmniGraft was in the way too.",
         _ => "",
@@ -74,6 +76,7 @@ internal sealed partial class MainModel
         Holds.Window => $"waits until its window is {(QuitOnClose ? "" : canBeLeft ? "closed, " : "closed or ")}minimized{(canBeLeft ? " or long out of sight" : "")}",
         Holds.Windows or Holds.OtherWindow => "waits until its windows are closed",
         Holds.Awake => "waits while the PC is kept awake",
+        Holds.Page => "waits while Kimi’s web page is on",
         Holds.Work => $"waits for {CutOff}",
         Holds.Command => "waits for a terminal or session that uses it",
         _ => "is waiting to be installed",

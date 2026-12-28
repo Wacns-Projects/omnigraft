@@ -41,12 +41,10 @@ public sealed class KimiGrokTests : IDisposable
     {
         var others = new[] { Provider.Claude, Provider.ChatGpt, Provider.Antigravity };
         string?[] Of(Provider p) => [Providers.Label(p), Providers.Key(p), Apps.CliName(p), Apps.OwnPlace(p), Commands.InstallLine(p), Commands.Page(p), Commands.Maker(p), Commands.NpmPackage(p), Commands.WinGetId(p),
-            ServiceStatus.MakerOf(p), TokenRecords.Home(Account.Default(p)), Apps.Missing(p).Message];
+            ServiceStatus.MakerOf(p), ServiceStatus.PageOf(p), ServiceStatus.AddressOf(p), TokenRecords.Home(Account.Default(p)), Apps.Missing(p).Message];
         var known = others.Append(app == Provider.Kimi ? Provider.Grok : Provider.Kimi).SelectMany(Of).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain(Of(app).OfType<string>(), known.Contains);
         Assert.Equal(app, Providers.Parse(Providers.Key(app)));
-        Assert.Null(ServiceStatus.PageOf(app));
-        Assert.Null(ServiceStatus.AddressOf(app));
     }
 
     [Theory, MemberData(nameof(Both))]
@@ -341,7 +339,6 @@ public sealed class KimiGrokTests : IDisposable
         Assert.False(TokenLog.HasChats(account));
         Assert.Empty(ChatFiles.List(account, default).Chats);
         Assert.Empty(new AgentWatch().Look([account, Account.Default(app)], default));
-        Assert.False(ChatResume.CanCopy(app));
         Assert.Null(StatusLineSetup.FileOf(account));
         var hooks = new HookFile(store, @"C:\made up\omnigraft.exe", HookFile.InstanceOf(store.Root));
         Assert.Throws<GraftException>(() => hooks.Lines(account, HookKind.Ask));

@@ -67,8 +67,8 @@ internal sealed partial class MainModel
         || opening > 0 || AllRows.Any(r => r.SigningIn || r.Reading || r.Busy) || keepingOld || !running.IsCompleted || commandUpdates.Values.Any(u => !u.Ended.IsCompleted)
         || !ClaudeUpdates.IsIdle || !ClaudeUpdates.Settled.IsCompleted || ClaudeUpdates.HasWaiting || ClaudeUpdates.CanOpenAgain || ClaudeUpdates.HasStray
         || Asks.Current is not null || messages.All.Any(t => t.IsInUse)
-        // Each is only in memory: hours of keeping the PC awake, what is told once the quiet hours are over, what a notification left out, and what isn't saved yet.
-        || Awake.Choice > 0 || Quiet.HoldsBriefly || HoldsNews || Settings.HasUnsaved || Sync.HasUnsaved
+        // Each is only in memory: a web page of Kimi, which ends with OmniGraft, hours of keeping the PC awake, what is told once the quiet hours are over, what a notification left out, and what isn't saved yet.
+        || HoldsPages || Awake.Choice > 0 || Quiet.HoldsBriefly || HoldsNews || Settings.HasUnsaved || Sync.HasUnsaved
         || atWork.Any(its => its());
 
     /// It can name a conversation, so it isn't saved. Counted from the first that came since a window was open, as otherwise news every day would hold the update back for ever.
@@ -86,7 +86,8 @@ internal sealed partial class MainModel
     /// Looked at every minute. Each version is tried once: when that fails, the person hears of it and it is up to them.
     public async Task InstallQuietlyAsync()
     {
-        busyLooks = IsAtWork ? busyLooks + 1 : 0;
+        // A page has a reason of its own, and what else goes on is counted from its end.
+        busyLooks = IsAtWork && !WithPage.Any() ? busyLooks + 1 : 0;
         LookWhyItWaits();
         // Whoever opens OmniGraft sees there what is new.
         var isLeft = HasWindow();

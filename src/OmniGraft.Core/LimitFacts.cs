@@ -85,13 +85,19 @@ public sealed record LimitCase(Account Account, Limit Limit, DateTimeOffset Read
         var worth = why != NoWorth.None ? LimitWorth.None(why)
             : LimitWorth.Of(before is null ? readings : [.. readings.Where(r => r.At > before)], uses.Where(u => u.Whose != Whose.Another).Select(u => u.Use), prices,
                 With.Where(e => e.Count?.Uses.Count > 0).Concat(Beside.Where(IsInUse)).Select(e => e.Count!.Whole).DefaultIfEmpty().Max(), counted.Min(e => e.Until), InTheWay);
+        // Readings with another plan are left out already, so what is left to ask is whether all of them name one.
+        if (worth.Change is { } change)
+        {
+            var isNamed = readings.All(r => r.At < change.From || r.Plan is not null);
+            worth = worth with { Change = change with { IsOnePlan = isNamed, IsSamePlan = isNamed && !isClaude, IsAlone = !unsure.Any(at => at >= change.From) } };
+        }
         // What an added folder has since its last count is missing.
         if (worth.Why == NoWorth.TooFew && readings.LastOrDefault()?.At is { } last && Beside.Any(e => e.IsGone && e.Until < last)) worth = worth with { Why = NoWorth.NotCounted };
         if (before is not null && worth.Why == NoWorth.TooFew) worth = worth with { Why = NoWorth.NewPlan };
         // No more will come.
         if (!IsKept && worth.Why is NoWorth.TooFew or NoWorth.NewPlan) worth = worth with { Why = NoWorth.NoHistory };
         return new(!holds, since, readings, unsureReadings.Count == 0, since is null || With.All(e => e.Count is null) ? null : LimitShares.Of(here.Where(u => u.Whose != Whose.Another).Select(u => (u.Account, u.Use)), prices),
-            here.Where(u => u.Whose == Whose.Another).Sum(u => u.Use.Total), doubt, gap, worth, PastWindows.Of(readings, Limit.Window));
+            here.Where(u => u.Whose == Whose.Another).Sum(u => u.Use.Total), doubt, gap, worth, PastWindows.Of(readings, Limit.Window)) { EarlyResets = EarlyResets.Of(readings, Account.Provider) };
     }
 
     /// Whether an entry beside the limit was used since the time from which on none of its chats are missing. The folder of an old PC wasn't, and takes no windows away.
@@ -112,4 +118,7 @@ public sealed record LimitCase(Account Account, Limit Limit, DateTimeOffset Read
 
 /// <summary>What is known about one limit. Since is when it last reset, and null when that isn't known or it has reset since it was read. AreSure says that every reading is surely of one person.
 /// Shares is null when nothing is counted, LeftOut are the tokens since the reset that are surely of somebody else, and Gap says why not everything is counted.</summary>
-public sealed record LimitFacts(bool HasReset, DateTimeOffset? Since, IReadOnlyList<LimitReading> Readings, bool AreSure, LimitShares? Shares, long LeftOut, LimitDoubt Doubt, NoWorth Gap, LimitWorth Worth, PastWindows Past);
+public sealed record LimitFacts(bool HasReset, DateTimeOffset? Since, IReadOnlyList<LimitReading> Readings, bool AreSure, LimitShares? Shares, long LeftOut, LimitDoubt Doubt, NoWorth Gap, LimitWorth Worth, PastWindows Past)
+{
+    public IReadOnlyList<EarlyReset> EarlyResets { get; init; } = [];
+}

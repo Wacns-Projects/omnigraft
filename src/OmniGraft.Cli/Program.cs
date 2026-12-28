@@ -95,7 +95,9 @@ static async Task<int> Dispatch(string[] args)
             Console.WriteLine("omnigraft " + OwnVersion());
             return 0;
         case "list": return List(Read(rest, "omnigraft list [--json]", 0, 0, "--json"));
-        case "add": return Add(Read(rest, "omnigraft add <app> <name>", 2, 2));
+        case "add":
+            var own = TakeValue(ref rest, "--folder", "a folder");
+            return own is null ? Add(Read(rest, AccountCommands.AddUsage, 2, 2)) : Say(AccountCommands.AddFolder(Store(), Read(rest, AccountCommands.AddUsage, 2, 2), own));
         case "open": return Open(Read(rest, "omnigraft open <app> <name>", 2, 2));
         case "close": return Close(Read(rest, "omnigraft close <app> <name> [--quit]", 2, 2, "--quit"));
         case "login":
@@ -267,7 +269,7 @@ static int Agents(Input input)
     static string Name(AgentState state) => state switch { AgentState.Waiting => "waiting", AgentState.Working => "working", AgentState.Idle => "finished", _ => "unknown" };
     if (input.Has("--json"))
         WriteJson(agents.Select(a => new { app = Providers.Key(a.Home.Provider), name = a.Home.Name, id = a.Id, state = Name(a.State), waitingFor = a.WaitingFor, since = a.Since, title = a.Chat?.Title ?? "", folder = a.Folder, cachedUntil = a.Cache is { } cache && cache.IsKept(DateTimeOffset.Now) ? cache.Until : (DateTimeOffset?)null, lastStep = a.Steps.LastOrDefault() ?? "" }));
-    else if (agents.Count == 0) Console.WriteLine("No session of Claude Code or Codex is open.");
+    else if (agents.Count == 0) Console.WriteLine("No session of Claude Code, Codex, Kimi or Grok is open.");
     else WriteTable(["APP", "NAME", "STATE", "SINCE", "CONVERSATION"], agents.Select(a => new[] { Providers.Label(a.Home.Provider), a.Home.Name, Name(a.State), a.Since?.ToLocalTime().ToString("g") ?? "-", a.Chat?.Title is { Length: > 0 } title ? title : a.Id }));
     return 0;
 }
@@ -390,6 +392,11 @@ static int Resume(string[] args)
     var chat = ChatResume.ForCommand(account, input.Words[2], arguments[1], Environment.CurrentDirectory);
     // Nothing writes to the old one when it goes on as a copy.
     if (!input.Has("--copy") && ChatResume.Caution(chat, DateTimeOffset.Now, Store().All()) is { } caution) Console.Error.WriteLine(caution);
+    if (input.Has("--copy") && account.Provider == Provider.Kimi)
+    {
+        if (KimiFork.Begin(account, chat.Id, out var code) is not { } made) return code;
+        arguments = ChatResume.FromAnywhere(account, made);
+    }
     return Launcher.Run(signer, arguments, new(Store().Root));
 }
 
@@ -420,7 +427,7 @@ static async Task<int> ShowStatus(Input input)
 {
     // An app that is named needs no account.
     List<Provider> apps = input.Words.Length == 1 ? [App(input.Words[0])]
-        : [.. Store().All().Where(a => !a.IsDefault || Apps.FindDesktop(a.Provider) is not null || Apps.FindCli(a.Provider) is not null).Where(a => AppParts.HasDesktop(a.Provider)).Select(a => a.Provider).Distinct()];
+        : [.. Store().All().Where(a => !a.IsDefault || Apps.FindDesktop(a.Provider) is not null || Apps.FindCli(a.Provider) is not null).Select(a => a.Provider).Distinct()];
     var answers = await Task.WhenAll(apps.Select(async a => (App: a, Page: ServiceStatus.PageOf(a), Faults: await ServiceStatus.ReadAsync(a, default))));
     if (input.Has("--json"))
         WriteJson(answers.Select(a => new { app = Providers.Key(a.App), page = a.Page, read = a.Faults is not null, faults = a.Faults?.Select(f => new { title = f.Title, impact = f.Impact, since = f.Since, mayBeFixed = f.MayBeFixed }) }));
@@ -621,11 +628,13 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
         Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(form == "--csv")) { AutoFlush = true });
     if (form == "--csv") { Console.Write(TokenExport.Csv(uses, prices)); return 0; }
 
+    // A copied conversation is at two accounts, and was paid for once.
+    var once = TokenCopies.Once(uses);
     var groups = (by switch
     {
-        "--by-model" => uses.GroupBy(u => u.Use.Model.Length > 0 ? u.Use.Model : "unknown"),
-        "--by-project" => uses.GroupBy(u => u.Use.Project.Length > 0 ? u.Use.Project : "unknown", StringComparer.OrdinalIgnoreCase),
-        "--by-day" => uses.GroupBy(u => u.Use.At.LocalDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
+        "--by-model" => once.GroupBy(u => u.Use.Model.Length > 0 ? u.Use.Model : "unknown"),
+        "--by-project" => once.GroupBy(u => u.Use.Project.Length > 0 ? u.Use.Project : "unknown", StringComparer.OrdinalIgnoreCase),
+        "--by-day" => once.GroupBy(u => u.Use.At.LocalDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
         _ => uses.GroupBy(u => Title(u.Account)),
     }).Select(g => (Name: g.Key, Sum: TokenSum.Of(g.Select(u => u.Use), prices))).ToList();
     groups = (by == "--by-day" ? groups.OrderBy(g => g.Name, StringComparer.Ordinal) : groups.OrderByDescending(g => g.Sum.Total)).ToList();
@@ -644,7 +653,7 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
             : "No tokens were found for this time, model and project. Use names in full, as --by-model and --by-project show them.");
         return 0;
     }
-    var total = TokenSum.Of(uses.Select(u => u.Use), prices);
+    var total = TokenSum.Of(once.Select(u => u.Use), prices);
     string[] Line(string name, TokenSum sum) =>
         [name, .. new[] { sum.Input, sum.CacheRead, sum.CacheWrite, sum.Output, sum.Total }.Select(n => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),
             sum.Unpriced == sum.Total ? "-" : choices.Convert(sum.Cost).ToString(choices.IsInDollars ? "$#,0.00" : "#,0.00", System.Globalization.CultureInfo.InvariantCulture) + (choices.IsInDollars ? "" : " " + choices.Currency) + (sum.Unpriced > 0 || sum.IsLow ? "+" : "")];
@@ -652,6 +661,7 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
         groups.Select(g => Line(g.Name, g.Sum)).Concat(groups.Count > 1 ? [Line("Total", total)] : []));
     Console.WriteLine($"\nAPI price: an estimate at list prices of {Prices.Checked.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}{(choices.Changes > 0 ? $" with the prices you changed ({choices.Changes})" : "")}, not what your plan costs."
         + (choices.IsInDollars ? "" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $" In {choices.Currency} at the rate you typed{(choices.RateSet is { } day ? $" on {day:yyyy-MM-dd}" : "")}: 1 USD is {choices.Rate:0.##########} {choices.Currency}."))
+        + (by is null && groups.Count > 1 && once.Count < uses.Count ? " The accounts add up to more than the total, because a copied conversation counts at each account that has it, and once in the total." : "")
         + (total.Unpriced > 0 ? " + means some tokens have no known price and aren't in it." : "")
         + (total.IsLow ? " Grok marked some of these counts as too low, so what has them is at least that much." : "")
         + (uses.Any(u => u.Account.Provider is Provider.Kimi or Provider.Grok) ? " Kimi and Grok don't save the use of everything that was stopped, so the real use can be higher." : ""));
@@ -720,6 +730,13 @@ static int Remove(Input input)
         Store().Remove(account, deleteData: false);
         Console.WriteLine($"Removed {Title(account)} from the list. Its folder belongs to another tool and stays as it is: {account.HomeDir}");
         return 0;
+    }
+    if (account.IsPersonsFolder)
+    {
+        if (delete) throw new GraftException(Account.FolderStays);
+        Store().Remove(account, deleteData: false);
+        Console.WriteLine($"Removed {Title(account)} from the list. You made its folder yourself, and it stays as it is: {account.HomeDir}");
+        return Say(AccountCommands.AfterRemove(Store(), account));
     }
     RefuseIfOpen(account);
 

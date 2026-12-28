@@ -19,4 +19,13 @@ public sealed class SessionWindowTests
         Assert.Equal((nint)30, Find(Codex with { Process = 3 }, false, 5));
         Assert.Null(Find(Codex, true, 5, 6));
     }
+
+    [Theory]
+    [InlineData(Provider.Kimi), InlineData(Provider.Grok)]
+    public void The_window_of_Codex_is_never_taken_for_a_session_of_another_app(Provider app)
+    {
+        var agent = new Agent(Account.Default(app), "id", AgentState.Idle, null);
+        Assert.Null(Find(agent, true, 5));
+        Assert.Equal((nint)70, Find(agent with { Terminal = 7 }, true, 5));
+    }
 }

@@ -36,8 +36,17 @@ public enum NoWorth
 /// The cost is null when a model has no known price.</summary>
 public sealed record Worth(double Tokens, double LeastTokens, double MostTokens, double? Cost, double? LeastCost, double? MostCost, int Windows, DateTimeOffset From);
 
-/// <summary>One percent buys Times as much since then as before, compared by list price. Since is the first window of the new kind.</summary>
-public sealed record WorthChange(DateTimeOffset Since, double Times);
+/// <summary>One percent buys Times as much since then as before, compared by list price. Since is the first window of the new kind.
+/// Was and Now are the dollars of one percent in the middle of the windows Before and After it that were compared, the first of which began at From.</summary>
+public sealed record WorthChange(DateTimeOffset Since, double Times, double Was, double Now, int Before, int After, DateTimeOffset From)
+{
+    /// Whether every reading names the plan, and all of them the same.
+    public bool IsOnePlan { get; init; }
+    /// Whether that is certain. Otherwise it can have been another plan, as the sign-in of Claude can name an old one.
+    public bool IsSamePlan { get; init; }
+    /// Whether nothing on this PC can have used the limit since From without being counted. Use elsewhere never shows.
+    public bool IsAlone { get; init; }
+}
 
 /// <summary>Estimates what one percent of a limit is worth, from past readings and the tokens counted on this PC. Better silent than wrong: a service doesn't say how it weighs models
 /// and cached text or what was used elsewhere, so everything that can't be measured cleanly is left out.</summary>
@@ -135,7 +144,7 @@ public sealed record LimitWorth(Worth? Worth, NoWorth Why, int Windows, int Else
             // Use elsewhere that began or ended there would look the same.
             var (first, end) = times < 1 ? (before[^1].From, DateTimeOffset.MaxValue) : (before[0].From, after[0].From);
             if (elsewhere.Any(e => e > first && e < end)) continue;
-            if (found is null || Math.Abs(Math.Log(times)) > Math.Abs(Math.Log(found.Times))) found = new(after[0].From, times);
+            if (found is null || Math.Abs(Math.Log(times)) > Math.Abs(Math.Log(found.Times))) found = new(after[0].From, times, At(was, 0.5), At(now, 0.5), was.Count, now.Count, before[0].From);
         }
         return found;
     }

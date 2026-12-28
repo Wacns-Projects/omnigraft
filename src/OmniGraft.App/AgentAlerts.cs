@@ -161,7 +161,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         string? codex = null;
         nint WindowOf(Agent agent)
         {
-            var key = (agent.Key, agent.Process > 0 ? $"{agent.Process}" : agent.Terminal > 0 ? $"in {agent.Terminal}" : codex ??= string.Join(' ', backend.CodexProcesses()));
+            var key = (agent.Key, agent.Process > 0 ? $"{agent.Process}" : agent.Terminal > 0 ? $"in {agent.Terminal}" : agent.Home.Provider != Provider.ChatGpt ? "" : codex ??= string.Join(' ', backend.CodexProcesses()));
             if (windows.TryGetValue(key, out var its) && (now - its.Found).Duration() < UntilFoundAgain) return its.Window;
             var window = backend.WindowOf(agent) ?? 0;
             windows[key] = (window, now);

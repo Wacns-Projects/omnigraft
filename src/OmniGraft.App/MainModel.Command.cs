@@ -116,7 +116,7 @@ internal sealed partial class MainModel
 
     /// What a restart would take from the person, who may not see OmniGraft now. Null when there is nothing.
     private string? WhyBusy() =>
-        IsAtWork ? "OmniGraft is in the middle of something that a restart would cut off, such as a sign-in, a dictation, a message, a backup or keeping the PC awake. Finish that first, or install the update in its window."
+        IsAtWork ? "OmniGraft is in the middle of something that a restart would cut off, such as a sign-in, a dictation, a message, a backup, a web page of Kimi or keeping the PC awake. Finish that first, or install the update in its window."
         : HasDialog() ? "A dialog or another window of OmniGraft is open, which a restart would close. Close it first, or install the update in the main window." : null;
 
     private async Task<string?> StillBusyAsync()

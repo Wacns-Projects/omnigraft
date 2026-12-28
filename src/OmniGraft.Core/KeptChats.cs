@@ -26,7 +26,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     internal string FolderOf(Chat chat) => chat.IsKeptCopy ? chat.Home.HomeDir! : Path.Combine(FolderOf(chat.Home), Hash(chat.Id));
 
     /// Whether a copy can be made. Antigravity has all conversations in databases it goes on writing to.
-    public static bool CanKeep(Chat chat) => chat.Home is { IsExport: false, Provider: Provider.Claude or Provider.ChatGpt } && chat is { IsKeptCopy: false, Helper: null, Version: "", Deleted: null } && Files.IsInside(chat.File, TokenRecords.Home(chat.Home));
+    public static bool CanKeep(Chat chat) => chat.Home is { IsExport: false } && AppParts.HasChatFiles(chat.Home.Provider) && chat is { IsKeptCopy: false, Helper: null, Version: "", Deleted: null } && Files.IsInside(chat.File, TokenRecords.Home(chat.Home));
 
     /// Says which chats of an account have a copy, and adds those whose original is gone.
     public ChatList Merge(Account account, ChatList list, CancellationToken cancel)

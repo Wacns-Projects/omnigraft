@@ -79,6 +79,15 @@ public sealed class StoppedSessionsTests : IDisposable
     }
 
     [Fact]
+    public void What_the_app_wrote_to_begin_a_turn_counts_as_its_begin()
+    {
+        var home = Of(Provider.Claude);
+        Chat(home, 1, User("Fix the checkout"), Reply("end_turn", "Done"), User("The usage limit that stopped your last turn has reset. Continue."));
+        Chat(home, 2, User("<wake reason=\"mention\"><project id=\"p\"><message trigger=\"true\" from=\"human\">Fix the stock</message></project></wake>"));
+        Assert.Equal([(Id(1), "Fix the checkout"), (Id(2), "Fix the stock")], Look(home).Select(s => (s.Chat.Id, s.Chat.Title)).Order());
+    }
+
+    [Fact]
     public void A_limit_is_told_apart_from_other_errors()
     {
         var home = Of(Provider.Claude);
@@ -373,6 +382,28 @@ public sealed class StoppedSessionsTests : IDisposable
             + string.Concat(lines.Prepend(new { type = "turn.prompt", time = now.AddMinutes(-31).ToUnixTimeMilliseconds(), input = new[] { new { type = "text", text = "Fix it" } }, origin = new { kind = "user" } }).Select(Json)));
     }
     private string KimiLock(Account account, int id) => Path.Combine(account.HomeDir!, "locks", "sessions", $"session_{Id(id)}.lock");
+
+    [Fact]
+    public void A_copy_of_Kimi_in_another_account_is_the_same_conversation()
+    {
+        var (home, other) = (Of(Provider.Kimi), Of(Provider.Kimi, "other"));
+        Kimi(home, 1);
+        var stopped = Assert.Single(Look(home)).At;
+        var copy = Path.Combine(other.HomeDir!, "sessions", "wd_shop_1", KimiCopy.IdFor($"session_{Id(1)}"));
+        Directory.CreateDirectory(Path.Combine(copy, "agents", "main"));
+        foreach (var part in new[] { "state.json", Path.Combine("agents", "main", "wire.jsonl") }) File.Copy(Path.Combine(KimiFolder(home, 1), part), Path.Combine(copy, part));
+        var record = Path.Combine(copy, "agents", "main", "wire.jsonl");
+        File.AppendAllText(record, Json(new { type = "forked", time = now.AddMinutes(-5).ToUnixTimeMilliseconds() }));
+        // Copying isn't work, so both stopped when the first one did, and only one of them opens.
+        var both = Look(home, other);
+        Assert.Equal([stopped, stopped], both.Select(s => s.At));
+        var opened = new List<Chat>();
+        Assert.Equal(["", "It was opened already."], watch.Continue(both, [home, other], opened.Add));
+        Assert.Single(opened);
+        // It went on in the copy.
+        File.AppendAllText(record, Json(new { type = "turn.prompt", time = now.AddMinutes(-4).ToUnixTimeMilliseconds() }) + Json(new { type = "turn.ended", time = now.AddMinutes(-3).ToUnixTimeMilliseconds() }));
+        Assert.Empty(Look(home, other));
+    }
 
     [Fact]
     public void Kimi_names_the_program_that_has_a_session_open()

@@ -237,7 +237,7 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard x:Name="FaultsCard" Heading="Faults of the services" Note="{Binding FaultsNote, Mode=OneTime}">
-            <local:SettingLine Text="Show when Claude or ChatGPT reports a fault" Note="In the list of accounts, below the name of the app">
+            <local:SettingLine Text="Show when a service reports a fault" Note="In the list of accounts, below the name of the app">
               <CheckBox x:Name="FaultsChoice" Style="{StaticResource Switch}" IsChecked="{Binding ShowFaults}" AutomationProperties.HelpText="{Binding Note, ElementName=FaultsCard}" />
               <local:SettingLine.Below>
                 <TextBlock Text="{Binding OfflineNote, Mode=OneWay}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding OfflineNote, Mode=OneWay, Converter={StaticResource HasText}}" />
@@ -276,6 +276,12 @@
             <local:SettingLine Text="Tell me 2 days before a saved reset of ChatGPT expires">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertBeforeExpiry}" />
             </local:SettingLine>
+            <local:SettingLine Text="Tell me when a limit resets before its time" Note="Once two readings in a row show it. Not for Antigravity, which doesn’t name the plan, or with Claude Code’s own sign-in." Words="early reset given back">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenResetEarly}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Tell me when one percent of a limit seems to buy less or more" IsEnabled="{Binding KeepHistory}" Note="Goes by the history of limits and counts your new chats every 6 hours. It takes at least 10 windows to tell. Not for limits of only some models, such as those of Antigravity." Words="worth change service cut">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenWorthChanges}" />
+            </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard x:Name="AppsCard" Note="{Binding MutingNote}" Heading="Which apps">
             <local:SettingLine Text="Tell me about Claude" Words="mute silence app">
@@ -286,6 +292,9 @@
             </local:SettingLine>
             <local:SettingLine Text="Tell me about Antigravity" Words="mute silence app">
               <CheckBox x:Name="AntigravitySwitch" Style="{StaticResource Switch}" IsChecked="{Binding TellsOfAntigravity}" AutomationProperties.HelpText="{Binding Note, ElementName=AppsCard}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Tell me about Kimi" Words="mute silence app" Visibility="{Binding HasKimi, Mode=OneWay, Converter={StaticResource Shown}}">
+              <CheckBox x:Name="KimiSwitch" Style="{StaticResource Switch}" IsChecked="{Binding TellsOfKimi}" AutomationProperties.HelpText="{Binding Note, ElementName=AppsCard}" />
             </local:SettingLine>
             <local:SettingLine Text="Tell me about Grok" Words="mute silence app" Visibility="{Binding HasGrok, Mode=OneWay, Converter={StaticResource Shown}}">
               <CheckBox x:Name="GrokSwitch" Style="{StaticResource Switch}" IsChecked="{Binding TellsOfGrok}" AutomationProperties.HelpText="{Binding Note, ElementName=AppsCard}" />
@@ -389,7 +398,7 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Notifications" x:Name="AgentsHeading"
-                       Note="For Claude Code and Codex, by looking every few seconds at their records and at the title of Codex’s terminal. In the ChatGPT app it can’t be told when Codex waits. You aren’t told that a session waits or has finished while you are using its window, unless that window has several.">
+                       Note="For Claude Code, Codex, Kimi and Grok, by looking every few seconds at their records and at the title of Codex’s terminal. In the ChatGPT app it can’t be told when Codex waits, and that Grok needs a permission is told after half a minute. You aren’t told that a session waits or has finished while you are using its window, unless that window has several.">
             <local:SettingLine Text="Tell me when an agent waits f_or me" IsEnabled="{Binding ShowConversations}">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenAgentWaits}" AutomationProperties.HelpText="{Binding Note, ElementName=AgentsHeading}" />
             </local:SettingLine>

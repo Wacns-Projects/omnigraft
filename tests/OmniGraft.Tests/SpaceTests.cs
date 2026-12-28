@@ -362,6 +362,50 @@ public sealed class SpaceTests : IDisposable
     }
 
     [Fact]
+    public void Of_Kimi_and_Grok_what_is_known_has_its_kind_and_the_rest_is_only_shown()
+    {
+        (string Name, SpaceKind Kind)[] kimi =
+        [
+            ("sessions/a/1.jsonl", SpaceKind.Conversations), ("session_index.jsonl", SpaceKind.Conversations), ("database/1.db", SpaceKind.Conversations), ("user-history/1", SpaceKind.Conversations),
+            ("skills/a/SKILL.md", SpaceKind.Extensions), ("plugins/1", SpaceKind.Extensions), ("bin/kimi.exe", SpaceKind.AppFiles), ("logs/1", SpaceKind.AppFiles), ("updates/1", SpaceKind.AppFiles),
+            ("credentials/kimi-code.json", SpaceKind.Other), ("config.toml", SpaceKind.Other), ("mcp.json", SpaceKind.Other), ("AGENTS.md", SpaceKind.Other), ("worktrees/a/1", SpaceKind.Other), ("cache/1", SpaceKind.Other), ("something new/1", SpaceKind.Other),
+        ],
+        grok =
+        [
+            ("sessions/a/1.jsonl", SpaceKind.Conversations), ("trace-exports/1", SpaceKind.Conversations), ("skills/a/SKILL.md", SpaceKind.Extensions), ("installed-plugins/1", SpaceKind.Extensions), ("marketplace-cache/1", SpaceKind.Extensions),
+            ("bin/grok.exe", SpaceKind.AppFiles), ("downloads/1", SpaceKind.AppFiles), ("logs/1", SpaceKind.AppFiles), ("docs/1", SpaceKind.AppFiles),
+            ("auth.json", SpaceKind.Other), ("config.toml", SpaceKind.Other), ("mcp_credentials.json", SpaceKind.Other), ("memory/1", SpaceKind.Other), ("worktrees/a/1", SpaceKind.Other), ("upload_queue/1", SpaceKind.Other), ("cache/1", SpaceKind.Other),
+        ];
+        foreach (var (app, files) in new[] { (Provider.Kimi, kimi), (Provider.Grok, grok) })
+        {
+            var account = store.Add(app, "work");
+            for (var n = 0; n < files.Length; n++) Put(1 << n, [account.HomeDir!, .. files[n].Name.Split('/')]);
+            var use = Measure().Accounts.Single(a => a.Account == account).Use;
+            foreach (var kind in Enum.GetValues<SpaceKind>()) Assert.Equal((app, kind, files.Select((f, n) => f.Kind == kind ? 1L << n : 0).Sum()), (app, kind, use.Of(kind)));
+            // A folder that is called a cache is none that OmniGraft knows.
+            Assert.Empty(use.Caches);
+        }
+        Assert.Equal(0, Measure().CanFree);
+    }
+
+    [Fact]
+    public void A_folder_that_an_account_of_Kimi_or_Grok_left_says_that_a_sign_in_and_conversations_are_in_it()
+    {
+        foreach (var (app, file, signIn) in new[] { (Provider.Kimi, "credentials/kimi-code.json", """{"access_token":"made-up","refresh_token":"made-up"}"""), (Provider.Grok, "auth.json", """{"https://auth.x.ai/x":{"auth_mode":"oidc","key":"made-up","refresh_token":"made-up"}}""") })
+        {
+            var home = store.Add(app, "gone").HomeDir!;
+            var saved = Put(1, [home, .. file.Split('/')]);
+            File.WriteAllText(saved, signIn);
+            Put(512, home, "sessions", "a", "1.jsonl");
+            Put(64, home, "config.toml");
+            store.Remove(app, "gone", deleteData: false);
+            var report = Measure();
+            var left = report.Left.Single(l => l.App == app);
+            Assert.Equal((true, 512L, 64 + signIn.Length, 0L), (left.HasSignIn, left.Use.Of(SpaceKind.Conversations), left.Use.Of(SpaceKind.Other), report.CanFree));
+        }
+    }
+
+    [Fact]
     public void BothFoldersOfTheUsualAccountCount()
     {
         Put(1, temp.At("usual", "chatgpt"), "home", "sessions", "1.jsonl");

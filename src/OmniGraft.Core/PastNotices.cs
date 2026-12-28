@@ -11,6 +11,12 @@ public static class NoticeKind
     public const string Limit = "limit", Budget = "budget", Update = "update", ClaudeUpdate = "claude-update", Agent = "agent", Settings = "settings";
 }
 
+/// <summary>Where a notification leads, when its kind doesn't say.</summary>
+public static class NoticeAbout
+{
+    public const string Usage = "usage";
+}
+
 /// <summary>Why a notification wasn't shown when it came. A newer version can have others.</summary>
 public static class HeldBy
 {
@@ -32,6 +38,8 @@ public sealed record PastNotice(Guid Id, DateTimeOffset At, string Kind, string 
     public string? Account { get; init; }
     /// As the service calls it.
     public string? Limit { get; init; }
+    /// The page it leads to, when that isn't the one of its account. A newer version can have others.
+    public string? About { get; init; }
     public IReadOnlyList<NoticeTime>? Times { get; init; }
     /// Since when it is too old, by the clock of the PC. Null while it isn't.
     public DateTimeOffset? Old { get; init; }

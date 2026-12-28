@@ -103,7 +103,7 @@ public sealed partial class AccountStore
     };
 
     /// The one below profiles that OmniGraft made for an account, or null.
-    internal string? OwnFolderOf(Account account) => !account.IsDefault && !account.LimitsOnly && Path.GetDirectoryName(Files.Full(account.HomeDir!)) is { } folder
+    internal string? OwnFolderOf(Account account) => !account.IsDefault && !account.LimitsOnly && !account.IsPersonsFolder && Path.GetDirectoryName(Files.Full(account.HomeDir!)) is { } folder
         && Files.Same(Path.GetDirectoryName(folder) ?? "", Path.Combine(Profiles, Providers.Key(account.Provider))) ? folder : null;
 
     /// Changes nothing. A list that is damaged counts as an empty one, which a restore sets aside.

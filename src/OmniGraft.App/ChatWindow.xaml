@@ -115,7 +115,10 @@
         <StackPanel Margin="24,14,24,10">
           <DockPanel>
             <!-- About the whole conversation, so beside its name. -->
-            <Button x:Name="HelpersButton" Content="{Binding HelpersText}" Click="ShowHelpers" DockPanel.Dock="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,0,0,0" ToolTip="The agents that worked for this conversation" Visibility="{Binding HelpersText, Converter={StaticResource HasText}}" />
+            <WrapPanel x:Name="AboutButtons" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0">
+              <Button x:Name="FilesButton" Content="{Binding FilesText, Mode=OneWay}" Click="ShowFiles" Margin="0,0,8,4" ToolTip="{local:Said 'The files that this conversation wrote or changed'}" Visibility="{Binding FilesText, Mode=OneWay, Converter={StaticResource HasText}}" />
+              <Button x:Name="HelpersButton" Content="{Binding HelpersText}" Click="ShowHelpers" Margin="0,0,0,4" ToolTip="The agents that worked for this conversation" Visibility="{Binding HelpersText, Converter={StaticResource HasText}}" />
+            </WrapPanel>
             <StackPanel>
           <TextBlock x:Name="TitleText" Text="{Binding Title, Mode=OneTime}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" local:AppFont.Most="44" ToolTip="{Binding Title, Mode=OneTime}" AutomationProperties.HeadingLevel="Level1" />
           <TextBlock x:Name="AboutText" Text="{Binding About, Mode=OneWay}" Style="{StaticResource Quiet}" Margin="0,2,0,10" />
@@ -205,6 +208,8 @@
                 AutomationProperties.Name="Resume in another folder" />
         <Button x:Name="CommandButton" Content="Copy comman_d" Click="CopyCommand" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="The command that does the same, for PowerShell"
                 AutomationProperties.Name="Copy the command that resumes it, for PowerShell" AutomationProperties.HelpText="{Binding ResumeText}" />
+        <Button x:Name="HandOverButton" Content="Continue in anoth_er app…" Click="HandOver" IsEnabled="{Binding CanHandOver, Mode=OneWay}" Margin="0,2,8,2" ToolTip="Hands the text over as a new conversation. You see first what goes along and what is lost"
+                AutomationProperties.Name="Continue in another app" AutomationProperties.HelpText="Hands the text over as a new conversation. You see first what goes along and what is lost" />
       </WrapPanel>
       <TextBlock x:Name="ResumeText" local:Messages.IsMessage="{Binding IsResumeRefused}" Text="{Binding ResumeText}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="100,2,0,6" Visibility="{Binding ResumeText, Converter={StaticResource HasText}}" />
       <WrapPanel>

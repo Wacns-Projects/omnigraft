@@ -51,8 +51,9 @@ public static class Launcher
     {
         var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in new[] { "USERPROFILE", "HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH", "KIMI_CODE_HOME", "GROK_HOME" })
-            if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value && Files.IsInside(value, AccountStore.DefaultRoot))
+            if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value && IsOfAccount(value))
                 env[name] = null;
+        if (Environment.GetEnvironmentVariable(LedTo) is not null) env[LedTo] = null;
         if (env.ContainsKey("USERPROFILE"))
         {
             env["USERPROFILE"] = RealHome;
@@ -61,9 +62,13 @@ public static class Launcher
         return env;
     }
 
+    /// Set for the command of an account in a folder that the person made. In its terminal, nothing else would tell that the variable of the app came from OmniGraft and not from the person.
+    internal const string LedTo = "OMNIGRAFT_LED_TO";
+    private static bool IsOfAccount(string folder) => Files.IsInside(folder, AccountStore.DefaultRoot) || Environment.GetEnvironmentVariable(LedTo) is { Length: > 0 } ours && Files.Same(folder, ours);
+
     /// The folder the person chose for a command's default account, or null when they left it alone.
     internal static string? ChosenHome(string variable) =>
-        ChosenHome(Environment.GetEnvironmentVariable(variable), AccountStore.DefaultRoot);
+        ChosenHome(Environment.GetEnvironmentVariable(variable), AccountStore.DefaultRoot) is { } folder && !IsOfAccount(folder) ? folder : null;
 
     internal static string? ChosenHome(string? folder, string root) => folder is not null && Path.IsPathFullyQualified(folder) && !Files.IsInside(folder, root) ? folder : null;
 
@@ -72,7 +77,7 @@ public static class Launcher
     public static string? LostHome(Account account, Func<string, string?> ours, Func<string, string?> saved)
     {
         if (!account.IsDefault || AppParts.HomeVariable(account.Provider) is not { } name) return null;
-        static string? Counts(string? folder) => folder is not { Length: > 0 } || Files.IsInside(folder, AccountStore.DefaultRoot) ? null : folder;
+        static string? Counts(string? folder) => folder is not { Length: > 0 } || IsOfAccount(folder) ? null : folder;
         var (here, there) = (Counts(ours(name)), Counts(saved(name)));
         return here is null && there is null || here is not null && there is not null && Files.Same(here, there) ? null : name;
     }
@@ -106,6 +111,7 @@ public static class Launcher
         // Those of the other apps' accounts are left alone, as a program in the terminal may need them.
         foreach (var name in KimiGrok.LeftOut(account, NamesHere())) env[name] = null;
         if (AppParts.HomeVariable(account.Provider) is { } its) env[its] = account.HomeDir;
+        if (account.IsPersonsFolder) env[LedTo] = account.HomeDir;
         switch (account.Provider)
         {
             case Provider.Grok:
@@ -154,6 +160,7 @@ public static class Launcher
     {
         if (account.IsDefault) return;
         account.RefuseIfOnlyRead();
+        if (account.IsPersonsFolder && !Directory.Exists(account.HomeDir)) { var gone = account.HomeDir!; throw new GraftException(Phrase.Of($"{gone} is missing. You made this folder yourself, so OmniGraft doesn’t make it anew. Put it back, or remove the account from the list.")); }
         if (account.Imported && !Directory.Exists(account.DataDir))
             throw new GraftException($"{account.DataDir} is missing. It belongs to the tool it was imported from.");
         Directory.CreateDirectory(account.DataDir!);
@@ -262,6 +269,22 @@ public static class Launcher
         store.RefuseToOpen(account);
         start.WorkingDirectory = Environment.CurrentDirectory;
         return WaitFor(start);
+    }
+
+    /// Runs the vendor's command and hands back what it printed. What it says went wrong goes to this terminal.
+    internal static (int Code, string Output) Read(Account account, IReadOnlyList<string> args)
+    {
+        account.RefuseIfOnlyRead();
+        var store = new AccountStore(AccountStore.DefaultRoot);
+        Prepare(account, store);
+        using var login = LoginUse.Share(account);
+        var start = StartInfo(TerminalPlan(account, Apps.Cli(account.Provider), args, null, Console.Error.WriteLine));
+        store.RefuseToOpen(account);
+        (start.WorkingDirectory, start.RedirectStandardOutput, start.StandardOutputEncoding) = (Environment.CurrentDirectory, true, System.Text.Encoding.UTF8);
+        using var process = Start(start);
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return (process.ExitCode, output);
     }
 
     /// Runs a program in this terminal, with the same input, output and exit code.

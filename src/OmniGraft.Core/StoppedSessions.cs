@@ -92,7 +92,7 @@ public sealed class StoppedWatch
         lists.Clear();
         var copies = new Copies(accounts);
         var fresh = chosen.Select(s => Now(s, accounts, copies)).ToList();
-        var opened = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var opened = new List<Chat>();
         return [.. fresh.Zip(chosen, (its, asked) =>
         {
             if (its is null) return "It wasn’t opened: it went on, was opened or was archived meanwhile, or OmniGraft can’t tell.";
@@ -100,8 +100,8 @@ public sealed class StoppedWatch
             // The person agreed to what was said beside it.
             if (its.Later != asked.Later) return $"It wasn’t opened, as something changed: {(its.Later.Length > 0 ? its.Later : "Nothing starts by itself in it any more.")} Choose it again if you want it.";
             if (its.Folder != asked.Folder) return $"It wasn’t opened, as it would open in {its.Folder} now. Choose it again if you want it.";
-            // A copy in another account has the same ID.
-            if (!opened.Add($"{its.Chat.Home.Provider}/{its.Chat.Id}")) return "It was opened already.";
+            if (opened.Any(o => o.Home.Provider == its.Chat.Home.Provider && IsSame(o.Home.Provider, o.Id, its.Chat.Id))) return "It was opened already.";
+            opened.Add(its.Chat);
             try { open(its.Chat); return ""; }
             catch (GraftException e) { return e.Message; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { return "The terminal couldn’t be opened."; }
@@ -186,7 +186,7 @@ public sealed class StoppedWatch
         }
     }
 
-    /// Whether a copy of it was taken up after the stop, or may be open. In another account a copy has the same ID, and one that Codex makes names where it is from.
+    /// Whether a copy of it was taken up after the stop, or may be open. In another account a copy has the same ID, or for Kimi one made from it, and one that Codex makes names where it is from.
     private bool WentOnElsewhere(Chat chat, FileInfo record, DateTimeOffset at, IReadOnlyList<Account> accounts, Copies copies)
     {
         foreach (var (home, file) in copies.Of(chat.Home.Provider))
@@ -199,7 +199,7 @@ public sealed class StoppedWatch
                 var end = EndOf(chat.Home.Provider, file);
                 if (!end.IsKnown || end.At > at) return true;
                 // For Grok the conversation is beside the file with the turns.
-                var its = chat with { Home = home, File = chat.Home.Provider == Provider.Grok ? Path.Combine(file.DirectoryName!, Path.GetFileName(chat.File)) : file.FullName };
+                var its = chat with { Home = home, Id = chat.Home.Provider == Provider.Kimi ? KimiOf(file)! : chat.Id, File = chat.Home.Provider == Provider.Grok ? Path.Combine(file.DirectoryName!, Path.GetFileName(chat.File)) : file.FullName };
                 if (!Files.Same(TokenRecords.Home(home), TokenRecords.Home(chat.Home)) && !IsClosed(its, end.Kind ?? StopKind.CutOff, file, end.At ?? file.LastWriteTimeUtc, accounts)) return true;
             }
             else if (chat.Home.Provider == Provider.ChatGpt && file.LastWriteTimeUtc > at)
@@ -216,9 +216,12 @@ public sealed class StoppedWatch
     {
         Provider.Claude => Path.GetFileNameWithoutExtension(file.Name).Equals(id, StringComparison.OrdinalIgnoreCase),
         Provider.ChatGpt => id.Equals(CodexChats.IdOf(file.Name), StringComparison.OrdinalIgnoreCase),
-        Provider.Kimi => id.Equals(file.Directory?.Parent?.Parent?.Name, StringComparison.OrdinalIgnoreCase),
+        Provider.Kimi => KimiOf(file) is { } its && IsSame(app, id, its),
         _ => id.Equals(file.Directory?.Name, StringComparison.OrdinalIgnoreCase),
     };
+
+    private static string? KimiOf(FileInfo file) => file.Directory?.Parent?.Parent?.Name;
+    private static bool IsSame(Provider app, string id, string other) => app == Provider.Kimi ? KimiCopy.IsSame(id, other) : id.Equals(other, StringComparison.OrdinalIgnoreCase);
 
     /// The first line of a record says it, and never changes.
     private (string From, DateTimeOffset? At) ForkOf(FileInfo file)
@@ -257,29 +260,14 @@ public sealed class StoppedWatch
                 // Older versions make no such file. Then any Codex may have it open.
                 var codex = runsOf(Provider.ChatGpt);
                 return File.Exists(CodexLock.Of(home, chat.Id)) ? CodexLock.IsOpen(home, chat.Id, record.LastWriteTimeUtc, codex.Select(r => r.Start), now(), holdersOf) == false : codex.Count == 0;
-            case Provider.Kimi:
-                var held = Path.Combine(home, "locks", "sessions", chat.Id + ".lock");
-                // Older versions make no such file, and it can be turned off, also for one terminal alone. Then any Kimi may have it open.
-                if (!File.Exists(held) || variable("KIMI_CODE_SESSION_LOCK") is { Length: > 0 }) return runsOf(Provider.Kimi).Count == 0;
-                // The same for one that wrote a moment ago, as another terminal may have them turned off. A number of another PC says nothing here.
-                if (now().UtcDateTime - record.LastWriteTimeUtc <= Recent && runsOf(Provider.Kimi).Any(r => r.Start <= record.LastWriteTimeUtc)) return false;
-                return JsonFields.ReadFile(held) is { } holder && holder.Field("pid").Number() is > 0 && (holder.Field("hostname").Text() is not { } pc || PcName.IsThis(pc)) && !Runs(holder.Field("pid").Number(), holder.Field("startedAt").Number() is > 0 and < 1e14 and var ms ? DateTimeOffset.FromUnixTimeMilliseconds((long)ms) : null);
-            case Provider.Grok:
-                // Only sessions with a screen are in this list, and the next start takes out those that ended.
-                // Whoever opens a session first notes that its lost turn was interrupted, so one that began after the last line doesn't have it.
-                var list = Path.Combine(home, "active_sessions.json");
-                var mine = JsonFields.ReadFile(list).Items().Where(s => chat.Id.Equals(s.Field("session_id").Text(), StringComparison.OrdinalIgnoreCase)).ToList();
-                if (mine.Any(s => s.Field("pid").Number() is not > 0 || Runs(s.Field("pid").Number(), s.Field("opened_at").Date()))) return false;
-                return runsOf(Provider.Grok).All(r => r.Start > record.LastWriteTimeUtc) || mine.Count > 0 && now().UtcDateTime - record.LastWriteTimeUtc > Recent;
+            case Provider.Kimi or Provider.Grok:
+                return SessionMarks.IsOpen(chat.Home, chat.Id, record.LastWriteTimeUtc, () => runsOf(chat.Home.Provider).Select(r => r.Start), now(), variable, startOf) == false;
             default: return false;
         }
     }
 
-    /// Without a time, any program with that number may be it.
-    private bool Runs(double? process, DateTimeOffset? noted) => process is > 0 and < int.MaxValue && startOf((int)process) is { } start && (noted is not { } at || start <= at + TimeSpan.FromSeconds(5));
-
     /// One that runs and doesn't let itself be looked at, such as one that runs as administrator, counts as there from the beginning.
-    private static DateTimeOffset? StartOf(int id)
+    internal static DateTimeOffset? StartOf(int id)
     {
         try { using var process = Process.GetProcessById(id); return process.StartTime; }
         catch (Win32Exception) { return DateTimeOffset.MinValue; }
@@ -433,7 +421,7 @@ internal abstract class TurnReader
                     if (texts.Any(t => t.TrimStart().StartsWith(AppText.Interrupted, StringComparison.Ordinal))) Set(TurnState.Over, at);
                     else if (content.Items().Any(b => b.Field("type").Text() == "tool_result")) Set(TurnState.Open, at);
                     // A command of the app, or what it said, asks the model nothing.
-                    else if (line.Field("origin").Field("kind").Text() is null or "human" && (texts.Count == 0 ? content.Items().Any() : texts.Any(t => AppText.Command(t) is null && !AppText.IsFromApp(t)))) Set(TurnState.Open, at);
+                    else if (line.Field("origin").Field("kind").Text() is null or "human" && (texts.Count == 0 ? content.Items().Any() : texts.Any(t => AppText.Command(t) is null && (!AppText.IsFromApp(t) || AppText.Asks(t))))) Set(TurnState.Open, at);
                     break;
             }
         }
@@ -467,6 +455,8 @@ internal abstract class TurnReader
                 case "turn.prompt": Set(TurnState.Open, at); break;
                 case "turn.ended": Set(TurnState.Over, at); break;
                 case "turn.cancel" when line.Field("target").Text() != "queued": Set(TurnState.Over, at); break;
+                // The last line of a copy, with the time of copying. Nothing was done in it.
+                case "forked": break;
                 default: if (State == TurnState.Open) Set(State, at); break;
             }
         }

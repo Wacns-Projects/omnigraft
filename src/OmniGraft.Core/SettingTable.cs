@@ -60,6 +60,8 @@ public static class SettingTable
             ? "This needs notifications about low limits. Choose a level first, such as: omnigraft settings alert-below 10" : null;
     private static string? NeedsNight(JsonObject own) => Is(own, "QuietAtNight") ? null : "This needs quiet hours. Turn them on first: omnigraft settings quiet-hours on";
 
+    private static string? NeedsHistory(JsonObject own) => own["KeepHistory"]?.ToJsonString() == "false" ? "This needs the history of limits. Turn it on first: omnigraft settings history on" : null;
+
     private static Setting One(string name, string property, string group, string title, IReadOnlyList<SettingValue> values, string standard, Func<JsonObject, string?>? needs = null) =>
         new(name, property, group, title, values, standard) { Needs = needs };
 
@@ -109,6 +111,8 @@ public static class SettingTable
         One("alert-too-fast", "AlertWhenTooFast", Notices, "Tell me when I use a limit too fast", Switch, "off", NeedsAlerts),
         One("alert-much-left", "AlertWhenMuchLeft", Notices, "Tell me when much is left shortly before a reset", Switch, "off", NeedsAlerts),
         One("alert-saved-reset", "AlertBeforeExpiry", Notices, "Tell me before a saved reset expires", Switch, "off"),
+        One("alert-early-reset", "AlertWhenResetEarly", Notices, "Tell me when a limit resets before its time", Switch, "off"),
+        One("alert-worth", "AlertWhenWorthChanges", Notices, "Tell me when one percent of a limit seems to buy less or more", Switch, "off", NeedsHistory),
         One("quiet-hours", "QuietAtNight", Notices, "Hold notifications back in quiet hours", Switch, "off"),
         One("quiet-from", "QuietFrom", Notices, "Quiet hours from", Times, "22:00", NeedsNight),
         One("quiet-to", "QuietTo", Notices, "Quiet hours to", Times, "07:00", NeedsNight),

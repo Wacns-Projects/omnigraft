@@ -66,6 +66,7 @@ internal sealed partial class MainModel : Observable
         Faults = new(backend, Groups, () => Settings.ShowFaults && !IsOffline, this.now, quitting.Token);
         Storage = new(backend, () => Counted, this.now, quitting.Token) { Found = left => HiddenNames.LearnRemoved(this, left) };
         Health = new(backend, this.now, Log, quitting.Token) { Choice = () => Settings.Internet };
+        backend.KimiPagesChanged += () => { if (ui is null) ShowPages(); else ui.Post(_ => ShowPages(), null); };
         Settings.InternetLearned += () => { hasLearned = true; ui?.Post(_ => TakeLearned(), null); };
         OrderGroups();
         OfferFound();
@@ -705,6 +706,13 @@ internal sealed partial class MainModel : Observable
                 ClearUpdateMessage();
             }
             await Backup.ErasedAsync().WaitAsync(cancel);
+            // Only now, as a page can be opened during a download, and a question about a restart that doesn't come would be for nothing.
+            if (!gently && !Several.IsQuitting && !cancel.IsCancellationRequested && !MayEndPages("Restart OmniGraft for the update?"))
+            {
+                UpdateOffer = Offered(version);
+                UpdateStopped?.Invoke();
+                return;
+            }
             // Whoever chose Quit meanwhile wants it closed, not started again.
             if (Several.IsQuitting) return;
             cancel.ThrowIfCancellationRequested();
@@ -833,7 +841,7 @@ internal sealed partial class MainModel : Observable
             // With the app missing, its own account has nothing to open.
             var wanted = accounts.Where(a => a.Provider == group.Provider && (group.Installed || !a.IsDefault)).ToList();
             // One that was made anew in the same folder is another account. It gets a row of its own, so that nothing a person began with the one before reaches it.
-            foreach (var gone in group.Rows.Where(r => !wanted.Any(a => LinkTo(a) == LinkTo(r))).ToList()) group.Rows.Remove(gone);
+            foreach (var gone in group.Rows.Where(r => !wanted.Any(a => LinkTo(a) == LinkTo(r))).ToList()) { group.Rows.Remove(gone); StopPageOf(gone); }
             for (var i = 0; i < wanted.Count; i++)
             {
                 var at = group.Rows.ToList().FindIndex(r => LinkTo(r) == LinkTo(wanted[i]));
@@ -846,9 +854,11 @@ internal sealed partial class MainModel : Observable
                 }
             }
         }
+        Changed(nameof(HasKimi));
         Changed(nameof(HasGrok));
         Restore();
         Arrange();
+        ShowPages();
         ShowUsage();
     }
 
@@ -1113,7 +1123,7 @@ internal sealed partial class MainModel : Observable
             // Turned off while the answer was on its way.
             if (row.Account.Paused) { Pause(row); return null; }
             if (ChoseAnother()) { LeaveOut(row); return null; }
-            (row.RawLimits, row.SavedResets, row.Plan, row.Over) = (report.Limits, report.SavedResets, report.Plan ?? "", null);
+            (row.RawLimits, row.SavedResets, row.SavedCount, row.Plan, row.Over) = (report.Limits, report.SavedResets, report.SavedCount, report.Plan ?? "", null);
             (row.Spending, row.Stopped, row.Source) = (report.Spending, report.Stopped, report.Source);
             row.Allowance = SignIn.AllowanceOf(report.Allowance, row.SignIn.Email);
             row.NoShortLimit = report.Limits.Count > 0 && !report.Limits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1));
@@ -1136,6 +1146,7 @@ internal sealed partial class MainModel : Observable
             // Or while the other entries were looked at.
             if (row.Account.Paused) { Pause(row); SaveFigures(); return null; }
             Warn(row);
+            TellOfEarlyResets(row);
             Log(new(LogEvent.UsageRead, row.Account));
             SaveFigures();
             return outcome = true;
@@ -1306,7 +1317,7 @@ internal sealed partial class MainModel : Observable
     private void Give(AccountRow from, AccountRow to)
     {
         var isNew = !from.Restored && from.LastSuccess > (to.LastSuccess ?? DateTimeOffset.MinValue);
-        (to.RawLimits, to.SavedResets, to.Plan, to.Spending, to.Stopped) = (from.RawLimits, from.SavedResets, from.Plan, from.Spending, from.Stopped);
+        (to.RawLimits, to.SavedResets, to.SavedCount, to.Plan, to.Spending, to.Stopped) = (from.RawLimits, from.SavedResets, from.SavedCount, from.Plan, from.Spending, from.Stopped);
         (to.Source, to.Allowance, to.NoShortLimit, to.OverOf, to.Over) = (from.Source, from.Allowance, from.NoShortLimit, from.OverOf, from.Over);
         (to.LastTried, to.LastRead, to.LastSuccess, to.WaitUntil) = (from.LastTried, from.LastRead, from.LastSuccess, from.WaitUntil);
         (to.UsageFailed, to.Failures, to.Restored, to.HeldBack, to.AtWork, to.IsOutdated) = (from.UsageFailed, from.Failures, from.Restored, false, from.AtWork, from.IsOutdated);
@@ -1326,9 +1337,12 @@ internal sealed partial class MainModel : Observable
     private void Record(AccountRow row)
     {
         if (!Settings.KeepHistory || row.LastSuccess is not { } read) return;
-        var (account, readings) = (row.Account, row.RawLimits.Select(l => new LimitReading(read, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast, PersonOf(row), row.Plan.Length > 0 ? row.Plan : null, l.Extra)).ToList());
+        var (account, readings) = (row.Account, ReadingsOf(row, read));
         Save(() => backend.AddHistory(account, readings));
     }
+
+    private static List<LimitReading> ReadingsOf(AccountRow row, DateTimeOffset read) =>
+        row.RawLimits.Select(l => new LimitReading(read, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast, PersonOf(row), row.Plan.Length > 0 ? row.Plan : null, l.Extra, row.SavedCount)).ToList();
 
     /// It is too soon to read this account again.
     private void LeaveOut(AccountRow row)
@@ -1556,11 +1570,18 @@ internal sealed partial class MainModel : Observable
     private static void Forget(AccountRow row)
     {
         if (row.Who is not null || row.ReadAs is not null) row.LastOf = new(row.Who, row.ReadAs, row.Source);
-        (row.RawLimits, row.Chosen, row.Limits, row.SavedResets) = ([], [], [], null);
+        (row.RawLimits, row.Chosen, row.Limits, row.SavedResets, row.SavedCount) = ([], [], [], null, null);
         (row.Spending, row.Stopped, row.Allowance, row.SharesWith, row.Who, row.WhosePast, row.Source, row.NoShortLimit) = (null, null, null, null, null, null, null, false);
         (row.Plan, row.Outlook, row.Soon, row.ReadWith, row.Age, row.UsageFailed, row.Restored) = ("", "", "", "", "", false, false);
         (row.AtWork, row.IsOutdated, row.ReadAs, row.ProblemWords, row.OverOf, row.Over) = (false, false, null, Nothing, null, null);
-        (row.Joined, row.Newest, row.Written) = ([], row, null);
+        (row.Joined, row.Newest, row.Written, row.Seen) = ([], row, null, []);
+    }
+
+    /// What the marks of an account begin with. The two sign-ins can be different people, and the app's can change its organisation, so what was told about one says nothing about another.
+    private static (string? Shared, string Account) MarksOf(AccountRow row)
+    {
+        var shared = row.Shares is { } whose ? $"{Providers.Key(row.Account.Provider)}|{ReadGate.CodeOf(whose)}" : null;
+        return (shared, shared ?? Key(row.Account) + (row.Source == LimitSource.Command ? "|" + row.Source : row.Source == LimitSource.App && row.Who is { } who ? "|" + who : ""));
     }
 
     private void Warn(AccountRow row)
@@ -1569,9 +1590,7 @@ internal sealed partial class MainModel : Observable
         if (!row.ReadingIsCurrent || row.LastSuccess is not { } read) return;
         var (known, moved) = (Settings.Alerted.Count, false);
         // One account runs low once, however many entries it has, so they remember together what was told.
-        var shared = row.Shares is { } whose ? $"{Providers.Key(row.Account.Provider)}|{ReadGate.CodeOf(whose)}" : null;
-        // The two sign-ins can be different people, and the app's can change its organisation, so what was told about one says nothing about another.
-        var account = shared ?? Key(row.Account) + (row.Source == LimitSource.Command ? "|" + row.Source : row.Source == LimitSource.App && row.Who is { } who ? "|" + who : "");
+        var (shared, account) = MarksOf(row);
         // Each entry used to have marks of its own. All move at once, or a later one would bring back what is over.
         var entries = shared is null ? [] : Same(row).Prepend(row).Select(r => Key(r.Account)).ToList();
         foreach (var mark in entries.SelectMany(e => Settings.Alerted.Keys.Where(k => k.StartsWith(e + "|", StringComparison.Ordinal)).Select(k => k[e.Length..])).Distinct().ToList())
@@ -1622,8 +1641,7 @@ internal sealed partial class MainModel : Observable
             var (choices, state) = await Task.Run(() =>
             {
                 var choices = backend.LoadTokenChoices();
-                var months = counts.Select(c => Budget.Month(c, time)).ToList();
-                return (choices, Budget.Of(TokenSum.Of(months.SelectMany(m => m.Uses), new(choices)), missing || months.Any(m => m.MayMiss), choices));
+                return (choices, Budget.Of(counts, missing, time, new(choices)));
             }, cancel);
             if (state is not { Reached: true } || !IsDue(choices)) return;
             Settings.BudgetTold = Budget.Mark(choices.Budget!, time);
@@ -1887,7 +1905,7 @@ internal sealed partial class MainModel : Observable
             await WithSubscriptionsAsync(list => list.Select(s => s.Account == LinkTo(row) ? s with { Account = null } : s).ToList());
         await LoadAsync();
         SaveFigures();
-        if (says) Say(() => row.Account.LimitsOnly ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles ? $"Removed “{row.Name}” and deleted {(row.Account.Imported ? "what OmniGraft made for it. The files of Claude Graft are still there." : "its files.")}" : $"Removed “{row.Name}” from the list. Its files are still there.");
+        if (says) Say(() => row.Account.LimitsOnly || row.Account.IsPersonsFolder ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles ? $"Removed “{row.Name}” and deleted {(row.Account.Imported ? "what OmniGraft made for it. The files of Claude Graft are still there." : "its files.")}" : $"Removed “{row.Name}” from the list. Its files are still there.");
         return null;
     }
 

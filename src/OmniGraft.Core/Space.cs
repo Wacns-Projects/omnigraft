@@ -20,8 +20,8 @@ public sealed record SpaceUse(IReadOnlyDictionary<SpaceKind, long> Kinds, IReadO
 /// <summary>Notes say which of the account's folders weren't measured, and why.</summary>
 public sealed record AccountSpace(Account Account, SpaceUse Use, IReadOnlyList<string> Notes)
 {
-    /// Another tool's folder that is only read is never cleaned.
-    public long CanFree => Account.LimitsOnly ? 0 : Use.Of(SpaceKind.Caches);
+    /// Neither another tool's folder that is only read nor one that the person made is ever cleaned.
+    public long CanFree => Account.LimitsOnly || Account.IsPersonsFolder ? 0 : Use.Of(SpaceKind.Caches);
 }
 
 /// <summary>The folder of an account that was removed while its files were kept.</summary>
@@ -193,6 +193,8 @@ public sealed class Space
         var (data, home) = (Files.Full(account.DataDir!), Files.Full(account.HomeDir!));
         // It is asked for the file only when that starts no Linux.
         if (account.LimitsOnly) return [new(data, WhyNot(data) is null && File.Exists(Path.Combine(data, "Local State")) ? Part.App : Part.Command, app)];
+        // What is beside it isn't ours either.
+        if (account.IsPersonsFolder) return [new(home, Part.Command, app)];
         var parent = Path.GetDirectoryName(home)!;
         var isOurs = Files.Same(Path.GetDirectoryName(parent) ?? "", Path.Combine(store.Root, "profiles", Providers.Key(app)));
         return [new(data, Part.App, app), new(home, Part.Command, app), new(OwnBrowser.FolderOf(account), Part.Browser, app), .. isOurs ? new[] { new Place(parent, Part.Rest, app) } : []];
@@ -305,7 +307,7 @@ public sealed class Space
                     if (names is [".gemini", ..]) names = names[1..];
                     if (names.Length > 1 && names[0].StartsWith("antigravity", StringComparison.OrdinalIgnoreCase)) names = names[1..];
                 }
-                return names.Length == 0 ? null : (place.App switch { Provider.Claude => OfClaudeCode, Provider.ChatGpt => OfCodex, Provider.Antigravity => OfAgy, _ => [] }).TryGetValue(names[0], out var kind) ? kind : null;
+                return names.Length == 0 ? null : (place.App switch { Provider.Claude => OfClaudeCode, Provider.ChatGpt => OfCodex, Provider.Antigravity => OfAgy, Provider.Kimi => OfKimi, Provider.Grok => OfGrok, _ => [] }).TryGetValue(names[0], out var kind) ? kind : null;
             default: return null;
         }
     }
@@ -326,6 +328,12 @@ public sealed class Space
         (SpaceKind.Conversations, "sessions|archived_sessions|history.jsonl|attachments|thread_history_1.sqlite"), (SpaceKind.Extensions, "plugins|skills|vendor_imports|.tmp"), (SpaceKind.AppFiles, "packages|.sandbox-bin"));
     private static readonly Dictionary<string, SpaceKind> OfAgy = Named(
         (SpaceKind.Conversations, "brain|conversations|implicit"), (SpaceKind.Extensions, "skills|extensions|plugins"), (SpaceKind.AppFiles, "bin|builtin|log|logs"));
+    // From the makers' own descriptions of these folders. Their worktrees hold work of the person.
+    private static readonly Dictionary<string, SpaceKind> OfKimi = Named(
+        (SpaceKind.Conversations, "sessions|session_index.jsonl|database|user-history"), (SpaceKind.Extensions, "plugins|skills"), (SpaceKind.AppFiles, "bin|locks|logs|updates"));
+    private static readonly Dictionary<string, SpaceKind> OfGrok = Named(
+        (SpaceKind.Conversations, "sessions|trace-exports"), (SpaceKind.Extensions, "plugins|installed-plugins|plugin-data|marketplace-cache|skills"),
+        (SpaceKind.AppFiles, "bin|bundled|crash|debug|docs|downloads|leader.log|logs|models_cache.json|vendor|version.json"));
 
     /// On the disk, which is less than the length for what Windows compresses or leaves holes in.
     private static long SizeOf(FileInfo file)

@@ -51,8 +51,9 @@ internal sealed class Faults(IBackend backend, IReadOnlyList<AppGroup> groups, F
             + (first.Title.Length > 0 ? $": {first.Title}" : "") + (faults.Count > 1 ? $" (and {faults.Count - 1} more)" : "");
     }
 
+    private static string PageFor(Provider app) => $"{new Uri(ServiceStatus.AddressOf(app)!).Host} for {Providers.Label(app)}";
     /// For Settings, from the same addresses that are asked. The docs have them in full.
     public static string Note { get; } = "Every 10 minutes while the list of accounts is on screen, OmniGraft reads the makers’ public pages "
-        + string.Join(" and ", Enum.GetValues<Provider>().Where(a => ServiceStatus.AddressOf(a) is not null).Select(a => $"{new Uri(ServiceStatus.AddressOf(a)!).Host} for {Providers.Label(a)}"))
+        + string.Join(", ", ServiceStatus.Apps.SkipLast(1).Select(PageFor)) + " and " + PageFor(ServiceStatus.Apps[^1])
         + ", each only while the list has an account of that app. Nothing about you or your accounts is sent. Antigravity is left out, because Google’s public status pages cover only its edition for enterprises.";
 }

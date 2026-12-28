@@ -23,10 +23,11 @@ public sealed class AgentGuardTests : IDisposable
 
     private static readonly GuardRules Everything = new(true, ["rm -rf"], true, 5);
     private Provider app = Provider.Claude;
+    private DateTimeOffset? failed;
     private List<string> Look(GuardRules? rules = null)
     {
         var home = new Account { Provider = app, Name = "work", DataDir = root, HomeDir = root };
-        var agent = new Agent(home, "a", AgentState.Working, null) { Chat = new(home, "a", file, "Chat", root, now) };
+        var agent = new Agent(home, "a", AgentState.Working, null) { Chat = new(home, "a", file, "Chat", root, now), Failed = failed };
         return guard.Look([agent], rules ?? Everything, default).Select(w => w.Text).ToList();
     }
 
@@ -111,6 +112,39 @@ public sealed class AgentGuardTests : IDisposable
         Assert.Empty(Look());
         Ends(ends[1]);
         Assert.Equal(["5 commands in a row failed"], Look());
+    }
+
+    [Fact]
+    public void What_Grok_spent_is_in_the_file_beside_its_conversation()
+    {
+        app = Provider.Grok;
+        File.WriteAllText(file, "");
+        Assert.Empty(Look());
+        now += TimeSpan.FromMinutes(10);
+        // Dear enough at any price that is known.
+        File.WriteAllText(Path.Combine(root, "usage.json"), JsonSerializer.Serialize(new { turns = new[] { new { turnNumber = 1, endedAt = now.AddMinutes(-1), modelUsage = new Dictionary<string, object> { ["grok-4.6"] = new { inputTokens = 90_000_000, outputTokens = 90_000_000, modelCalls = 1 } } } } }));
+        Assert.StartsWith("used tokens worth more than $5", Assert.Single(Look()));
+        Assert.Empty(Look());
+    }
+
+    /// Its conversation doesn't have it.
+    [Fact]
+    public void A_turn_of_Grok_that_failed_is_told_once()
+    {
+        app = Provider.Grok;
+        File.WriteAllText(file, "");
+        // Before anybody looked, which is no news.
+        failed = now.AddMinutes(-1);
+        Assert.Empty(Look());
+        failed = now += TimeSpan.FromMinutes(1);
+        Assert.Equal(["stopped with an error"], Look());
+        Assert.Empty(Look());
+        failed = null;
+        Assert.Empty(Look());
+        failed = now += TimeSpan.FromMinutes(1);
+        Assert.Empty(Look(Everything with { Runaway = false }));
+        // Whoever turns it on later isn't told of what was.
+        Assert.Empty(Look());
     }
 
     [Fact]

@@ -71,14 +71,18 @@ internal static class DemoChats
         return new (Chat? Chat, AgentState State, int Minutes, string For, string[] Steps)[]
         {
             (Of(Provider.Claude, true, 1), AgentState.Waiting, 4, "permission prompt", ["The form is ready. Now I delete the old page.", "Bash: git rm pages/returns-old.html"]),
+            (Of(Provider.Kimi, true, 0), AgentState.Waiting, 9, "a permission", ["Two prices are rounded twice. I change the second place.", "Bash: npm test -- prices"]),
             (Of(Provider.Claude, false, 0), AgentState.Working, 12, "", ["Look at why the stock tests fail", "Read: tests/stock.test.js", "Bash: npm test -- stock", "Two tests expect the old date. I change those first.", "Edit: tests/stock.test.js"]),
             (Of(Provider.ChatGpt, true, 0), AgentState.Working, 1, "", ["Send the report on the first of the month", "shell: dotnet test"]),
+            // This one and the one of Kimi only when the demo has these apps.
+            (Of(Provider.Grok, true, 0), AgentState.Working, 3, "", ["Look for texts that are too long", "read_file: pages/start.html"]),
             (Of(Provider.Claude, true, 0), AgentState.Idle, 23, "", ["The total is right again, and all 43 tests pass."]),
-        }.Where(a => a.Chat is not null).Select((a, i) => new Agent(a.Chat!.Home, a.Chat.Id, a.State, now.AddMinutes(-a.Minutes)) { WaitingFor = a.For, Folder = a.Chat.Folder, Chat = a.Chat, Steps = a.Steps, Cache = a.State == AgentState.Working || a.Chat.Home.Provider != Provider.Claude ? null : new(now.AddMinutes(-a.Minutes), TimeSpan.FromHours(1)), Process = a.Chat.Home.Provider == Provider.ChatGpt ? 0 : i + 1, Started = now.AddHours(-1), IsOnScreen = a.Chat.Home.Provider == Provider.ChatGpt }).ToList();
+        }.Where(a => a.Chat is not null).Select((a, i) => new Agent(a.Chat!.Home, a.Chat.Id, a.State, now.AddMinutes(-a.Minutes)) { WaitingFor = a.For, Folder = a.Chat.Folder, Chat = a.Chat, Steps = a.Steps, Cache = a.State == AgentState.Working || a.Chat.Home.Provider != Provider.Claude ? null : new(now.AddMinutes(-a.Minutes), TimeSpan.FromHours(1)), Process = a.Chat.Home.Provider is Provider.ChatGpt or Provider.Grok ? 0 : i + 1, Started = now.AddHours(-1), IsOnScreen = a.Chat.Home.Provider == Provider.ChatGpt }).ToList();
     }
 
     public static ChatText Read(Chat chat) => new(Steps(chat).Select(s => s.Text.Length > 4000 ? s with { Text = s.Text[..4000], IsCut = true } : s).ToList(), StartsMidway: false)
     {
+        Made = DemoFiles.Of(chat),
         Memory = chat.Home.Provider switch
         {
             Provider.Claude => new(214_000, 1_000_000, true, 61_000, 48_000, 105_000, 1, chat.Last.AddMinutes(-9), 367_000),

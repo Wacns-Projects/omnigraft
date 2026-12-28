@@ -51,6 +51,16 @@ public sealed class TaskbarTests : IDisposable
             Assert.Equal("marked", Taskbar.Read(window, 3));
             Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root, again: true);
             Assert.Equal((id, icon), (Taskbar.Read(window, 5), Taskbar.Read(window, 3)));
+            // Another one in between, or the button would keep the icon that the shortcut had during the update.
+            var between = "";
+            Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root, again: true, pause: () => between = Taskbar.Read(window, 5) ?? "");
+            Assert.StartsWith("OmniGraft.Account.", between);
+            Assert.NotEqual(id, between);
+            Assert.Equal(id, Taskbar.Read(window, 5));
+            // Had OmniGraft ended just then, the next look puts it right.
+            Taskbar.Write(window, (5, between));
+            Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root);
+            Assert.Equal(id, Taskbar.Read(window, 5));
             // One that another tool named stays as it is.
             Taskbar.Write(window, (5, "Somebody.Else"), (3, "marked"));
             Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root, again: true);

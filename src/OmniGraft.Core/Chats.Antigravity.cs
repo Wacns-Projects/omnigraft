@@ -284,7 +284,13 @@ internal sealed partial class AntigravityChats : ChatReader
                 break;
             case "GENERIC":
                 var result = WithoutTimes(content);
-                yield return (New(StepKind.Result, "", result) with { Call = $"{number}", Failed = failed || EndedBadly(result) }, null);
+                var status = line.Field("status").Text();
+                failed |= status is "CANCELED" or "CANCELLED" or "INTERRUPTED";
+                yield return (New(StepKind.Result, "", result) with
+                {
+                    Call = $"{number}", Failed = failed || EndedBadly(result), GoesOn = !failed && status is not (null or "DONE"),
+                    DoneAt = When(Completed().Matches(Times().Match(content).Value).LastOrDefault()?.Groups[1].Value) is { } done && !(done < at) ? done : null,
+                }, null);
                 break;
             case var type:
                 if (!string.IsNullOrWhiteSpace(content)) yield return (New(StepKind.Note, type == "CHECKPOINT" ? ChatStep.Shortened : "Added by the app", content) with { Failed = failed }, null);
@@ -322,6 +328,9 @@ internal sealed partial class AntigravityChats : ChatReader
 
     [GeneratedRegex($@"\A(?:{Time}){{0,2}}({Notice})?(?(1)(?:{Time})?)")]
     private static partial Regex Times();
+
+    [GeneratedRegex(@"^Completed At: ([^\n]*)", RegexOptions.Multiline)]
+    private static partial Regex Completed();
 
     /// The step itself counts as done then.
     private static bool EndedBadly(string result) => Ending().IsMatch(result);

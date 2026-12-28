@@ -338,6 +338,61 @@ public sealed class ChatsClaudeTests : IDisposable
         Assert.Equal("Typed", Only().Title);
     }
 
+    private const string Human = "<message trigger=\"true\" from=\"human\" trust=\"principal\" author-id=\"a > b\" id=\"m1\" sent-at=\"2026-01-01\" mention=\"true\">";
+    private static string Wake(string inside) => $"<wake reason=\"mention\" current-time=\"2026-01-01\">\n<project id=\"p1\" type=\"project\">\n{inside}\n</project>\n<system-note>Be brief</system-note>\n</wake>";
+    private const string GoesOn = "The usage limit that stopped your last turn has reset. Your transcript above shows what you already did. Continue from there.";
+
+    [Theory]
+    [InlineData(Human + "\nWhy is <b>it</b>\n wrong?</message>", "Why is <b>it</b> wrong?")]
+    [InlineData("<message from=\"human\" id=\"m0\">Before</message>\n<thread ts=\"1\">" + Human + "Asked</message></thread>", "Asked")]
+    [InlineData(Human + "One</message>\n" + Human + "Two</message>", "One Two")]
+    [InlineData("<message trigger=\"true\" from=\"agent\" id=\"m2\">Not a person</message>", "Later")]
+    [InlineData("<message trigger=\"false\" from=\"human\" id=\"m2\">Not now</message>", "Later")]
+    [InlineData("<message trigger=\"true\" from=\"agent\" id=\" from=\">Not a person</message>", "Later")]
+    [InlineData(Human + " </message>", "Later")]
+    [InlineData("", "Later")]
+    public void InAProjectOfTheAppTheTitleIsWhatThePersonWrote(string inside, string title)
+    {
+        Save(1, User(Wake(inside), more: ("origin", new { kind = "human" })) + User("Later"));
+        Assert.Equal(title, Only().Title);
+        // Other places that can have the same text.
+        foreach (var other in new object[] { new { type = "last-prompt", lastPrompt = Wake(inside) }, new { type = "ai-title", aiTitle = Wake(inside) } })
+        {
+            Save(1, User("Later") + Json(other));
+            Assert.Equal(title, Only().Title);
+        }
+        Save(1, User("Later"));
+        Save(Path.Combine(account.DataDir!, "claude-code-sessions", "a", "b", "local_1.json"), Json(new { cliSessionId = Id(1), title = Wake(inside) }));
+        Assert.Equal(title, Only().Title);
+    }
+
+    [Fact]
+    public void ACutTextOfAProjectStillSaysWhatThePersonWrote()
+    {
+        string Last(string t) => Json(new { type = "last-prompt", lastPrompt = t });
+        var whole = Wake(Human + "Why is the total wrong?</message>");
+        Save(1, User("First") + Last(whole[..(whole.IndexOf("total") + 5)]));
+        Assert.Equal("Why is the total", Only().Title);
+        Save(1, User("First") + Last(whole[..whole.IndexOf(" sent-at")]));
+        Assert.Equal("First", Only().Title);
+    }
+
+    [Fact]
+    public void WhatTheAppSaysToGoOnIsNoTitle()
+    {
+        Save(1, User(GoesOn) + User("Typed") + Json(new { type = "last-prompt", lastPrompt = GoesOn }));
+        Assert.Equal("Typed", Only().Title);
+        Assert.Equal([(StepKind.Note, "Added by the app", GoesOn), (StepKind.Prompt, "", "Typed")], Steps(User(GoesOn) + User("Typed")).Select(s => (s.Kind, s.Name, s.Text)));
+    }
+
+    [Fact]
+    public void WhatTheAppPutsAroundAMessageIsANoteAndNothingIsLost()
+    {
+        var steps = Steps(User(Wake(Human + "Asked</message>"), more: ("origin", new { kind = "human" })));
+        Assert.Equal([(StepKind.Prompt, "", "Asked"), (StepKind.Note, "Added by the app", Wake(Human + "</message>"))], steps.Select(s => (s.Kind, s.Name, s.Text)));
+        Assert.Equal((StepKind.Note, Wake("")), Assert.Single(Steps(User(Wake("")))) is var step ? (step.Kind, step.Text) : default);
+    }
+
     [Fact]
     public void ACommandIsTheTitleWhenNothingElseIs()
     {
@@ -520,6 +575,11 @@ public sealed class ChatsClaudeTests : IDisposable
         }));
         Assert.All(steps, s => Assert.Equal(StepKind.Change, s.Kind));
         Assert.Equal([("a.ts", "- one\n- two\n+ three"), ("b.ts", "+ all"), ("c.ipynb", "+ cell"), ("d.ts", "- 1\n+ 2\n- 3")], steps.Select(s => (s.Name, s.Text)));
+        // Nobody knows yet whether they were allowed.
+        Assert.Empty(MadeFilesTests.Of(steps));
+        object Answer(string call, bool isError) => new { type = "tool_result", tool_use_id = call, is_error = isError, content = "x" };
+        var more = steps.Concat(Steps(User(new[] { Answer("Edit", false), Answer("Write", true), Answer("NotebookEdit", false) })));
+        Assert.Equal([@"C:\work\shop\c.ipynb", @"C:\work\shop\a.ts"], MadeFilesTests.Of(more));
     }
 
     public static TheoryData<string, StepKind, string> Texts => new()

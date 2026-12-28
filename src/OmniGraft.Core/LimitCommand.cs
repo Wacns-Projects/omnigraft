@@ -6,7 +6,7 @@ namespace OmniGraft.Core;
 /// <summary>What happened to a limit, for a program of the person's own. Kind is one of the words below.</summary>
 public sealed record LimitEvent(string Kind, Provider App, string Account)
 {
-    public const string Low = "low", UsedUp = "used-up", Back = "back", TooFast = "too-fast", MuchLeft = "much-left", ResetExpires = "reset-expires", Test = "test";
+    public const string Low = "low", UsedUp = "used-up", Back = "back", TooFast = "too-fast", MuchLeft = "much-left", ResetExpires = "reset-expires", EarlyReset = "early-reset", WorthChange = "worth-change", Test = "test";
 
     /// As the service calls it.
     public string Limit { get; init; } = "";

@@ -15,6 +15,8 @@ internal sealed partial class KimiChats : ChatReader
     [GeneratedRegex(@"\Ablobref:[^;]*;([0-9a-f]{64})\z", RegexOptions.CultureInvariant)]
     private static partial Regex Blob();
 
+    public static bool IsAgent(string name) => AgentName().IsMatch(name);
+
     public override ChatList List(Account account, CancellationToken cancel) => ChatSessions.List(account, folder =>
     {
         // The second is where older versions have it.
@@ -127,7 +129,7 @@ internal sealed partial class KimiChats : ChatReader
                 {
                     // A helper gets its task as from the app.
                     null or "user" or "system_trigger" when origin.Field("name").Text() is null or "subagent" => Pictures(content).Select(_ => New(StepKind.Picture, "", "") with { IsSent = true }).Concat(Typed(content, origin).Select(t => New(StepKind.Prompt, "", t))),
-                    "shell_command" => Texts(content).Select(t => origin.Field("phase").Text() == "input" ? New(StepKind.Note, "Command", Unwrapped(t))
+                    "shell_command" => Texts(content).Select(t => origin.Field("phase").Text() == "input" ? New(StepKind.Note, ChatStep.Typed, Unwrapped(t))
                         : New(StepKind.Result, "", Unwrapped(t)) with { Failed = origin.Field("isError") is { ValueKind: JsonValueKind.True } }),
                     "task" => Texts(content).Select(t => New(StepKind.Note, "Background task", t)),
                     _ => [],

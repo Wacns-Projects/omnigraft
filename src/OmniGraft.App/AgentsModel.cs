@@ -89,13 +89,13 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public ObservableCollection<AgentRow> Rows { get; } = [];
     public AgentRow? Selected { get; set { Set(ref field, value); ShowChosen(); } }
     public bool CanGo => Selected is { IsGone: false };
-    /// A program of Codex can have several sessions, so ending it could end more than the chosen one.
+    /// A program of Codex or Grok can have several sessions, so ending it could end more than the chosen one.
     public bool CanStop => Selected?.Agent is { Process: > 0, Started: not null };
     public bool CanOpen => Selected?.Agent.Chat is not null;
     /// How many are in each state. What went wrong stays until the next thing is tried.
     public string Status { get; private set => Set(ref field, value); } = "Looking…";
     public string Problem { get; private set => Set(ref field, value); } = "";
-    public string EmptyText => looked && Rows.Count == 0 ? "No session of Claude Code or Codex is open. Those you start show here by themselves." : "";
+    public string EmptyText => looked && Rows.Count == 0 ? "No session of Claude Code, Codex, Kimi or Grok is open. Those you start show here by themselves." : "";
     /// Raised when the number in a state changed, but not for the first look.
     public event Action? Told;
     /// Before and after the rows change, which takes the keyboard away from one that moves.
@@ -203,7 +203,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         var shown = false;
         try { shown = await Task.Run(() => backend.ShowSession(agent)); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
-        if (!shown) Problem = agent.Process == 0 ? "It isn’t known which window this session of Codex is in, and more than one is open or none was found." : "Its window wasn’t found. It may run without one.";
+        if (!shown) Problem = agent is { Process: 0, Home.Provider: Provider.ChatGpt } ? "It isn’t known which window this session of Codex is in, and more than one is open or none was found." : "Its window wasn’t found. It may run without one.";
     }
 
     public Func<string, bool> Confirm { get; set; } = _ => false;
@@ -242,6 +242,13 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public string MessageNote => IsClaude(Selected?.Agent)
         ? "Claude reads it as a message from another session, at the next step or when its turn is over, and may act on it with the rights this session has. It can’t answer a question or a permission. It uses this account."
         : "Codex starts on it when its turn is over, with the rights this session has. It uses this account.";
+    /// Said in place of the box, where the app has no official way in.
+    public string NoMessages => Selected?.Agent.Home.Provider switch
+    {
+        Provider.Kimi => "Kimi has no official way to send a message to an open session or to answer its questions from outside. Write or answer in its own window.",
+        Provider.Grok => "Grok has no official way to send a message to an open session or to answer its questions from outside. Write or answer in its own window.",
+        _ => "",
+    };
     public bool CanWrite => Selected?.Agent is { } agent && TakesMessages(agent);
     /// It stays for one that can take none just now, so that it doesn't go away under what is being typed or known.
     public bool HasMessages => Selected is { HadBox: true } or { IsGone: true } || Talk is not null;
@@ -329,7 +336,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
 
     private void ShowChosen()
     {
-        foreach (var name in new[] { nameof(CanGo), nameof(CanOpen), nameof(CanStop) }) Changed(name);
+        foreach (var name in new[] { nameof(CanGo), nameof(CanOpen), nameof(CanStop), nameof(NoMessages) }) Changed(name);
         ShowMessage();
     }
     private void ShowMessage() { foreach (var name in new[] { nameof(CanWrite), nameof(HasMessages), nameof(Message), nameof(CanSend), nameof(MessageStatus), nameof(MessageNote), nameof(CanTakeBack) }) Changed(name); }

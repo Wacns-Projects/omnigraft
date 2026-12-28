@@ -152,6 +152,7 @@ internal partial class RestoreDialog : Window
         RestoreKind.Back => (line.CalledNow is { } name ? $"Comes back to the list with its folder, which is called {name} now and gets its name back." : "Comes back to the list with its folder, which is still here.") + (line.ComesPaused ? " It comes back paused, as its sign-in may be in use on another PC by now." : ""),
         RestoreKind.Leaves => "Came with the restore and leaves the list. Its folder stays, unless it is still empty.",
         RestoreKind.New => "Is added. Its folder isn’t here, so it needs a sign-in.",
+        _ when AppParts.CanUseFolder(line.App) => Phrase.Of("Is left out. You made its folder yourself, so add it again with Add account."),
         _ => "Is left out. Its folder belongs to another tool, so add it from there.",
     };
 

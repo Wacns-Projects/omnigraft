@@ -10,8 +10,7 @@ internal static class StatusView
         foreach (var (app, faults) in answers)
         {
             var (name, maker, page) = (Providers.Label(app), ServiceStatus.MakerOf(app), ServiceStatus.PageOf(app));
-            if (!AppParts.HasDesktop(app)) yield return ($"{name}: not checked. OmniGraft can't read a status page of {maker} yet.", false);
-            else if (page is null) yield return ($"{name}: not checked. {maker}'s public status pages cover only its edition for enterprises.", false);
+            if (page is null) yield return ($"{name}: not checked. {maker}'s public status pages cover only its edition for enterprises.", false);
             else if (faults is null) yield return ($"{name}: the status page couldn't be read. It is at {page}", true);
             else if (faults.Count == 0) yield return ($"{name}: {maker} reports no fault. {page}", false);
             else

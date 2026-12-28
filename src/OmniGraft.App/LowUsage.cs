@@ -13,7 +13,7 @@ internal static class LowUsage
     /// Less than this could be a rounding difference between two readings.
     private const double TrulyBack = 5;
 
-    private const string UsedUpMark = "|used up", TooFastMark = "|too fast", MuchLeftMark = "|much left", SavedResetMark = "|saved reset", LevelMark = "|below ";
+    private const string UsedUpMark = "|used up", TooFastMark = "|too fast", MuchLeftMark = "|much left", SavedResetMark = "|saved reset", EarlyMark = "|early", LessMark = "|worth less", MoreMark = "|worth more", LevelMark = "|below ";
     private static readonly int[] Percentages = Levels.Choices.SelectMany(Levels.Of).Distinct().ToArray();
 
     public static UsageAlert? Check(Settings settings, string account, Limit limit, DateTimeOffset now, IReadOnlyList<int>? levels = null, bool isStopped = false)
@@ -51,6 +51,22 @@ internal static class LowUsage
         settings.AlertBeforeExpiry && saved is { Count: > 0, FirstExpires: { } end } && end > now && end - now <= BeforeExpiry
         && Tell(settings, account + SavedResetMark, new("", 0, end), now);
 
+    /// Whether to say that a limit reset early: once for each window, however many entries saw it.
+    public static bool ResetEarly(Settings settings, string account, string limit, EarlyReset early, DateTimeOffset now) =>
+        settings.AlertWhenResetEarly && Tell(settings, $"{account}|{limit}{EarlyMark}", new("", 0, early.Due), now);
+
+    /// Older windows than the history has can't bring the same change up again.
+    private static readonly TimeSpan ChangeIsKnown = TimeSpan.FromDays(LimitHistory.KeptDays + 10);
+
+    /// Whether to say that one percent seems to buy less or more. The day it began can move a little with each new window, and is the same change then.
+    public static bool WorthChanged(Settings settings, string account, string limit, WorthChange change)
+    {
+        var (begin, end, until) = ($"{account}|{limit}|", change.Times < 1 ? LessMark : MoreMark, change.Since + ChangeIsKnown);
+        if (!settings.AlertWhenWorthChanges || settings.Alerted.Any(a => a.Key.StartsWith(begin, StringComparison.Ordinal) && a.Key.EndsWith(end, StringComparison.Ordinal) && (a.Value - until)?.Duration() < TimeSpan.FromDays(14))) return false;
+        settings.Alerted[$"{begin}{change.Since.UtcDateTime:yyyy-MM-dd}{end}"] = until;
+        return true;
+    }
+
     /// Marks it, unless that was told before.
     private static bool Tell(Settings settings, string key, Limit limit, DateTimeOffset now)
     {
@@ -80,7 +96,7 @@ internal static class LowUsage
     /// Before there were several levels, a mark didn't say which one it was for. It was the one in Settings.
     public static void MoveMarks(Settings settings)
     {
-        string[] others = [UsedUpMark, TooFastMark, MuchLeftMark, SavedResetMark];
+        string[] others = [UsedUpMark, TooFastMark, MuchLeftMark, SavedResetMark, EarlyMark, LessMark, MoreMark];
         foreach (var (key, resets) in settings.Alerted.Where(a => !others.Any(a.Key.EndsWith) && !a.Key[Math.Max(a.Key.LastIndexOf('|'), 0)..].StartsWith(LevelMark, StringComparison.Ordinal)).ToList())
         {
             settings.Alerted.Remove(key);

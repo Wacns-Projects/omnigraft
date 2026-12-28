@@ -58,6 +58,10 @@ public sealed class LimitHistoryTests : IDisposable
         history.Add(Claude, [Reading(0.25, 50)]);
         history.Add(Claude, [Reading(0.3, 50) with { Plan = "Max" }]);
         Assert.Equal([null, "Pro", "Max"], new LimitHistory(root).Load(Claude).Select(r => r.Plan));
+        // How many saved resets there are gets a line of its own when it changes, and nothing without any.
+        Assert.DoesNotContain("Saved", File.ReadAllText(history.PathOf(Claude)));
+        foreach (var saved in new int?[] { 2, 2, 1, null }) history.Add(Claude, [Reading(0.4, 50) with { Plan = "Max", Saved = saved }]);
+        Assert.Equal([2, 1, null], new LimitHistory(root).Load(Claude).TakeLast(3).Select(r => r.Saved));
     }
 
     [Fact]

@@ -74,6 +74,29 @@ public sealed class LimitsViewTests
     }
 
     [Fact]
+    public void A_change_and_an_early_reset_have_their_figures_in_words_and_in_json()
+    {
+        var made = Made(Work, 11);
+        LimitReading Named(LimitReading r) => r with { Plan = "Pro" };
+        // One percent bought twice as much until five weeks ago.
+        var twice = made.With[0].Count!.Uses.Select(u => u.At < Now.AddDays(-37) ? u with { Output = 10_000 } : u).ToList();
+        // The week before last was given back on its third day.
+        var history = made.With[0].History.Select(Named).Select(r => r.At > Now.AddDays(-13) && r.At < Now.AddDays(-9) ? r with { Left = 100, Resets = Now.AddDays(-2) } : r).ToList();
+        var its = Of(made with { With = [made.With[0] with { History = history, Count = new(twice, DateTimeOffset.MinValue) }] });
+        var early = Assert.Single(its.EarlyResets);
+        Assert.Equal((Now.AddDays(-9), 60.0, true), (early.Due, early.PercentLeftBefore, early.MayBeSavedReset));
+        Assert.Contains(its.Lines(new()), l => l.StartsWith("  Early resets: 1. The last one was seen ") && l.EndsWith(". Using a saved reset would look the same."));
+        var step = its.OnePercent!.Change!;
+        Assert.Equal((0.5, 0.1, 0.05, true), (step.Times, step.CostUsdBefore, step.CostUsdSince, step.IsSamePlan));
+        Assert.Contains(its.Lines(new()), l => l.Contains($"0.5 times as much as before: $0.05 by API price in {step.WindowsSince} windows, and $0.10 in the {step.WindowsBefore} before. The service may have changed, but steady use elsewhere would look the same."));
+        // Without the plan, it can have been that.
+        its = Of(made with { With = [made.With[0] with { Count = new(twice, DateTimeOffset.MinValue) }] });
+        Assert.Empty(its.EarlyResets);
+        Assert.Contains(its.Lines(new()), l => l.Contains("The service or the plan may have changed"));
+        Assert.DoesNotContain(its.Lines(new()), l => l.Contains("Early resets"));
+    }
+
+    [Fact]
     public void What_is_only_known_as_at_least_so_much_says_so_in_words_and_in_json()
     {
         var made = Made(Work, 1);

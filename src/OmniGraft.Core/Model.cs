@@ -45,6 +45,11 @@ public sealed record Account
     /// DataDir and HomeDir are both that folder.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool LimitsOnly { get; init; }
 
+    /// A folder that the person made for a second account and chose here. It is opened like any other, and never deleted, moved, cleaned or made anew.
+    /// DataDir and HomeDir are both that folder. Nothing more is saved, so that an older version, which drops what it doesn't know, keeps it safe too.
+    [JsonIgnore] public bool IsPersonsFolder => this is { Imported: true, LimitsOnly: false, IsPlace: false, IsExport: false, DataDir: { } data, HomeDir: { } home } && AppParts.CanUseFolder(Provider) && data.Equals(home, StringComparison.OrdinalIgnoreCase);
+    public static string FolderStays => Phrase.Of("You made the folder of this account yourself, so OmniGraft never deletes it. Remove the account without its files, and delete the folder yourself if you want.");
+
     /// Only a folder whose tokens are counted, from TokenChoices.Places.
     [JsonIgnore] public bool IsPlace { get; init; }
     /// Only the records of an opened export, from Exports. Its conversations are listed, and nothing else is done with it.
@@ -99,6 +104,9 @@ public sealed record Spending(Money? Spent = null, Money? Allowed = null, Money?
 public sealed record UsageReport(IReadOnlyList<Limit> Limits, string? Plan = null, SavedResets? SavedResets = null)
 {
     public Spending? Spending { get; init; }
+    /// How many saved resets the service said there are. Unlike SavedResets, it tells none from not known.
+    public int? SavedCount { get => savedCount ?? SavedResets?.Count; init => savedCount = value; }
+    private readonly int? savedCount;
     /// Why the service stopped the account, when that isn't one of its limits.
     public string? Stopped { get; init; }
     /// The names of general limits that came without a figure that can be read.

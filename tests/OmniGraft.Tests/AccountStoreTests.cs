@@ -472,18 +472,37 @@ public sealed class AccountStoreTests : IDisposable
                 Interlocked.Increment(ref others);
             }
         }, TaskCreationOptions.LongRunning);
-        var worst = 0;
-        for (var i = 0; i < 8; i++)
+        // Counted from the moment it has asked, as on a full PC much can happen before.
+        var before = new int[8];
+        for (var i = 0; i < before.Length; i++)
         {
             for (var at = Volatile.Read(ref others); Volatile.Read(ref others) == at && !busy.IsCompleted;) Thread.Yield();
-            var before = Volatile.Read(ref others);
-            new AccountStore(_store.Root).Add(Provider.Claude, $"b{i}");
-            worst = Math.Max(worst, Volatile.Read(ref others) - before);
+            AccountStore.Asked.Value = () => before[i] = Volatile.Read(ref others);
+            try { new AccountStore(_store.Root).Add(Provider.Claude, $"b{i}"); }
+            finally { AccountStore.Asked.Value = null; }
         }
         done.Cancel();
         await busy;
-        // The one that is at it, one that asked just before, and one that ends while this is counted.
-        Assert.InRange(worst, 0, 3);
+        // The list is in the order of the turns. Only the one that was at it, or had just ended and wasn't counted yet, may come before.
+        var names = _store.Saved().Select(a => a.Name).ToList();
+        for (var i = 0; i < before.Length; i++)
+            Assert.InRange(names.Take(names.IndexOf($"b{i}")).Count(n => n[0] == 'a') - before[i], 0, 1);
+    }
+
+    /// Readers that follow each other without a gap once kept a change waiting for seconds, and those behind it until they gave up.
+    [Fact]
+    public void AChangeNeedsNoMomentInWhichNobodyReadsTheList()
+    {
+        _store.Add(Provider.Claude, "a");
+        var file = Path.Combine(_store.Root, "accounts.json");
+        using var reading = Files.OpenToRead(file);
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        _store.Add(Provider.Claude, "b");
+        Assert.True(waited.Elapsed < TimeSpan.FromSeconds(1.5), $"{waited.Elapsed}");
+        Assert.Equal(["a", "b"], _store.Saved().Select(a => a.Name));
+        // Whoever was reading still has the whole of the old one.
+        Assert.Single(System.Text.Json.JsonDocument.Parse(new StreamReader(reading).ReadToEnd()).RootElement.EnumerateArray());
+        Assert.Empty(Directory.GetFiles(_store.Root, "*.tmp"));
     }
 
     [Fact]

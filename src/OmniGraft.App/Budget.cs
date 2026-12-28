@@ -22,6 +22,13 @@ internal static class Budget
         return (count.Uses.Where(u => u.At.LocalDateTime is var at && at >= first && at < end).ToList(), count.Uses.Count > 0 && count.Whole.LocalDateTime > first);
     }
 
+    /// The month so far of all of them together.
+    public static BudgetState? Of(IReadOnlyList<TokenCount> counts, bool mayMiss, DateTime time, PriceTable prices)
+    {
+        var months = counts.Select(c => Month(c, time)).ToList();
+        return Of(TokenSum.Of(TokenCopies.Once(months.Select(m => m.Uses)), prices), mayMiss || months.Any(m => m.MayMiss), prices.Choices);
+    }
+
     /// Null without a budget, or when there is no rate to compare it at.
     public static BudgetState? Of(TokenSum sum, bool mayMiss, TokenChoices choices)
     {

@@ -98,6 +98,9 @@ internal static class Wording
         };
     }
 
+    /// A time that was planned, which can be over by now.
+    public static string Due(DateTimeOffset at, DateTimeOffset now) => at > now ? When(at, now) : At(at, now);
+
     /// A day, with the year when that isn't this one.
     public static string Day(DateTimeOffset at, DateTimeOffset now, CultureInfo? culture = null)
     {

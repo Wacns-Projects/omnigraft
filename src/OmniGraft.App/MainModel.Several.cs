@@ -16,7 +16,9 @@ internal sealed partial class MainModel
     {
         if (Several.HoldsQuit) Say(() => "OmniGraft quits as soon as it is done with the account it is working on.");
         else if (Backup.IsErasing) Say(() => "OmniGraft quits as soon as the account it is erasing is in the Recycle Bin.");
-        return Task.WhenAll(Several.QuitAsync(), Backup.QuitAsync());
+        else if (HoldsPages) Say(() => "OmniGraft quits as soon as Kimi’s web page has ended.");
+        // Also without one that is seen here, as nothing may start any more.
+        return Task.WhenAll(Several.QuitAsync(), Backup.QuitAsync(), Task.Run(backend.StopKimiPages));
     }
 
     /// Asks the app to end, and stops one that only hides its window. Null for a problem means that it was done as far as anyone can tell.

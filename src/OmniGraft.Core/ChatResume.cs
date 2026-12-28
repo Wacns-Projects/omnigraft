@@ -46,8 +46,8 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     /// Whether it can go on in another folder. Kimi refuses that, Antigravity has no way to say it, and of Grok it isn’t known.
     public static bool CanMove(Provider provider) => provider is Provider.Claude or Provider.ChatGpt;
 
-    /// Only for these the command to begin a copy is known.
-    public static bool CanCopy(Provider provider) => provider is Provider.Claude or Provider.ChatGpt;
+    /// Antigravity's command can't begin a copy.
+    public static bool CanCopy(Provider provider) => provider != Provider.Antigravity;
 
     /// The arguments that continue a chat in whatever folder the tool is started. As a copy, the tool begins a new chat with
     /// what was said so far, and the old one stays as it is.
@@ -55,7 +55,8 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     {
         if (!IsIdOf(account.Provider, id)) throw new GraftException("That isn’t the ID of a conversation.");
         if (copy && !CanCopy(account.Provider)) throw new GraftException($"{Providers.Label(account.Provider)} can’t continue a conversation as a copy here.");
-        if (copy) return account.Provider == Provider.Claude ? [.. FromAnywhere(account, id), "--fork-session"] : ["fork", id];
+        // Kimi only makes it, and has to be started with it then. See KimiFork.
+        if (copy) return account.Provider is Provider.Claude or Provider.Grok ? [.. FromAnywhere(account, id), "--fork-session"] : ["fork", id];
         if (account.Provider != Provider.Claude) return Arguments(new Chat(account, id, "", "", "", default));
         return ["--resume", ClaudeChats.FileOf(account, id) ?? throw new GraftException("This account has no conversation with that ID.")];
     }
@@ -64,7 +65,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     /// in the folder of the account it runs as. What is added goes to the record where it is, so the tokens count for the account that holds it.
     public static IReadOnlyList<string> FromAnywhere(Account holder, string id, Account signer)
     {
-        if (holder.Provider != Provider.Claude || signer.Provider != Provider.Claude) throw new GraftException("Only Claude can continue a conversation as another account.");
+        if (!AppParts.CanResumeAsAnother(holder.Provider) || signer.Provider != holder.Provider) throw new GraftException("Only Claude can continue a conversation as another account.");
         var arguments = FromAnywhere(holder, id);
         // It would be hard to say which of the two is meant, or open.
         if (DeletedChats.HasOther(id, arguments[1], TokenRecords.Home(signer))) throw new GraftException($"“{NameOf(signer)}” has a copy of this conversation of its own. Continue that one.");
@@ -217,7 +218,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
         && !Files.Same(TokenRecords.Home(a), TokenRecords.Home(chat.Home)) && !DeletedChats.HasOther(chat.Id, chat.File, TokenRecords.Home(a)) && IsOpenIn(TokenRecords.Home(a), chat, isHolder: false) is null) ?? chat.Home);
 
     /// Which account has a conversation open that only this one holds, or null. With isUnclear, which one's sessions don't say whether it has.
-    internal static Account? UserOf(Account holder, IEnumerable<Account> accounts, bool isUnclear = false) => holder.Provider != Provider.Claude ? null
+    internal static Account? UserOf(Account holder, IEnumerable<Account> accounts, bool isUnclear = false) => !AppParts.CanResumeAsAnother(holder.Provider) ? null
         : accounts.FirstOrDefault(a => a is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false, IsExport: false } && !Files.Same(TokenRecords.Home(a), TokenRecords.Home(holder))
             && HasOpen(TokenRecords.Home(a), id => IsId(id) && ClaudeChats.Has(holder, id) && !ClaudeChats.Has(a, id), false) == (isUnclear ? null : true));
 

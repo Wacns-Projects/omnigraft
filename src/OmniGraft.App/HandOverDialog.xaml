@@ -1,0 +1,81 @@
+<Window x:Class="OmniGraft.App.HandOverDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="Continue in another app" ShowInTaskbar="False" ResizeMode="CanResize" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Cards.xaml" />
+        <ResourceDictionary Source="Talks.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+  <DockPanel x:Name="Root" Background="Transparent">
+    <!-- What came of it stands right above the buttons, which stay in reach. -->
+    <StackPanel DockPanel.Dock="Bottom" Margin="24,12,24,16">
+      <TextBlock x:Name="AnswerText" Text="{Binding Answer}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,10" local:Messages.Announces="True" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+      <WrapPanel HorizontalAlignment="Right">
+        <Button x:Name="AgainButton" Content="Copy _message again" Click="CopyAgain" Margin="8,2,0,2" Visibility="{Binding IsDone, Mode=OneWay, Converter={StaticResource Shown}}" AutomationProperties.Name="Copy the message again" />
+        <Button x:Name="GoButton" Style="{DynamicResource AccentButtonStyle}" Click="Go" IsEnabled="{Binding CanHandOver, Mode=OneWay}" Margin="8,2,0,2" AutomationProperties.Name="Save and open a terminal" AutomationProperties.HelpText="Saves the record, copies the message and opens a terminal. You send the message yourself" ToolTip="Saves the record, copies the message and opens a terminal. You send the message yourself">
+          <AccessText Style="{StaticResource ButtonWord}" Text="Save and _open a terminal" />
+        </Button>
+        <Button x:Name="CloseButton" Content="Close" IsCancel="True" MinWidth="96" Margin="8,2,0,2" />
+      </WrapPanel>
+    </StackPanel>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel Margin="24,16,24,8">
+        <TextBlock TextWrapping="Wrap" Text="The other app begins a new conversation and reads a record of this one. This conversation stays as it is." />
+        <TextBlock x:Name="StateText" Text="{Binding State}" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding State, Converter={StaticResource HasText}}" />
+
+        <TextBlock Text="Where it goes on" Style="{StaticResource GroupHeading}" Margin="0,20,0,8" />
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <Label Content="_Account" Target="{Binding ElementName=TargetBox}" Padding="0" Margin="0,0,0,4" />
+            <ComboBox x:Name="TargetBox" PreviewMouseWheel="PassWheelOn" ItemsSource="{Binding Targets}" SelectedItem="{Binding Target}" IsEnabled="{Binding CanChange, Mode=OneWay}" HorizontalAlignment="Stretch" MaxDropDownHeight="360" AutomationProperties.Name="Account" />
+            <TextBlock Text="{Binding TargetsText, Mode=OneWay}" TextWrapping="Wrap" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding TargetsText, Mode=OneWay, Converter={StaticResource HasText}}" />
+            <local:CautionText x:Name="Loose" Margin="0,10,0,0" />
+            <TextBlock Text="Folder" Margin="0,14,0,0" />
+            <TextBlock x:Name="FolderText" Text="{Binding FolderText, Mode=OneWay}" Style="{StaticResource Quiet}" Margin="0,2,0,0" Visibility="{Binding FolderText, Mode=OneWay, Converter={StaticResource HasText}}" />
+            <TextBlock x:Name="FolderProblemText" Text="{Binding FolderProblem}" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding FolderProblem, Converter={StaticResource HasText}}" />
+            <Button x:Name="FolderButton" Content="Choose another _folder…" Click="Browse" IsEnabled="{Binding CanChange, Mode=OneWay}" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="Choose another folder" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="What is lost" Style="{StaticResource GroupHeading}" Margin="0,20,0,8" />
+        <Border Style="{StaticResource Card}">
+          <ItemsControl x:Name="LostList" ItemsSource="{Binding Lost}" Focusable="False" AutomationProperties.Name="What is lost">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Mode=OneTime}" TextWrapping="Wrap" Margin="0,2" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+
+        <TextBlock Text="What goes along" Style="{StaticResource GroupHeading}" Margin="0,20,0,8" />
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <Label Content="_How much" Target="{Binding ElementName=AmountBox}" Padding="0" Margin="0,0,0,4" />
+            <ComboBox x:Name="AmountBox" PreviewMouseWheel="PassWheelOn" ItemsSource="{Binding Amounts}" SelectedItem="{Binding Amount}" IsEnabled="{Binding CanChange, Mode=OneWay}" HorizontalAlignment="Stretch" AutomationProperties.Name="How much" />
+            <TextBlock x:Name="SizeText" Text="{Binding Size, Mode=OneWay}" Style="{StaticResource Quiet}" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Size, Mode=OneWay, Converter={StaticResource HasText}}" />
+            <local:CautionText x:Name="TooMuch" Margin="0,10,0,0" />
+            <TextBox x:Name="PreviewBox" Text="{Binding Preview, Mode=OneWay}" IsReadOnly="True" IsReadOnlyCaretVisible="True" IsUndoEnabled="False" AcceptsReturn="True" TextWrapping="Wrap" Height="180" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0"
+                     AutomationProperties.Name="The record that is handed over" />
+            <TextBlock Text="{Binding PreviewText, Mode=OneWay}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding PreviewText, Mode=OneWay, Converter={StaticResource HasText}}" />
+            <local:CautionText x:Name="Secrets" Margin="0,12,0,0" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="Your first message" Style="{StaticResource GroupHeading}" Margin="0,20,0,8" />
+        <Border Style="{StaticResource Card}">
+          <StackPanel>
+            <TextBlock x:Name="MessageText" Text="{Binding Message, Mode=OneWay}" TextWrapping="Wrap" />
+            <TextBlock Style="{StaticResource Quiet}" Margin="0,8,0,0" Text="OmniGraft copies it. You paste it into the terminal and press Enter, and only then does the other app get anything. The record stays in the folder .handed-over of the project, which Git leaves out, until you delete it. If a program such as OneDrive or Dropbox keeps this folder the same elsewhere, it copies the record there as soon as it is saved." />
+            <TextBlock x:Name="LeftText" Text="{Binding LeftText, Mode=OneWay}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding LeftText, Mode=OneWay, Converter={StaticResource HasText}}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

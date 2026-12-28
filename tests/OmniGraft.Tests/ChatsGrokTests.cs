@@ -131,7 +131,28 @@ public sealed class ChatsGrokTests : IDisposable
             steps.Select(s => $"{s.Kind}|{s.Name}|{s.Text}"));
         Assert.Equal(["c1", "c1", "c2", "c2"], steps.Where(s => s.Call.Length > 0).Select(s => s.Call));
         Assert.True(steps[4].Failed && !steps[6].Failed);
+        Assert.Equal([@"C:\work\shop\cart.js"], MadeFilesTests.Of(steps));
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(Noon), steps[0].At);
+    }
+
+    /// Its other tools for files, which a setting chooses.
+    [Fact]
+    public void AFileCanBeChangedByLineOrByAPatch()
+    {
+        string Step(string id, string tool, object input, string status) => Line("tool_call", ("toolCallId", id), ("title", tool), ("rawInput", input))
+            + Line("tool_call_update", ("toolCallId", id), ("status", status), ("rawOutput", new { type = "ApplyPatch" }));
+        object[] edits = [new { op = "replace", anchor = "2:abc", content = "one\ntwo" }, new { op = "insert_after", anchor = "EOF", content = "end" }];
+        Summary(1);
+        Updates(1, Prompt("Go", 0) + Step("c1", "hashline_edit", new { file_path = "a.js", edits }, "completed")
+            + Step("c2", "hashline_edit", new { file_path = "b.js", edits = JsonSerializer.Serialize(edits) }, "completed")
+            + Step("c3", "hashline_edit", new { file_path = "c.js", edits = edits[1] }, "failed")
+            + Step("c4", "apply_patch", new { patch = "*** Begin Patch\n*** Add File: d.js\n+x\n*** End Patch" }, "completed")
+            + Step("c5", "apply_patch", new { patch = "*** Begin Patch\n*** Add File: e.js\n+x\n*** End Patch" }, "failed")
+            + Step("c6", "files__write", new { path = "f.js", content = "x" }, "completed"));
+        var steps = Steps(Assert.Single(List().Chats));
+        Assert.Equal(["Change|a.js|+one\n+two\n+end", "Change|b.js|+one\n+two\n+end", "Change|c.js|+end", "Change||*** Begin Patch\n*** Add File: d.js\n+x\n*** End Patch",
+            "Change||*** Begin Patch\n*** Add File: e.js\n+x\n*** End Patch", "Command|files__write|path: f.js\ncontent: x"], steps.Where(s => s.Kind is StepKind.Change or StepKind.Command).Select(s => $"{s.Kind}|{s.Name}|{s.Text}"));
+        Assert.Equal(["d.js", "b.js", "a.js"], MadeFilesTests.Of(steps).Select(f => Path.GetFileName(f)));
     }
 
     [Fact]
@@ -317,13 +338,12 @@ public sealed class ChatsGrokTests : IDisposable
         Assert.Equal(["--resume", Id(1)], ChatResume.Arguments(chat));
         Assert.Equal(["--resume", Id(1)], ChatResume.FromAnywhere(account, Id(1)));
         Assert.Equal("Grok continues a conversation only in its own folder.", ChatResume.Of(chat, root).Refusal);
-        Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(account, Id(1), copy: true));
+        Assert.Equal(["--resume", Id(1), "--fork-session"], ChatResume.FromAnywhere(account, Id(1), copy: true));
         // Grok would look for a title like this.
         Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(account, "Fix the total"));
         Assert.Equal($"omnigraft://grok/{Id(1)}", ChatLink.To(chat)!.ToString());
         Assert.Equal(new(Provider.Grok, Id(1)), ChatLink.Parse($"omnigraft://grok/{Id(1)}"));
-        Assert.True(AccountStarts.Fits(Provider.Grok, ["--resume", Id(1)]));
-        Assert.False(DeletedChats.CanDelete(chat) || KeptChats.CanKeep(chat) || ChatCopies.CanCopy(chat) || ChatPackages.CanPack(chat));
+        Assert.True(AccountStarts.Fits(Provider.Grok, ["--resume", Id(1)]) && AccountStarts.Fits(Provider.Grok, ["--resume", Id(1), "--fork-session"]));
     }
 
     [Fact]

@@ -59,7 +59,7 @@ internal sealed class ChatRow(Chat chat) : TalkRow
         var listedBy = chat.ListedBy is { } other ? $"listed by {ChatsModel.TitleOf(other)}" : "";
         var archived = chat.Archived ? "archived" : chat.IsUnlisted && chat.Deleted is null ? "not in ChatGPT’s list" : "";
         var warns = chat.Deleted is { IsWhole: false } || chat is { Deleted: null, IsKeptCopy: false, HasCopy: false } && KeptChats.IsEnding(chat, now, ChatsModel.EndsSoon);
-        var kept = chat.Deleted is { } deleted ? deleted.IsWhole ? "deleted " + ChatsModel.LowerTimeOf(deleted.At, now) : "deleting it was interrupted" : chat.IsKeptCopy ? "only a copy is left" : chat.HasCopy ? "copy kept" : KeptChats.IsEnding(chat, now, ChatsModel.EndsSoon) ? ChatsModel.EndOf(chat.EndsOn!.Value - now, chat.Home.Provider) : "";
+        var kept = chat.Deleted is { } deleted ? deleted.Older.Length > 0 ? "restored, earlier versions of files left" : deleted.IsWhole ? "deleted " + ChatsModel.LowerTimeOf(deleted.At, now) : "deleting it was interrupted" : chat.IsKeptCopy ? "only a copy is left" : chat.HasCopy ? "copy kept" : KeptChats.IsEnding(chat, now, ChatsModel.EndsSoon) ? ChatsModel.EndOf(chat.EndsOn!.Value - now, chat.Home.Provider) : "";
         var places = match is null ? 0 : match.Hits.Count + match.More;
         static string Join(string between, params string[] parts) => string.Join(between, parts.Where(p => p.Length > 0));
         var next = new Look(title, time,
@@ -285,7 +285,10 @@ internal sealed partial class ChatsModel : Observable
     internal void TellOfImport(string text) => ExportAnswer = text;
     public Task ShowInAppAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(ChatCopies.CanShow).ToList(), "Asking Codex…", its =>
         (backend.ShowChats(its) is var count && count == 1 ? "1 conversation is" : $"{Numbers.Count(count)} conversations are") + " in ChatGPT’s list again. If ChatGPT is open, it may show this only after its next start.");
-    public Task RestoreAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is not null).ToList(), "Restoring…", its =>
+    /// Not one that is back, of which only earlier versions of some files are left.
+    public static bool CanRestore(Chat chat) => chat.Deleted is { Older: "" };
+    public Task ShowOlderAsync(Chat chat) => ChangeKeptAsync([chat], "Opening the folder…", its => { backend.ShowLeftFolder(its[0].Deleted!.Older); return ""; });
+    public Task RestoreAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(CanRestore).ToList(), "Restoring…", its =>
         backend.RestoreChats(its, closed.Token) is var count && count == 1 ? "1 conversation is back." : $"{Numbers.Count(count)} conversations are back.");
     public Task FinishDeletingAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is { IsWhole: false }).ToList(), "Deleting…", its => { backend.FinishDeleting(its); return "Done."; });
     public Task ForgetDeletedAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is { IsWhole: true }).ToList(), "Deleting…", its =>

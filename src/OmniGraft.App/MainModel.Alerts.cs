@@ -12,6 +12,8 @@ internal sealed partial class MainModel
     public bool AlertWhenTooFast { get => Settings.AlertWhenTooFast; set => Choose(() => Settings.AlertWhenTooFast = value); }
     public bool AlertWhenMuchLeft { get => Settings.AlertWhenMuchLeft; set => Choose(() => Settings.AlertWhenMuchLeft = value); }
     public bool AlertBeforeExpiry { get => Settings.AlertBeforeExpiry; set => Choose(() => Settings.AlertBeforeExpiry = value); }
+    public bool AlertWhenResetEarly { get => Settings.AlertWhenResetEarly; set => Choose(() => Settings.AlertWhenResetEarly = value); }
+    public bool AlertWhenWorthChanges { get => Settings.AlertWhenWorthChanges; set => Choose(() => Settings.AlertWhenWorthChanges = value); }
     public bool AlertsAtAll => Settings.AlertBelow != 0 || Settings.OwnLevels.Any(l => l.Below != "0");
     public void ChooseLevel(AccountLink? account, bool isLong, string below) => Choose(() => Levels.Choose(Settings, account, isLong, below));
 
@@ -73,7 +75,6 @@ internal sealed partial class MainModel
     {
         // Each entry of Claude is read and told about by itself.
         var listed = row.Shares is null ? row : row.StandsAt ?? row;
-        var muted = Mutes(row.Account.Provider);
         var told = new List<(HeldNotice Notice, LimitEvent What)>();
         var more = new List<LimitEvent>();
         var back = due.Where(d => d.Alert == UsageAlert.Back).Select(d => (d.Limit, d.Label)).ToList();
@@ -91,13 +92,19 @@ internal sealed partial class MainModel
         if (expires && row.SavedResets is { FirstExpires: { } end } saved)
             told.Add((new(now(), $"A saved reset of {Providers.Label(row.Account.Provider)} expires soon", $"{listed.RealName}: {SavedCount(saved)}", [Expiry(saved, end)], App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account)),
                 new(LimitEvent.ResetExpires, row.Account.Provider, listed.RealName) { Expires = end }));
-        var shown = told.Select(t => t.Notice).Where(n => !muted && !Quiet.Hold(n.Title, n.Text, keep: true, n.Times, aboutLimit: true, app: n.App, name: n.Name, key: n.Key, back: n.Back)).ToList();
+        TellAll(listed, told, more, marked);
+    }
+
+    private void TellAll(AccountRow listed, IReadOnlyList<(HeldNotice Notice, LimitEvent What)> told, IReadOnlyList<LimitEvent> more, bool marked)
+    {
+        var muted = Mutes(listed.Account.Provider);
+        var shown = told.Select(t => t.Notice).Where(n => !muted && !Quiet.Hold(n.Title, n.Text, keep: true, n.Times, n.About, aboutLimit: true, app: n.App, name: n.Name, key: n.Key, back: n.Back)).ToList();
         if (marked || told.Count > 0) SaveSettings();
         if (told.Count > shown.Count) { Changed(nameof(QuietState)); Changed(nameof(FrontState)); }
         // Either all of them were held back or none.
         var why = muted ? HeldBy.Muted : told.Count == shown.Count ? null : Quiet.IsOn ? HeldBy.QuietHours : HeldBy.InFront;
         Remember(() => [.. told.Select(t => Past(t.Notice, t.What, listed, why))]);
-        foreach (var notice in shown) Raise(notice.Title, () => notice.Worded(notice.At), Place.Accounts, Undetailed.Account, notice.Back);
+        foreach (var notice in shown) Raise(notice.Title, () => notice.Worded(notice.At), notice.About, notice.About == Place.Usage ? Undetailed.Usage : Undetailed.Account, notice.Back);
         if (!Settings.RunsCommand || told.Count + more.Count == 0) return;
         // Here and not at each program: one that isn't there fails at once, before the next one is in the queue.
         if (running.IsCompleted) failed = false;

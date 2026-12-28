@@ -86,7 +86,7 @@ public sealed partial class AccountStore(string root)
         var saved = Saved();
         var defaults = Defaults();
         return Enum.GetValues<Provider>()
-            .SelectMany(p => saved.Where(a => a.Provider == p && !IsUsual(a)).Prepend(defaults.GetValueOrDefault(p) ?? Account.Default(p))).ToList();
+            .SelectMany(p => saved.Where(a => a.Provider == p && !IsUsual(a) && !IsUsualByNow(a)).Prepend(defaults.GetValueOrDefault(p) ?? Account.Default(p))).ToList();
     }
 
     /// The usual Claude uses the folder by now, such as when CLAUDE_CONFIG_DIR was changed. Its sign-in would be read, and its chats counted, twice.
@@ -200,7 +200,7 @@ public sealed partial class AccountStore(string root)
 
     public Account Find(Provider provider, string name) =>
         All().FirstOrDefault(a => a.Provider == provider && Named(a, name))
-        ?? throw new GraftException($"No {Providers.Label(provider)} account called '{name}'. Run 'omnigraft list' to see them.");
+        ?? throw UsedByItself(Saved(), provider, name) ?? new GraftException($"No {Providers.Label(provider)} account called '{name}'. Run 'omnigraft list' to see them.");
 
     /// <param name="fromEmail">See Account.NameFromEmail.</param>
     public Account Add(Provider provider, string name, string? source = null, bool fromEmail = false) => Locked(list =>
@@ -215,7 +215,7 @@ public sealed partial class AccountStore(string root)
     {
         if (source is not null && list.Any(a => a.Source == source))
             throw new GraftException($"'{name}' was already imported.");
-        name = CheckName(list, provider, name);
+        name = NameFor(list, provider, name);
         // A folder left from a removed account still holds its login.
         var folder = Path.Combine(Profiles, Providers.Key(provider), name);
         // One missing from the disk may still belong to an account that was renamed.
@@ -344,7 +344,7 @@ public sealed partial class AccountStore(string root)
         if (list.Any(a => Files.Same(a.DataDir!, dataDir)))
             throw new GraftException($"{dataDir} is already in the list.");
         if (!Directory.Exists(dataDir)) throw new GraftException($"There is no folder at '{dataDir}'.");
-        name = CheckName(list, provider, name);
+        name = NameFor(list, provider, name);
         var account = new Account
         {
             Provider = provider, Name = name, Created = DateTimeOffset.UtcNow, Imported = true, NameFromEmail = fromEmail,
@@ -396,7 +396,7 @@ public sealed partial class AccountStore(string root)
         var old = list[index];
         list.RemoveAt(index);
         // From now on it is the person's own.
-        var renamed = old with { Name = CheckName(list, provider, to), NameFromEmail = false };
+        var renamed = old with { Name = NameFor(list, provider, to), NameFromEmail = false };
         list.Insert(index, renamed);
         new ProjectFolders(this).Renamed(renamed);
         return renamed;
@@ -412,6 +412,7 @@ public sealed partial class AccountStore(string root)
         var account = list[index];
         var whose = account.Provider == Provider.ChatGpt ? SignIn.Read(account).Allowance : null;
         if (account.LimitsOnly && deleteData) throw new GraftException(Account.OnlyRead);
+        if (account.IsPersonsFolder && deleteData) throw new GraftException(Account.FolderStays);
         // Not even looked at in another tool's folder, where it could get in the way.
         if (!account.LimitsOnly && IsOpen(account))
             throw new GraftException($"{Providers.Label(provider)} is open as '{account.Name}'. Close it, then try again.");
@@ -614,12 +615,17 @@ public sealed partial class AccountStore(string root)
     private Turn OpeningGate() => Gate(OpeningLock);
     internal const string OpeningLock = ".opening.lock";
 
+    /// Told once somebody has asked for a turn and has a place among those who wait, for the tests of one place only.
+    internal static readonly AsyncLocal<Action?> Asked = new();
+
     private Turn Gate(string file)
     {
         var waited = Stopwatch.StartNew();
         var turn = Turns.GetOrAdd(Path.Combine(Root, file), _ => new(1, 1));
         // WaitAsync hands over in the order of asking. Wait lets whoever asks right after a release go first.
-        if (!turn.WaitAsync(LongestWait).GetAwaiter().GetResult()) throw Busy();
+        var comes = turn.WaitAsync(LongestWait);
+        Asked.Value?.Invoke();
+        if (!comes.GetAwaiter().GetResult()) throw Busy();
         try
         {
             while (true)

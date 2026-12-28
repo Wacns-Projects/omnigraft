@@ -263,9 +263,9 @@ internal partial class TokensPage : AppPage
     internal static MainWindow At(string view, MainWindow window)
     {
         var page = (TokensPage)window.Page;
-        page.Tabs.SelectedItem = view switch { "tokens-plans" => page.PlansTab, "tokens-limits" or "tokens-resets" or "tokens-look" or "tokens-look-chats" or "tokens-look-none" or "tokens-look-change" => page.LimitsTab, "tokens-activity" => page.ActivityTab, _ => page.OverviewTab };
+        page.Tabs.SelectedItem = view switch { "tokens-plans" => page.PlansTab, "tokens-limits" or "tokens-resets" or "tokens-look" or "tokens-look-chats" or "tokens-look-none" or "tokens-look-change" or "tokens-look-early" => page.LimitsTab, "tokens-activity" => page.ActivityTab, _ => page.OverviewTab };
         // One limit with a past to look at, one of which not everything can be said, and one that buys less than before.
-        var limit = view switch { "tokens-look" or "tokens-look-chats" => "ChatGPT: Default, Weekly", "tokens-look-none" => "Claude: Default, 5-hour", "tokens-look-change" => "ChatGPT: Default, 5-hour", _ => null };
+        var limit = view switch { "tokens-look" or "tokens-look-chats" or "tokens-look-early" => "ChatGPT: Default, Weekly", "tokens-look-none" => "Claude: Default, 5-hour", "tokens-look-change" => "ChatGPT: Default, 5-hour", _ => null };
         if (view == "tokens-look-chats") page.model.LookByChat = true;
         if (limit is not null) page.model.PropertyChanged += (_, e) =>
         {

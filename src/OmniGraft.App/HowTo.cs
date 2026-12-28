@@ -71,7 +71,7 @@ internal static class HowTos
         [
             "Open the conversation from the page Conversations.",
             "Choose Resume in a terminal. It uses the limits of the account that it goes on as.",
-            "To leave the old one as it is, choose Resume as a copy instead. Only conversations of Claude and ChatGPT can be copied like this.",
+            "To leave the old one as it is, choose Resume as a copy instead. Kimi does that only when the conversation is closed everywhere, and conversations of Antigravity can’t be copied like this.",
         ]) { Place = Place.Conversations },
         new(Work, "Answer an agent without its window", "Allow or deny what it asks for, in a small window of OmniGraft", "permission approve hook",
         [

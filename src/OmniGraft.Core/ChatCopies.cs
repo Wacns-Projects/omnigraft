@@ -1,13 +1,15 @@
 namespace OmniGraft.Core;
 
 /// <summary>Copies conversations into another account of the same app, and shows those of ChatGPT again that its list lacks. The original is only read.</summary>
-public sealed class ChatCopies(ICodexThreads? codex = null)
+public sealed class ChatCopies(ICodexThreads? codex = null, Func<Provider, string, IReadOnlyList<string>, string?>? whyNotClosed = null)
 {
+    private readonly Func<Provider, string, IReadOnlyList<string>, string?> whyNotClosed = whyNotClosed ?? new OpenSessions().WhyNotClosed;
     private readonly ICodexThreads codex = codex ?? new CodexThreads();
     private const long LeaveFree = 1L << 30;
 
-    public static bool CanCopy(Chat chat) => DeletedChats.CanDelete(chat);
-    public static bool CanTake(Account target, Chat chat) => target.Provider == chat.Home.Provider && target is { IsPlace: false, LimitsOnly: false, IsExport: false }
+    /// Grok writes the ID of a session into many files, and can have it at xAI too.
+    public static bool CanCopy(Chat chat) => AppParts.CanCopyChats(chat.Home.Provider) && DeletedChats.CanDelete(chat);
+    public static bool CanTake(Account target, Chat chat) => target.Provider == chat.Home.Provider && target is { IsPlace: false, LimitsOnly: false, IsExport: false, IsPersonsFolder: false }
         && !Files.Same(Files.Real(TokenRecords.Home(target)), Files.Real(TokenRecords.Home(chat.Home)));
     /// The Claude app's list has too little in it to add one.
     public static bool CanShow(Chat chat) => chat.Home.Provider == Provider.ChatGpt && (chat.Archived || chat.IsUnlisted) && DeletedChats.CanDelete(chat);
@@ -23,7 +25,7 @@ public sealed class ChatCopies(ICodexThreads? codex = null)
 
     private static bool IsIn(Account target, Chat chat)
     {
-        try { return chat.Home.Provider == Provider.ChatGpt ? CodexChats.Has(target, chat.Id) : ClaudeChats.Has(target, chat.Id); }
+        try { return chat.Home.Provider switch { Provider.ChatGpt => CodexChats.Has(target, chat.Id), Provider.Kimi => KimiCopy.IsIn(target, chat.Id), _ => ClaudeChats.Has(target, chat.Id) }; }
         // Copying says what is wrong there.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
@@ -44,6 +46,7 @@ public sealed class ChatCopies(ICodexThreads? codex = null)
         {
             if (!File.Exists(chat.File)) throw new GraftException("This conversation isn't there any more.");
             if (!Directory.Exists(to)) throw new GraftException("That account has no folder yet. Open its app once first.");
+            if (chat.Home.Provider == Provider.Kimi) { KimiCopy.Copy(chat, target, whyNotClosed, cancel); return; }
             var isCodex = chat.Home.Provider == Provider.ChatGpt;
             // The record comes first in it.
             var files = isCodex ? CodexChats.Together(chat, cancel) : DeletedChats.Together(chat);
