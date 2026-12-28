@@ -42,6 +42,7 @@ public sealed class LeftProofTests
             Runs(name, home, folder);
             Table.OpenApps[number] = (app, name);
         }
+        public void Deaf() => Meanwhile += () => Table.Listening.Remove(13);
         public void Connect(int from, int to, string address = "127.0.0.1", bool isOpen = true, bool hasOther = true)
         {
             var (here, there) = (IPAddress.Loopback, IPAddress.Parse(address));
@@ -116,6 +117,13 @@ public sealed class LeftProofTests
             new("another program", "port 5173", w => w.Connect(500, 13)), new("another device", "port 5173", w => w.Connect(0, 13, "192.168.0.7", hasOther: false)),
             // Such as when another program holds the server's end.
             new("only the other end is told", "port 5173", w => w.Table.Links.Add(new(500, IPAddress.IPv6Loopback, 60_000, IPAddress.IPv6Loopback, 5173))), new("Windows is silent", "doesn’t say who", w => w.Table.SaysNoPorts = true),
+            // A server that takes no new clients still serves those it has.
+            new("still serves another program", "port 5173", w => { w.Deaf(); w.Connect(500, 13); }), new("still serves another device", "port 5173", w => { w.Deaf(); w.Connect(0, 13, "192.168.0.7", hasOther: false); }),
+            new("still serves at any port", "port 50000", w => { w.Deaf(); w.Table.Links.AddRange([new(13, IPAddress.Loopback, 50_000, IPAddress.Loopback, 60_000), new(500, IPAddress.Loopback, 60_000, IPAddress.Loopback, 50_000)]); }),
+            new("still serves only itself", "", w => { w.Deaf(); w.Connect(12, 13); }), new("served one that is gone", "", w => { w.Deaf(); w.Connect(0, 13, isOpen: false, hasOther: false); }),
+            // What it asks of others is no use of it.
+            new("asks a database here", "", w => { w.Table.Listening[500] = [5432]; w.Table.Links.AddRange([new(13, IPAddress.Loopback, 60_001, IPAddress.Loopback, 5432), new(500, IPAddress.Loopback, 5432, IPAddress.Loopback, 60_001)]); }),
+            new("asks a page elsewhere", "", w => w.Table.Links.Add(new(12, IPAddress.Parse("192.168.0.2"), 60_002, IPAddress.Parse("203.0.113.5"), 443))),
         ],
         [new("not shown", "", _ => { }), new("shown", "tab of a terminal", w => w.Table.Seen.Add(12)), new("a part is shown", "tab of a terminal", w => w.Table.Seen.Add(13)), new("nobody can tell", "tab of a terminal", w => w.Table.Silent.Add(13))],
     ];

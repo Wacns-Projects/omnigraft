@@ -10,7 +10,7 @@ namespace OmniGraft.Core;
 /// <param name="consoles">For tests. Otherwise the one that this program uses.</param>
 internal sealed partial class ProgramTable(ConsoleHelper? consoles = null) : IProgramTable
 {
-    /// What doesn't change while a program runs.
+    /// What doesn't change while a program runs, but for its folder.
     private readonly Dictionary<ProgramId, ProgramFacts> facts = [];
     private readonly Dictionary<ProgramId, Provider?> agents = [];
 
@@ -68,7 +68,8 @@ internal sealed partial class ProgramTable(ConsoleHelper? consoles = null) : IPr
 
     public ProgramFacts? About(ProgramId program)
     {
-        if (facts.TryGetValue(program, out var known)) return known;
+        // It can go on to work in another folder.
+        if (facts.TryGetValue(program, out var known)) return RunningCommands.FolderOf(program.Number) is { Length: > 0 } folder && folder != known.Folder ? facts[program] = known with { Folder = folder } : known;
         try
         {
             using var process = Process.GetProcessById(program.Number);

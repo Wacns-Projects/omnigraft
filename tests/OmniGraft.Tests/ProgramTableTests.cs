@@ -40,6 +40,19 @@ public sealed partial class ProgramTableTests
     }
 
     [Fact]
+    public void The_folder_is_the_one_a_program_works_in_now()
+    {
+        using var shell = Start("cmd", "/d", "/q");
+        try
+        {
+            Assert.Equal(Path.TrimEndingDirectorySeparator(Environment.CurrentDirectory), table.About(IdOf(shell))!.Folder, ignoreCase: true);
+            shell.StandardInput.WriteLine($"cd /d \"{Environment.SystemDirectory}\"");
+            Assert.True(SpinWait.SpinUntil(() => table.About(IdOf(shell))!.Folder.Equals(Environment.SystemDirectory, StringComparison.OrdinalIgnoreCase), 10_000));
+        }
+        finally { shell.Kill(); }
+    }
+
+    [Fact]
     public void A_port_is_told_for_old_and_new_addresses()
     {
         using TcpListener old = new(IPAddress.Loopback, 0), newer = new(IPAddress.IPv6Loopback, 0);

@@ -130,21 +130,26 @@ public sealed partial class LeftWatch
         return around.Sessions.Any(s => IsNear(s.Folder)) || around.Others.Any(c => (folders.Count == 0 || !c.IsOnlyOpen) && IsNear(c.Folder)) ? "An agent works in the same folder, or it isn’t known where, and may use it." : "";
     }
 
+    /// From here on Windows gives ports to those who ask, and no system does so below the other one.
+    private const int FirstOfClients = 49152, LowestOfClients = 32768;
+
     private static string WhyConnected(Tree tree, ProgramNet? net)
     {
         if (net is null) return "Windows doesn’t say who is connected to it.";
         var (own, links) = (tree.Parts.Select(p => p.Id.Number).ToHashSet(), net.Links);
         var ports = own.SelectMany(n => net.Ports.GetValueOrDefault(n) ?? []).ToHashSet();
-        return ports.Count > 0 && links.FirstOrDefault(IsUse) is { } link ? $"Something is connected to its port {(own.Contains(link.Owner) ? link.Port : link.OtherPort)}." : "";
+        return links.FirstOrDefault(IsUse) is { } link ? $"Something is connected to its port {(own.Contains(link.Owner) ? link.Port : link.OtherPort)}." : "";
 
         bool IsUse(ProgramLink its)
         {
             if (!own.Contains(its.Owner)) return ports.Contains(its.OtherPort) && IsHere(its);
-            if (!ports.Contains(its.Port)) return false;
+            if (!ports.Contains(its.Port) && IsAsked(its)) return false;
             var other = links.FirstOrDefault(l => l.Port == its.OtherPort && l.OtherPort == its.Port && l.Here.Equals(its.There) && l.There.Equals(its.Here));
             // Without another end here it is another device, or a program that is gone when it is being closed.
             return other is null ? its.IsOpen || !IsHere(its) : !own.Contains(other.Owner);
         }
+        // It asked somebody else, and isn't asked itself. A server that takes no new clients still serves those it has, but no longer shows its port as such, so this has to be sure.
+        bool IsAsked(ProgramLink its) => IsHere(its) ? net.Ports.Values.Any(p => p.Contains(its.OtherPort)) : its.Port >= FirstOfClients && its.OtherPort < LowestOfClients;
         static bool IsHere(ProgramLink its) => IPAddress.IsLoopback(its.There) || its.There.Equals(its.Here);
     }
 }
