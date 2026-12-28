@@ -185,6 +185,45 @@ public sealed partial class SecretsTests
         Assert.Equal((1, 0), Look([whole], SecretMarks.New()) is var last ? (last.Hits.Count, last.Unread) : default);
     }
 
+    [Theory]
+    [InlineData("{\"type\":\"event", 1), InlineData("{\"type\":\"event\"}", 0), InlineData("  \n ", 0)]
+    public void A_record_that_was_cut_off_long_ago_counts_as_unread_whatever_its_last_line_holds(string last, int unread)
+    {
+        var chat = Made("a", "Shop", "Hello");
+        File.AppendAllText(chat.File, last);
+        // The app may just be writing it.
+        Assert.Equal((0, 0), Look([chat], SecretMarks.New()) is var now ? (now.Hits.Count, now.Unread) : default);
+        File.SetLastWriteTimeUtc(chat.File, DateTime.UtcNow.AddHours(-1));
+        Assert.Equal((0, unread), Look([chat], SecretMarks.New()) is var later ? (later.Hits.Count, later.Unread) : default);
+    }
+
+    [Fact]
+    public void Text_in_a_field_named_data_is_looked_at_and_a_picture_is_not()
+    {
+        // With what looks like a key in it.
+        var picture = Convert.ToBase64String(Enumerable.Range(0, 3000).Select(i => (byte)(i * 7)).ToArray());
+        foreach (var name in new[] { "data", "image_url" })
+        {
+            var chat = Made("a", "Shop", "Hello");
+            File.AppendAllLines(chat.File, [JsonSerializer.Serialize(new { type = "x", its = new Dictionary<string, string> { [name] = $"/{Token}/{picture}" } })]);
+            Assert.Empty(Look([chat], SecretMarks.New()).Hits);
+            File.AppendAllLines(chat.File, [JsonSerializer.Serialize(new { type = "x", its = new Dictionary<string, string> { [name] = Token } })]);
+            Assert.Equal("github", Assert.Single(Look([chat], SecretMarks.New()).Hits).Kind.Key);
+        }
+    }
+
+    [Theory]
+    [InlineData(@"C:\work\{0}\shop", false), InlineData(@"C:\work\shop\{0}", false), InlineData("/home/ann/{0}/shop", false), InlineData(@"C:\work\my shop", true), InlineData("/home/ann/shop", true)]
+    public void A_folder_is_told_only_when_no_part_of_its_path_shows_a_key(string path, bool isTold)
+    {
+        var folder = string.Format(System.Globalization.CultureInfo.InvariantCulture, path, Token);
+        var chat = Made("a", "Shop", $"Use {Token}") with { Folder = folder };
+        Assert.Equal(isTold ? folder : "", Assert.Single(Look([chat], SecretMarks.New()).Hits).Folder);
+        // Also a key that the conversation doesn't hold itself.
+        var other = chat with { Folder = folder.Replace(Token, "np" + "m_" + Lots(36)) };
+        Assert.Equal(isTold ? folder : "", Assert.Single(Look([other], SecretMarks.New()).Hits).Folder);
+    }
+
     [Fact]
     public void Escapes_that_are_part_of_a_text_are_undone()
     {

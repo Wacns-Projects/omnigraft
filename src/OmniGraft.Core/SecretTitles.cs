@@ -53,6 +53,10 @@ internal static class SecretTitles
     /// The name of a folder, which is shown whole or not at all.
     public static bool IsPlain(string folder, IReadOnlyCollection<string> values) => $"Look at {folder}" is var said && Clean(said, values) == said;
 
+    /// The same for a whole path. Every folder in it is looked at, as each of them is shown.
+    public static bool IsPlainPath(string path, IReadOnlyCollection<string> values) =>
+        path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).All(folder => folder is [_, ':'] || IsPlain(folder, values));
+
     /// What may be seen of a word, and whether all that follows is hidden.
     private static (string Shown, bool Stops) Shown(string[] words, int i, Care care)
     {

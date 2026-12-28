@@ -72,14 +72,15 @@ public sealed partial class ProgramTableTests
         using var idle = Native.Start("ping -n 120 127.0.0.1", NoWindow, 0);
         try
         {
-            Assert.Equal([], its.PipeEnds(IdOf(idle)));
-            Assert.False(its.MayListenThroughWindows(IdOf(idle)));
+            // Of a program that is only just starting, Windows may not say it yet.
+            Assert.True(SpinWait.SpinUntil(() => its.PipeEnds(IdOf(idle)) is { Count: 0 }, 30_000));
+            Assert.True(SpinWait.SpinUntil(() => !its.MayListenThroughWindows(IdOf(idle)), 30_000));
             using (var client = new NamedPipeClientStream(name))
             {
                 await client.ConnectAsync(30_000);
-                Assert.Contains(Environment.ProcessId, its.PipeEnds(IdOf(server))!);
+                Assert.True(SpinWait.SpinUntil(() => its.PipeEnds(IdOf(server))?.Contains(Environment.ProcessId) == true, 30_000));
             }
-            Assert.True(SpinWait.SpinUntil(() => its.PipeEnds(IdOf(server)) is { Count: 0 }, 5000));
+            Assert.True(SpinWait.SpinUntil(() => its.PipeEnds(IdOf(server)) is { Count: 0 }, 30_000));
             Assert.True(SpinWait.SpinUntil(() => its.MayListenThroughWindows(IdOf(web)), 30_000));
             // Windows holds it, so the program shows no port of its own.
             Assert.False(its.Net()!.Ports.ContainsKey(web.Id));

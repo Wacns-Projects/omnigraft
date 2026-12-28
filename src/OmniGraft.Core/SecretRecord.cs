@@ -89,7 +89,11 @@ internal sealed class SecretRecord(Chat chat, Chat main, SecretMarks marks, Secr
             raw.Seek(read, SeekOrigin.Begin);
             var length = raw.ReadAtLeast(rest, rest.Length, throwOnEndOfStream: false);
             if (left > LongestTail) missing.Unread(part.File);
-            if (SecretRules.MayHold(rest.AsSpan(0, length))) Look(rest.AsMemory(0, length), read, isFinished: DateTime.UtcNow - File.GetLastWriteTimeUtc(part.File) > StillWriting, hasSteps: false);
+            var (tail, isFinished) = (rest.AsMemory(0, length), DateTime.UtcNow - File.GetLastWriteTimeUtc(part.File) > StillWriting);
+            if (SecretRules.MayHold(tail.Span)) Look(tail, read, isFinished, hasSteps: false);
+            // What was cut off could have held one.
+            else if (isFinished && !tail.Span.Trim(" \t\r\n"u8).IsEmpty)
+                using (var whole = TokenRecords.Parse(tail)) if (whole is null) missing.Unread(part.File);
 
             // False when the conversation goes on in another part from here.
             bool Look(ReadOnlyMemory<byte> line, long offset, bool isFinished, bool hasSteps)
@@ -193,10 +197,12 @@ internal sealed class SecretRecord(Chat chat, Chat main, SecretMarks marks, Secr
     {
         if (value.ValueKind == JsonValueKind.Object) foreach (var part in value.EnumerateObject()) Walk(part.Value, NameOf(part), at, what, where);
         else if (value.ValueKind == JsonValueKind.Array) foreach (var part in value.EnumerateArray()) Walk(part, name, at, what, where);
-        else if (value.ValueKind == JsonValueKind.String && name is not ("data" or "signature" or "encrypted_content" or "image_url") && ((JsonElement?)value).Text() is { } text && !IsPacked(text)) Add($"{name}: {text}", at, what, where);
+        else if (value.ValueKind == JsonValueKind.String && name is not ("signature" or "encrypted_content") && ((JsonElement?)value).Text() is { } text && !IsPacked(text) && !(name is "data" or "image_url" && IsBytes(text))) Add($"{name}: {text}", at, what, where);
     }
     /// A picture inside an address.
     private static bool IsPacked(string text) => text.StartsWith("data:", StringComparison.OrdinalIgnoreCase) && text.AsSpan(0, Math.Min(text.Length, 200)).Contains(";base64,", StringComparison.OrdinalIgnoreCase);
+    /// A picture or another file, written with letters and digits alone.
+    private static bool IsBytes(string text) => text.Length >= 256 && text.All(c => char.IsAsciiLetterOrDigit(c) || c is '+' or '/' or '=' or '-' or '_' or '\r' or '\n');
     private static string NameOf(JsonProperty part)
     {
         try { return part.Name; }

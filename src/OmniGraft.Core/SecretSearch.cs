@@ -129,13 +129,12 @@ public static class SecretSearch
         foreach (var talk in records.GroupBy(r => r.Main.Key))
         {
             var main = talk.First().Main;
-            var (title, folder) = (isAll ? SecretTitles.Clean(main.Title, values) : "", Path.GetFileName(main.Folder.TrimEnd('/', '\\')));
-            if (!isAll || !SecretTitles.IsPlain(folder, values)) folder = "";
+            var (title, folder) = (isAll ? SecretTitles.Clean(main.Title, values) : "", isAll && SecretTitles.IsPlainPath(main.Folder, values) ? main.Folder : "");
             var known = new HashSet<string>();
             foreach (var record in talk.OrderBy(r => r.Main != r.Chat).ThenBy(r => r.Chat.Helper is not null))
                 foreach (var hit in record.Hits.Values)
                     if (known.Add(hit.Mark) || record.Chat.Helper is not null && hit.Aside.Length == 0)
-                        told.Add(hit with { IsListed = record.IsListed, IsLoose = record.IsLoose, Title = title, Folder = folder.Length > 0 ? main.Folder : "", Of = record.Main != record.Chat && record.Chat.Helper is not null ? main : null });
+                        told.Add(hit with { IsListed = record.IsListed, IsLoose = record.IsLoose, Title = title, Folder = folder, Of = record.Main != record.Chat && record.Chat.Helper is not null ? main : null });
         }
         return told;
     }
