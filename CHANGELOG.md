@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.39
+
+- **What agents left running**: when a development server or another program that an agent started still runs although the session has ended, a line under **Agents** says so. **Look at them…** shows each with its folder, since when it runs, its memory and its ports, and stops what you choose, after asking. Nothing is stopped by itself.
+- **Stop…** is only there for console programs that OmniGraft saw the agent start, when it finds no use of them: the session is over, no agent works in the same folder, nothing is connected to their ports or pipes, no window or terminal tab shows them, and nothing below them would have to stay. Otherwise the reason stands there instead. OmniGraft can’t see every use, so the question says so, names every program that ends, and asks again when more has come in since. When ChatGPT, Antigravity or the Claude app is open, the question says first that OmniGraft can’t see whether it uses the program. What an agent starts while OmniGraft isn’t looking can be missing.
+- `omnigraft programs` shows the same in a terminal, also with `--json`, and `omnigraft programs stop <number>` stops one after you agree. Of what a program was started with, only the name of its script is shown.
+- A use now and then, by something that doesn’t stay connected, can’t be seen, and neither can agents inside Linux (WSL).
+
 ## 0.7.38
 
 - **Several PCs** under **Settings > Backup and reset** keeps your settings the same on them, through a folder that OneDrive, Dropbox, Google Drive or another program of yours keeps the same. It is off at first, and OmniGraft itself sends nothing.

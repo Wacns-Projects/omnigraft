@@ -85,6 +85,13 @@
         </StackPanel>
         <TextBlock x:Name="TitleText" Text="Agents" Style="{StaticResource PageTitle}" VerticalAlignment="Top" />
       </DockPanel>
+      <!-- Only while something is left. It is about no session of the list, so it stands above it, and below the chosen one where the list has little room. -->
+      <StackPanel x:Name="LeftHere" DockPanel.Dock="Top">
+        <DockPanel x:Name="LeftPart" DataContext="{Binding Left}" Visibility="{Binding HasLeft, Converter={StaticResource Shown}}">
+          <Button x:Name="LeftButton" DockPanel.Dock="Right" Click="ShowLeft" VerticalAlignment="Center" />
+          <TextBlock x:Name="LeftText" Text="{Binding Line}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,16,0" />
+        </DockPanel>
+      </StackPanel>
       <StackPanel x:Name="NoteHere" DockPanel.Dock="Bottom" Margin="26,8,24,16">
         <TextBlock x:Name="NoteText" Text="In a terminal with several tabs, choose the tab yourself. That Codex waits for you is read from the title of its terminal, so it isn’t known in the ChatGPT app. Sessions of Antigravity, Kimi and Grok aren’t listed yet." Style="{StaticResource Quiet}" />
       </StackPanel>
@@ -162,6 +169,7 @@
             </WrapPanel>
             <TextBlock Text="{Binding MessageNote}" Style="{StaticResource Quiet}" />
           </StackPanel>
+          <StackPanel x:Name="LeftThere" />
           <StackPanel x:Name="AwakeThere" />
           <StackPanel x:Name="NoteThere" />
         </StackPanel>

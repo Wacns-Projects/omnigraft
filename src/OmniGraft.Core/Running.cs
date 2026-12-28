@@ -206,7 +206,8 @@ public static class Running
     }
 
     /// What Windows says to a program that it needs closed, for an update as an example. Its windows can refuse.
-    private static void TellToEnd(Process process, bool evenIfRefused)
+    /// Hands back whether there was a window to say it to.
+    internal static bool TellToEnd(Process process, bool evenIfRefused)
     {
         var windows = new List<nint>();
         EnumWindows((window, _) =>
@@ -219,8 +220,9 @@ public static class Running
         const nint closeApp = 1;
         var refused = false;
         foreach (var window in windows) refused |= SendMessageTimeout(window, queryEnd, 0, closeApp, abortIfHung, 1000, out var agrees) != 0 && agrees == 0;
-        if (refused && !evenIfRefused) return;
+        if (refused && !evenIfRefused) return true;
         foreach (var window in windows) SendMessageTimeout(window, end, 1, closeApp, abortIfHung, 1000, out _);
+        return windows.Count > 0;
     }
 
     /// Asks a program to end, and says whether it has. It is never stopped, and another one that got its number is left alone.

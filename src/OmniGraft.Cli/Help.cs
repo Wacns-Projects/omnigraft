@@ -41,6 +41,9 @@ internal static class Help
         Conversations
           agents [--json]                    Show which sessions of Claude Code and Codex are open, and whether each is
                                              working, has finished or waits for you
+          programs [--json]                  Show the programs that agents started and that still run although the session
+                                             has ended, with their memory and ports
+          programs stop <number>             Stop one of them, with what it started, after you agree
           hooks                              Show for which accounts Claude Code or Codex can be answered in OmniGraft, or
                                              Claude Code sent messages
           hooks remove                       Take the entries for that out of the settings of Claude Code and Codex

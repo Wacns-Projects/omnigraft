@@ -145,6 +145,7 @@ static async Task<int> Dispatch(string[] args)
         case "web": return Web(Read(rest, "omnigraft web <app> <name>", 2, 2));
         case "hooks": return Hooks(Read(rest, "omnigraft hooks [remove]", 0, 1));
         case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
+        case "programs": return Programs(Read(rest, LeftCommands.Usage, 0, 2, "--json"));
         case "resume": return Resume(rest);
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
         case "commands": return ShowCommands(Read(rest, "omnigraft commands [--json]", 0, 0, "--json"));
@@ -260,6 +261,21 @@ static int Agents(Input input)
         WriteJson(agents.Select(a => new { app = Providers.Key(a.Home.Provider), name = a.Home.Name, id = a.Id, state = Name(a.State), waitingFor = a.WaitingFor, since = a.Since, title = a.Chat?.Title ?? "", folder = a.Folder, lastStep = a.Steps.LastOrDefault() ?? "" }));
     else if (agents.Count == 0) Console.WriteLine("No session of Claude Code or Codex is open.");
     else WriteTable(["APP", "NAME", "STATE", "SINCE", "CONVERSATION"], agents.Select(a => new[] { Providers.Label(a.Home.Provider), a.Home.Name, Name(a.State), a.Since?.ToLocalTime().ToString("g") ?? "-", a.Chat?.Title is { Length: > 0 } title ? title : a.Id }));
+    return 0;
+}
+
+static int Programs(Input input)
+{
+    if (input.Words.Length > 0 && (input.Words is not ["stop", _] || input.Has("--json"))) throw new UsageError($"Usage: {LeftCommands.Usage}");
+    var all = Store().All();
+    var places = all.Concat(TokenPlaces.Accounts(TokenChoices.Load(Store().Root), all)).ToList();
+    using var consoles = ConsoleHelper.Shared = new(Environment.ProcessPath!);
+    var (sessions, watch) = (new AgentWatch(), new LeftWatch(Store().Root, saves: false));
+    watch.Note(sessions.Look(places, default));
+    var left = watch.Look(places);
+    if (input.Has("--json")) WriteJson(LeftCommands.Listed(left));
+    else if (input.Words is [_, var number]) Console.WriteLine(LeftCommands.Stop(left, number, AccountCommands.Asker(Console.IsInputRedirected, Console.IsErrorRedirected, Console.In, Console.Error), its => watch.Stop(its, sessions.Look(places, default))));
+    else return Say(LeftCommands.List(left));
     return 0;
 }
 
