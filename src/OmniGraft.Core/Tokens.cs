@@ -9,6 +9,12 @@ namespace OmniGraft.Core;
 public sealed record TokenUse(DateTimeOffset At, string Model, string Project, string Session,
     long Input, long CacheRead, long CacheWrite, long CacheWriteLong, long Output, bool Fast = false, bool IsLow = false)
 {
+    /// Only for Claude, as Also.
+    public UseOrigin Origin { get; init; }
+    /// The mark of the reply itself, which every copy of it has. 0 when there is none.
+    public ulong Id { get; init; }
+    /// The other chats in which the same reply stands, one a line.
+    public string? Also { get; init; }
     /// Everything that was sent, which some prices depend on.
     public long Prompt => Input + CacheRead + CacheWrite + CacheWriteLong;
     public long Total => Prompt + Output;
@@ -155,6 +161,7 @@ internal static class TokenRecords
                 if (entry.Field("type").Text() != "assistant" || entry.Field("timestamp").Date() is not { } at
                     || message.Field("usage") is not { } usage || message.Field("model").Text() is not { } model || model.StartsWith('<')) return;
                 // Each part of a reply is saved with the counts of the whole reply, and a resumed chat repeats old ones.
+                var origin = entry.Field("entrypoint").Text() is { Length: > 0 } made ? ClaudeChats.IsApp(made) ? UseOrigin.App : UseOrigin.Other : UseOrigin.Unsaid;
                 var id = $"{message.Field("id").Text() ?? entry.Field("uuid").Text()}/{entry.Field("requestId").Text()}";
                 Add(id, model, usage);
                 // Another model that was asked for advice is not in those counts.
@@ -167,7 +174,7 @@ internal static class TokenRecords
                     var written = Count(counts, "cache_creation_input_tokens");
                     var forAnHour = Math.Min(written, Count(counts.Field("cache_creation"), "ephemeral_1h_input_tokens"));
                     var use = new TokenUse(at, by, "", session, Count(counts, "input_tokens"), Count(counts, "cache_read_input_tokens"),
-                        written - forAnHour, forAnHour, Count(counts, "output_tokens"), usage.Field("speed").Text() == "fast");
+                        written - forAnHour, forAnHour, Count(counts, "output_tokens"), usage.Field("speed").Text() == "fast") { Origin = origin };
                     if (use.Total > 0) found.Add(new(Hash(name), use));
                 }
             }

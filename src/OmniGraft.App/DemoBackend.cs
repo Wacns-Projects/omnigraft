@@ -126,6 +126,7 @@ internal partial class DemoBackend : IBackend
         {
             "Claude/default" when IsUnpaid => throw new UnpaidException("The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing."),
             "Claude/default" when IsNotAllowed => throw new RefusedException(Usage.NotAllowedText),
+            "ChatGpt/default" or "ChatGpt/laptop" when HasCut => Both(93, 2.4, 71, 3.2, "Plus"),
             "Claude/default" when HasUsedUp => Both(0, 1.6, 58, 3.2, "Max 5x"),
             "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x", null, new Limit("Fable weekly", 47, now.AddDays(3.2), TimeSpan.FromDays(7), Extra: true) { Covers = "Fable" })
                 with { Spending = new(new(4.20m, "USD"), new(50, "USD")) },
@@ -156,7 +157,7 @@ internal partial class DemoBackend : IBackend
         {
             "Claude/default" => (new[] { "claude-opus-5-6", "claude-opus-5-6", "claude-haiku-5-5" }, 1.0),
             "Claude/work" => (["claude-sonnet-5-6", "claude-opus-5-6"], 0.7),
-            "ChatGpt/default" => (["gpt-6-sol", "gpt-6-sol", ""], 0.5),
+            "ChatGpt/default" => (["gpt-6-sol", "gpt-6-sol", HasCut ? "gpt-6-sol" : ""], HasCut ? 6 : 0.5),
             "ChatGpt/work" => (["gpt-6-astra"], 0.2),
             "Kimi/default" => (["kimi-code/k3", "kimi-code/k3.2-flash"], 0.4),
             "Grok/default" => (["grok-4.6"], 0.3),
@@ -369,12 +370,12 @@ internal partial class DemoBackend : IBackend
     public void ClearHistory(Account account) { lock (gate) history[Id(account)] = []; }
     public void ClearUnknownHistory(Account account, DateTimeOffset now, string? source) { }
     public void TrimHistory(DateTimeOffset now) { }
-    /// The first reading brings a made-up past of 30 days that ends with it.
+    /// The first reading brings a made-up past that ends with it.
     public void AddHistory(Account account, IReadOnlyList<LimitReading> readings)
     {
         lock (gate)
             if (history.TryGetValue(Id(account), out var past)) past.AddRange(readings);
-            else history[Id(account)] = [.. readings.SelectMany(Before).OrderBy(r => r.At), .. readings];
+            else history[Id(account)] = [.. readings.SelectMany(r => account.Provider == Provider.ChatGpt ? Following(r) : Before(r)).OrderBy(r => r.At), .. readings];
     }
 
     private static IEnumerable<LimitReading> Before(LimitReading now)

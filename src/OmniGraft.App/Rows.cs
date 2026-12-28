@@ -215,6 +215,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public IReadOnlyList<Limit> RawLimits { get; set; } = [];
     /// The time of the reading from which limits were left out, because they have reset since.
     public DateTimeOffset? OverOf { get; set; }
+    /// Those limits as they were read then, for the closer look at one. A new reading takes their place.
+    public (IReadOnlyList<Limit> Limits, DateTimeOffset Read)? Over { get; set; }
     public SavedResets? SavedResets { get; set; }
     public Spending? Spending { get; set; }
     public string? Stopped { get; set; }

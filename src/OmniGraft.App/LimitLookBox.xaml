@@ -1,0 +1,118 @@
+<UserControl x:Class="OmniGraft.App.LimitLookBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="UsageStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- A question about the limit, apart from the one above it. -->
+      <Style x:Key="Question" TargetType="Border">
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+        <Setter Property="Padding" Value="0,12,0,0" />
+        <Setter Property="Margin" Value="0,16,0,0" />
+      </Style>
+      <Style x:Key="Asks" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level3" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <Border Style="{StaticResource Card}">
+    <StackPanel>
+      <TextBlock Text="A closer look at one limit" Style="{StaticResource GroupHeading}" />
+      <TextBlock Text="What used it, what one percent of it buys, and how full it was before." Style="{StaticResource Quiet}" Margin="0,4,0,8" />
+      <ComboBox x:Name="LimitChoice" HorizontalAlignment="Left" MinWidth="220" ItemsSource="{Binding LookChoices}" SelectedValuePath="Key" DisplayMemberPath="Value"
+                SelectedValue="{Binding LookAt}" AutomationProperties.Name="Limit to look at" AutomationProperties.HelpText="The answers about it appear below." />
+
+      <StackPanel x:Name="Parts" Visibility="{Binding HasLook, Converter={StaticResource Shown}}">
+        <Border Style="{StaticResource Question}">
+          <StackPanel>
+            <WrapPanel>
+              <TextBlock Text="What used it since the last reset" Style="{StaticResource Asks}" VerticalAlignment="Center" Margin="0,4,20,4" />
+              <ListBox x:Name="ByChoice" Style="{StaticResource Switch}" Margin="0,2" SelectedValuePath="Tag" SelectedValue="{Binding LookByChat}" GotKeyboardFocus="GoToPart" SelectionChanged="PartChosen"
+                       Visibility="{Binding Look.HasParts, Converter={StaticResource Shown}, FallbackValue=Collapsed}" AutomationProperties.Name="Split what used the limit by">
+                <ListBoxItem Content="Projects"><ListBoxItem.Tag><sys:Boolean>False</sys:Boolean></ListBoxItem.Tag></ListBoxItem>
+                <ListBoxItem Content="Chats"><ListBoxItem.Tag><sys:Boolean>True</sys:Boolean></ListBoxItem.Tag></ListBoxItem>
+              </ListBox>
+            </WrapPanel>
+            <TextBlock Text="{Binding Look.UsedNote}" Style="{StaticResource Quiet}" Margin="0,2,0,4" />
+            <ItemsControl x:Name="Takers" ItemsSource="{Binding LookParts}" Focusable="False" Grid.IsSharedSizeScope="True" AutomationProperties.Name="What used the limit">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:LimitPart}">
+                  <StackPanel Margin="0,6">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="PartPercent" />
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="PartAmount" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Percent}" TextAlignment="Right" Margin="16,0,0,0" />
+                      <TextBlock Grid.Column="2" Text="{Binding Amount}" TextAlignment="Right" MinWidth="56" Margin="16,0,0,0" />
+                    </Grid>
+                    <TextBlock Text="{Binding Under}" Style="{StaticResource Quiet}" Visibility="{Binding Under, Converter={StaticResource HasText}}" />
+                    <ProgressBar Style="{StaticResource AppBar}" DataContext="{Binding}" Value="{Binding Share, Mode=OneWay}" Margin="0,4,0,0" ToolTip="{Binding Spoken}" AutomationProperties.Name="{Binding Spoken}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Question}" Visibility="{Binding Look.WorthNote, Converter={StaticResource HasText}, FallbackValue=Collapsed}">
+          <StackPanel>
+            <TextBlock Text="What one percent buys" Style="{StaticResource Asks}" Margin="0,0,0,4" />
+            <WrapPanel x:Name="WorthFigures" Visibility="{Binding Look.Tokens, Converter={StaticResource HasText}, FallbackValue=Collapsed}">
+              <StackPanel Style="{StaticResource FigurePart}" MinWidth="200">
+                <TextBlock Text="Tokens" Style="{StaticResource Quiet}" />
+                <TextBlock Text="{Binding Look.Tokens}" Style="{StaticResource Figure}" />
+                <TextBlock Text="{Binding Look.TokensRange}" Style="{StaticResource Quiet}" />
+              </StackPanel>
+              <StackPanel MinWidth="200" Visibility="{Binding Look.Cost, Converter={StaticResource HasText}, FallbackValue=Collapsed}" Margin="0,0,16,12">
+                <TextBlock Text="Estimated API price" Style="{StaticResource Quiet}" />
+                <TextBlock Text="{Binding Look.Cost}" Style="{StaticResource Figure}" />
+                <TextBlock Text="{Binding Look.CostRange}" Style="{StaticResource Quiet}" Visibility="{Binding Look.CostRange, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
+              </StackPanel>
+            </WrapPanel>
+            <TextBlock x:Name="ChangeText" Text="{Binding Look.Change}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding Look.Change, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
+            <TextBlock x:Name="WorthNote" Text="{Binding Look.WorthNote}" Style="{StaticResource Quiet}" />
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Question}" Visibility="{Binding Look.PastText, Converter={StaticResource HasText}, FallbackValue=Collapsed}">
+          <StackPanel>
+            <TextBlock Text="How full earlier windows were" Style="{StaticResource Asks}" Margin="0,0,0,4" />
+            <TextBlock x:Name="PastText" Text="{Binding Look.PastText}" TextWrapping="Wrap" />
+            <StackPanel Visibility="{Binding Look.From, Converter={StaticResource HasText}, FallbackValue=Collapsed}" Margin="0,10,0,0">
+              <TextBlock Text="100% used" Style="{StaticResource Quiet}" Margin="0,0,0,3" />
+              <Border BorderThickness="0,1,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                <ItemsControl x:Name="PastColumns" ItemsSource="{Binding Look.Windows}" Height="100" Focusable="False" AutomationProperties.Name="How much of each earlier window was used, the oldest first">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:TokenBar}"><local:TokenColumn Bar="{Binding}" IsPlain="True" ToolTip="{Binding Spoken}" /></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Border>
+              <Grid Margin="0,6,0,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Look.From}" Style="{StaticResource Quiet}" Margin="0,0,8,0" />
+                <TextBlock Grid.Column="1" Text="{Binding Look.To}" Style="{StaticResource Quiet}" TextAlignment="Right" />
+              </Grid>
+            </StackPanel>
+            <TextBlock x:Name="PastNote" Text="{Binding Look.PastNote}" Style="{StaticResource Quiet}" Margin="0,8,0,0" Visibility="{Binding Look.PastNote, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

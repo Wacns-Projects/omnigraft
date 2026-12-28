@@ -96,6 +96,9 @@ internal sealed partial class ClaudeChats : ChatReader
         return found;
     }
 
+    /// Whether that is how a record names the Claude app or its agents.
+    internal static bool IsApp(string entrypoint) => entrypoint is "claude-desktop" or "claude-desktop-3p" or "local-agent" or "local_agent";
+
     /// The folders where the app has it.
     internal static readonly string[] Lists = ["claude-code-sessions", "local-agent-mode-sessions"];
 
@@ -224,7 +227,7 @@ internal sealed partial class ClaudeChats : ChatReader
         public string Title => new[] { custom, ai, lastPrompt, FirstPrompt, command }.FirstOrDefault(t => t.Length > 0) ?? "";
 
         /// Claude Code asks what began the chat and what went on with it last.
-        public bool IsOfApp => new[] { firstApp, lastApp }.Any(a => a is "claude-desktop" or "claude-desktop-3p" or "local-agent" or "local_agent");
+        public bool IsOfApp => new[] { firstApp, lastApp }.Any(IsApp);
 
         /// Apart from a prompt, which may be any one from the end.
         public bool HasTitle => custom.Length + ai.Length + lastPrompt.Length > 0;

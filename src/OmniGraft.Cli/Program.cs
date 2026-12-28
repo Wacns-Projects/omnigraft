@@ -104,6 +104,7 @@ static async Task<int> Dispatch(string[] args)
         case "usage":
             var every = TakeNumber(ref rest, "--every", "minutes", 60);
             return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json|--watch [--every <minutes>]]", 0, 2, "--json", "--watch"), every);
+        case "limits": return ShowPast(Read(rest, "omnigraft limits [<app> [<name>]] [--json]", 0, 2, "--json"));
         case "resets": return Resets(Read(rest, ResetsView.Usage, 0, 2, "--json"));
         case "status": return await ShowStatus(Read(rest, "omnigraft status [<app>] [--json]", 0, 1, "--json"));
         case "check":
@@ -417,6 +418,29 @@ static async Task<int> ShowStatus(Input input)
             (isProblem ? Console.Error : Console.Out).WriteLine(text);
     var pages = answers.Where(a => a.Page is not null).ToList();
     return pages.Count > 0 && pages.All(a => a.Faults is null) ? 1 : 0;
+}
+
+static int ShowPast(Input input)
+{
+    var store = Store();
+    var app = input.Words.Length > 0 ? App(input.Words[0]) : (Provider?)null;
+    if (input.Words.Length == 1 && !AppParts.HasLimits(app!.Value)) throw new GraftException(Usage.NotYet(app.Value));
+    var accounts = input.Words.Length == 2 ? [Chosen(input)] : UsageAnswer.Listed(store.All(), app);
+    if (accounts.Count == 0 && !input.Has("--json")) { Console.WriteLine(UsageAnswer.WhyNone(store.All(), app)); return 0; }
+    // How far the count of an account is, while its line is still open.
+    var shown = -1;
+    void EndCount() { if (shown >= 0) Console.Error.WriteLine(); shown = -1; }
+    var failed = new HashSet<Account>();
+    var answers = LimitsView.Answers(store, accounts, a => { EndCount(); Console.Error.WriteLine($"{Title(a)}: {LimitsView.NotRead}"); },
+        (a, e) => { EndCount(); failed.Add(a); Console.Error.WriteLine($"{Title(a)}: {LimitsView.Unread(e)}"); }, Console.IsErrorRedirected ? null : a =>
+        {
+            EndCount();
+            return new Direct(part => { if ((int)(part * 100) is var now && now > shown) Console.Error.Write($"\rCounting {Title(a)}: {shown = now}% "); });
+        });
+    EndCount();
+    if (input.Has("--json")) WriteJson(answers);
+    else foreach (var line in LimitsView.Lines(answers, TokenChoices.Load(store.Root))) Console.WriteLine(line);
+    return LimitsView.Code(accounts, failed);
 }
 
 static async Task<int> ShowUsage(Input input, int? every)

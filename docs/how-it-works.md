@@ -445,9 +445,9 @@ left out when the figures are from an earlier run or the last reading failed.
 The same window draws the past of a limit over 24 hours, or 7, 30 or 90 days. OmniGraft adds to it
 each time it reads an account, and never reads one for it. `omnigraft usage` adds nothing. Each account
 has a file in `history` with a line for each limit: the time, the limit's name, the percentage left, when
-it resets, which sign-in was used and a short code of the person, and of their ChatGPT
-workspace, or of the Claude organisation, and from 0.7.0 one of the Claude account. No email address, name,
-plan or money is in it. A limit that didn't change gets a line about once an hour, so a longer gap means that nothing
+it resets, which sign-in was used, from 0.7.42 the name of the plan and whether it is a limit beside the general ones, and a short code of the person, and of their ChatGPT
+workspace, or of the Claude organisation, and from 0.7.0 one of the Claude account. No email address, name
+or money is in it. A limit that didn't change gets a line about once an hour, so a longer gap means that nothing
 was read. A reset is marked at the time the service gave, or at the first reading with clearly more left
 when it came early.
 
@@ -1194,7 +1194,7 @@ After that only new records are read. Records are read when you open **Usage and
 **Count new chats** there (F5), when a limit resets while it is open, when you run `omnigraft tokens` and, only if you
 type a budget, in the background as told below. The counts are kept in `tokens` in OmniGraft's
 folder, so they stay when a tool deletes its old chats. They hold times, model names,
-project folders and numbers. **More > Start over** forgets them and counts again, and removing an
+project folders, numbers and, for Claude, whether the app or Claude Code made a reply. **More > Start over** forgets them and counts again, and removing an
 account removes its counts.
 
 Claude Code deletes chats that were not used for 30 days, or for as long as
@@ -1241,6 +1241,66 @@ Claude window may be counted under Default. They can also be another person's: t
 say who was signed in, so everyone who used the account on this PC since then is counted. A Claude
 limit can be read with the app's sign-in, while most of the tokens are Claude Code's, which may be
 signed in as somebody else.
+
+**A closer look at one limit**, the card below them, stays empty until you choose a limit in it. `omnigraft limits`
+gives the same in a terminal, and with `--json` for other programs. Both go only by what was read and counted already,
+and ask no service. The card has three parts:
+
+- **What used it since the last reset**: the projects or chats with the largest shares, by the estimated API price, or by tokens if a
+  model has no known price. They are shares of what was counted on this PC, never of the limit. The filter doesn't count here. Entries
+  that share the limit for certain are counted together, and a conversation that was copied to another account counts once. What was used while somebody else was surely signed in is left out, with
+  its number of tokens. What can be of somebody else is counted, and a line says so. Chats of another entry or an added folder that may have used the limit too aren't counted, and a line says that. If the app itself marked a count as too low, it has a "+", and
+  `isAtLeast` in the JSON. If an app was used but saved no counts, that is said in place of a zero.
+- **What one percent buys**: how many tokens were counted here for each percent that the limit fell, and what they cost by list price.
+  Each window gives one figure, if at least 10% was used in it while OmniGraft ran. The one shown is the middle one, and the range leaves out
+  the lowest and the highest tenth. It takes 5 such windows. A window in which the limit fell while nothing was counted here
+  is left out. Use elsewhere at the same time as here can't be noticed, and makes the figure too low. There is no estimate when that
+  happened often, when the windows differ too much, when the limit is for some models only, when the app doesn't save all counts, or when it can't be told
+  whose the readings or the tokens are. Time in which another limit of the account was used up isn't measured, because extra usage or credits may have paid then.
+- It says that one percent seems to buy more or less than before only when every window since then lies on one side
+  of the up to 12 before, the middle differs by about 30% or more, chance would hardly do that, and the mix of models was alike. The service or your plan can have changed, but steady
+  use elsewhere would look the same, so it is never said for certain. A small or slow change isn't noticed.
+- **How full earlier windows were**: a column for each of the latest 30 windows in the limit history, which goes back 90 days. If the last
+  reading was long before the reset, the window may have been fuller, and it says "at least". Windows that ended early or had no use are left out. While
+  the limit history is turned off, nothing is added, so that after 90 days there is nothing to look back at.
+
+Whose the tokens and readings are is settled by one rule for the window and the command. Each saved reading has a mark of who was signed in. For
+ChatGPT and the others, the time up to 3 hours after a reading was that person's, and so was the time between two readings of one person that lie at most 3 hours
+apart. Before the first reading, between two people and in longer gaps, nobody knows.
+Other entries of the app are looked at in the same way, also those whose checks are off or that have changed hands. What was used there while the same account was surely signed in counts too,
+and what nobody knows gives no estimate for that time. If somebody else was signed in there both before and after a longer gap, the time between counts as theirs. The same goes for the time after the last
+reading while somebody else is still signed in. An email address alone doesn't say that two entries have the same limit. An entry whose limits were never read counts as
+somebody else's when it is signed in as somebody else, or with an API key, which has no limits. In a folder you added, nobody knows who was signed in.
+
+A copied conversation has the same replies at both entries, and nothing says where they were made. So each reply counts once, and when the two entries belong to different people it isn't known whose it is.
+If a folder you added has the same replies as an account, the account's count.
+
+A Claude reading has such a mark only when it was read with the app's sign-in. Whose the tokens are is settled chat by chat. Each Claude window lists the chats of its Code tab and its agents in its own data
+folder, in `claude-code-sessions` and `local-agent-mode-sessions`, inside a folder for each account and organisation. OmniGraft reads these lists for
+every Claude entry, also for one that is paused or signed out, and takes only the chat's ID, whose folder it is in, and whether it was taken over from elsewhere. The chat's record says for each reply whether the app or Claude Code
+made it. What the lists settle doesn't depend on who is signed in now, or on where the record lies:
+
+| The reply | Whose it is |
+|---|---|
+| Made in the app, and all lists that have the chat are of the sign-in the limit was read with | This one's, also when the record lies in another entry's folder, as those of an extra window's Code tab do |
+| Made in the app, and listed only for another sign-in | Somebody else's. It is left out |
+| Listed for several sign-ins, taken over from elsewhere, or in a folder that names no account | Not known |
+| Made in the app, and in no list, such as after the chat was deleted or its entry removed | Not known |
+| Any, while a folder of these lists can't be read, or a file in it that was never read before is held by another program | Not known |
+| Made by Claude Code, or the record doesn't say where | Not known. Its sign-in names nobody, and nothing says who was signed in then |
+| Counted by an OmniGraft before 0.7.42, when the record is gone | Not known. Records that are still there are read once more |
+
+What isn't known is counted when it lies in the entry's own folder, with a line that says so. An estimate leaves out the time between two readings in which such a reply was made at any Claude entry, as it may have used this limit too. So it needs enough windows without them.
+If two people used the same chat, and one of them deleted it in the app or their entry was removed, nothing is left that says so. It then counts as the other one's.
+Limits read with Claude Code's sign-in never have an estimate, and their earlier windows may be of more than one person.
+
+If your plan changed, the estimate goes only by the windows since then. OmniGraft notes the plan with each reading from 0.7.42 on, so an earlier change isn't noticed.
+Earlier windows are shown for every plan.
+
+After its reset, a chosen limit stays chosen. What used it comes back with the next reading, and the rest stays, also when no other limit runs or the service can't be asked.
+
+If the folder of an entry can't be found, such as in a Linux that doesn't run, there is no estimate until it is back, because what was used there since the last count is missing. An added folder that can't be found
+is used as it was counted last. If it was still in use then, only the time until that count is measured. One in use, whose older chats may have been deleted before they were first counted, takes the windows before that time away. A folder that wasn't used since then takes none. `omnigraft limits` returns 1 when something of every account asked for couldn't be read.
 
 **Your use compared with your plans**, in the tab **Plans and budget**, sets the estimated API price of each account's last 30 days beside what its
 plan costs a month. The price is the one you typed under **Subscriptions**, for a plan with that account
@@ -1484,7 +1544,7 @@ above it keeps copies. **Copy and save > Keep a copy** does the same for any Cla
 **Copy and save > Copy to another account** copies conversations of Claude or ChatGPT into another account of the same app.
 
 - The original is only read. The copy is compared with it, and nothing that is there already is written over. From then on they are two conversations.
-- Whoever goes on with the copy sends its text to that account. **Usage and cost** counts it for both accounts.
+- Whoever goes on with the copy sends its text to that account. **Usage and cost** counts it for both accounts, and the closer look at one limit counts each reply once.
 - An open conversation is refused, and so is one of ChatGPT that begins in another conversation.
 - Newer versions of Codex can mark a conversation with the ChatGPT account that made it, and then list it only there. Such a one isn't copied to an account with another sign-in, on this PC or from a file.
 - What a Claude conversation began with, before Claude Code shortened it, is copied too.

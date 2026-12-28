@@ -30,6 +30,8 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     {
         /// The time of the file beside it that names the project, when that was last read. 0 when it wasn't there or couldn't be read. Only for Kimi and Grok.
         public long About { get; init; }
+        /// Counted before it was kept where a reply of Claude was made. The record is read once more for that, if it is still there.
+        public bool IsWithoutOrigin(Provider app) => app == Provider.Claude && Uses.Any(u => u.Use.Origin == UseOrigin.Unread);
     }
 
     private sealed class Index
@@ -128,7 +130,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             var use = LastUse(account, files.Select(f => f.File));
             if (use != index.LastUse) (index.LastUse, isUsed) = (use, true);
         }
-        var changed = files.Where(f => f.Size is not null && !(known.GetValueOrDefault(f.Key) is { } old && old.Size == f.Size && old.Changed == f.File.LastWriteTimeUtc.Ticks && old.Packed == f.Packed))
+        var changed = files.Where(f => f.Size is not null && !(known.GetValueOrDefault(f.Key) is { } old && old.Size == f.Size && old.Changed == f.File.LastWriteTimeUtc.Ticks && old.Packed == f.Packed && !old.IsWithoutOrigin(account.Provider)))
             // The longest first, or one of them could be left to a single core at the end.
             .OrderByDescending(f => f.Size).ToList();
         if (changed.Count > 0)
@@ -285,7 +287,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             // Claude and Kimi only add to a file, and each line there stands by itself.
             // It can also take the end back, and what follows is then not where it was.
             var onlyGrows = provider is Provider.Claude or Provider.Kimi;
-            var from = onlyGrows && old is not null && size >= old.Offset && Tail(stream, old.Offset) == old.Tail ? old.Offset : 0;
+            var from = onlyGrows && old is not null && !old.IsWithoutOrigin(provider) && size >= old.Offset && Tail(stream, old.Offset) == old.Tail ? old.Offset : 0;
             var got = TokenRecords.Read(provider, key, stream, from, folder is not null ? TokenRecords.ProjectOf(folder) : from > 0 || provider is Provider.Antigravity or Provider.Kimi ? old?.Project ?? "" : "", cancel);
             return new(size, changed, packed, got.Offset, onlyGrows ? Tail(stream, got.Offset) : 0, got.Project,
                 // The folder can be named later than the first replies.
@@ -313,8 +315,15 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
         foreach (var (_, entry) in known.OrderBy(k => k.Key, StringComparer.Ordinal))
             foreach (var (id, use) in entry.Uses)
                 if (!uses.TryGetValue(id, out var other)) uses[id] = use;
-                else if (use.Total > other.Total) uses[id] = use with { Session = other.Session, Project = other.Project };
-        return uses.Values.OrderBy(u => u.At).ToList();
+                else
+                {
+                    var isNew = use.Origin != UseOrigin.Unread && use.Session != other.Session && other.Also?.Split('\n').Contains(use.Session) != true;
+                    var origin = use.Origin == other.Origin ? other.Origin : UseOrigin.Other;
+                    if (use.Total > other.Total) uses[id] = use with { Session = other.Session, Project = other.Project, Origin = origin, Also = other.Also };
+                    else if (origin != other.Origin) uses[id] = other with { Origin = origin };
+                    if (isNew) uses[id] = uses[id] with { Also = other.Also is { } also ? $"{also}\n{use.Session}" : use.Session };
+                }
+        return uses.Select(u => u.Value with { Id = u.Key }).OrderBy(u => u.At).ToList();
     }
 
     private const string Damaged = ".damaged";
@@ -351,7 +360,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
                     var (id, use) = (reader.ReadUInt64(), new TokenUse(new(reader.ReadInt64(), TimeSpan.Zero), words[reader.ReadInt32()], project, session,
                         reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64()));
                     var marks = reader.ReadByte();
-                    uses.Add(new(id, use with { Fast = (marks & 1) != 0, IsLow = (marks & 2) != 0 }));
+                    uses.Add(new(id, use with { Fast = (marks & 1) != 0, IsLow = (marks & 2) != 0, Origin = (UseOrigin)(marks >> 2 & 3) }));
                 }
                 index.Files[key] = new(size, changed, packed, offset, tail, project, uses) { About = about };
             }
@@ -384,8 +393,8 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
                 {
                     writer.Write(id); writer.Write(u.At.UtcTicks); writer.Write(Word(u.Model));
                     foreach (var count in new[] { u.Input, u.CacheRead, u.CacheWrite, u.CacheWriteLong, u.Output }) writer.Write7BitEncodedInt64(count);
-                    // Two marks in the byte that was one, so that the counts of before stay good.
-                    writer.Write((byte)((u.Fast ? 1 : 0) | (u.IsLow ? 2 : 0)));
+                    // Three marks in the byte that was one, so that the counts of before stay good.
+                    writer.Write((byte)((u.Fast ? 1 : 0) | (u.IsLow ? 2 : 0) | (int)u.Origin << 2));
                 }
             }
         }

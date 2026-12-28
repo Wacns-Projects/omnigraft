@@ -570,6 +570,7 @@
                   </ItemsControl>
                 </StackPanel>
               </Border>
+              <local:LimitLookBox x:Name="LookBox" Visibility="{Binding HasLooks, Converter={StaticResource Shown}}" />
               <StackPanel Style="{StaticResource Nothing}" Visibility="{Binding HasNoReset, Converter={StaticResource Shown}}">
                 <TextBlock Text="No running limit is known here." Style="{StaticResource NothingTitle}" />
                 <TextBlock Text="Limits are read on the Accounts page. Once one is running, this shows what was used since it last reset." Style="{StaticResource NothingHint}" />

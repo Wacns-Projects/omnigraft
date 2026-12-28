@@ -34,6 +34,19 @@ public sealed class LimitHistoryTests : IDisposable
     }
 
     [Fact]
+    public void A_new_plan_is_written_though_the_figure_is_the_same_and_none_is_left_out()
+    {
+        history.Add(Claude, [Reading(0, 50)]);
+        Assert.DoesNotContain("Plan", File.ReadAllText(history.PathOf(Claude)), StringComparison.OrdinalIgnoreCase);
+        history.Add(Claude, [Reading(0.1, 50) with { Plan = "Pro" }]);
+        history.Add(Claude, [Reading(0.2, 50) with { Plan = "Pro" }]);
+        // It wasn't told this time.
+        history.Add(Claude, [Reading(0.25, 50)]);
+        history.Add(Claude, [Reading(0.3, 50) with { Plan = "Max" }]);
+        Assert.Equal([null, "Pro", "Max"], new LimitHistory(root).Load(Claude).Select(r => r.Plan));
+    }
+
+    [Fact]
     public void The_same_figure_of_another_person_or_sign_in_is_kept_apart()
     {
         history.Add(Claude, [Reading(0, 50, who: "A")]);
