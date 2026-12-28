@@ -45,7 +45,7 @@
                       </TextBlock.Style>
                     </TextBlock>
                   </ToggleButton>
-                  <TextBox DockPanel.Dock="Right" Width="170" MaxLength="30" Text="{Binding Label, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding NameSpoken}" />
+                  <TextBox DockPanel.Dock="Right" Width="170" MaxLength="30" Text="{local:Typed Label}" AutomationProperties.Name="{Binding NameSpoken}" />
                   <CheckBox IsChecked="{Binding Shown}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ShowSpoken}">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                   </CheckBox>

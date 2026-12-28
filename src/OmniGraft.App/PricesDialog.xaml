@@ -24,7 +24,7 @@
             </StackPanel>
             <StackPanel Width="148" Margin="0,2,8,4" Visibility="{Binding NeedsRate, Converter={StaticResource Shown}}">
               <TextBlock Text="{Binding RateLabel}" Style="{StaticResource Quiet}" Margin="0,0,0,2" />
-              <TextBox x:Name="RateBox" Text="{Binding Rate, UpdateSourceTrigger=LostFocus}" MaxLength="20" AutomationProperties.Name="{Binding RateLabel}" />
+              <TextBox x:Name="RateBox" Text="{local:Typed Rate}" MaxLength="20" AutomationProperties.Name="{Binding RateLabel}" />
             </StackPanel>
           </WrapPanel>
           <TextBlock Text="{Binding Note}" Style="{StaticResource Quiet}" />
@@ -58,7 +58,7 @@
                     <DataTemplate DataType="{x:Type local:PriceBox}">
                       <StackPanel Width="148" Margin="0,2,8,4">
                         <TextBlock Text="{Binding Label}" Style="{StaticResource Quiet}" Margin="0,0,0,2" />
-                        <TextBox Text="{Binding Text, UpdateSourceTrigger=LostFocus}" MaxLength="20" AutomationProperties.Name="{Binding Spoken}" />
+                        <TextBox Text="{local:Typed Text}" MaxLength="20" AutomationProperties.Name="{Binding Spoken}" />
                       </StackPanel>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>

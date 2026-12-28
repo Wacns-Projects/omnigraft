@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.40
+
+- What you are typing in Settings, such as words to warn about or a colour of your own, is no longer lost when OmniGraft refreshes the usage at that moment. Other changes that come from outside don’t write over it either.
+
 ## 0.7.39
 
 - **What agents left running**: when a development server or another program that an agent started still runs although the session has ended, a line under **Agents** says so. **Look at them…** shows each with its folder, since when it runs, its memory and its ports, and stops what you choose, after asking. Nothing is stopped by itself.
