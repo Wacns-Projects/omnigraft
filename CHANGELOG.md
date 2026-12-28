@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.35
+
+- **Reset calendar**: the tab **Limits** of **Usage and cost** shows when limits reset and plans renew, for all accounts on one time line or as a list by day, for 24 hours, 7 days or 30 days. It says how old a reading is, and which accounts have no known reset and why.
+- **Save as calendar file…** there saves the dates and a year of renewals for Outlook, Google Calendar and others. With names hidden, the file has none of them.
+- `omnigraft resets` shows the same in a terminal, also with `--json`. It asks no service.
+- **One notice when an account can be used again**: OmniGraft tells you once, when every limit that stopped the account has room again, and no longer for each limit. **Open** in the notification opens the account. One that was held back in quiet hours is told only if it is still true: the same person is signed in, nothing is unpaid or stopped, and there is still room. Groups of models of Antigravity are told one by one.
+- For Grok, the calendar says when Grok wrote its figures down, and says nothing of a use since then that OmniGraft hasn’t seen. Old figures say nothing about an account that can be used again.
+
 ## 0.7.34
 
 - Tokens and cost of Kimi and Grok: what each account used on this PC, by day, model, project and conversation, in the charts, the export, the budget, beside the price of your plan, in `omnigraft tokens` and for assistants. Read only from the numbers that Kimi Code and Grok Build save themselves.

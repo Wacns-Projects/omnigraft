@@ -95,6 +95,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
                 yield return new(new("\uE711", "Close all open accounts…", "Accounts", () => { window.GoTo(Place.Accounts); window.Accounts.EndAll(restarts: false); }) { IsLast = true }, "quit end stop every");
             }
         }
+        if (model.ShowsList) yield return new(new("\uE787", "When limits reset", "Usage and cost", () => (window.GoTo(Place.Usage) as TokensPage)?.ShowResets()), "calendar ics renew renewal reset time line dates subscription plan when");
         yield return new(new("\uE737", "Mini window", model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen", () => model.ShowMini = !model.ShowMini) { IsAnywhere = true }, "small show hide");
         if (model.GoToRings is { } go) yield return new(new("\uE765", "Go to the rings", "At the edge of the screen. Escape goes back", () => { window.AwaitNothing(); go(); }) { IsAnywhere = true }, "mini window edge panel keyboard");
         if (model.Dictation.CanCancel) yield return new(new("\uE711", "Cancel dictation", "Dictation", model.Dictation.Cancel), "stop microphone");

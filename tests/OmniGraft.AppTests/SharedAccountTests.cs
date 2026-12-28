@@ -315,7 +315,7 @@ public sealed class SharedAccountTests
         clock.Now = clock.Now.AddMinutes(2);
         backend.Left = 100;
         await model.RefreshOneAsync(second);
-        Assert.Equal(["ChatGPT limit used up", "ChatGPT limit is back"], alerts);
+        Assert.Equal(["ChatGPT limit used up", "ChatGPT account can be used again"], alerts);
         clock.Now = clock.Now.AddMinutes(2);
         await Turn(off: false);
         clock.Now = clock.Now.AddMinutes(2);
@@ -372,7 +372,7 @@ public sealed class SharedAccountTests
         await model.RefreshOneAsync(Row(model, "first"));
         clock.Now = clock.Now.AddMinutes(2);
         await model.RefreshOneAsync(Row(model, pair ? "second" : "first"));
-        Assert.Equal(["ChatGPT limit is back"], alerts);
+        Assert.Equal(["ChatGPT account can be used again"], alerts);
     }
 
     [Fact]

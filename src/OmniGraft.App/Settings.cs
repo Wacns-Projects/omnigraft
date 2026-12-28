@@ -224,6 +224,8 @@ internal sealed partial class Settings
 
     public DictationSettings Dictation { get; set; } = new();
 
+    /// Makes the marks in a calendar file the person's own. Empty until the first file is saved.
+    public string CalendarId { get; set; } = "";
     /// The budget warning already shown: its month and amount.
     public string BudgetTold { get; set; } = "";
 
@@ -278,6 +280,7 @@ internal sealed partial class Settings
         settings.Finished = (settings.Finished ?? []).Where(k => k is { Length: > 0 }).ToList();
         settings.SkippedVersion ??= "";
         settings.FoundVersion ??= "";
+        settings.CalendarId ??= "";
         if (!UpdateChoices.Contains(settings.UpdatesEvery)) settings.UpdatesEvery = 0;
         settings.AgentSound ??= "";
         settings.WarnOfWords ??= "";
@@ -288,8 +291,8 @@ internal sealed partial class Settings
         // The window offers every half hour.
         if (settings.QuietFrom is < 0 or >= 1440 || settings.QuietFrom % 30 != 0) settings.QuietFrom = 22 * 60;
         if (settings.QuietTo is < 0 or >= 1440 || settings.QuietTo % 30 != 0) settings.QuietTo = 7 * 60;
-        settings.Held = (settings.Held ?? []).Where(h => h is { Title: not null, Text: not null } && Enum.IsDefined(h.About) && h.Times?.Contains(null!) != true)
-            .Select(h => h.App is { } app && !Enum.IsDefined(app) ? h with { App = null } : h).ToList();
+        settings.Held = (settings.Held ?? []).Where(h => h is { Title: not null, Text: not null } && Enum.IsDefined(h.About) && h.Back is null or { Whose: not null, Limits: not null, Of: not null } && h.Times?.Contains(null!) != true)
+            .Select(h => h.App is { } app && !Enum.IsDefined(app) ? h with { App = null } : h).Select(h => h.Back is { Whose: null } or { Limits: null } ? h with { Back = null } : h).ToList();
         settings.MutedApps = (settings.MutedApps ?? []).Where(Enum.IsDefined).Distinct().ToList();
         settings.CommandProgram ??= "";
         settings.CommandArguments ??= "";

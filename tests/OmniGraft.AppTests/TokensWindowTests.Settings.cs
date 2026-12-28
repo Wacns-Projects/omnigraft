@@ -108,7 +108,7 @@ public sealed partial class TokensWindowTests
             passed.Add(AutomationProperties.GetName(at));
             at.MoveFocus(new(FocusNavigationDirection.Next));
         }
-        Assert.Equal(["Notifications", "Tell me when a limit is low", "Start it with Windows", "No, don’t start OmniGraft with Windows for this", "Levels for each account and kind of limit", "Tell me when a limit is used up", "Tell me when a used-up limit is back"], passed);
+        Assert.Equal(["Notifications", "Tell me when a limit is low", "Start it with Windows", "No, don’t start OmniGraft with Windows for this", "Levels for each account and kind of limit", "Tell me when a limit is used up", "Tell me when an account can be used again"], passed);
         window.Close();
     });
 

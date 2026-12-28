@@ -35,7 +35,7 @@ internal partial class DemoBackend
         [
             // The newest is the one that the demo itself tells at its start.
             Of(0.6, NoticeKind.Agent, "Claude waits for you", "", Provider.Claude, "work"),
-            Of(1.2, NoticeKind.Limit, "ChatGPT limit is back", "Weekly limit, 100% left.", Provider.ChatGpt, "research", HeldBy.Muted, "Weekly"),
+            Of(1.2, NoticeKind.Limit, "ChatGPT account can be used again", "Weekly limit, 100% left.", Provider.ChatGpt, "research", HeldBy.Muted, "Weekly"),
             Of(1.7, NoticeKind.Agent, "ChatGPT has finished", "", Provider.ChatGpt, "work", HeldBy.Muted),
             Of(25, NoticeKind.Limit, "Claude limit may run out early", "Weekly limit, 41% left.", Provider.Claude, "Default", HeldBy.QuietHours, "Weekly", 60),
             Of(26, NoticeKind.Budget, "Token budget reached", "$52.10 of $50 this month, estimated at API prices. This is not a bill."),

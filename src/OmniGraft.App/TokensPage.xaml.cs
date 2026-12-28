@@ -36,6 +36,32 @@ internal partial class TokensPage : AppPage
     /// The main window has the list, and opens it only once.
     public Action OpenSubscriptions { get; init; } = () => { };
 
+    /// When limits reset and plans renew. It stands in the tab Limits, and on the page itself while nothing is counted, as there are no tabs then.
+    public ResetsBox? Resets
+    {
+        get;
+        init
+        {
+            field = value;
+            PlaceResets();
+            model.PropertyChanged += (_, _) => PlaceResets();
+        }
+    }
+
+    private void PlaceResets()
+    {
+        var place = model.IsOff ? ResetsWhenOff : ResetsPlace;
+        if (Resets is null || Resets.Parent == place) return;
+        if (Resets.Parent is Decorator before) before.Child = null;
+        place.Child = Resets;
+    }
+
+    internal void ShowResets()
+    {
+        Tabs.SelectedItem = LimitsTab;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Resets?.TakeKeyboard());
+    }
+
     /// Replaced by tests, which can't answer a dialog.
     internal Func<string, bool> Confirm { get; set; }
 
@@ -182,6 +208,7 @@ internal partial class TokensPage : AppPage
 
     public override async void TimesChanged()
     {
+        Resets?.Show();
         try { await model.TimesChanged(); }
         catch (Exception e) when (e is OperationCanceledException) { }
     }
@@ -190,6 +217,7 @@ internal partial class TokensPage : AppPage
     public override async void NamesChanged()
     {
         Opacity = 0;
+        Resets?.Show();
         try
         {
             Task shown = model.NamesChanged();
@@ -210,7 +238,8 @@ internal partial class TokensPage : AppPage
     internal static MainWindow At(string view, MainWindow window)
     {
         var page = (TokensPage)window.Page;
-        page.Tabs.SelectedItem = view switch { "tokens-plans" => page.PlansTab, "tokens-limits" => page.LimitsTab, "tokens-activity" => page.ActivityTab, _ => page.OverviewTab };
+        page.Tabs.SelectedItem = view switch { "tokens-plans" => page.PlansTab, "tokens-limits" or "tokens-resets" => page.LimitsTab, "tokens-activity" => page.ActivityTab, _ => page.OverviewTab };
+        if (view == "tokens-resets") page.Resets!.As(isList: true, period: 2);
         return window;
     }
 

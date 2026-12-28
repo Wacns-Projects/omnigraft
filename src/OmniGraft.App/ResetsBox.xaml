@@ -1,0 +1,168 @@
+<UserControl x:Class="OmniGraft.App.ResetsBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" x:Name="Box" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="UsageStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <DataTemplate x:Key="Line" DataType="{x:Type local:ResetRow}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="{Binding NameWidth, ElementName=Box}" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <DockPanel x:Name="Names" Margin="8,8,12,8">
+            <local:AccountMark DockPanel.Dock="Left" Side="24" HasApp="{Binding HasApp}" Margin="0,2,10,0" VerticalAlignment="Top" />
+            <StackPanel>
+              <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Next}" Style="{StaticResource Quiet}" />
+            </StackPanel>
+          </DockPanel>
+          <local:ResetTrack x:Name="Track" Grid.Column="1" Row="{Binding}" Span="{Binding Span, ElementName=Box}" />
+          <!-- All of its dates, also those after the time that is shown. -->
+          <ItemsControl x:Name="All" Grid.Row="1" Grid.ColumnSpan="2" ItemsSource="{Binding All}" Focusable="False" Margin="42,0,12,10" Visibility="Collapsed">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding Words}" TextWrapping="Wrap" Margin="0,2,0,0" /></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+        <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+            <Setter TargetName="All" Property="Visibility" Value="Visible" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding IsNarrow, ElementName=Box}" Value="True">
+            <Setter TargetName="Names" Property="Grid.ColumnSpan" Value="2" />
+            <Setter TargetName="Names" Property="Margin" Value="8,8,8,0" />
+            <Setter TargetName="Track" Property="Grid.Row" Value="1" />
+            <Setter TargetName="Track" Property="Grid.Column" Value="0" />
+            <Setter TargetName="Track" Property="Grid.ColumnSpan" Value="2" />
+            <Setter TargetName="All" Property="Grid.Row" Value="2" />
+          </DataTrigger>
+        </DataTemplate.Triggers>
+      </DataTemplate>
+
+      <Style x:Key="LineItem" TargetType="ListBoxItem">
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ListBoxItem">
+              <Border x:Name="Back" Background="Transparent" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                <ContentPresenter />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                  <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+
+      <DataTemplate x:Key="DayLine" DataType="{x:Type local:ResetLine}">
+        <Grid Margin="0,6" AutomationProperties.Name="{Binding}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" SharedSizeGroup="ResetTime" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Time}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,16,0" />
+          <local:AccountMark Grid.Column="1" DataContext="{Binding Whose}" Side="20" HasApp="{Binding HasApp}" Margin="0,0,10,0" VerticalAlignment="Top" />
+          <StackPanel Grid.Column="2">
+            <TextBlock TextWrapping="Wrap"><Run Text="{Binding Whose.Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=": " /><Run Text="{Binding What.Title, Mode=OneWay}" /></TextBlock>
+            <TextBlock Text="{Binding What.Left}" Style="{StaticResource Quiet}" Visibility="{Binding What.Left, Converter={StaticResource HasText}}" />
+          </StackPanel>
+        </Grid>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Border Style="{StaticResource Card}">
+    <StackPanel>
+      <TextBlock Text="When limits reset and plans renew" Style="{StaticResource GroupHeading}" />
+      <StackPanel x:Name="Nothing" Style="{StaticResource Nothing}" Visibility="Collapsed">
+        <TextBlock Text="No reset or renewal is known yet" Style="{StaticResource NothingTitle}" />
+        <TextBlock Text="Limits are read on the Accounts page. Plans that you add under Subscriptions stand here too." Style="{StaticResource NothingHint}" />
+      </StackPanel>
+      <StackPanel x:Name="Something">
+        <WrapPanel Margin="0,10,0,6">
+          <ListBox x:Name="PeriodChoice" Style="{StaticResource Switch}" Margin="0,0,20,6" SelectionChanged="Choose" AutomationProperties.Name="How far ahead" />
+          <ListBox x:Name="FormChoice" Style="{StaticResource Switch}" Margin="0,0,0,6" SelectionChanged="Choose" AutomationProperties.Name="Show as">
+            <ListBoxItem Content="Time line" />
+            <ListBoxItem Content="List" />
+          </ListBox>
+        </WrapPanel>
+        <StackPanel x:Name="TimeLine">
+          <ItemsControl x:Name="KeyList" Focusable="False" Margin="0,0,0,8" AutomationProperties.Name="What the signs mean">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type local:ResetSignKey}">
+                <DockPanel Margin="0,0,16,4" AutomationProperties.Name="{Binding}">
+                  <local:ResetSign Kind="{Binding Kind}" IsOld="{Binding IsOld}" Fill="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Text}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="{Binding NameWidth, ElementName=Box}" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <local:ResetTrack x:Name="Axis" Grid.Column="1" IsAxis="True" Span="{Binding Span, ElementName=Box}" />
+          </Grid>
+          <ListBox x:Name="Lines" ItemTemplate="{StaticResource Line}" ItemContainerStyle="{StaticResource LineItem}" AutomationProperties.Name="Accounts, with their coming resets and renewals">
+            <ListBox.Template>
+              <ControlTemplate TargetType="ListBox"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" /></ControlTemplate>
+            </ListBox.Template>
+          </ListBox>
+        </StackPanel>
+        <StackPanel x:Name="DayList" Visibility="Collapsed" Grid.IsSharedSizeScope="True">
+          <ItemsControl x:Name="DayItems" Focusable="False" AutomationProperties.Name="Coming resets and renewals by day">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type local:ResetDay}">
+                <Border Style="{StaticResource Row}">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,2" AutomationProperties.HeadingLevel="Level3" />
+                    <ItemsControl ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource DayLine}" Focusable="False" AutomationProperties.Name="{Binding Name}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock x:Name="NoDays" Text="Nothing in this time." TextWrapping="Wrap" Margin="0,8" />
+        </StackPanel>
+        <TextBlock x:Name="LaterText" Style="{StaticResource Quiet}" Margin="0,10,0,0" />
+        <TextBlock x:Name="ShortText" Text="A limit of a few hours begins again when you next use the account, so only its next reset is known." Style="{StaticResource Quiet}" Margin="0,4,0,0" />
+        <WrapPanel Margin="0,14,0,0">
+          <Button x:Name="SaveButton" Click="Save" Margin="0,0,12,4" ToolTip="Saves these dates and a year of renewals as an .ics file, with the names as they are shown here">
+            <AccessText Text="Save as _calendar file…" />
+          </Button>
+          <TextBlock x:Name="SaveAnswer" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,4" AutomationProperties.LiveSetting="Polite" />
+        </WrapPanel>
+        <TextBlock Text="For Outlook, Google Calendar and others. When you import a newer file, a calendar that follows the standard changes the same dates and doesn’t add them twice." Style="{StaticResource Quiet}" />
+      </StackPanel>
+      <StackPanel x:Name="Unknown" Margin="0,14,0,0">
+        <TextBlock Text="Accounts without a known reset" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level3" />
+        <ItemsControl x:Name="UnknownList" Focusable="False" AutomationProperties.Name="Reasons">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate><TextBlock Text="{Binding}" Style="{StaticResource Quiet}" Margin="0,2,0,0" /></DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+      <TextBlock x:Name="PlansProblem" TextWrapping="Wrap" Margin="0,10,0,0" />
+    </StackPanel>
+  </Border>
+</UserControl>

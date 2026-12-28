@@ -75,6 +75,8 @@ internal static class Help
                                              added in the window under Settings, are listed by their name too
               --watch                        Keep them open and up to date until Ctrl+C. What the app has read is used too
               --every <minutes>              Ask an account again after this long, 5 minutes if you don't say. 1 is the least
+          resets [<app> [<name>]] [--json]   Show when limits reset and plans renew next, the soonest first. From what OmniGraft
+                                             last read and the plans you added in the window. No service is asked
           check <app> <name>                 For scripts: whether an account has enough left. See the exit codes below
               --least <percent>              What has to be left of each limit, such as 20
               --limit <limit>                Look only at this limit, by its name in 'usage'. Otherwise at all of them but
