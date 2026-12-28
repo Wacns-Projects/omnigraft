@@ -105,7 +105,7 @@ public static class SettingTable
             // A file without the level for red is taken for one of before 0.3.1, where this one was both.
             with { Along = (own, _) => own["RedBelow"] ??= 10 },
         One("alert-used-up", "AlertWhenUsedUp", Notices, "Tell me when a limit is used up", Switch, "on", NeedsAlerts),
-        One("alert-back", "AlertWhenBack", Notices, "Tell me when a used-up limit is back", Switch, "on", NeedsAlerts),
+        One("alert-back", "AlertWhenBack", Notices, "Tell me when an account can be used again", Switch, "on", NeedsAlerts),
         One("alert-too-fast", "AlertWhenTooFast", Notices, "Tell me when I use a limit too fast", Switch, "off", NeedsAlerts),
         One("alert-much-left", "AlertWhenMuchLeft", Notices, "Tell me when much is left shortly before a reset", Switch, "off", NeedsAlerts),
         One("alert-saved-reset", "AlertBeforeExpiry", Notices, "Tell me before a saved reset expires", Switch, "off"),

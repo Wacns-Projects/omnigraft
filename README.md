@@ -133,6 +133,7 @@ letters, digits, `-` and `_`.
 | `omnigraft login claude work` | Signs the `claude`, `codex`, `kimi` or `grok` command in to an account |
 | `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
 | `omnigraft usage --watch` | Keeps the limits open in the terminal and up to date until Ctrl+C |
+| `omnigraft resets` | Shows when limits reset and plans renew next, from what was last read |
 | `omnigraft screen` | Accounts, limits and settings on one full screen in the terminal, for the keyboard |
 | `omnigraft settings` | Shows the settings that can be changed here. `omnigraft settings theme dark` changes one, also while OmniGraft is open |
 | `omnigraft update` | Looks for a new version. `omnigraft update install` has the open OmniGraft install it |
@@ -184,7 +185,8 @@ letters, digits, `-` and `_`.
 - Check every limit from a small panel near the clock, also with a shortcut key of your choice, or keep a small window with them on screen.
 - Keep the limits open in a terminal, show them at the bottom of Claude Code or `agy`, and let a script ask whether enough is left.
 - See when Anthropic or OpenAI reports a fault, with a link to its status page.
-- Be told when a limit is low, used up or back, at levels you choose for each account, or when you use it too fast.
+- See when limits reset and plans renew on one time line, and save the dates as a calendar file.
+- Be told when a limit is low or used up, at levels you choose for each account, when you use it too fast, or once an account can be used again.
 - Hold notifications back in quiet hours, choose their sound, or run a program of your own.
 
 <picture>

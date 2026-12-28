@@ -211,6 +211,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public DateTimeOffset? LastSuccess { get => lastSuccess; set { if (lastSuccess != value) { lastSuccess = value; Changed(""); } } }
     private DateTimeOffset? lastSuccess;
     public IReadOnlyList<Limit> RawLimits { get; set; } = [];
+    /// The time of the reading from which limits were left out, because they have reset since.
+    public DateTimeOffset? OverOf { get; set; }
     public SavedResets? SavedResets { get; set; }
     public Spending? Spending { get; set; }
     public string? Stopped { get; set; }
@@ -222,6 +224,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public string? Who { get; set; }
     /// The Claude sign-in they were read with.
     public ClaudeLogin? ReadAs { get; set; }
+    /// Whose the last figures were that are not here any more. Counts only while there are none.
+    public ReadOf? LastOf { get; set; }
     /// The same for the history, with the ChatGPT workspace where the service names it.
     public string? WhosePast { get; set; }
     /// The mark of the person last seen with a free plan. Kept when the figures are not.

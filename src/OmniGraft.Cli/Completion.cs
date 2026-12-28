@@ -212,7 +212,7 @@ internal static class Completion
 
     /// Whether a command does something with this account. The others would only be refused.
     private static bool Has(string command, TabCompletion.Known account) => account.Name == Account.DefaultName ? command is not ("rename" or "remove" or "login" or "move" or "export" or "web")
-        : !account.IsOnlyRead || command is "usage" or "check" or "tokens" or "tags" or "note" or "move" or "rename" or "remove";
+        : !account.IsOnlyRead || command is "usage" or "resets" or "check" or "tokens" or "tags" or "note" or "move" or "rename" or "remove";
 
     /// Never a word about what went wrong, as it would land in the middle of what somebody types, and never long.
     public static void Answer(string[] args, string root, Stream output)

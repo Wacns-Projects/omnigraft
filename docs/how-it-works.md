@@ -464,6 +464,13 @@ finish, so that a sign-in it is renewing is not lost.
 - **Levels:** the level in Settings counts for every limit, unless you choose others under **Levels…**. The choice for an account goes before the one for every account.
   When several entries use one account, the levels of one of them count, and **Levels…** says which.
   5-hour limits and those of a day or longer have levels of their own. With several, a fall past two at once is told once. With **Never**, nothing is told about that limit.
+- **An account can be used again** is told once, when every limit that stopped it has room again, and not for each of them. While the weekly limit is still used up, a new 5-hour window says nothing.
+  Only a reading tells it, never the clock, and old figures of Grok don't. As Grok writes its figures down only while it is used, you hear of Grok only after you used it again. A limit for one kind of work, such as a single model, stops no account: its return is told as "limit is back". What is still used up is named.
+  Antigravity has limits for groups of models, so each group that has room again is told by itself, also while another one is used up.
+  **Open** in the notification opens the account like the button in the list. It is left out while details are hidden, for accounts of which OmniGraft only shows the limits, and after quiet hours when several things are told together.
+  When Windows can't show buttons, as in a copy without an entry in the Start menu, it is a plain notification without **Open**.
+  One that was held back is only told while it is still true. When its time comes, the account must be signed in by the same person, as far as the sign-in names one, with nothing unpaid, refused or stopped, and its last figures must show room.
+  Otherwise it isn't told and only stays in the past notifications. After a start it waits until OmniGraft has looked at the sign-in. **Open** follows the same rule, and the notification goes when it isn't true any more.
 - **Too fast** means that, at the pace since the window began, the limit would run out well before its reset. Nothing is said in the first tenth of a window or while more than 80% is left.
   **Much left** means at least half of a weekly or longer limit on its last day. **A saved reset of ChatGPT** is told 2 days before it expires.
 - **Which apps** may tell you something: notifications can be turned off for Claude, ChatGPT or Antigravity, and for Grok if it is on this PC. That mutes the app and goes before all other choices, also the levels of its accounts, which stay as they are for later.
@@ -487,6 +494,7 @@ finish, so that a sign-in it is renewing is not lost.
 - **A program of your own** is started directly, without a shell and with your rights, also in quiet hours. Several events start it one after another, but the next one waits no longer than a minute. It must be an `.exe` with its whole path. For a script, choose the program that runs it.
   It can be chosen only in the window. It finds what happened in `OMNIGRAFT_EVENT` (`low`, `used-up`, `back`, `too-fast`, `much-left`, `reset-expires` or `test`), `OMNIGRAFT_APP`, `OMNIGRAFT_ACCOUNT`,
   `OMNIGRAFT_LIMIT`, `OMNIGRAFT_LEFT`, `OMNIGRAFT_RESETS` and `OMNIGRAFT_EXPIRES`. One that isn't known is missing. In names, any sign that a shell could take for a command becomes `_`.
+  `back` comes once for each limit, at the moment when the account can be used again.
   It must end by itself: OmniGraft waits a minute for its exit code and never ends it, and a console program has no window to close. How it went stands beside **Program…** in Settings.
   Events that still wait for their turn when you quit OmniGraft are not handed over later.
 
@@ -758,6 +766,8 @@ Entries signed in to the same ChatGPT account share the file. Removing an accoun
   It returns 0 when every limit has that much left, 3 when one has less or the service has stopped the account, and 4 when that isn't known. A limit that has reset since it was read,
   or that came without a figure, counts as not known. Limits for one model or kind of work are left out for Claude and ChatGPT. For Antigravity every limit counts,
   because each is for a group of models. `--limit` looks at one only, by its name in `omnigraft usage`.
+- **`omnigraft resets`** lists the next reset of each limit and the next renewal of each plan, the soonest first. It takes them from the saved answers and your list of subscriptions, says when each limit was read, and asks no service.
+  An account without a known reset is named with the reason. When your list of subscriptions can't be read, it says that renewals are missing and shows the limits all the same. `--json` is for other programs.
 - **`omnigraft statusline`** is run by [Claude Code](https://code.claude.com/docs/en/statusline) or [`agy`](https://antigravity.google/docs/cli/statusline) for the line at the bottom of the terminal.
   They hand it the limits and the cost of the session, and it asks no service. Before its first answer Claude Code has no limits to hand over. Then the line shows
   the saved ones with the time they were read, and says when they were read with the Claude app's sign-in, which can be somebody else's.
@@ -1168,6 +1178,15 @@ used leaves the filter when you change the account. A filter is not saved, so
 the window always opens with everything. In the command, `--model` takes a name as `--by-model`
 shows it, and `--project` takes a folder's name or full path. A folder's name counts every folder
 of that name.
+
+**When limits reset and plans renew**, in the tab **Limits**, has a line for each account with its coming resets and the renewals from **Subscriptions**, for 24 hours, 7 days or 30 days, or a list by day with the same dates.
+The filters of the tab don't change it. While counting is off, it stands on the page itself. It asks no service: a reset is the time that the service gave at the last reading. Only the next one of a limit is shown,
+because a limit of a few hours begins again when the account is next used, and the one after a weekly reset isn't known before that either. A sign that is empty inside comes from an older reading, and its text says from when.
+Accounts without a known reset are named below with the reason, which `omnigraft resets` gives in the same words. Grok writes its figures down only while you use it, so its date is as of its last use before OmniGraft looked, and after its reset the account has none until you use it again and OmniGraft looks again. After somebody else signed in, the reason says that the last reading is of another sign-in. A sign-in of Grok without an email address never has one. Limits you hid, and apps you hid, are left out.
+
+**Save as calendar file…** writes the same dates, and the renewals of the next 12 months, to an `.ics` file where you choose. Resets have their exact time in UTC, so your calendar shows them right in every time zone and in summer time. Renewals last the whole day.
+Names are as they are shown at that moment, so with names hidden the file says "Claude 2" too. Each entry has a mark that stays the same in every later file. A calendar that follows the standard then changes the entry and adds no second one. Some calendars may not follow it.
+The mark is made with a random number from `settings.json` and says nothing about the account. The file isn't updated by itself, and nothing is sent anywhere.
 
 **What was used since each limit last reset**, in the tab **Limits**, counts from the start of each limit's current window, whatever
 period is chosen, and follows the chosen account and filter. The start is the reset time the service

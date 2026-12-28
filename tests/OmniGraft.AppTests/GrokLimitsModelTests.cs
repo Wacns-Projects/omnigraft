@@ -60,6 +60,70 @@ public sealed class GrokLimitsModelTests
         Assert.Equal(2, (await model.HistoryAsync(row)).Count);
     }
 
+    // On the time line of resets, with the reasons why none is known, and in the notice that an account can be used again.
+
+    [Fact]
+    public async Task The_calendar_says_when_Grok_wrote_its_figure_down()
+    {
+        var (_, model, clock, _) = await Made(TimeSpan.FromHours(3));
+        var mark = Assert.Single(Assert.Single(model.ResetRows(), r => r.App == Provider.Grok).All);
+        Assert.Equal((true, ResetKind.Long, clock.Now.AddDays(3)), (mark.IsOld, mark.What.Kind, mark.Moment));
+        Assert.Contains("As of " + Wording.At(clock.Now.AddHours(-3), clock.Now), mark.Words);
+        var entries = model.CalendarEntries();
+        Assert.Contains("62% left when Grok wrote it down on ", Assert.Single(entries, e => e.Title.Contains("side")).Text);
+        Assert.All(entries.Where(e => !e.Title.Contains("side")), e => Assert.Contains(" when OmniGraft read it on ", e.Text));
+    }
+
+    private static string Why(MainModel model) => Assert.Single(model.WithoutReset(), l => l.Contains("side")).Split(':')[0];
+
+    [Fact]
+    public async Task Without_a_reset_it_says_only_what_is_known_of_Grok()
+    {
+        var (_, nobody, _, _) = await Made(null, email: null);
+        Assert.Equal("No limit is shown for a sign-in without an email address", Why(nobody));
+        var (_, unused, _, _) = await Made(null);
+        Assert.Equal("Not read yet", Why(unused));
+        // Nobody knows whether Grok was used since the last look.
+        var (backend, model, clock, row) = await Made(TimeSpan.FromHours(3));
+        clock.Now += TimeSpan.FromDays(4);
+        backend.UsageProblems["side"] = new NotNotedException(Reason);
+        await model.RefreshOneAsync(row);
+        Assert.DoesNotContain(model.ResetRows(), r => r.App == Provider.Grok);
+        Assert.Equal("Reset since the last reading", Why(model));
+    }
+
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task What_is_held_back_about_Grok_is_told_while_it_is_true_and_can_open_it(bool isAnother, bool isMuted, bool isTold)
+    {
+        var (backend, model, clock, row) = await Made(TimeSpan.Zero, s => (s.QuietAtNight, s.QuietFrom, s.QuietTo, s.AlertWhenUsedUp) = (true, 10 * 60 + 3, 11 * 60, false));
+        async Task Read(double left, double age)
+        {
+            clock.Now += TimeSpan.FromMinutes(2);
+            backend.Limits["side"] = [new("Weekly", left, AppTests.Now.AddDays(3), TimeSpan.FromDays(7))];
+            backend.NotedAt = clock.Now.AddMinutes(-age);
+            await model.RefreshOneAsync(row);
+        }
+        await Read(0, 0);
+        // Old figures say nothing.
+        await Read(100, 60);
+        Assert.Empty(model.Settings.Held);
+        await Read(100, 0);
+        Assert.Single(model.Settings.Held);
+        if (isMuted) model.TellsOfGrok = false;
+        clock.Now = AppTests.Now.AddHours(1.1);
+        if (isAnother) (backend.Email, backend.UsageProblems["side"]) = (null, new NotNotedException(Reason));
+        await model.RefreshOneAsync(row);
+        Assert.False(row.IsCurrent && row.LastSuccess is not null);
+        var told = new List<(string Title, AccountLink? Opens)>();
+        model.Alert += (title, _) => told.Add((title, model.AlertOpens));
+        model.TellHeld();
+        Assert.Equal(isTold ? [("Grok account can be used again", MainModel.LinkTo(row))] : [], told);
+        Assert.Empty(model.Settings.Held);
+    }
+
     // Nothing tells or warns as if old figures were of now.
 
     [Fact]

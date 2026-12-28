@@ -5,7 +5,7 @@ namespace OmniGraft.App;
 internal enum UsageAlert { Low, UsedUp, Back, TooFast, MuchLeft }
 
 /// <summary>Decides when to speak up about a limit: once per account, limit and reset window
-/// for each of low, used up, back again, used too fast and much left.</summary>
+/// for each of low, used up, back again, used too fast and much left. Back again waits until nothing stops the account any more.</summary>
 internal static class LowUsage
 {
     // Services report the same reset a few seconds apart on each read.
@@ -16,7 +16,7 @@ internal static class LowUsage
     private const string UsedUpMark = "|used up", TooFastMark = "|too fast", MuchLeftMark = "|much left", SavedResetMark = "|saved reset", LevelMark = "|below ";
     private static readonly int[] Percentages = Levels.Choices.SelectMany(Levels.Of).Distinct().ToArray();
 
-    public static UsageAlert? Check(Settings settings, string account, Limit limit, DateTimeOffset now, IReadOnlyList<int>? levels = null)
+    public static UsageAlert? Check(Settings settings, string account, Limit limit, DateTimeOffset now, IReadOnlyList<int>? levels = null, bool isStopped = false)
     {
         levels ??= General(settings);
         if (levels.Count == 0) return null;
@@ -28,9 +28,14 @@ internal static class LowUsage
             settings.Alerted[usedUp] = limit.Resets;
             return settings.AlertWhenUsedUp ? UsageAlert.UsedUp : low;
         }
-        if (limit.Remaining >= TrulyBack && settings.Alerted.Remove(usedUp) && settings.AlertWhenBack) return UsageAlert.Back;
+        // While another limit still stops the account, the mark waits, and all of them are told together.
+        if (!isStopped && limit.Remaining >= TrulyBack && settings.Alerted.Remove(usedUp) && settings.AlertWhenBack) return UsageAlert.Back;
         return low ?? Pace(settings, account + "|" + limit.Name, limit, now, levels);
     }
+
+    /// Whether nothing of the limit can be used yet. That it was used up in an earlier window says nothing: the mark of one that is hidden or never told stays.
+    public static bool StillStops(Settings settings, string account, Limit limit, DateTimeOffset now) =>
+        limit.Remaining <= 0 || limit.Remaining < TrulyBack && Told(settings, account + "|" + limit.Name + UsedUpMark, limit, now);
 
     private static UsageAlert? Pace(Settings settings, string key, Limit limit, DateTimeOffset now, IReadOnlyList<int> levels)
     {

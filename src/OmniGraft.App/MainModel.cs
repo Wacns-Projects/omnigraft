@@ -1118,6 +1118,7 @@ internal sealed partial class MainModel : Observable
             row.FreeFor = row.Plan == "Free" ? row.Who ?? "" : null;
             ShowPaid(row);
             row.LastSuccess = report.AsOf ?? now();
+            row.LastOf = null;
             (row.UsageFailed, row.Restored, row.IsOutdated, row.Failures, row.FailureLogged, row.WaitUntil) = (false, false, false, 0, null, null);
             row.IsOutdated = report.AsOf is { } noted && IsOld(now() - noted);
             row.UsageNote = row.RawLimits.Count == 0 ? $"{Providers.Label(account.Provider)} reports no usage limits for this account." : "";
@@ -1227,8 +1228,7 @@ internal sealed partial class MainModel : Observable
         // The mark of an allowance only matters for a sign-in that names nobody.
         var namesNobody = row.Account.Provider == Provider.ChatGpt && signIn is { SignedIn: true, Email: null };
         // Who names the organisation only, and two people can be in one.
-        var isAnother = row.ReadAs is { } was && signIn.Claude?.Of(row.Source) is { } its && its.IsAnother(was);
-        if (!isAnother && Figures.AreOf(row.Account, signIn, namesNobody ? row.Who ?? row.Allowance : row.Who) != false) return false;
+        if (!Figures.AreAnothers(row.Account, signIn, namesNobody ? row.Who ?? row.Allowance : row.Who, row.ReadAs, row.Source)) return false;
         Forget(row);
         (row.LastSuccess, row.UsageNote) = (null, "");
         return true;
@@ -1238,7 +1238,9 @@ internal sealed partial class MainModel : Observable
     private void ShowOlder(AccountRow row, Func<string> why)
     {
         // A limit that has reset since says nothing about now.
-        row.RawLimits = row.RawLimits.Where(l => Figures.StillHolds(l, row.LastSuccess ?? now(), now())).ToList();
+        var holding = row.RawLimits.Where(l => Figures.StillHolds(l, row.LastSuccess ?? now(), now())).ToList();
+        if (holding.Count < row.RawLimits.Count) row.OverOf = row.LastSuccess;
+        row.RawLimits = holding;
         ShowLimits(row);
         row.SayNote(AsRead(row, why));
     }
@@ -1298,7 +1300,7 @@ internal sealed partial class MainModel : Observable
     {
         var isNew = !from.Restored && from.LastSuccess > (to.LastSuccess ?? DateTimeOffset.MinValue);
         (to.RawLimits, to.SavedResets, to.Plan, to.Spending, to.Stopped) = (from.RawLimits, from.SavedResets, from.Plan, from.Spending, from.Stopped);
-        (to.Source, to.Allowance, to.NoShortLimit) = (from.Source, from.Allowance, from.NoShortLimit);
+        (to.Source, to.Allowance, to.NoShortLimit, to.OverOf) = (from.Source, from.Allowance, from.NoShortLimit, from.OverOf);
         (to.LastTried, to.LastRead, to.LastSuccess, to.WaitUntil) = (from.LastTried, from.LastRead, from.LastSuccess, from.WaitUntil);
         (to.UsageFailed, to.Failures, to.Restored, to.HeldBack, to.AtWork, to.IsOutdated) = (from.UsageFailed, from.Failures, from.Restored, false, from.AtWork, from.IsOutdated);
         to.SayNote(from.NoteWords);
@@ -1406,8 +1408,14 @@ internal sealed partial class MainModel : Observable
             if (known.Plan == "Free") row.FreeFor = known.Who ?? "";
             row.LastRead = known.Asked <= now() ? known.Asked : null;
             var limits = known.Limits.Where(l => Figures.StillHolds(l, known.Read, now())).ToList();
+            row.OverOf = limits.Count < known.Limits.Count ? known.Read : known.OverOf;
             // A wait holds for an account whose checks are off too, as they can be turned on again.
-            if (limits.Count == 0 || row.Account.Paused) continue;
+            if (limits.Count == 0 || row.Account.Paused)
+            {
+                // Whoever signs in next must not get the reason of somebody else.
+                if (known.Who is not null || known.ReadAs is not null) row.LastOf = new(known.Who, known.ReadAs, known.Source);
+                continue;
+            }
             (row.RawLimits, row.Plan, row.SavedResets) = (limits, known.Plan ?? "", known.SavedResets);
             (row.Spending, row.Who, row.WhosePast, row.Source) = (known.Spending, known.Who, known.WhosePast ?? known.Who, known.Source);
             row.ReadAs = known.ReadAs;
@@ -1421,11 +1429,12 @@ internal sealed partial class MainModel : Observable
     private void SaveFigures()
     {
         if (!ShowsList) return;
-        var all = AllRows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now() || now() - r.LastRead < ReadAtMostEvery || r.FreeFor is not null).ToDictionary(r => Key(r.Account), r =>
+        var all = AllRows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now() || now() - r.LastRead < ReadAtMostEvery || r.FreeFor is not null || r.OverOf is not null || r.LastOf is not null).ToDictionary(r => Key(r.Account), r =>
             new Figures(r.LastSuccess ?? now(), r.Account.Created, r.RawLimits)
             {
-                Plan = r.Plan.Length > 0 ? r.Plan : r.FreeFor is null ? null : "Free", SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Asked = r.LastRead, Who = r.Who ?? (r.FreeFor is { Length: > 0 } free ? free : null), WhosePast = r.WhosePast, Source = r.Source, ReadAs = r.ReadAs,
+                Plan = r.Plan.Length > 0 ? r.Plan : r.FreeFor is null ? null : "Free", SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Asked = r.LastRead, Who = r.Who ?? Last(r)?.Who ?? (r.FreeFor is { Length: > 0 } free ? free : null), WhosePast = r.WhosePast, Source = r.Source ?? Last(r)?.Source, ReadAs = r.ReadAs ?? Last(r)?.ReadAs, OverOf = r.OverOf,
             });
+        static ReadOf? Last(AccountRow row) => row.LastSuccess is null ? row.LastOf : null;
         // One after the other, so that the newest is what stays. Without them, the next start only shows less.
         Save(() => backend.SaveFigures(all));
     }
@@ -1495,7 +1504,7 @@ internal sealed partial class MainModel : Observable
     {
         if (row.LastSuccess is { } read && now() - read >= GetsOld && row.RawLimits.Any(l => !Figures.StillHolds(l, read, now())))
         {
-            row.RawLimits = row.RawLimits.Where(l => Figures.StillHolds(l, read, now())).ToList();
+            (row.RawLimits, row.OverOf) = (row.RawLimits.Where(l => Figures.StillHolds(l, read, now())).ToList(), read);
             if (row.RawLimits.Count == 0 && row.UsageNote.Length == 0) row.UsageNote = "The limits have reset since they were last read. Choose Refresh to see them.";
         }
     }
@@ -1539,10 +1548,11 @@ internal sealed partial class MainModel : Observable
 
     private static void Forget(AccountRow row)
     {
+        if (row.Who is not null || row.ReadAs is not null) row.LastOf = new(row.Who, row.ReadAs, row.Source);
         (row.RawLimits, row.Chosen, row.Limits, row.SavedResets) = ([], [], [], null);
         (row.Spending, row.Stopped, row.Allowance, row.SharesWith, row.Who, row.WhosePast, row.Source, row.NoShortLimit) = (null, null, null, null, null, null, null, false);
         (row.Plan, row.Outlook, row.Soon, row.ReadWith, row.Age, row.UsageFailed, row.Restored) = ("", "", "", "", "", false, false);
-        (row.AtWork, row.IsOutdated, row.ReadAs, row.ProblemWords) = (false, false, null, Nothing);
+        (row.AtWork, row.IsOutdated, row.ReadAs, row.ProblemWords, row.OverOf) = (false, false, null, Nothing, null);
         (row.Joined, row.Newest, row.Written) = ([], row, null);
     }
 
@@ -1567,7 +1577,7 @@ internal sealed partial class MainModel : Observable
         moved |= LowUsage.Clean(Settings, now());
         var link = LinkTo(row.LevelsAt ?? row);
         // Only what it has read itself, as the others are told about by themselves.
-        var due = OwnChosen(row).Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, account, l.Limit, read, Levels.Of(Levels.Holds(Settings, link, Levels.IsLong(l.Limit)))))).ToList();
+        var due = OwnChosen(row).Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, account, l.Limit, read, Levels.Of(Levels.Holds(Settings, link, Levels.IsLong(l.Limit))), IsStillStopped(row, account, l.Limit, read)))).ToList();
         var expires = LowUsage.Expires(Settings, account, row.SavedResets, now());
         TellAbout(row, due, expires, moved || known != Settings.Alerted.Count);
     }

@@ -234,6 +234,8 @@
           </StackPanel>
         </Border>
 
+        <!-- When limits reset has nothing to do with counting. -->
+        <Decorator x:Name="ResetsWhenOff" />
         <TabControl x:Name="Tabs" Style="{StaticResource Tabs}" ItemContainerStyle="{StaticResource Tab}" SelectionChanged="TabChosen" Visibility="{Binding IsOn, Converter={StaticResource Shown}}" AutomationProperties.Name="Usage and cost">
           <TabItem x:Name="OverviewTab" Header="Overview">
             <StackPanel>
@@ -542,6 +544,8 @@
 
           <TabItem x:Name="LimitsTab" Header="Limits">
             <StackPanel>
+              <!-- Above the choices, which change nothing in it. -->
+              <Decorator x:Name="ResetsPlace" />
               <Decorator x:Name="LimitsFilters" />
               <Border x:Name="ResetCard" Style="{StaticResource Card}" Margin="0,4,0,16" Visibility="{Binding HasReset, Converter={StaticResource Shown}}">
                 <StackPanel Grid.IsSharedSizeScope="True">

@@ -104,6 +104,7 @@ static async Task<int> Dispatch(string[] args)
         case "usage":
             var every = TakeNumber(ref rest, "--every", "minutes", 60);
             return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json|--watch [--every <minutes>]]", 0, 2, "--json", "--watch"), every);
+        case "resets": return Resets(Read(rest, ResetsView.Usage, 0, 2, "--json"));
         case "status": return await ShowStatus(Read(rest, "omnigraft status [<app>] [--json]", 0, 1, "--json"));
         case "check":
             var (least, age, limit) = (TakeNumber(ref rest, "--least", "percent", 100), TakeNumber(ref rest, "--max-age", "minutes", 1440), TakeValue(ref rest, "--limit", "the name of a limit"));
@@ -448,6 +449,19 @@ static async Task<int> ShowUsage(Input input, int? every)
     // One that took too long may still be saving a sign-in.
     await Usage.FinishAsync();
     return readings.All(r => r.Error is not null) ? 1 : 0;
+}
+
+static int Resets(Input input)
+{
+    var (store, now) = (Store(), DateTimeOffset.UtcNow);
+    IReadOnlyList<Account> accounts = input.Words.Length == 2 ? [Chosen(input)]
+        : [.. store.All().Where(a => (!a.IsDefault || Apps.FindDesktop(a.Provider) is not null || Apps.FindCli(a.Provider) is not null) && (input.Words.Length == 0 || a.Provider == App(input.Words[0])))];
+    var all = AccountResets.Look(store.Root, accounts, now);
+    var (plans, problem) = ResetsView.Plans(store.Root);
+    var rows = ResetsView.Rows(all, plans, input.Words.Length == 0, DateOnly.FromDateTime(now.LocalDateTime));
+    if (input.Has("--json")) WriteJson(ResetsView.Json(all, rows, problem));
+    else foreach (var line in ResetsView.Lines(all, rows, Title, now, problem)) Console.WriteLine(line);
+    return 0;
 }
 
 /// 0 is said only for figures that are known. The other two answers have codes of their own, so that a script can tell them from a mistake.

@@ -487,7 +487,7 @@ public sealed class SameClaudeTests
         await Read("work", 50, 0);
         told.Clear();
         await Read("Default", 50, 60);
-        Assert.StartsWith("Claude limit is back: Default: 5-hour", Assert.Single(told));
+        Assert.StartsWith("Claude account can be used again: Default: 5-hour", Assert.Single(told));
         Assert.DoesNotContain("still used up", told[0]);
     }
 

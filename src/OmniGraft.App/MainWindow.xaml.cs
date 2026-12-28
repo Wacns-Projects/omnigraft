@@ -317,7 +317,7 @@ internal partial class MainWindow : Window
         if (pages.TryGetValue(place, out var page)) return page;
         pages[place] = page = place switch
         {
-            Place.Usage => new TokensPage(model.Tokens()) { OpenSubscriptions = () => { if (IsOut(Place.Usage) && !IsOut(Place.Subscriptions)) ComeForward(); GoTo(Place.Subscriptions); } },
+            Place.Usage => new TokensPage(model.Tokens()) { Resets = new(model), OpenSubscriptions = () => { if (IsOut(Place.Usage) && !IsOut(Place.Subscriptions)) ComeForward(); GoTo(Place.Subscriptions); } },
             Place.Conversations => new ChatsPage(model.Chats()) { OpenChat = OpenChat },
             Place.Agents => new AgentsPage(model.Agents()) { OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage },
             Place.Subscriptions => new SubscriptionsPage(model),

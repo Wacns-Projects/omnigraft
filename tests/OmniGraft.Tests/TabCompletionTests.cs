@@ -70,7 +70,7 @@ public sealed class TabCompletionTests : IDisposable
 
     [Theory]
     [InlineData("omnigraft op", "open")]
-    [InlineData("omnigraft RE", "rename remove resume")]
+    [InlineData("omnigraft RE", "rename remove resume resets")]
     [InlineData("omnigraft -", "--version")]
     [InlineData("omnigraft compl", "completion")]
     [InlineData("omnigraft nothing ", "")]

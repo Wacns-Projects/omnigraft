@@ -257,7 +257,7 @@
             <local:SettingLine Text="Tell me when a limit is _used up" IsEnabled="{Binding AlertsAtAll}">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenUsedUp}" />
             </local:SettingLine>
-            <local:SettingLine Text="Tell me when a used-up limit is _back" IsEnabled="{Binding AlertsAtAll}">
+            <local:SettingLine Text="Tell me when an account can _be used again" IsEnabled="{Binding AlertsAtAll}" Note="Once, when every limit that stopped it has room again" Words="used-up limit is back reset">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenBack}" />
             </local:SettingLine>
             <local:SettingLine Text="Tell me when I use a limit too fast" IsEnabled="{Binding AlertsAtAll}" Note="When it would run out well before its reset">

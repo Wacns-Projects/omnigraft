@@ -188,6 +188,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 - Say whether more is good or bad where it isn't plain, and that an estimated price is not a bill.
 - In a calendar, used days have an outline in the accent colour, and empty ones a quiet one.
 - What takes the most of something is a bar for each entry, the largest first, on one scale, with its size at the right end and what it consists of below it. An entry of an app has the colour of the app, all else the accent colour.
+- What is still to come stands on a time line: a row for each account, "Now" at the left, and one scale for all rows. The shape says what it is: a circle for a limit of a few hours, a diamond for a longer one, a square for a plan. Empty inside means an older reading. Signs that would cover each other stand below each other. A switch beside it shows the same dates as a list (`ResetTrack`, `ResetsBox`).
 - More than one colour needs a legend. Every mark tells its value under the mouse and to a screen reader. Only the highest or the last value is written beside it.
 
 ## Keyboard, screen reader and movement

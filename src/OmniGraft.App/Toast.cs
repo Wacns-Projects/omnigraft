@@ -7,18 +7,18 @@ namespace OmniGraft.App;
 /// Windows shows it only for a program it knows from the Start menu, so whoever uses this needs another way when it returns null.</summary>
 internal sealed class Toast : IPopped
 {
-    private const string Tag = "update";
+    private readonly string tag;
     private readonly IToastNotifier notifier;
     private readonly IToastNotification its;
     // Windows holds no more than a reference to it.
     private readonly Pressed pressed;
     private uint number;
 
-    private Toast(IToastNotifier notifier, IToastNotification its, Pressed pressed) => (this.notifier, this.its, this.pressed) = (notifier, its, pressed);
+    private Toast(IToastNotifier notifier, IToastNotification its, Pressed pressed, string tag) => (this.notifier, this.its, this.pressed, this.tag) = (notifier, its, pressed, tag);
 
     /// Pressed gets the argument of the button, or "" for the notification itself, on a thread of Windows.
-    /// Null when Windows can't show it for this program.
-    public static Toast? Show(string program, string xml, Action<string> pressed, IReadOnlyDictionary<string, string>? values = null)
+    /// One with the same tag takes the place of the one before. Null when Windows can't show it for this program.
+    public static Toast? Show(string program, string xml, Action<string> pressed, IReadOnlyDictionary<string, string>? values = null, string tag = "update")
     {
         try
         {
@@ -28,8 +28,8 @@ internal sealed class Toast : IPopped
             var page = New("Windows.Data.Xml.Dom.XmlDocument");
             ((IXmlDocumentIO)page).LoadXml(new Text(xml));
             var its = Factory<IToastNotificationFactory>("Windows.UI.Notifications.ToastNotification").CreateToastNotification((IXmlDocument)page);
-            ((IToastNotification2)its).PutTag(new Text(Tag));
-            var toast = new Toast(notifier, its, new(pressed));
+            ((IToastNotification2)its).PutTag(new Text(tag));
+            var toast = new Toast(notifier, its, new(pressed), tag);
             if (values is not null) ((IToastNotification4)its).PutData(toast.Data(values));
             its.AddActivated(toast.pressed);
             notifier.Show(its);
@@ -62,7 +62,7 @@ internal sealed class Toast : IPopped
     /// False once it isn't on screen any more.
     public bool Update(IReadOnlyDictionary<string, string> values)
     {
-        try { return ((IToastNotifier2)notifier).UpdateWithTag(Data(values), new Text(Tag)) == 0; }
+        try { return ((IToastNotifier2)notifier).UpdateWithTag(Data(values), new Text(tag)) == 0; }
         catch (Exception e) when (IsWindows(e)) { return false; }
     }
 

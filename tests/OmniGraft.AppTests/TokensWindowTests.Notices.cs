@@ -309,7 +309,7 @@ public sealed partial class TokensWindowTests
         var s = model.Settings;
         foreach (var (name, value) in new (string, Func<bool>)[]
         {
-            ("Tell me when a limit is used up", () => s.AlertWhenUsedUp), ("Tell me when a used-up limit is back", () => s.AlertWhenBack), ("Tell me when I use a limit too fast", () => s.AlertWhenTooFast),
+            ("Tell me when a limit is used up", () => s.AlertWhenUsedUp), ("Tell me when an account can be used again", () => s.AlertWhenBack), ("Tell me when I use a limit too fast", () => s.AlertWhenTooFast),
             ("Tell me when much is left shortly before a reset", () => s.AlertWhenMuchLeft), ("Tell me 2 days before a saved reset of ChatGPT expires", () => s.AlertBeforeExpiry),
             ("Tell me about Claude", () => s.MutedApps.Contains(Provider.Claude)), ("Tell me about ChatGPT", () => s.MutedApps.Contains(Provider.ChatGpt)), ("Tell me about Antigravity", () => s.MutedApps.Contains(Provider.Antigravity)),
             ("Hold notifications back in quiet hours", () => s.QuietAtNight), ("Hold limit notifications back while I use OmniGraft", () => s.QuietInFront), ("Hide details in notifications", () => s.HideDetails),

@@ -416,11 +416,11 @@ public class AppTests
         await Read("command", 0);
         Assert.Equal(["Claude limit used up"], told);
         await Read("command", 60);
-        Assert.Equal("Claude limit is back", told[^1]);
+        Assert.Equal("Claude account can be used again", told[^1]);
         told.Clear();
         if (chosen) await model.DescribeAsync(row, "", "", paused: false, readFrom: null);
         await Read("app", 60);
-        Assert.Equal(["Claude limit is back"], told);
+        Assert.Equal(["Claude account can be used again"], told);
 
         async Task Read(string source, double left)
         {
@@ -1154,7 +1154,7 @@ public class AppTests
         Assert.Equal("", await Read("B2", 80));
         Assert.Equal("Claude limit used up", await Read("B2", 0));
         Assert.Equal("", await Read("A1", 0));
-        Assert.Equal("Claude limit is back", await Read("A1", 100));
+        Assert.Equal("Claude account can be used again", await Read("A1", 100));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace OmniGraft.Core;
 
@@ -22,6 +23,8 @@ public sealed record Figures(DateTimeOffset Read, DateTimeOffset Created, IReadO
     public string? WhosePast { get; init; }
     /// The Claude sign-in they were read with, to compare with others on this PC.
     public ClaudeLogin? ReadAs { get; init; }
+    /// The reading of which limits were left out here, because they have reset since. Null when none were.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DateTimeOffset? OverOf { get; init; }
 
     public static string? Mark(Account account, string? who) => string.IsNullOrEmpty(who) ? null
         : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{account.DataDir}|{account.Created:O}|{who.ToUpperInvariant()}")))[..8];
@@ -43,6 +46,14 @@ public sealed record Figures(DateTimeOffset Read, DateTimeOffset Created, IReadO
         // Up to 0.3.1, the mark was of the email address alone.
         return WhoIs(account, signIn) is { } now ? who == now || who == Mark(account, signIn.Email) : null;
     }
+
+    /// Whether it is certain that figures are of somebody else than whoever is signed in now, or of another organisation.
+    public static bool AreAnothers(Account account, SignIn signIn, string? who, ClaudeLogin? readAs, string? source) =>
+        readAs is not null && signIn.Claude?.Of(source) is { } its && its.IsAnother(readAs) || AreOf(account, signIn, who) == false;
+
+    /// The same, or they were read with the sign-in that the person doesn't want used any more.
+    public static bool AreLeftOut(Account account, SignIn signIn, string? who, ClaudeLogin? readAs, string? source) =>
+        source is not null && LimitSource.Known(account.ReadFrom) is { } from && from != source || AreAnothers(account, signIn, who, readAs, source);
 
     /// A limit that has reset since says nothing about now.
     public static bool StillHolds(Limit limit, DateTimeOffset read, DateTimeOffset now) =>

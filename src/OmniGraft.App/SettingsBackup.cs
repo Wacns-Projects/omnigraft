@@ -46,7 +46,7 @@ internal static partial class SettingsBackup
         new("OpenOnesMoreOften", "Limits", "Refresh open accounts every 3 minutes"), new("KeepHistory", "Limits", "Keep a history of limits"),
         new("ShowFaults", "Limits", "Show when a service reports a fault"),
         new("AlertBelow", "Notifications", "Tell me when a limit is low", Percent), new("OwnLevels", "Notifications", "Levels for each account"), new("AlertWhenUsedUp", "Notifications", "Tell me when a limit is used up"),
-        new("AlertWhenBack", "Notifications", "Tell me when a used-up limit is back"), new("AlertWhenTooFast", "Notifications", "Tell me when I use a limit too fast"),
+        new("AlertWhenBack", "Notifications", "Tell me when an account can be used again"), new("AlertWhenTooFast", "Notifications", "Tell me when I use a limit too fast"),
         new("AlertWhenMuchLeft", "Notifications", "Tell me when much is left shortly before a reset"), new("AlertBeforeExpiry", "Notifications", "Tell me before a saved reset expires"),
         new("MutedApps", "Notifications", "Apps without notifications"), new("QuietAtNight", "Notifications", "Hold notifications back in quiet hours"), new("QuietFrom", "Notifications", "Quiet hours from", TimeOfDay),
         new("QuietTo", "Notifications", "Quiet hours to", TimeOfDay), new("QuietInFront", "Notifications", "Hold limit notifications back while I use OmniGraft"), new("HideDetails", "Notifications", "Hide details in notifications"),
@@ -73,7 +73,7 @@ internal static partial class SettingsBackup
     ];
 
     /// What OmniGraft notes for itself. It is no choice, so it is in no backup and no reset touches it.
-    internal static readonly IReadOnlyList<string> Notes = ["StartAnswered", "Held", "Alerted", "BudgetTold", "Installing", "QuietTried", "RemindOf", "RemindSince", "Finished", "NewsSeen", "ShowsGuide", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "FoundWithTests", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
+    internal static readonly IReadOnlyList<string> Notes = ["StartAnswered", "Held", "Alerted", "CalendarId", "BudgetTold", "Installing", "QuietTried", "RemindOf", "RemindSince", "Finished", "NewsSeen", "ShowsGuide", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "FoundWithTests", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
 
     private static string Tray(object? value) => value switch { "" => "The logo", Settings.LowestLimit => "The lowest limit", Settings.SeveralAccounts => "Several accounts", _ => "One account" };
 

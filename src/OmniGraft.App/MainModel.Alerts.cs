@@ -5,7 +5,7 @@ namespace OmniGraft.App;
 /// What is told about limits, when, and what else it starts.
 internal sealed partial class MainModel
 {
-    public QuietHours Quiet => field ??= new(Settings, now) { IsInFront = () => IsInFront() };
+    public QuietHours Quiet => field ??= new(Settings, now) { IsInFront = () => IsInFront(), IsStillTrue = IsStillTrue };
     /// Whether the person is using a window of OmniGraft. Set by the running app.
     public Func<bool> IsInFront { get; set; } = () => false;
 
@@ -43,7 +43,7 @@ internal sealed partial class MainModel
 
     /// The page that has more about the notification that is raised now.
     public Place AlertIsAbout { get; private set; }
-    private void Raise(string title, Func<string> text, Place about, string undetailed = Undetailed.Any) { (AlertIsAbout, AlertUndetailed, AlertWords) = (about, undetailed, text); Alert?.Invoke(title, text()); }
+    private void Raise(string title, Func<string> text, Place about, string undetailed = Undetailed.Any, CameBack? back = null) { (AlertIsAbout, AlertUndetailed, AlertWords, AlertBack) = (about, undetailed, text, back); Alert?.Invoke(title, text()); }
     /// About OmniGraft itself or all apps together, which can't be muted.
     private void Tell(string kind, string title, string text, bool keep, Place about = Place.Accounts)
     {
@@ -65,7 +65,7 @@ internal sealed partial class MainModel
         if (next is not var (title, _)) return;
         Changed(nameof(QuietState));
         Changed(nameof(FrontState));
-        Raise(title, Quiet.NextWords, Quiet.NextWasAbout);
+        Raise(title, Quiet.NextWords, Quiet.NextWasAbout, back: Quiet.NextBack);
     }
 
     /// The marks, and what is held back, are saved together, so that nothing is told twice or lost after a restart.
@@ -75,22 +75,33 @@ internal sealed partial class MainModel
         var listed = row.Shares is null ? row : row.StandsAt ?? row;
         var muted = Mutes(row.Account.Provider);
         var told = new List<(HeldNotice Notice, LimitEvent What)>();
+        var more = new List<LimitEvent>();
+        var back = due.Where(d => d.Alert == UsageAlert.Back).Select(d => (d.Limit, d.Label)).ToList();
+        // A limit for one kind of work never stopped the account, so alone it is told by its name.
+        var isUsable = back.Any(b => !b.Limit.Extra);
+        foreach (var group in ByGroup(back))
+        {
+            told.Add((UsableAgain(row, listed, group), EventOf(row, listed, group[0].Limit, LimitEvent.Back)));
+            more.AddRange(group.Skip(1).Select(b => EventOf(row, listed, b.Limit, LimitEvent.Back)));
+        }
         foreach (var (limit, label, alert) in due)
-            if (alert is { } its) told.Add(Worded(row, listed, limit, label, its));
+            if (alert is { } its && !(isUsable && its == UsageAlert.Back)) told.Add(Worded(row, listed, limit, label, its));
+        // The entry it is told about can be signed out by now, though another one read the limit. Your own program still hears of the limit.
+        foreach (var its in told.Where(t => t.Notice.Back is { } came && UsabilityOf(came) != Usability.Usable).ToList()) { told.Remove(its); more.Add(its.What); }
         if (expires && row.SavedResets is { FirstExpires: { } end } saved)
             told.Add((new(now(), $"A saved reset of {Providers.Label(row.Account.Provider)} expires soon", $"{listed.RealName}: {SavedCount(saved)}", [Expiry(saved, end)], App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account)),
                 new(LimitEvent.ResetExpires, row.Account.Provider, listed.RealName) { Expires = end }));
-        var shown = told.Select(t => t.Notice).Where(n => !muted && !Quiet.Hold(n.Title, n.Text, keep: true, n.Times, aboutLimit: true, app: n.App, name: n.Name, key: n.Key)).ToList();
+        var shown = told.Select(t => t.Notice).Where(n => !muted && !Quiet.Hold(n.Title, n.Text, keep: true, n.Times, aboutLimit: true, app: n.App, name: n.Name, key: n.Key, back: n.Back)).ToList();
         if (marked || told.Count > 0) SaveSettings();
         if (told.Count > shown.Count) { Changed(nameof(QuietState)); Changed(nameof(FrontState)); }
         // Either all of them were held back or none.
         var why = muted ? HeldBy.Muted : told.Count == shown.Count ? null : Quiet.IsOn ? HeldBy.QuietHours : HeldBy.InFront;
         Remember(() => [.. told.Select(t => Past(t.Notice, t.What, listed, why))]);
-        foreach (var notice in shown) Raise(notice.Title, () => notice.Worded(notice.At), Place.Accounts, Undetailed.Account);
-        if (!Settings.RunsCommand || told.Count == 0) return;
+        foreach (var notice in shown) Raise(notice.Title, () => notice.Worded(notice.At), Place.Accounts, Undetailed.Account, notice.Back);
+        if (!Settings.RunsCommand || told.Count + more.Count == 0) return;
         // Here and not at each program: one that isn't there fails at once, before the next one is in the queue.
         if (running.IsCompleted) failed = false;
-        foreach (var (_, what) in told) _ = RunCommandAsync(what);
+        foreach (var what in told.Select(t => t.What).Concat(more)) _ = RunCommandAsync(what);
     }
 
     private (HeldNotice, LimitEvent) Worded(AccountRow row, AccountRow listed, Limit limit, string label, UsageAlert alert)
@@ -109,8 +120,11 @@ internal sealed partial class MainModel
             UsageAlert.MuchLeft => ($"Much is left of a {app} limit", left, LimitEvent.MuchLeft),
             _ => ($"{app} limit is back", left + string.Concat(OwnChosen(row).Where(l => l.Limit.Remaining <= 0).Select(l => $" The {Inside(l.Label)} limit is still used up.")), LimitEvent.Back),
         };
-        return (new(at, title, text, times, App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account)), new(kind, row.Account.Provider, listed.RealName) { Limit = limit.Name, Left = limit.Remaining, Resets = limit.Resets });
+        return (new(at, title, text, times, App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account)) { Back = alert == UsageAlert.Back ? BackOf(listed, [limit]) : null }, EventOf(row, listed, limit, kind));
     }
+
+    private static LimitEvent EventOf(AccountRow row, AccountRow listed, Limit limit, string kind) =>
+        new(kind, row.Account.Provider, listed.RealName) { Limit = limit.Name, Left = limit.Remaining, Resets = limit.Resets };
 
     private static string SavedCount(SavedResets saved) => $"{(saved.Count == 1 ? "1 saved reset" : $"{saved.Count} saved resets")} to use in ChatGPT.";
     private static HeldTime Expiry(SavedResets saved, DateTimeOffset end) => new(saved.Count == 1 ? HeldKind.Expires : HeldKind.FirstExpires, end);
