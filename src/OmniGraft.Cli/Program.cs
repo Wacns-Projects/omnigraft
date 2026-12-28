@@ -152,6 +152,7 @@ static async Task<int> Dispatch(string[] args)
         case "web": return Web(Read(rest, "omnigraft web <app> <name>", 2, 2));
         case "hooks": return Hooks(Read(rest, "omnigraft hooks [remove]", 0, 1));
         case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
+        case "stopped": return Stopped(Read(rest, StoppedCommands.Usage, 0, 0, "--json"));
         case "programs": return Programs(Read(rest, LeftCommands.Usage, 0, 2, "--json"));
         case "resume": return Resume(rest);
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
@@ -265,9 +266,19 @@ static int Agents(Input input)
     var agents = new AgentWatch().Look(all.Concat(TokenPlaces.Accounts(TokenChoices.Load(Store().Root), all)).ToList(), default);
     static string Name(AgentState state) => state switch { AgentState.Waiting => "waiting", AgentState.Working => "working", AgentState.Idle => "finished", _ => "unknown" };
     if (input.Has("--json"))
-        WriteJson(agents.Select(a => new { app = Providers.Key(a.Home.Provider), name = a.Home.Name, id = a.Id, state = Name(a.State), waitingFor = a.WaitingFor, since = a.Since, title = a.Chat?.Title ?? "", folder = a.Folder, lastStep = a.Steps.LastOrDefault() ?? "" }));
+        WriteJson(agents.Select(a => new { app = Providers.Key(a.Home.Provider), name = a.Home.Name, id = a.Id, state = Name(a.State), waitingFor = a.WaitingFor, since = a.Since, title = a.Chat?.Title ?? "", folder = a.Folder, cachedUntil = a.Cache is { } cache && cache.IsKept(DateTimeOffset.Now) ? cache.Until : (DateTimeOffset?)null, lastStep = a.Steps.LastOrDefault() ?? "" }));
     else if (agents.Count == 0) Console.WriteLine("No session of Claude Code or Codex is open.");
     else WriteTable(["APP", "NAME", "STATE", "SINCE", "CONVERSATION"], agents.Select(a => new[] { Providers.Label(a.Home.Provider), a.Home.Name, Name(a.State), a.Since?.ToLocalTime().ToString("g") ?? "-", a.Chat?.Title is { Length: > 0 } title ? title : a.Id }));
+    return 0;
+}
+
+static int Stopped(Input input)
+{
+    var all = Store().All();
+    using var consoles = ConsoleHelper.Shared = new(Environment.ProcessPath!);
+    var stopped = new StoppedWatch(Store().Root).Look(all.Concat(TokenPlaces.Accounts(TokenChoices.Load(Store().Root), all)).ToList(), default);
+    if (input.Has("--json")) WriteJson(StoppedCommands.Listed(stopped, DateTimeOffset.Now));
+    else return Say(StoppedCommands.List(stopped));
     return 0;
 }
 

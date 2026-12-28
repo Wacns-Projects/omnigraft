@@ -76,8 +76,12 @@ internal interface IProgramTable
     IReadOnlyList<ProgramNow> All();
     /// Null when it has ended.
     ProgramFacts? About(ProgramId program);
+    /// The file it was started from, and "" when Windows doesn't say. Null when it has ended, or when OmniGraft started it to read something.
+    string? FileOf(ProgramId program) => About(program)?.File;
     /// The app whose command it certainly is. Claude Code isn't told here, as it has a file for each session.
     Provider? AgentOf(ProgramNow program);
+    /// Whether it is the command of Kimi or Grok, also when only its name says so because Windows doesn't say its file.
+    bool MayBeAgent(ProgramNow program);
     /// Null when it certainly is none that a person has at work.
     AgentCommand? CommandOf(ProgramNow program);
     IReadOnlySet<int> WithWindow();
@@ -93,6 +97,8 @@ internal interface IProgramTable
     bool MayListenThroughWindows(ProgramId program);
     /// Who is at the other end of its pipes, 0 for one that can't be told. Null when that couldn't be asked.
     IReadOnlyList<int>? PipeEnds(ProgramId program);
+    /// Those that have a file open. Null when Windows doesn't say.
+    IReadOnlyList<int>? HoldersOf(string file);
     /// Null when it has ended or can't be held.
     IHeldProgram? Hold(ProgramId program);
 }
@@ -146,7 +152,6 @@ public sealed partial class LeftWatch
     private readonly HashSet<ProgramId> opened = [];
     private readonly Dictionary<ProgramId, Past> pasts = [];
     private IReadOnlyList<Agent> sessions = [];
-    private HashSet<string> open = new(StringComparer.OrdinalIgnoreCase);
     private string saved = "";
     private DateTimeOffset savedAt;
 
@@ -159,7 +164,9 @@ public sealed partial class LeftWatch
 
     // Names, always without ".exe".
 
-    private static readonly HashSet<string> Agents = Names("claude", "codex", "agy", "kimi", "grok", "agent-host");
+    private static readonly HashSet<string> Agents = Names("claude", "codex", "agy", "agent-host");
+    /// Others have programs called kimi, grok or agent, so of those the file decides.
+    private bool IsAgent(ProgramNow program) => Agents.Contains(program.Name) || table.MayBeAgent(program);
     private static readonly HashSet<string> Browsers = Names("chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "chromium", "arc", "iexplore", "zen", "librewolf", "waterfox", "thorium", "msedgewebview2");
     /// Editors and other apps that an agent can open for the person, and what belongs to Windows' desktop.
     private static readonly HashSet<string> Apps = Names("code", "code - insiders", "codium", "vscodium", "cursor", "windsurf", "zed", "devenv", "antigravity", "chatgpt", "kiro", "trae", "notepad", "notepad++", "sublime_text",
@@ -178,7 +185,7 @@ public sealed partial class LeftWatch
         lock (gate)
         {
             var (all, at) = (table.All(), now());
-            (sessions, open) = (agents, new(agents.Select(a => a.Id), StringComparer.OrdinalIgnoreCase));
+            sessions = agents;
             var running = all.ToDictionary(p => p.Id.Number);
             var windows = table.WithWindow();
             var ends = false;
@@ -223,7 +230,7 @@ public sealed partial class LeftWatch
     {
         var mark = MarkOf(program, agents, null);
         // Such as a server of Claude Code that all its sessions share. What is below it can belong to any of them.
-        if (mark is null && Agents.Contains(program.Name)) return null;
+        if (mark is null && IsAgent(program)) return null;
         var (above, isSure) = (Parent(program, running), true);
         if (above is null && ParentOf(program, running) is null)
         {
@@ -253,7 +260,7 @@ public sealed partial class LeftWatch
     {
         if (agents.FirstOrDefault(a => a.Process == program.Id.Number && a.Started == program.Id.Started) is { } its) return Of(its);
         // It was that of a session, whose file can be gone a moment before it.
-        if (before is not null && !Agents.Contains(program.Name)) return before;
+        if (before is not null && !IsAgent(program)) return before;
         if ((before?.App ?? table.AgentOf(program)) is not { } app) return null;
         // One in a terminal runs its sessions itself. After /new there can be several.
         var sessions = agents.Where(a => a.Home.Provider == app && a.Terminal == program.Id.Number && a.Server == 0).ToList();
@@ -302,7 +309,7 @@ public sealed partial class LeftWatch
     private bool IsBelowAgent(ProgramNow program, Dictionary<int, ProgramNow> running)
     {
         for (var steps = 0; steps < 64 && ParentOf(program, running) is { } parent; steps++, program = parent)
-            if (Agents.Contains(parent.Name) || notes.GetValueOrDefault(parent.Id)?.Itself is not null) return true;
+            if (IsAgent(parent) || notes.GetValueOrDefault(parent.Id)?.Itself is not null) return true;
         return false;
     }
 
@@ -320,7 +327,7 @@ public sealed partial class LeftWatch
             if (!seen.Add(program.Id) || IsOfConsole(program.Name)) continue;
             var isTop = tops.Contains(program);
             if (IsOurs(program)) { No("OmniGraft was started from it and would end too."); continue; }
-            if (Agents.Contains(program.Name) || notes.GetValueOrDefault(program.Id)?.Itself is not null) { No("An agent runs below it and would end too."); continue; }
+            if (IsAgent(program) || notes.GetValueOrDefault(program.Id)?.Itself is not null) { No("An agent runs below it and would end too."); continue; }
             if (table.About(program.Id) is not { } about) continue;
             var isBrowser = Browsers.Contains(program.Name) && !about.IsHeadless && !tree.Parts.Any(p => p.Id.Number == program.Parent && p.Name.Equals(program.Name, StringComparison.OrdinalIgnoreCase));
             var why = isBrowser || Apps.Contains(program.Name) || windows.Contains(program.Id.Number) ? "It has a window. Close it there."

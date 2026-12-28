@@ -88,8 +88,8 @@ internal sealed partial class MainModel : Observable
         Group = Settings.GroupChats,
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
     }, its => its.IsAtWork);
-    /// Its dialog can be closed while a program that was left running is being stopped.
-    public AgentsModel Agents() => Watched(new AgentsModel(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages, WithAsked = Asks.WithAsked, WhyNotSay = backend is DemoBackend demo ? demo.WhyNotSay : Asks.WhyNotSay, Say = async (agent, text) => backend is DemoBackend ? await backend.SendMessageAsync(agent, text) : await Asks.SayAsync(agent, text) }, its => its.Left.IsBusy);
+    /// Its dialog can be closed while a program that was left running is being stopped, or sessions are being opened.
+    public AgentsModel Agents() => Watched(new AgentsModel(backend, () => Counted, now, quitting.Token) { Stopped = Stopped(), Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages, WithAsked = Asks.WithAsked, WhyNotSay = backend is DemoBackend demo ? demo.WhyNotSay : Asks.WhyNotSay, Say = async (agent, text) => backend is DemoBackend ? await backend.SendMessageAsync(agent, text) : await Asks.SayAsync(agent, text) }, its => its.Left.IsBusy || its.Stopped.IsBusy);
     private readonly AgentMessages messages = new();
     public Awake Awake { get; }
     public Asks Asks { get; }

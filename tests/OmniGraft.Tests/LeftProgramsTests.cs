@@ -70,6 +70,35 @@ public sealed class LeftProgramsTests : IDisposable
         Assert.Equal((app, "", @"C:\work\blog", ""), (left.App, left.Session, left.Folder, left.WhyNot));
     }
 
+    /// Such as the server that an agent of another maker started, which has a name of Grok's too.
+    [Theory]
+    [InlineData("agent"), InlineData("kimi"), InlineData("grok-1.0.116-windows-x86_64")]
+    public void Another_program_with_the_name_of_an_agent_is_one_like_all_others(string name)
+    {
+        table.Others.Add(12);
+        Left(new(@"C:\tools\x.exe", Folder: @"C:\work\shop"), name);
+        Assert.Equal((name, Provider.Claude, ""), Assert.Single(Look()) is var left ? (left.Called, left.App, left.WhyNot) : default);
+    }
+
+    [Theory]
+    [InlineData("agent"), InlineData("gork"), InlineData("kimi"), InlineData("grok-1.0.116-windows-x86_64")]
+    public void One_whose_file_is_not_known_is_no_session_but_nothing_with_it_is_stopped(string name)
+    {
+        // What it started isn't said to be of Grok or Kimi.
+        table.Start(20, 1, name, 0, new(""));
+        table.Start(21, 20, "node", 1);
+        watch.Note([]);
+        table.End(20);
+        watch.Note([]);
+        Assert.Empty(Look());
+        // Below something that was left it would end too, and beside it nobody knows where it works.
+        Left(more: () => table.Start(13, 12, name, 3, new("")));
+        Assert.Equal("An agent runs below it and would end too.", Assert.Single(Look()).WhyNot);
+        table.End(13);
+        table.Start(30, 1, name, 4, new(""));
+        Assert.StartsWith("An agent works in the same folder, or it isn’t known where", Assert.Single(Look()).WhyNot);
+    }
+
     [Fact]
     public void A_program_that_nobody_saw_an_agent_start_is_not_listed()
     {

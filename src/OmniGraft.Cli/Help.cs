@@ -41,6 +41,8 @@ internal static class Help
         Conversations
           agents [--json]                    Show which sessions of Claude Code and Codex are open, and whether each is
                                              working, has finished or waits for you
+          stopped [--json]                   Show the sessions that were cut off at work or stopped at a limit, and are open
+                                             nowhere now. 'resume' continues one
           programs [--json]                  Show the programs that agents started and that still run although the session
                                              has ended, with their memory and ports
           programs stop <number>             Stop one of them, with what it started, after you agree

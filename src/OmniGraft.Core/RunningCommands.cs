@@ -38,7 +38,10 @@ internal static class RunningCommands
     }
 
     /// Older ones run in Node or Bun, and so does Kimi from npm. Newer ones of Grok come with an agent-host, which may stay after it. Not tried.
-    private static readonly string[] Names = ["claude", "codex", "agy", "kimi", "grok", "agent-host", "node", "bun"];
+    private static readonly string[] Names = ["claude", "codex", "agy", "agent-host", "node", "bun"];
+    /// Others have programs called kimi, grok or agent, so of those the file decides. What Windows doesn't say may be one.
+    private static bool IsOne(Process process) => Names.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase)
+        || CommandInUse.Named(process.ProcessName) is { } app && ProcessFile.Of(process) is { } file && CommandInUse.IsOf(app, file) != false;
     /// Those that Launcher sets.
     private static readonly string[] Variables = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "KIMI_CODE_HOME", "GROK_HOME", "USERPROFILE", "HOME"];
 
@@ -47,10 +50,10 @@ internal static class RunningCommands
     {
         using var own = Process.GetCurrentProcess();
         var found = new List<Entry>();
-        foreach (var process in Names.SelectMany(Process.GetProcessesByName))
+        foreach (var process in Process.GetProcesses())
             using (process)
             {
-                try { if (process.SessionId != own.SessionId) continue; }
+                try { if (process.SessionId != own.SessionId || !IsOne(process)) continue; }
                 catch (InvalidOperationException) { continue; }
                 var (hasEnded, text) = VariablesOf(process.Id);
                 if (!hasEnded) found.Add(new(process.ProcessName, text is null ? null : FoldersIn(text)) { IsOurs = text?.Split('\0').Contains($"{Mark}=1") == true });
@@ -66,7 +69,8 @@ internal static class RunningCommands
         return all.FirstOrDefault(e => e.Folders is null) is { } unclear ? $"{Called(unclear.Name)} runs as administrator, and Windows doesn’t say as which account. Close it first." : null;
     }
 
-    private static string Called(string name) => name.ToLowerInvariant() switch { "claude" => "Claude Code", "codex" => "Codex", "agy" => "The command of Antigravity", "kimi" => "Kimi Code", "grok" or "agent-host" => "Grok Build", _ => $"The program {name}" };
+    private static string Called(string name) => name.ToLowerInvariant() switch { "claude" => "Claude Code", "codex" => "Codex", "agy" => "The command of Antigravity", "agent-host" => "Grok Build",
+        _ => CommandInUse.Named(name) switch { Provider.Kimi => "Kimi Code", Provider.Grok => "Grok Build", _ => $"The program {name}" } };
 
     internal static IReadOnlyList<string> FoldersIn(string block) => [.. block.Split('\0').Select(v => v.Split('=', 2))
         .Where(v => v.Length == 2 && Variables.Contains(v[0], StringComparer.OrdinalIgnoreCase) && Path.IsPathFullyQualified(v[1])).Select(v => Files.Full(v[1]))];

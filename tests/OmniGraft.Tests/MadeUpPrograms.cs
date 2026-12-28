@@ -27,7 +27,11 @@ internal sealed class MadeUpPrograms : IProgramTable
 
     public IReadOnlyList<ProgramNow> All() => [.. Running];
     public ProgramFacts? About(ProgramId program) => Running.Any(p => p.Id == program) ? Facts[program.Number] : null;
-    public Provider? AgentOf(ProgramNow program) => program.Name switch { "codex" => Provider.ChatGpt, "agy" => Provider.Antigravity, "kimi" => Provider.Kimi, "grok" => Provider.Grok, _ => null };
+    /// They only have the name of an agent.
+    public HashSet<int> Others { get; } = [];
+    private static Provider? Named(string name) => name switch { "codex" => Provider.ChatGpt, "agy" => Provider.Antigravity, "kimi" => Provider.Kimi, "agent" or "gork" => Provider.Grok, _ => name.StartsWith("grok", StringComparison.Ordinal) ? Provider.Grok : null };
+    public Provider? AgentOf(ProgramNow program) => MayBeAgent(program) && Facts[program.Id.Number].File.Length > 0 ? Named(program.Name) : null;
+    public bool MayBeAgent(ProgramNow program) => !Others.Contains(program.Id.Number) && Named(program.Name) is not null;
     public IReadOnlySet<int> WithWindow() => Windows;
     /// Those that a window or a tab shows, and those of which Windows says nothing.
     public HashSet<int> Seen { get; } = [];
@@ -43,6 +47,8 @@ internal sealed class MadeUpPrograms : IProgramTable
     public bool MayListenThroughWindows(ProgramId program) => ThroughWindows.Contains(program.Number);
     public Dictionary<int, IReadOnlyList<int>?> Pipes { get; } = [];
     public IReadOnlyList<int>? PipeEnds(ProgramId program) => Pipes.TryGetValue(program.Number, out var ends) ? ends : [];
+    public Func<string, IReadOnlyList<int>?> HoldersOfFile { get; set; } = _ => [];
+    public IReadOnlyList<int>? HoldersOf(string file) => HoldersOfFile(file);
     public HashSet<int> Silent { get; } = [];
     public bool? IsUnseen(ProgramId program) => Silent.Contains(program.Number) ? null : !Seen.Contains(program.Number);
     public Dictionary<int, string> Homes { get; } = [];
@@ -51,7 +57,7 @@ internal sealed class MadeUpPrograms : IProgramTable
     public Dictionary<int, (Provider App, string Name)> OpenApps { get; } = [];
     public AgentCommand? CommandOf(ProgramNow program) => OpenApps.TryGetValue(program.Id.Number, out var its) ? new(its.App, Homes.GetValueOrDefault(program.Id.Number) ?? "", Facts[program.Id.Number].Folder) { OpenApp = its.Name }
         : Unclear.Contains(program.Id.Number) ? new(null, "", Facts[program.Id.Number].Folder)
-        : (program.Name == "claude" ? Provider.Claude : AgentOf(program)) is { } app ? new(app, Homes.GetValueOrDefault(program.Id.Number) ?? "", Facts[program.Id.Number].Folder) : null;
+        : (program.Name == "claude" ? Provider.Claude : MayBeAgent(program) ? Named(program.Name) : null) is { } app ? new(app, Homes.GetValueOrDefault(program.Id.Number) ?? "", Facts[program.Id.Number].Folder) : null;
     public List<ProgramLink> Links { get; } = [];
     public bool SaysNoPorts { get; set; }
     public ProgramNet? Net() => SaysNoPorts ? null : new(Listening, Links);

@@ -20,6 +20,8 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public Chat? Chat { get; init; }
     /// Its turn is over, and only a command it began in the background still runs.
     public bool IsBackground { get; init; }
+    /// How long its cached text is kept, for Claude Code. Null while it works, as each reply begins that anew, and when its record doesn't say.
+    public PromptCache? Cache { get; init; }
     /// When it last wrote something.
     public DateTimeOffset? Written { get; init; }
     /// 0 when the records don't name it.
@@ -58,7 +60,7 @@ public sealed class AgentWatch
     internal static readonly TimeSpan Doubtful = TimeSpan.FromHours(1);
     private static readonly TimeSpan KeptAfterAProblem = TimeSpan.FromMinutes(1), MayBeWithHelpers = TimeSpan.FromMinutes(10);
     private const int MostSteps = 5;
-    private static readonly TimeSpan ListsAgain = TimeSpan.FromMinutes(5), ListsNew = TimeSpan.FromSeconds(5), UsersAgain = TimeSpan.FromSeconds(10), NamesAgain = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan ListsAgain = TimeSpan.FromMinutes(5), ListsNew = TimeSpan.FromSeconds(5), UsersAgain = TimeSpan.FromSeconds(10), NamesAgain = TimeSpan.FromMinutes(1), AsksAgain = TimeSpan.FromMinutes(1);
     /// Most turns begin within the first of these. A longer look is only taken when it has to be.
     private static readonly int[] Tails = [256 << 10, 4 << 20, 64 << 20];
 
@@ -66,6 +68,7 @@ public sealed class AgentWatch
     private readonly Func<IReadOnlyList<DateTimeOffset>> codexStarts;
     private readonly Func<DateTimeOffset> now;
     private readonly Func<string, int?> holderOf;
+    private readonly Func<string, IReadOnlyList<int>?> holdersOf;
     private readonly Func<int, string?> titleOf;
     private readonly Func<Account, CodexUsers?> usersOf;
     private readonly Func<Account, IReadOnlyList<int>> serversOf;
@@ -74,6 +77,8 @@ public sealed class AgentWatch
     private readonly Dictionary<string, (string Stamp, DateTimeOffset At, CodexUsers Users)> users = [];
     /// The program that has a session of Codex open, or 0. Asking takes a moment, so it is done again only when that may have changed.
     private readonly Dictionary<string, (int Holder, DateTimeOffset? Start, bool Works, DateTimeOffset? Began, DateTimeOffset? Written)> holders = new(StringComparer.OrdinalIgnoreCase);
+    /// Whether a session of Codex that seems to be at work was open, by the file it holds.
+    private readonly Dictionary<string, (bool IsOpen, DateTimeOffset? Written, string Runs, DateTimeOffset At)> asked = new(StringComparer.OrdinalIgnoreCase);
     /// Since when a session of Codex waits, as its title doesn't say.
     private readonly Dictionary<string, DateTimeOffset> waits = [];
     private readonly Dictionary<string, (DateTimeOffset At, Dictionary<string, Chat> Chats)> lists = [];
@@ -89,12 +94,12 @@ public sealed class AgentWatch
 
     public AgentWatch() : this(StartOf, CodexStarts, () => DateTimeOffset.Now, FileHolder.Of,
         // A program without a window can have a console all the same, with its own path for a title.
-        process => ConsoleHelper.Shared?.Ask(process) is { Window: not 0, Title: var title } ? title : null, UsersOf, ServersOf) { }
+        process => ConsoleHelper.Shared?.Ask(process) is { Window: not 0, Title: var title } ? title : null, UsersOf, ServersOf, file => FileHolder.All([file])) { }
 
     /// Tests say which processes there are.
     internal AgentWatch(Func<int, DateTimeOffset?> startOf, Func<IReadOnlyList<DateTimeOffset>> codexStarts, Func<DateTimeOffset> now,
-        Func<string, int?>? holderOf = null, Func<int, string?>? titleOf = null, Func<Account, CodexUsers?>? usersOf = null, Func<Account, IReadOnlyList<int>>? serversOf = null) =>
-        (this.startOf, this.codexStarts, this.now, this.holderOf, this.titleOf, this.usersOf, this.serversOf) = (startOf, codexStarts, now, holderOf ?? (_ => null), titleOf ?? (_ => null), usersOf ?? (_ => null), serversOf ?? (_ => []));
+        Func<string, int?>? holderOf = null, Func<int, string?>? titleOf = null, Func<Account, CodexUsers?>? usersOf = null, Func<Account, IReadOnlyList<int>>? serversOf = null, Func<string, IReadOnlyList<int>?>? holdersOf = null) =>
+        (this.startOf, this.codexStarts, this.now, this.holderOf, this.titleOf, this.usersOf, this.serversOf, this.holdersOf) = (startOf, codexStarts, now, holderOf ?? (_ => null), titleOf ?? (_ => null), usersOf ?? (_ => null), serversOf ?? (_ => []), holdersOf ?? (_ => null));
 
     /// Those that wait first, then those at work, each with the latest first.
     public IReadOnlyList<Agent> Look(IReadOnlyList<Account> accounts, CancellationToken cancel)
@@ -121,6 +126,7 @@ public sealed class AgentWatch
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { if (last.TryGetValue(key, out var was) && now() - was.At < KeptAfterAProblem) found.AddRange(was.Agents); }
         }
         foreach (var gone in ends.Keys.Where(f => !looked.Contains(f)).ToList()) ends.Remove(gone);
+        foreach (var old in asked.Where(a => (now() - a.Value.At).Duration() >= AsksAgain).Select(a => a.Key).ToList()) asked.Remove(old);
         return found.DistinctBy(a => a.Key).OrderBy(a => a.State).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).ToList();
     }
 
@@ -150,7 +156,7 @@ public sealed class AgentWatch
             yield return new(account, id, state, state == AgentState.Working ? At(about, "promptedAt", "statusUpdatedAt") : At(about, "statusUpdatedAt"))
             {
                 WaitingFor = state == AgentState.Waiting ? ClaudeChats.OneLine(about.Field("waitingFor").Text() ?? "") : "", Folder = about.Field("cwd").Text() ?? "",
-                IsBackground = about.Field("status").Text() == "shell", Process = process, Started = started, Chat = chat, Steps = chat is null ? [] : EndOf(chat).Steps, Written = Later(At(about, "updatedAt"), chat, state == AgentState.Working),
+                IsBackground = about.Field("status").Text() == "shell", Process = process, Started = started, Chat = chat, Steps = chat is null ? [] : EndOf(chat).Steps, Cache = chat is null || state == AgentState.Working ? null : EndOf(chat).Cache, Written = Later(At(about, "updatedAt"), chat, state == AgentState.Working),
             };
         }
 
@@ -193,6 +199,8 @@ public sealed class AgentWatch
             var end = EndOf(chat);
             if (end.Works is not { } works) continue;
             var agent = new Agent(account, chat.Id, !works ? AgentState.Idle : now().UtcDateTime - file.LastWriteTimeUtc > Doubtful ? AgentState.Unknown : AgentState.Working, end.At) { Folder = chat.Folder, Chat = chat, Steps = end.Steps, Written = file.LastWriteTimeUtc, Began = end.Began, HasPlan = !works && end.HasPlan };
+            // Its Codex was ended in the middle of the turn, and another one runs on.
+            if (works && IsClosed(account, agent, starts)) continue;
             // One that is still open can ask something long after its turn, such as for a helper.
             if (works || !(now() - end.At > Finished) || HolderOf(LockOf(account, chat.Id), agent, cancel) > 0) found.Add(agent);
         }
@@ -382,7 +390,18 @@ public sealed class AgentWatch
     private static IReadOnlyList<int> ServersOf(Account account) => ServerFilesOf(account).Select(s => s.Id).ToList();
 
     internal static string LockOf(Account account, string id) => LockOf(TokenRecords.Home(account), id);
-    internal static string LockOf(string home, string id) => Path.Combine(home, "thread-writer-locks", $"{id}.lock");
+    internal static string LockOf(string home, string id) => CodexLock.Of(home, id);
+
+    /// Asking takes a moment. A program can also let go of a session and run on, so what was said doesn't hold for long.
+    private bool IsClosed(Account account, Agent agent, IReadOnlyList<DateTimeOffset> starts)
+    {
+        var file = LockOf(account, agent.Id);
+        if (asked.TryGetValue(file, out var known) && (known.IsOpen || known.Written == agent.Written) && known.Runs == codexRuns && (now() - known.At).Duration() < AsksAgain) return !known.IsOpen;
+        asked.Remove(file);
+        if (CodexLock.IsOpen(TokenRecords.Home(account), agent.Id, agent.Written, starts, now(), holdersOf) is not { } isOpen) return false;
+        asked[file] = (isOpen, agent.Written, codexRuns, now());
+        return !isOpen;
+    }
 
     private int HolderOf(string file, Agent agent, CancellationToken cancel)
     {
@@ -421,7 +440,7 @@ public sealed class AgentWatch
     }
 
     /// <summary>What the last lines of a record say. Works is null when no turn begins or ends in them.</summary>
-    private sealed record End(IReadOnlyList<string> Steps, bool? Works, DateTimeOffset? At, DateTimeOffset? Began = null, bool HasPlan = false);
+    private sealed record End(IReadOnlyList<string> Steps, bool? Works, DateTimeOffset? At, DateTimeOffset? Began = null, bool HasPlan = false, PromptCache? Cache = null);
 
     private End EndOf(Chat chat)
     {
@@ -448,6 +467,7 @@ public sealed class AgentWatch
     {
         var (last, works, at, began, plan) = (new Queue<string>(), (bool?)null, (DateTimeOffset?)null, (DateTimeOffset?)null, false);
         var steps = ChatReader.For(chat.Home).Steps(new(chat.File));
+        var cache = chat.Home.Provider == Provider.Claude ? new PromptCacheReader() : null;
         using var stream = ChatFiles.Open(chat.File, out var raw);
         var cut = stream.Length > tail;
         if (cut) stream.Seek(-tail, SeekOrigin.End);
@@ -459,6 +479,7 @@ public sealed class AgentWatch
             using (parsed)
             {
                 var entry = parsed.RootElement;
+                cache?.Add(entry);
                 if (chat.Home.Provider == Provider.ChatGpt && entry.Field("type").Text() == "event_msg"
                     && entry.Field("payload").Field("type").Text() switch { "task_started" or "turn_started" => true, "task_complete" or "turn_complete" or "turn_aborted" => false, _ => (bool?)null } is { } now)
                 {
@@ -474,7 +495,7 @@ public sealed class AgentWatch
             }
             return true;
         }, default);
-        return new(last.ToList(), works, at, began, plan);
+        return new(last.ToList(), works, at, began, plan, cache?.Result);
     }
 
     /// What it does, not what came back from it.

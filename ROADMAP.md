@@ -95,12 +95,13 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.39 | What agents left running | Done |
 | 0.7.41 | Secrets left in conversations | Done |
 | 0.7.42 | A closer look at one limit | Done |
+| 0.7.43 | Going on where work stopped | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
 | 0.8 | The app itself | 5 |
 | 0.8.1 | More of Kimi and Grok | 7 |
-| 0.8.2 | Closer looks at limits and sessions | 9 |
+| 0.8.2 | Closer looks at limits and sessions | 8 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
 | 0.11 | Switching the usual login | 11 |
@@ -697,6 +698,11 @@ Tried with made-up accounts only so far, not with real ones.
 - [x] **What one percent of a limit is worth**: Estimates how many tokens one percent of a limit buys and what they cost by list price, with the range and how many windows it rests on, and says when that seems to have changed.
 - [x] **How full past windows were**: Shows how much of each earlier window of a limit was used and how many were used up. Figures only, without advice about plans.
 
+## 0.7.43: Going on where work stopped
+
+- [x] **Continue stopped sessions**: Lists the sessions that were cut off by a crash, a restart or a closed terminal, or stopped at a limit, says whether there is room again, and opens those you choose, each in a terminal. For Claude Code, Codex, Kimi and Grok, with limits only for the first two. OmniGraft sends nothing, doesn’t open one that would go on by itself, such as with an active goal, and says when tasks scheduled in it start later. Also as `omnigraft stopped`.
+- [x] **Prompt cache countdown**: Shows under Agents how long the cached text of a Claude Code session is still kept, and that the next message costs more once it has run out. The records of the other apps don’t say it.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -796,11 +802,10 @@ What OmniGraft does for Claude, ChatGPT and Antigravity, for Kimi and Grok too, 
 
 Ideas from tools for Kimi and Grok. They are planned for every app that allows them.
 
-- [ ] **Prompt cache countdown**: Shows how long a conversation’s cached text is still kept, and warns before a pause or another account makes the next message costly.
+- [ ] **Warn before a costly message**: Says before you continue a conversation as another account, or after a long pause, that its cached text no longer helps.
 - [ ] **Daily share of a limit**: Says how much of a weekly or monthly limit you can use today so that it lasts until the reset, counting only your working days.
 - [ ] **Notice when one percent buys less**: Tells you, if you turn it on, when one percent of a limit seems to buy clearly less than before.
 - [ ] **Resets given early**: Notices from its own readings when a limit went back before its time.
-- [ ] **Continue stopped sessions after the reset**: Lists the sessions that stopped at a limit and continues them with one click once there is room.
 - [ ] **Continue a conversation in another app**: Hands a conversation from one app to another, such as from Grok to Claude, as a new one. Says first what is lost.
 - [ ] **Kimi’s own web page**: Starts, opens and stops the local page of Kimi Code for an account.
 - [ ] **Files made in a conversation**: Lists the files that a conversation produced, and opens them.

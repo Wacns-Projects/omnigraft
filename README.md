@@ -145,6 +145,7 @@ letters, digits, `-` and `_`.
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
 | `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. Kimi and Grok do it only in the folder it belongs to. With `--copy`, as a new one, and for Claude with `--as <name>` as another account |
 | `omnigraft programs` | Shows the programs that agents started and that still run although the session has ended. `omnigraft programs stop <number>` stops one after you agree. Add `--json` to the list for other programs |
+| `omnigraft stopped` | Shows the sessions that were cut off at work or stopped at a limit, and are open nowhere now. `omnigraft resume` continues one. Add `--json` for other programs |
 | `omnigraft secrets` | Looks for keys and passwords left in conversations, on this PC alone, and shows them masked. Add `--json` for other programs. Returns 3 when it found something |
 | `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
 | `omnigraft hooks` | Shows for which accounts Claude Code or Codex can be answered in OmniGraft, or Claude Code sent messages. `omnigraft hooks remove` takes the entries for that out of their settings everywhere |
@@ -386,6 +387,7 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   add it there.
 - While agents work, OmniGraft notes which programs they started, in `.omnigraft\programs.json`: the program's name, number and
   start, those of the programs between it and the agent, and of the agent the app, number and start, the folder of its account, which has the account's name in it, and the folders and numbers of its sessions. What a program was started with isn't kept, and a program that has ended is taken out.
+- When you take a stopped session off the list, `.omnigraft\stopped.json` keeps its app, the folder of its account, its ID and the time for 7 days.
 - The last limits, plans and credits it read are kept in `.omnigraft\limits.json`, so they show at
   the next start. Past limits are kept for 90 days in `.omnigraft\history`, to draw them, and older ones are
   removed once a day while OmniGraft runs. A line holds the time,

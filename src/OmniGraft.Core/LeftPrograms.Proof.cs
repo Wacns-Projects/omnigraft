@@ -110,7 +110,7 @@ public sealed partial class LeftWatch
         foreach (var mark in its.Above)
         {
             var past = PastOf(mark.Program);
-            if (past.Sessions.Overlaps(open)) return "Its conversation is open again and may use it.";
+            if (sessions.Any(s => past.Sessions.Contains(s.Id) && IsOpen(s))) return "Its conversation is open again and may use it.";
             // Each open session of Claude Code has a file that names it. The list of Codex leaves out those that have been quiet for long, and the others have none.
             if (mark.App == Provider.Claude && past.Sessions.Count > 0) continue;
             if (around.Commands.Any(c => (c.App ?? mark.App) == mark.App && (around.AreSame(c.Home, mark.Home) || past.Folders.Count == 0 || !c.IsOnlyOpen && IsNear(c.Folder)))
@@ -121,6 +121,9 @@ public sealed partial class LeftWatch
         }
         return "";
     }
+
+    /// Codex's list also has those that finished a short time ago, and their terminal can be closed.
+    private bool IsOpen(Agent its) => its.Home.Provider != Provider.ChatGpt || CodexLock.IsOpen(TokenRecords.Home(its.Home), its.Id, its.Written, null, now(), table.HoldersOf) != false;
 
     /// One that is only open is no reason here. The question names it.
     private string WhyInFolder(Noted its, Tree tree, Around around)

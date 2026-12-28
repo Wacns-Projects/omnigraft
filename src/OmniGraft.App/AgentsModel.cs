@@ -29,6 +29,8 @@ internal sealed class AgentRow(Agent agent) : TalkRow
     public string WaitText => Agent.State != AgentState.Waiting ? "" : Agent.WaitingFor.Length > 0 ? $"Waiting for: {Agent.WaitingFor}" : StateText;
     /// The state in words, beside the actions.
     public string StateLine => WaitText.Length > 0 ? WaitText : StateText;
+    /// How long its cached text is still kept, or "" when that isn't known.
+    public string CacheText { get; private set; } = "";
     public string TimeText => Time.Length == 0 || Time == "just now" ? Time : $"for {Time}";
     /// Its last steps, the newest last.
     public IReadOnlyList<string> Steps { get; private set; } = [];
@@ -60,7 +62,8 @@ internal sealed class AgentRow(Agent agent) : TalkRow
         heading = first > 0 ? $"{StateText} ({Numbers.Count(first)})" : "";
         Steps = agent.Steps.Select(HiddenNames.Own).ToList();
         Letter = LetterOf(agent.Home);
-        var next = string.Join("\n", [Letter, Colour ?? "", Title, $"{agent.State}", Time, Detail, Heading, $"{isLast}", Warning, .. Steps]);
+        CacheText = AgentsModel.CacheOf(agent.Cache, now);
+        var next = string.Join("\n", [CacheText, Letter, Colour ?? "", Title, $"{agent.State}", Time, Detail, Heading, $"{isLast}", Warning, .. Steps]);
         if (next == shown) return;
         shown = next;
         Changed("");
@@ -81,6 +84,8 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public Awake? Awake { get; init; }
     /// What still runs of sessions that have ended.
     public LeftModel Left { get; } = new(backend, accounts, now);
+    /// Those that stopped in the middle of their work and are open nowhere.
+    public StoppedModel Stopped { get; init; } = new(backend, accounts, now);
     public ObservableCollection<AgentRow> Rows { get; } = [];
     public AgentRow? Selected { get; set { Set(ref field, value); ShowChosen(); } }
     public bool CanGo => Selected is { IsGone: false };
@@ -125,6 +130,8 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             var left = await Task.Run(() => Left.Read(all), closed.Token);
             if (closed.IsCancellationRequested) return;
             Left.Show(left);
+            // It reads many records the first time, and the list needn't wait for that.
+            _ = Stopped.FollowAsync(found, closed.Token);
             await FollowAsync();
         }
         catch (OperationCanceledException) { }
@@ -135,7 +142,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     private IReadOnlyList<Agent> last = [];
 
     /// Another clock was chosen.
-    public void TimesChanged() { if (looked) Show(last); Left.Rewrite(); }
+    public void TimesChanged() { if (looked) Show(last); Left.Rewrite(); Stopped.Rewrite(); }
 
     /// The names were hidden, or can be seen again.
     public void NamesChanged()
@@ -143,6 +150,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         Problem = HiddenNames.Said(Problem, "");
         if (looked) Show(last);
         Left.Rewrite();
+        Stopped.Rewrite();
     }
 
     private void Show(IReadOnlyList<Agent> open)
@@ -415,5 +423,8 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public void Close() => closed.Cancel();
 
     internal static string NameOf(AgentState state) => state switch { AgentState.Waiting => "Waiting for you", AgentState.Working => "Working", AgentState.Idle => "Finished", _ => "State unknown" };
+    internal static string CacheOf(PromptCache? cache, DateTimeOffset now) => cache is null ? "" : !cache.IsKept(now) ? "Its cached text has run out, so the next message costs more."
+        : cache.EndsSoon(now) ? $"Its cached text runs out {Wording.In(cache.Until, now)}. After that, the next message costs more." : $"Its cached text runs out {Wording.In(cache.Until, now)}, if you write nothing.";
+
     internal static string LongOf(TimeSpan time) => time.TotalMinutes < 1 ? "just now" : time.TotalHours < 1 ? $"{time.Minutes} min" : time.TotalDays < 1 ? $"{time.Hours} h {time.Minutes} min" : $"{time.Days} d {time.Hours} h";
 }

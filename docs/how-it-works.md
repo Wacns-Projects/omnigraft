@@ -22,6 +22,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
       programs.json                       which programs agents started and that still run, without what they were started with
+      stopped.json                        which stopped sessions you took off the list, for 7 days
       history\                            past limits of each account, in percent, for 90 days
       notices.jsonl                       the last notifications, for about 30 days and at most 200, unless you turn that off
       log.txt, log.old.txt                the log for problems, up to 1 MB together, unless you turn it off
@@ -1123,7 +1124,7 @@ The accounts go first. Then its entries in the settings of Claude Code and Codex
 Before anything goes, OmniGraft looks at all of it, and refuses:
 
 - while one of the accounts or one of their conversations is open, or when that can't be told,
-- while a command line of Claude, Codex, Antigravity, Kimi or Grok runs as one of them. It is told by the folder that its variables lead to, which OmniGraft reads from running programs called `claude`, `codex`, `agy`, `kimi`, `grok`, `agent-host`, `node` or `bun`. Nothing else in them is kept or shown. When one of them runs as administrator, Windows doesn't let OmniGraft look, so it is refused too. Commands inside Linux (WSL) aren't seen,
+- while a command line of Claude, Codex, Antigravity, Kimi or Grok runs as one of them. It is told by the folder that its variables lead to, which OmniGraft reads from running programs called `claude`, `codex`, `agy`, `kimi`, `grok`, `agent`, `gork`, `agent-host`, `node` or `bun`. Others have programs called `kimi`, `grok` or `agent` too, so [the file decides](#what-agents-left-running) for these. Nothing else in them is kept or shown. When one of them runs as administrator, Windows doesn't let OmniGraft look, so it is refused too. Commands inside Linux (WSL) aren't seen,
 - when all of it together has no room in the Recycle Bin of its drive, beside what is in there. Windows would delete the oldest things in the bin for good. OmniGraft says how much is missing and never empties or enlarges the bin. It also refuses when Windows doesn't say how large the bin may be,
 - when a folder or one of its own files couldn't go into the Recycle Bin, or is used by something else,
 - when its entry in a settings file of Claude Code or Codex can't be taken out.
@@ -1574,7 +1575,7 @@ above it keeps copies. **Copy and save > Keep a copy** does the same for any Cla
 ## Agents
 
 **Agents** lists the sessions of Claude Code and Codex that are open now, grouped by what they do, with those that wait for you first. It only reads files the tools write by
-themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message, and saves nothing of the sessions but [which programs they started](#what-agents-left-running). It looks again every two seconds while it is open.
+themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message, and saves nothing of the sessions but [which programs they started](#what-agents-left-running) and [which stopped ones you took off the list](#sessions-that-stopped-in-the-middle). It looks again every two seconds while it is open.
 The menu shows on every page how many wait for you, also when notifications are off. For that OmniGraft looks about every 12 seconds while its window is visible, and not when it is hidden or minimised, when conversations are turned off, or when you hid **Agents** from the menu. Notifications about agents come all the same.
 
 - **Claude Code** keeps a small file for each session in `sessions`, in the `.claude` folder of each account. It says whether the session works, has finished
@@ -1586,7 +1587,7 @@ The menu shows on every page how many wait for you, also when notifications are 
   (`omnigraft consoles`) does it, because Windows ends every program that is in a console when that is closed. It ends when it isn't used for a minute.
   Without such a title, Codex can still be waiting: for an answer to a plan or to a question left open at the end of a turn, in the ChatGPT app, with a title you changed in Codex's settings,
   or when Codex runs as administrator. It then counts as before. This was tried with Codex 0.163 in Windows Terminal, and with `codex --no-daemon` also in the older console window. A finished one stays in the list for an hour, or for as long as it asks. One that has written
-  nothing for an hour in the middle of a turn is listed as "State unknown", because it may have been closed.
+  nothing for an hour in the middle of a turn is listed as "State unknown", because it may have been closed. One in the middle of a turn whose file in `thread-writer-locks` nobody has open was cut off. After 5 minutes without a word it isn't listed here any more, but [under the stopped ones](#sessions-that-stopped-in-the-middle).
 - **Codex's background server:** Codex 0.163 starts one by itself when you run `codex` in Windows Terminal, and it runs the sessions of all terminals of that account. It has no title. OmniGraft then
   asks Windows which other programs have the account's `queue_1.sqlite` open, which are its terminals, and reads their titles. The server's own number is in the account's `app-server-daemon` folder. The project in the title, and the name of the conversation once it has one, tell which session each
   shows. When neither does, such as with two for one project and conversations without names, it shows all sessions at work there as waiting and says that it can be another one. A session stays in the list for a while after its
@@ -1672,6 +1673,8 @@ shows for each the program and its script, the folder and conversation it was fo
 
 - **What proves that it is an agent's:** Windows doesn't say who started a program once the one in between has ended. So at every look at the sessions that OmniGraft takes anyway, it notes
   which programs are below a Claude Code, Codex, Antigravity, Kimi or Grok command: a parent counts only while it runs, and by its number and its start together, as Windows gives numbers again.
+  Kimi and Grok run under several names, such as `agent`, `gork` or that of the file WinGet downloaded, and other programs have the same ones. So the file each was started from decides, and is looked at once for each program. When Windows doesn't say
+  the file, it isn't listed as an agent, but nothing is stopped below it or beside it, as it may be one.
   For Claude Code, the command must be the one that the file of a session names. There is no extra timer, and nothing is noted while OmniGraft doesn't look, such as with a hidden window and notifications about agents off.
 - **Unsure:** when the parent had ended up to 30 seconds before OmniGraft first saw a program, it is listed with that reason and can't be stopped. After a longer gap it isn't listed at all.
 - **When it is left:** when no agent above it runs any more. What the ChatGPT app or Codex's background server started isn't listed while those run, as it can belong to any of their conversations.
@@ -1679,7 +1682,7 @@ shows for each the program and its script, the folder and conversation it was fo
   - All that would end was seen while the agent, and everything between it and the agent, still ran. What a program that stays in the background starts later can be for you.
   - All of it is made for a console. A program made for windows can sit beside the clock or listen for keys, so it is never stopped here, also not a browser without a window.
   - Nothing below it would have to stay open. Node, `dotnet run` and others have Windows end what they started together with them, so nothing could be promised to stay. A program whose own starter has ended, and that may belong to it, counts too.
-  - The agent's session is over. For Claude Code, none of the conversations that its command had is open. Codex's list leaves out quiet sessions, and the others have none, so for those no
+  - The agent's session is over. For Claude Code, none of the conversations that its command had is open. For Codex, a session counts as open unless its file in `thread-writer-locks` is there, nobody has it open and nothing was written in it for 5 minutes. Codex's list leaves out quiet sessions, and the others have none, so for those no
     command, app or server of theirs may run for the same account or folder.
   - No agent works in the same folder, in one above it or in one inside it. A command that was started with more than its name can work anywhere, so it counts as near until its session names a folder.
     Agents inside Linux (WSL) aren't seen here.
@@ -1694,6 +1697,38 @@ shows for each the program and its script, the folder and conversation it was fo
   and after at most three seconds ends them. One that is started in that moment is left alone and named.
 
 In a terminal, `omnigraft programs stop <number>` takes only a number of that list and asks the same, and `--json` names the open apps in `mayBeUsedBy`. Where nobody can answer, such as in a script, it stops nothing.
+
+### Sessions that stopped in the middle
+
+After a crash, a restart of Windows or a closed terminal, a line above the sessions says how many were cut off at work, and **Continue…** lists them with their account, project and the time of the stop. Those that stopped at a limit are in the same list,
+with whether there is room again as far as the last figures say. While a limit for a single model is used up, that one is named instead, as it can be what stopped the session. Nothing is chosen at first. Each one you choose opens in a terminal of its own, as its account and in its folder. OmniGraft only opens it and sends nothing: write to it there to go on.
+When its own copy of the project is gone, it opens in the project, and the line says so.
+`omnigraft stopped` lists the same in a terminal, also with `--json`, and `omnigraft resume` continues one.
+
+- **When one is listed:** two things have to be certain. Its record has a turn that began and never ended, and the app's own marks say that nobody has it open. Where one of them can't be told, it isn't listed. Only what stopped in the last 7 days is listed.
+- **Not listed:** a session that finished its answer, that you stopped with Esc, or that ended with another error. One that has a copy with all of its messages, that went on as a copy in another account, or that Codex went on with as a copy of its own is left out. So is one whose copy in another account may be open. The work of helper agents, archived conversations and those inside Linux (WSL) aren't listed either.
+- **Claude Code:** the turn is open when the last message, or the result of a tool, has no answer. Its `sessions` folder names what is open, also for other accounts, and what was between two turns when it ended. A version without that folder can't be told, and neither can anything while a Claude Code that ran at the time of the last line isn't named there, as it may be at work on it. A stop at a limit is marked in the record.
+- **Codex:** its record has a line for the start and the end of each turn, with the limit when that ended it. It holds a file in `thread-writer-locks` for each open conversation. Where that file is missing, no Codex may run at all. An older Codex makes no such file and leaves that of a newer one there, so a session whose record was written in the last 5 minutes isn’t listed while a Codex runs that began before that. An older one in the middle of work that writes nothing for longer can’t be told from one that was cut off. The list of agents and [what they left running](#what-agents-left-running) go by the same rule, so none of them calls a session open that another calls closed.
+- **Kimi:** its record has the start and the end too, and a file in `locks\sessions` names the program that has a session open. Without that file, no Kimi may run at all, and with it none that began before a last line of the last 5 minutes, as the file can be turned off for one terminal. A file that names another PC, or no program, tells nothing. A stop at a limit is saved like any other error, so it isn't listed.
+- **Grok:** a turn in `events.jsonl` that started and has no end was lost, which is Grok's own rule. `active_sessions.json` names the program that had it open. Without an entry there, no Grok may have run at the time of the last line. Why a turn ended with an error isn't saved, so a stop at a limit isn't listed.
+- **Antigravity** is left out: starting `agy` can go on by itself with a conversation that was cut short, so nothing could only be opened.
+- **None opens twice:** right before the terminals open, OmniGraft looks at each chosen one again in the same way. One that went on, was archived or was opened elsewhere since stays closed and says so, and so does one that would now do something else than its line said. One that OmniGraft opened isn't counted or chosen with the others any more until something new is in it. For Codex, Kimi and Grok, a line in the first 2 minutes of one that was cut off counts as the app’s own. It stays in the list with the time, and opening it again asks first. While all in the list were opened already, the line on **Agents** says that, and the list can still be opened. OmniGraft remembers that until it is closed.
+- **What would go on by itself isn't opened from here.** The reason stands in place of its box. When OmniGraft can't read what tells it, such as settings that another program holds, it counts as if it would. From **Conversations** you can still continue it.
+  - Claude Code goes on with work that was cut off when `CLAUDE_CODE_RESUME_INTERRUPTED_TURN` is set in the settings of the account, of the project or of an organisation, in what the account's terminal options name with `--settings`, or, for the usual account, in Windows. A goal set with `/goal` comes back with the session, and its record doesn't clearly say whether it has ended, so such a session isn't opened either.
+  - Codex goes on at once with a goal that is active and sends what waits in the queue of the conversation. The first Codex to open can also start its background server, which takes up again all it had open when it ended. So while one of those would go on, no session of that account is opened from here, and the reason says how many would. OmniGraft reads this from `goals_1.sqlite`, `queue_1.sqlite` and `app-server-daemon\loaded-threads.json` in the account's folder, and never changes a goal. With such a list under another number, or with `--remote` or `--cloud` in the terminal options, it can't tell.
+  - Kimi and Grok start a task whose time has passed as soon as the session opens. A session of Grok with a task is only opened from here when each of its tasks is certain to be ahead. In Kimi's record the next time isn't worked out, so any task that is left counts as due.
+  - The project's own tasks for Claude Code (`.claude\scheduled_tasks.json`) count as due too, as nothing says what happens to one whose time has passed.
+  - Terminal options of the account that may hold a message would send it. Only a word behind an option that is known to take a value counts as no message.
+- **What starts later stands beside it.** Tasks that you scheduled inside a session of Claude Code come back when it opens and start by themselves at their next time, and so do those of Grok whose time is still ahead. The line says how many, before you choose. Goals in Kimi and Grok are paused when a session is opened again.
+- **Don't list** takes one off the list until it stops again. `stopped.json` in OmniGraft's folder keeps the app, the account's folder, the ID and the time for that, for 7 days. The folders of the apps are only read.
+
+### How long the cached text is kept
+
+The services keep the text of a conversation for a while, and a message within that time costs less. For a session of Claude Code that has finished or waits for you, **Agents** says below the buttons of the chosen session when that time runs out.
+
+- **Where it is from:** each reply in Claude Code's record says how much was cached and whether for five minutes or an hour, and every reply that uses it begins the time anew. So the end is that long after the last reply was asked for. The service begins to count a little later, so the text can be kept a little longer than shown, never shorter by this. With both kinds in one reply, the shorter one counts. It is what the record says, and the service can still drop it earlier.
+- **When nothing is shown:** while the session works, when the record doesn't say it, and after the conversation was made shorter or `/model` was used, until the next reply. Helper agents have a cache of their own, which doesn't count.
+- **Other apps:** Codex can ask for a time but doesn't write it down, Kimi asks its service for an estimate, and Grok and Antigravity record nothing about it. So nothing is shown for them.
 
 ### Answering Claude Code from outside
 

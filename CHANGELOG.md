@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.43
+
+- **Continue stopped sessions**: after a crash, a restart of Windows or a closed terminal, a line under **Agents** says how many sessions were cut off at work. **Continue…** lists them, with those that stopped at a limit and whether there is room again, and opens the ones you choose, each in a terminal, as its account and in its folder. OmniGraft sends nothing: write to it there to go on.
+- A session that would go on by itself isn’t opened from there and says why, such as one of Codex with an active goal or waiting messages, one of Claude Code with a goal, or one of Kimi or Grok with a task whose time may have passed. When OmniGraft can’t tell, it isn’t opened either. When tasks that you scheduled inside a session start later, its line says so before you choose it.
+- A session is only listed when the app’s own files show both that its work was cut off and that nobody has it open, for Claude Code, Codex, Kimi and Grok. One that went on as a copy is left out. OmniGraft looks again right before it opens one, and asks before it opens one a second time. A stop at a limit is known for Claude Code and Codex. Antigravity isn’t listed, because opening it can go on with the work by itself.
+- `omnigraft stopped` lists the same in a terminal, also with `--json`.
+- **How long the cached text is kept**: for a session of Claude Code that has finished or waits for you, **Agents** says when its cached text runs out, after which the next message costs more. `omnigraft agents --json` has the time as `cachedUntil`. The records of the other apps don’t say it.
+- **Agents** no longer lists a session of Codex as working when it was cut off and another Codex still runs. The list of agents, what agents left running and the stopped sessions now go by one rule for whether a session of Codex is open.
+- Grok started as `agent` or `gork`, and Kimi and Grok as WinGet installs them, are now seen as such before a program that was left running can be stopped, a stopped session is opened or an account’s folder is moved. Other programs with these names, such as the older Kimi command, no longer count as Kimi Code or Grok Build.
+
 ## 0.7.42
 
 - **A closer look at one limit**, under **Usage and cost > Limits**: choose a limit to see which projects and chats used the most of it since its last reset, what one percent of it buys and how full earlier windows were. Nothing is looked up before you choose one, and no service is asked.

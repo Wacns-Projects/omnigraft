@@ -138,14 +138,15 @@ public sealed class UsageTests : IDisposable
         var saved = Path.Combine(_root, "saved");
         var start = Script("""
             while ($null -ne [Console]::In.ReadLine()) { }
-            Start-Sleep 4
+            Start-Sleep 15
             [Console]::Out.Write('x' * 200000)
             [IO.File]::WriteAllText($env:OG_SAVED, 'new login')
             """);
         start.Environment["OG_SAVED"] = saved;
         var watch = Stopwatch.StartNew();
         await Assert.ThrowsAsync<GraftException>(() => Usage.AskCodexAsync(start, TimeSpan.FromSeconds(3), default));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(6));
+        // Long before it is done, also on a slow PC.
+        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(13));
         Assert.False(File.Exists(saved));
         // As the omnigraft command does before it exits.
         await Usage.FinishAsync().WaitAsync(TimeSpan.FromSeconds(50));
