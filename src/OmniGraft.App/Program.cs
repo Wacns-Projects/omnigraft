@@ -21,7 +21,10 @@ internal static class Program
         if (Options.IsLinkMisused(args)) return Fail("This link can’t be opened.", false);
         // Setup starts the app with its own options, which end the process here.
         if (!args.Contains("--demo"))
-            VelopackApp.Build().OnAfterInstallFastCallback(_ => SetUpShorts()).OnBeforeUninstallFastCallback(_ => { RemoveHooks(); RemoveShorts(); ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
+            VelopackApp.Build().OnAfterInstallFastCallback(_ => SetUpShorts())
+                // The new version is asked just before the updater turns to the shortcuts.
+                .OnAfterUpdateFastCallback(_ => Shortcuts.Shield(Environment.ProcessPath!))
+                .OnBeforeUninstallFastCallback(_ => { Shortcuts.Unshield(Environment.ProcessPath!); RemoveHooks(); RemoveShorts(); ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
 
         Options options;
         try
@@ -117,7 +120,8 @@ internal static class Program
             var began = new Backups(new AccountStore(AccountStore.DefaultRoot)).Start();
             var backend = new LiveBackend();
             _ = Task.Run(backend.KeepShortsAsync);
-            // Before any window. An update gives the accounts' shortcuts OmniGraft's own ID, and if its window
+            Shortcuts.Unshield(Environment.ProcessPath!);
+            // Before any window. Installing by hand over it gives the accounts' shortcuts OmniGraft's own ID, and if its window
             // appears then, Windows puts it under the button of an account that is open. It needs a moment to notice.
             if (backend.RepairShortcuts())
             {
