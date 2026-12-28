@@ -107,12 +107,12 @@ public sealed partial class SyncTests : IDisposable
     private sealed class Slips(ISettingsSync its) : ISettingsSync
     {
         public bool SavesNoNote, WritesNothing;
-        public Action? Written;
+        public Action? Writing, Written;
         public SyncState Load() => its.Load();
         public void Save(SyncState state) { if (SavesNoNote) throw new IOException("full"); its.Save(state); }
         public string? Refuses(string folder) => its.Refuses(folder);
         public SyncRead Read(string folder, string own) => its.Read(folder, own);
-        public void Write(string folder, SyncFile file) { if (WritesNothing) throw new IOException("held"); its.Write(folder, file); Written?.Invoke(); }
+        public void Write(string folder, SyncFile file) { Writing?.Invoke(); if (WritesNothing) throw new IOException("held"); its.Write(folder, file); Written?.Invoke(); }
         public void Remove(string folder, SyncState state) => its.Remove(folder, state);
     }
 
@@ -610,6 +610,33 @@ public sealed partial class SyncTests : IDisposable
         await a.Its.RemoveAsync();
         Assert.Empty(All);
         Assert.True(Directory.Exists(inside));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_file_that_is_being_written_when_it_is_removed_does_not_come_back(bool fails, bool isOnAgain)
+    {
+        await a.Its.TurnOnAsync(cloud, Usual);
+        using ManualResetEventSlim began = new(), goesOn = new();
+        // A cloud program can hold it up for long.
+        a.Slips.Writing = () => { began.Set(); goesOn.Wait(TimeSpan.FromSeconds(20)); };
+        a.Choose(s => s.Theme = Theme.Dark);
+        a.Now = a.Now.AddMinutes(1);
+        var look = a.Its.LookAsync();
+        Assert.True(await Task.Run(() => began.Wait(TimeSpan.FromSeconds(20))));
+        a.Its.TurnOff();
+        var removing = a.Its.RemoveAsync();
+        var again = isOnAgain ? a.Its.TurnOnAsync(cloud, Usual) : Task.CompletedTask;
+        await Task.Delay(500);
+        Assert.False(removing.IsCompleted);
+        (a.Slips.Writing, a.Slips.WritesNothing) = (null, fails);
+        goesOn.Set();
+        await Task.WhenAll(look, removing, again);
+        Assert.Equal((!isOnAgain, isOnAgain, isOnAgain ? 1 : 0), (!a.Its.IsOn, a.Its.CanRemove || a.Its.IsOn, All.Length));
+        if (isOnAgain) Assert.Contains("Dark", File.ReadAllText(a.File));
+        else Assert.StartsWith("This PC’s file is gone", a.Its.Ended);
     }
 
     [Fact]

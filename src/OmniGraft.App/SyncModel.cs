@@ -31,6 +31,8 @@ internal sealed class SyncModel(ISettingsSync files, Func<Settings> settings, Fu
     private Func<string> status = () => "", ended = () => "";
     /// Counts what the person chose, so that a look that began before it comes to nothing.
     private int turn, looking = -1, soon;
+    /// What was last begun with this PC's file. The next waits for it, as a cloud program can hold it up for long, and it would come after what was chosen since.
+    private Task atFile = Task.CompletedTask;
     private bool again, isTaking;
     // The choices as they were after the last change or the last that came. What differs from them was changed on this PC since, as everything else that changes them goes through Take.
     private IReadOnlyDictionary<string, JsonNode> seen = new Dictionary<string, JsonNode>();
@@ -237,10 +239,19 @@ internal sealed class SyncModel(ISettingsSync files, Func<Settings> settings, Fu
     {
         if (!CanRemove) return;
         var (its, mine) = (Its, ++turn);
-        try { await Task.Run(() => files.Remove(its.Folder, its), quit); }
+        try { await AtFile(() => files.Remove(its.Folder, its)); }
         catch (Exception e) when (e is not OutOfMemoryException) { End(() => Problem.Describe(e, Phrase.Of("This PC’s file couldn’t be removed."))); return; }
         if (mine == turn && Keep(new() { Taken = Its.Taken, Day = Its.Day, Said = Its.Said })) End(() => Phrase.Of("This PC’s file is gone from the folder. The settings here stay as they are."));
     }
+
+    private Task AtFile(Action what) => atFile = After(atFile, () => { what(); return true; });
+    /// Whether the one before came to something is not asked here.
+    private Task<T> After<T>(Task before, Func<T> what) => Task.Run(async () =>
+    {
+        await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        quit.ThrowIfCancellationRequested();
+        return what();
+    }, quit);
 
     /// Puts back what was here before. That is a change like any other, so it goes to the other PCs too, unless this is off by now.
     public async Task PutBackAsync(IEnumerable<string> properties)
@@ -331,7 +342,7 @@ internal sealed class SyncModel(ISettingsSync files, Func<Settings> settings, Fu
         Made();
         if (IsClockWrong) { Say(() => WrongClock); return; }
         var (folder, id) = (Folder, Its.Id);
-        var reading = Task.Run(() => files.Read(folder, id), quit);
+        var reading = After(atFile, () => files.Read(folder, id));
         if (await Task.WhenAny(reading, Task.Delay(Patience, quit)) != reading && mine == turn) Say(() => Phrase.Of("Waiting for the folder. Your cloud program may still be bringing a file."));
         var read = await reading;
         if (mine != turn) return;
@@ -377,7 +388,7 @@ internal sealed class SyncModel(ISettingsSync files, Func<Settings> settings, Fu
             var mark = SyncState.NewId();
             if (!Keep(Its with { Pending = mark })) return;
             var file = new SyncFile(Its.Id, mark, sent);
-            try { await Task.Run(() => files.Write(folder, file), quit); }
+            try { await AtFile(() => files.Write(folder, file)); }
             catch (Exception e) when (e is GraftException or System.IO.IOException or UnauthorizedAccessException) { isStuck = true; }
             // An erasing that began meanwhile took the note away, and it isn't made again.
             if (mine != turn || waits().Length > 0) return;
