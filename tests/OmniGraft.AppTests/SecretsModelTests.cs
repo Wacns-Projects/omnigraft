@@ -8,7 +8,7 @@ public sealed class SecretsModelTests
 {
     public SecretsModelTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
 
-    private static readonly SecretKind GitHub = new("github", "GitHub token", "GitHub"), Password = new("password", "Password", "");
+    private static readonly SecretKind GitHub = new("github", "GitHub"), Password = new("password");
     private static Chat Chat(string id) => ChatModelTests.Made with { Id = id, File = $@"X:\{id}.jsonl", Title = "Chat " + id };
     internal static SecretHit Hit(string mark, string chat, SecretKind? kind = null, int times = 1) =>
         new(kind ?? GitHub, "abc••••••", mark, Chat(chat), "Chat " + chat, StepKind.Result, new($@"X:\{chat}.jsonl", 40, 0), AppTests.Now, times);

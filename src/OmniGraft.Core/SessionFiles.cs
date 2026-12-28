@@ -22,7 +22,7 @@ internal static partial class SessionFiles
     public static (List<string> Files, List<string> Folders) Belonging(Chat chat)
     {
         var (app, home) = (chat.Home.Provider, Files.Full(TokenRecords.Home(chat.Home)));
-        var folder = FolderOf(chat) ?? throw new GraftException("This conversation isn't where its app keeps them, so OmniGraft leaves it alone.");
+        var folder = FolderOf(chat) ?? throw new GraftException(Phrase.Of("This conversation isn't where its app keeps them, so OmniGraft leaves it alone."));
         var (files, folders) = (new List<string>(), new List<string>());
         foreach (var session in app == Provider.Grok ? WithHelpers(chat.Home, folder) : [folder])
         {
@@ -31,7 +31,7 @@ internal static partial class SessionFiles
         }
         string[] first = app == Provider.Kimi ? ["state.json", Path.Combine("session-meta", "state.json"), Record(app)] : ["summary.json", Record(app)];
         var ordered = first.Select(name => Path.Combine(folder, name)).Where(File.Exists).ToList();
-        if (ordered.Count < 2) throw new GraftException("This conversation isn't there any more.");
+        if (ordered.Count < 2) throw new GraftException(Phrase.Of("This conversation isn't there any more."));
         ordered.AddRange(files.Where(f => !ordered.Contains(f, StringComparer.OrdinalIgnoreCase)));
         return (ordered, folders);
 

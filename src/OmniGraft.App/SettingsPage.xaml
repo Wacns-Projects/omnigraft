@@ -213,7 +213,7 @@
               </ComboBox>
             </local:SettingLine>
           </local:SettingCard>
-          <local:SettingCard Heading="Checking">
+          <local:SettingCard Heading="Checking" local:Languages.About="a heading">
             <local:SettingLine Text="Re_fresh usage" Words="interval update check often minutes">
               <ComboBox x:Name="RefreshChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding RefreshEvery}">
                 <ComboBoxItem Content="Every 5 minutes"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
@@ -311,7 +311,7 @@
             <local:SettingLine Text="Quiet hours, every day from" Words="night do not disturb" IsEnabled="{Binding QuietAtNight}" Control="{Binding ElementName=QuietFromChoice}">
               <WrapPanel>
                 <ComboBox x:Name="QuietFromChoice" Width="112" MaxWidth="{Binding Room, RelativeSource={RelativeSource AncestorType=local:SettingLine}}" ItemsSource="{Binding QuietTimes, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding QuietFrom}" AutomationProperties.Name="Quiet from" />
-                <TextBlock Text="to" VerticalAlignment="Center" Margin="8,0" />
+                <TextBlock Text="to" local:Languages.About="between two times" VerticalAlignment="Center" Margin="8,0" />
                 <ComboBox x:Name="QuietToChoice" Width="112" MaxWidth="{Binding Room, RelativeSource={RelativeSource AncestorType=local:SettingLine}}" ItemsSource="{Binding QuietTimes, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding QuietTo}" AutomationProperties.Name="Quiet until" />
               </WrapPanel>
             </local:SettingLine>
@@ -329,7 +329,7 @@
             <local:SettingLine Text="Sound of notifications" Words="audio ring tone" Note="About limits, the budget and new versions of OmniGraft" Control="{Binding ElementName=LimitSoundChoice}">
               <WrapPanel Margin="0,0,-8,0">
                 <ComboBox x:Name="LimitSoundChoice" Style="{StaticResource Choice}" Margin="0,2,8,2" ItemsSource="{Binding LimitSoundChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding LimitSound}" />
-                <Button Content="Play" Click="TrySound" IsEnabled="{Binding HasLimitSound}" Margin="0,2,8,2" AutomationProperties.Name="Play the sound" />
+                <Button Content="Play" local:Languages.About="a button" Click="TrySound" IsEnabled="{Binding HasLimitSound}" Margin="0,2,8,2" AutomationProperties.Name="Play the sound" />
                 <Button Content="Choose a file…" Click="ChooseLimitSound" Margin="0,2,8,2" AutomationProperties.Name="Choose a sound file for limits" AutomationProperties.HelpText="A .wav file" />
               </WrapPanel>
               <local:SettingLine.Below>
@@ -351,7 +351,7 @@
               </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
-          <local:SettingCard Heading="More">
+          <local:SettingCard Heading="More" local:Languages.About="a heading">
             <local:SettingLine Text="Run a program on a limit event" Note="Each time OmniGraft tells you something about a limit">
               <Button Content="Program…" Click="ShowCommand" AutomationProperties.Name="Program of your own to run on a limit event" AutomationProperties.HelpText="{Binding CommandSummary}" />
               <local:SettingLine.Below>
@@ -453,7 +453,7 @@
               </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
-          <local:SettingCard Heading="Answering">
+          <local:SettingCard Heading="Answering" local:Languages.About="a heading">
             <local:SettingLine Text="Answer agents here"
                          Note="Allow or deny what Claude Code and Codex ask for in a window of OmniGraft, and send messages to sessions of Claude Code. Off until you turn it on for an account.">
               <Button x:Name="AnswersButton" Content="Choose accounts…" Click="ShowAnswers" AutomationProperties.Name="Choose accounts to answer agents here" />
@@ -529,7 +529,7 @@
             <local:SettingLine Text="_When I close the window" Note="{Binding CloseNote, Mode=OneWay}" Words="x exit quit minimize tray background hide">
               <ComboBox x:Name="CloseChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding QuitOnClose}">
                 <ComboBoxItem Content="Keep OmniGraft running"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
-                <ComboBoxItem Content="Quit OmniGraft"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Quit OmniGraft" local:Languages.About="a choice"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
               </ComboBox>
             </local:SettingLine>
             <local:SettingLine Text="Keep the window above others" Note="Also conversations and pages that are open in a window of their own. An app that you open from here comes up behind them." Words="always on top topmost float pin front">

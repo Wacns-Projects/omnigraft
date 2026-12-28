@@ -26,6 +26,7 @@ internal sealed class AskOption(AskQuestion question, string label, string about
     /// A sketch or some code that tells it from the others.
     /// Its gaps draw something, and wrap where they are too wide for the window.
     public string Preview => AskModel.Marked(preview, gap: 200);
+    public string PreviewSpoken => Phrase.Of($"Sketch of {Shown}");
     /// Buttons of one group turn each other off, also those that aren't shown because several can be chosen.
     public string Group { get; } = question.IsMultiple ? Guid.NewGuid().ToString("N") : question.Group;
     public int Length => label.Length + about.Length + preview.Length;
@@ -45,7 +46,7 @@ internal sealed class AskQuestion
     public string Group { get; } = Guid.NewGuid().ToString("N");
     public bool IsMultiple { get; }
     public IReadOnlyList<AskOption> Options { get; }
-    public string Hint => IsMultiple ? "You can choose several." : "";
+    public string Hint => IsMultiple ? Phrase.Of("You can choose several.") : "";
     /// Claude Code wants several joined like this.
     public string Answer => string.Join(", ", Options.Where(o => o.IsChosen).Select(o => o.Label));
 
@@ -86,15 +87,15 @@ internal sealed class AskModel : Observable
     public Provider App => request.App;
     private bool IsCodex => request.App == Provider.ChatGpt;
     private string Who => IsCodex ? "Codex" : "Claude";
-    public string Title => IsCodex ? "Codex asks for permission" : Kind switch { AskKind.Questions => "Claude has a question for you", AskKind.Plan => "Claude has a plan", _ => "Claude asks for permission" };
-    public string Heading => IsCodex ? request.Tool == "Bash" ? "It wants to run this command:" : "It wants to change files with this patch:" : Kind switch { AskKind.Questions => "", AskKind.Plan => "This is what it wants to do:", _ => $"It wants to use {Marked(request.Tool, 200)}:" };
+    public string Title => IsCodex ? Phrase.Of("Codex asks for permission") : Kind switch { AskKind.Questions => Phrase.Of("Claude has a question for you"), AskKind.Plan => Phrase.Of("Claude has a plan"), _ => Phrase.Of("Claude asks for permission") };
+    public string Heading => IsCodex ? request.Tool == "Bash" ? Phrase.Of("It wants to run this command:") : Phrase.Of("It wants to change files with this patch:") : Kind switch { AskKind.Questions => "", AskKind.Plan => Phrase.Of("This is what it wants to do:"), _ => Phrase.Of($"It wants to use {Marked(request.Tool, 200)}:") };
     /// For a screen reader, because the window takes no focus that would make it read the title.
     public string Spoken => string.Join(" ", new[] { Title + ".", AccountLine + ".", Heading }.Where(t => t.Length > 0));
     /// Beside what the agent wrote, and never mixed with it.
-    public string AccountLine => $"Account: {Marked(account(), 100)}";
+    public string AccountLine => Phrase.Of($"Account: {Marked(account(), 100)}");
     /// That of the session, and nothing says that the command runs there.
-    public string FolderLine => !IsCodex && request.Folder.Length > 0 ? $"Folder: {Marked(HiddenNames.Folder(request.Folder), 300)}" : "";
-    public string ChatLine => chat.Length > 0 ? $"Conversation: {Marked(HiddenNames.Own(chat), 200)}" : "";
+    public string FolderLine => !IsCodex && request.Folder.Length > 0 ? Phrase.Of($"Folder: {Marked(HiddenNames.Folder(request.Folder), 300)}") : "";
+    public string ChatLine => chat.Length > 0 ? Phrase.Of($"Conversation: {Marked(HiddenNames.Own(chat), 200)}") : "";
     /// What is asked stays as it is, since nobody should allow what they can't read.
     public void NamesChanged() { foreach (var line in new[] { nameof(AccountLine), nameof(FolderLine), nameof(ChatLine), nameof(Spoken) }) Changed(line); }
     public string HelperLine { get; }
@@ -102,22 +103,22 @@ internal sealed class AskModel : Observable
     public string SecretLine { get; }
     /// What Codex doesn't tell. Its own question can say more.
     public string UnknownLine => !IsCodex ? "" : request.Tool == "Bash"
-        ? "Codex doesn’t say in which folder or shell this runs. It also doesn’t say whether it runs outside the sandbox, with network access or with more folders, so assume that it does."
-        : "Codex doesn’t say which folder the names belong to. It also doesn’t say whether this runs outside the sandbox, with network access or with more folders, so assume that it does.";
+        ? Phrase.Of("Codex doesn’t say in which folder or shell this runs. It also doesn’t say whether it runs outside the sandbox, with network access or with more folders, so assume that it does.")
+        : Phrase.Of("Codex doesn’t say which folder the names belong to. It also doesn’t say whether this runs outside the sandbox, with network access or with more folders, so assume that it does.");
     public IReadOnlyList<AskField> Fields { get; } = [];
     public IReadOnlyList<AskQuestion> Questions { get; } = [];
     public bool HasQuestions => Kind == AskKind.Questions;
     public bool IsPlan => Kind == AskKind.Plan;
     public bool IsTooLong { get; }
 
-    public string AllowText => Kind switch { AskKind.Questions => "Send answers", AskKind.Plan => "Approve plan", _ => "Allow once" };
-    public string DenyText => Kind == AskKind.Plan ? "Keep planning" : "Deny";
-    public string BackText => $"Answer in {Who}";
-    public string BackTip => IsCodex ? "Closes this window. Codex then asks in its own" : "Closes this window. Claude goes on asking in its own";
-    public string ScrollerName => $"What {Who} asks for";
+    public string AllowText => Kind switch { AskKind.Questions => Phrase.Of("Send answers"), AskKind.Plan => Phrase.Of("Approve plan"), _ => Phrase.Of("Allow once") };
+    public string DenyText => Kind == AskKind.Plan ? Phrase.Of("Keep planning") : Phrase.Of("Deny");
+    public string BackText => Phrase.Of($"Answer in {Who}");
+    public string BackTip => IsCodex ? Phrase.Of("Closes this window. Codex then asks in its own") : Phrase.Of("Closes this window. Claude goes on asking in its own");
+    public string ScrollerName => Phrase.Of($"What {Who} asks for");
     /// Moves on with each second, so it is never read out by itself.
-    public string Footer => !IsCodex ? "You can also answer in its own window. The first answer counts." : IsAnswered ? ""
-        : until is { } end && (int)Math.Ceiling((end - now()).TotalSeconds) is var left and > 0 ? $"This window closes in {left} {(left == 1 ? "second" : "seconds")}. Codex asks after that." : "This window closes now. Codex asks after that.";
+    public string Footer => !IsCodex ? Phrase.Of("You can also answer in its own window. The first answer counts.") : IsAnswered ? ""
+        : until is { } end && (int)Math.Ceiling((end - now()).TotalSeconds) is var left and > 0 ? Phrase.Count(left, $"This window closes in 1 second. Codex asks after that.", $"This window closes in {Numbers.Count(left):count} seconds. Codex asks after that.") : Phrase.Of("This window closes now. Codex asks after that.");
     public bool HasCountdown => until is not null;
     public void Tick() => Changed(nameof(Footer));
     /// When it came.
@@ -130,18 +131,18 @@ internal sealed class AskModel : Observable
     /// Outcome is why the answer wasn't used, or "". Another entry of the person's can still say no, or have Codex ask.
     public void Tell(string outcome)
     {
-        (said, IsTold) = (outcome.Length > 0 ? outcome : "Sent. If Codex still asks, answer there.", true);
+        (said, IsTold) = (outcome.Length > 0 ? outcome : Phrase.Of("Sent. If Codex still asks, answer there."), true);
         Changed("");
     }
     public bool CanDeny => isUnlocked && !IsAnswered;
     public bool HasDeny => Kind != AskKind.Questions;
     public bool CanAllow => !IsAnswered && isUnlocked && isSeen && !IsTooLong && !HasFeedback && Questions.All(q => q.Answer.Length > 0);
     /// Why the answer isn't possible yet, beside its button.
-    public string Hint => said is not null ? said : IsTooLong ? $"This is too long to show here in full. {BackText}." : !isSeen ? "Scroll through all of it first." : Kind switch
+    public string Hint => said is not null ? said : IsTooLong ? $"{Phrase.Of("This is too long to show here in full.")} {Phrase.Of($"Answer in {Who}.")}" : !isSeen ? Phrase.Of("Scroll through all of it first.") : Kind switch
     {
-        AskKind.Questions when !CanAllow && isUnlocked => "Answer each question first.",
-        AskKind.Plan when HasFeedback => $"What you wrote goes along with “{DenyText}”. Clear it to approve the plan.",
-        AskKind.Plan => "Once approved, Claude goes on by itself and may change files.",
+        AskKind.Questions when !CanAllow && isUnlocked => Phrase.Of("Answer each question first."),
+        AskKind.Plan when HasFeedback => Phrase.Of($"What you wrote goes along with “{DenyText}”. Clear it to approve the plan."),
+        AskKind.Plan => Phrase.Of("Once approved, Claude goes on by itself and may change files."),
         _ => "",
     };
     /// What the agent is told when the plan isn't good yet.
@@ -154,7 +155,7 @@ internal sealed class AskModel : Observable
     public string SeveralLine { get; private set; } = "";
     public void IsOneOfSeveral()
     {
-        SeveralLine = "Claude Code asked several things at once. If you already answered this one there, your answer here changes nothing.";
+        SeveralLine = Phrase.Of("Claude Code asked several things at once. If you already answered this one there, your answer here changes nothing.");
         Changed(nameof(SeveralLine));
     }
 
@@ -162,16 +163,16 @@ internal sealed class AskModel : Observable
     {
         (this.request, Kind, this.account, this.chat, this.until, this.now) = (request, kind, account, chat, until, now ?? (() => DateTimeOffset.Now));
         Began = this.now();
-        HelperLine = IsCodex ? request.HelperId.Length > 0 ? "Asked by a helper agent of this session" : "" : request.Helper.Length > 0 ? $"Asked by a helper agent of the kind “{Marked(request.Helper, 100)}”" : "";
+        HelperLine = IsCodex ? request.HelperId.Length > 0 ? Phrase.Of("Asked by a helper agent of this session") : "" : request.Helper.Length > 0 ? Phrase.Of($"Asked by a helper agent of the kind “{Marked(request.Helper, 100)}”") : "";
         ServerLine = !request.Tool.StartsWith("mcp__") ? "" : request.Server.Length > 0 && request.Source.Length > 0
-            ? $"From the MCP server “{Marked(request.Server, 100)}”, set up in: {Marked(request.Source, 100)}" : "From an MCP server. Claude Code doesn’t say where that comes from.";
+            ? Phrase.Of($"From the MCP server “{Marked(request.Server, 100)}”, set up in: {Marked(request.Source, 100)}") : Phrase.Of("From an MCP server. Claude Code doesn’t say where that comes from.");
         if (kind == AskKind.Questions) Questions = Read(request.Input, () => { Changed(nameof(CanAllow)); Changed(nameof(Hint)); })!;
-        else if (IsCodex) Fields = [new(request.Tool == "Bash" ? "Command" : "Patch", request.Input.GetProperty("command").GetString()!),
-            .. request.Input.TryGetProperty("description", out var reason) && reason.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(reason.GetString()) ? new[] { new AskField("Reason, in Codex’s own words", reason.GetString()!) } : []];
-        else Fields = kind == AskKind.Plan ? [new("Plan", request.Input.GetProperty("plan").GetString()!)] : request.Input.EnumerateObject().Select(p => new AskField(p.Name, p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString()! : Written(p.Value))).ToList();
+        else if (IsCodex) Fields = [new(request.Tool == "Bash" ? Phrase.Of("Command", "what the agent wants to run") : Phrase.Of("Patch", "what the agent wants to run"), request.Input.GetProperty("command").GetString()!),
+            .. request.Input.TryGetProperty("description", out var reason) && reason.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(reason.GetString()) ? new[] { new AskField(Phrase.Of("Reason, in Codex’s own words"), reason.GetString()!) } : []];
+        else Fields = kind == AskKind.Plan ? [new(Phrase.Of("Plan", "what the agent wants to do"), request.Input.GetProperty("plan").GetString()!)] : request.Input.EnumerateObject().Select(p => new AskField(p.Name, p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString()! : Written(p.Value))).ToList();
         IsTooLong = Fields.Sum(f => (long)f.Text.Length) > Longest;
         var secrets = kind == AskKind.Permission && !IsTooLong ? Fields.SelectMany(f => AgentGuard.SecretsIn(f.Text)).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).ToList() : [];
-        SecretLine = secrets.Count > 0 ? $"Names a file that can hold secrets: {Marked(string.Join(", ", secrets), 300)}" : "";
+        SecretLine = secrets.Count > 0 ? Phrase.Of($"Names a file that can hold secrets: {Marked(string.Join(Phrase.Comma, secrets), 300)}") : "";
         Fields = IsTooLong ? [] : Fields.Select(f => new AskField(Marked(f.Name, 100), Marked(f.Text))).ToList();
     }
 
@@ -234,7 +235,7 @@ internal sealed class AskModel : Observable
         {
             if (answered.Task.IsCompleted) return;
             // Before anybody gets the answer, or this could take the place of what came of it.
-            if (isSent) said = "Sending…";
+            if (isSent) said = Phrase.Of("Sending…");
             answered.TrySetResult(answer);
         }
         if (isSent) Changed("");
@@ -256,7 +257,8 @@ internal sealed class AskModel : Observable
         var (all, spaces, tabs) = (new StringBuilder(), 0, false);
         void Gap()
         {
-            if (spaces > gap) all.Append($"⟨{spaces} {(tabs ? "spaces and tabs" : "spaces")}⟩"); else if (spaces > 0) all.Append(' ', spaces);
+            var amount = $"{spaces}";
+            if (spaces > gap) all.Append($"⟨{(tabs ? Phrase.Count(spaces, $"1 space or tab", $"{amount:count} spaces and tabs") : Phrase.Count(spaces, $"1 space", $"{amount:count} spaces"))}⟩"); else if (spaces > 0) all.Append(' ', spaces);
             (spaces, tabs) = (0, false);
         }
         var lines = text.Replace("\r\n", "\n").Split('\n');
@@ -265,7 +267,8 @@ internal sealed class AskModel : Observable
             var empty = 0;
             while (i + empty < lines.Length && lines[i + empty].All(c => c is ' ' or '\t')) empty++;
             if (i > 0) all.Append('\n');
-            if (empty > 3) { all.Append($"⟨{empty} empty lines⟩"); i += empty - 1; continue; }
+            var gone = $"{empty}";
+            if (empty > 3) { all.Append($"⟨{Phrase.Count(empty, $"1 empty line", $"{gone:count} empty lines")}⟩"); i += empty - 1; continue; }
             foreach (var rune in lines[i].EnumerateRunes())
             {
                 if (rune.Value is ' ') { spaces++; continue; }

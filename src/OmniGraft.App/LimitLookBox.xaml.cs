@@ -7,7 +7,11 @@ namespace OmniGraft.App;
 /// <summary>The card under the list of limits that looks closer at one of them. Its DataContext is the TokensModel.</summary>
 internal partial class LimitLookBox : UserControl
 {
-    public LimitLookBox() => InitializeComponent();
+    public LimitLookBox()
+    {
+        InitializeComponent();
+        Languages.Dress(this);
+    }
 
     /// The keyboard belongs on one of its parts, where the arrow keys choose.
     private void GoToPart(object sender, KeyboardFocusChangedEventArgs e)

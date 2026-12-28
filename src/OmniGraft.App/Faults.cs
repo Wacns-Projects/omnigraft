@@ -47,13 +47,14 @@ internal sealed class Faults(IBackend backend, IReadOnlyList<AppGroup> groups, F
     {
         if (faults.Count == 0) return "";
         var first = faults[0];
-        return $"{ServiceStatus.MakerOf(app)} reports a fault{(first.Since is { } since ? $" since {Wording.At(since, now)}" : "")}{(first.MayBeFixed ? " that may be fixed by now" : "")}"
-            + (first.Title.Length > 0 ? $": {first.Title}" : "") + (faults.Count > 1 ? $" (and {faults.Count - 1} more)" : "");
+        var (maker, more) = (ServiceStatus.MakerOf(app), faults.Count - 1);
+        var said = first.Since is { } since ? first.MayBeFixed ? Phrase.Of($"{maker} reports a fault since {Wording.At(since, now)} that may be fixed by now") : Phrase.Of($"{maker} reports a fault since {Wording.At(since, now)}")
+            : first.MayBeFixed ? Phrase.Of($"{maker} reports a fault that may be fixed by now") : Phrase.Of($"{maker} reports a fault");
+        if (first.Title.Length > 0) said = $"{said}: {Phrase.Apart(first.Title)}";
+        return more > 0 ? Phrase.Count(more, $"{said} (and 1 more)", $"{said} (and {Numbers.Count(more):count} more)") : said;
     }
 
-    private static string PageFor(Provider app) => $"{new Uri(ServiceStatus.AddressOf(app)!).Host} for {Providers.Label(app)}";
+    private static string PageFor(Provider app) => Phrase.Of($"{new Uri(ServiceStatus.AddressOf(app)!).Host} for {Providers.Label(app)}");
     /// For Settings, from the same addresses that are asked. The docs have them in full.
-    public static string Note { get; } = "Every 10 minutes while the list of accounts is on screen, OmniGraft reads the makers’ public pages "
-        + string.Join(", ", ServiceStatus.Apps.SkipLast(1).Select(PageFor)) + " and " + PageFor(ServiceStatus.Apps[^1])
-        + ", each only while the list has an account of that app. Nothing about you or your accounts is sent. Antigravity is left out, because Google’s public status pages cover only its edition for enterprises.";
+    public static string Note => Phrase.Of($"Every 10 minutes while the list of accounts is on screen, OmniGraft reads the makers’ public pages {string.Join(Phrase.Comma, ServiceStatus.Apps.SkipLast(1).Select(PageFor))} and {PageFor(ServiceStatus.Apps[^1])}, each only while the list has an account of that app. Nothing about you or your accounts is sent. Antigravity is left out, because Google’s public status pages cover only its edition for enterprises.");
 }

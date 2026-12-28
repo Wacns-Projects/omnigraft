@@ -29,7 +29,7 @@ internal static class Messages
 
     /// What is copied instead of the text's own words, for something that is written in two texts, such as a title and what is under it. Set on both, with IsMessage only
     /// on the first: a right click works on each, and the key copies it once.
-    public static readonly DependencyProperty CopiesProperty = DependencyProperty.RegisterAttached("Copies", typeof(string), typeof(Messages), new(""));
+    public static readonly DependencyProperty CopiesProperty = DependencyProperty.RegisterAttached(nameof(GetCopies)[3..], typeof(string), typeof(Messages), new(""));
     public static string GetCopies(DependencyObject text) => (string)text.GetValue(CopiesProperty);
     public static void SetCopies(DependencyObject text, string value) => text.SetValue(CopiesProperty, value);
 
@@ -40,7 +40,7 @@ internal static class Messages
     public static void SetSaysAgain(DependencyObject of, bool value) => of.SetValue(SaysAgainProperty, value);
 
     private static readonly DependencyProperty SeenProperty = DependencyProperty.RegisterAttached("Seen", typeof(string), typeof(Messages), new("", (on, _) => { if (Whole(on) is { } text) Look(text); }));
-    private static readonly DependencyProperty NewsProperty = DependencyProperty.RegisterAttached("News", typeof(News), typeof(Messages));
+    private static readonly DependencyProperty NewsProperty = DependencyProperty.RegisterAttached(nameof(News), typeof(News), typeof(Messages));
 
     /// What a text says and when it began to, with what it said before. At is 0 for what was there when its window opened, or when it began to be about something else.
     private sealed record News(string Words, long At, object? About, string Before = "", long BeforeAt = 0, DateTime Until = default);
@@ -249,7 +249,7 @@ internal static class Messages
 
     internal static ContextMenu MenuFor(TextBlock text)
     {
-        var item = new MenuItem { Header = "_Copy message", InputGestureText = KeyTip.Of(text).Text(KeyAction.CopyMessage) };
+        var item = new MenuItem { Header = Phrase.Of("_Copy message"), InputGestureText = KeyTip.Of(text).Text(KeyAction.CopyMessage) };
         item.Click += (_, _) => CopyOne(text);
         return new() { LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale), Items = { item } };
     }
@@ -290,13 +290,14 @@ internal static class Messages
     private static void CopyOne(TextBlock text)
     {
         // It may be pasted where others read it. On screen it stays whole, as the person needs to know which file it is.
-        var (words, said) = (HiddenNames.Copied(ProfilePaths.Hide(Phrase.Bare(GetCopies(text) is { Length: > 0 } whole ? whole : Words(text)).Trim(), Profile)), "");
-        try { Copy(words); said = "Copied"; }
-        catch (ExternalException) { said = "Another program is using the clipboard. Try again."; }
+        var (words, isCopied) = (HiddenNames.Copied(ProfilePaths.Hide(Phrase.Bare(GetCopies(text) is { Length: > 0 } whole ? whole : Words(text)).Trim(), Profile)), false);
+        try { Copy(words); isCopied = true; }
+        catch (ExternalException) { }
+        var said = Phrase.Of(isCopied ? "Copied" : "Another program is using the clipboard. Try again.");
         if (answer is not null) answer.IsOpen = false;
         // Beside the message, so that it is seen which one it was.
         var note = answer = new ToolTip { Content = said, PlacementTarget = text, Placement = PlacementMode.Bottom, LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale), IsOpen = true };
-        MainWindow.Tell(text, said == "Copied" ? $"Copied: {words}" : said);
+        MainWindow.Tell(text, isCopied ? Phrase.Of($"Copied: {words}") : said);
         var end = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         void Close(object? sender, EventArgs e) { end.Stop(); note.IsOpen = false; }
         end.Tick += Close;

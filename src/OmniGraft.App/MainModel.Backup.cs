@@ -13,8 +13,8 @@ internal sealed partial class MainModel
         BackupModel its = new(backend.Backups, now,
         // Nobody knows whether the person wants any while their settings can't be read.
         () => Settings.BackUpDaily && !Settings.AreNotOwn,
-        () => !Several.IsIdle ? "Waits until OmniGraft is done with several accounts." : Storage.IsBusy ? "Waits until Storage is done."
-            : Dictation.IsDownloading ? "Waits until the speech model is downloaded." : Dictation.CanCancel ? "Waits until your dictation is written." : IsUpdating ? "Waits until the update is ready." : "", QuietAsync, LoadAsync, quitting.Token) { IsSynced = () => Sync.IsOn, WhyNoRestart = () => HoldsPages ? "OmniGraft restarts for this, which would end Kimi’s web page. Stop that page first, in the menu of its account." : "" };
+        () => !Several.IsIdle ? Phrase.Of("Waits until OmniGraft is done with several accounts.") : Storage.IsBusy ? Phrase.Of("Waits until Storage is done.")
+            : Dictation.IsDownloading ? Phrase.Of("Waits until the speech model is downloaded.") : Dictation.CanCancel ? Phrase.Of("Waits until your dictation is written.") : IsUpdating ? Phrase.Of("Waits until the update is ready.") : "", QuietAsync, LoadAsync, quitting.Token) { IsSynced = () => Sync.IsOn, WhyNoRestart = () => HoldsPages ? Phrase.Of("OmniGraft restarts for this, which would end Kimi’s web page. Stop that page first, in the menu of its account.") : "" };
         its.Gone += TakeRow;
         backend.Backups.Hides = () => (Settings.HideNames, Settings.HideEmails);
         Storage.PropertyChanged += (_, _) => its.Again();
@@ -29,19 +29,19 @@ internal sealed partial class MainModel
     /// Until no usage is being read. No other check begins meanwhile, as Backup holds them back.
     private async Task QuietAsync()
     {
-        if (AllRows.Any(r => r.SigningIn)) throw new GraftException("Nothing was erased, as an account is being signed in. Finish that or cancel it first.");
+        if (AllRows.Any(r => r.SigningIn)) throw new GraftException(Phrase.Of("Nothing was erased, as an account is being signed in. Finish that or cancel it first."));
         while (opening > 0 || AllRows.Any(r => r.Reading)) await Task.Delay(50);
         await Usage.FinishAsync();
     }
 
     private int opening;
     private bool HoldsUsage => backup?.HoldsChecks == true;
-    private const string UsageWaits = "No usage is read while OmniGraft looks at or erases its data.";
+    private static string UsageWaits => Phrase.Of("No usage is read while OmniGraft looks at or erases its data.");
 
     /// Said here, beside the account. OmniGraft itself refuses it too, for whatever else opens one.
     private void RefuseWhileErasing(Account account)
     {
-        if (!account.IsDefault && backup?.HoldsChecks == true) throw new GraftException("OmniGraft looks at or erases its data now, so this account can’t be opened. Try again when that is over.");
+        if (!account.IsDefault && backup?.HoldsChecks == true) throw new GraftException(Phrase.Of("OmniGraft looks at or erases its data now, so this account can’t be opened. Try again when that is over."));
     }
 
     /// Asked again, as the person can have taken a while to answer a question.

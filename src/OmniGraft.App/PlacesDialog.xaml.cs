@@ -21,10 +21,12 @@ internal sealed class PlaceLine(TokenPlace place, TokensModel model) : Observabl
     /// Looked up, because it can take a moment.
     public string State { get => state; private set => Set(ref state, value); }
     public async Task LookAsync() => State = await model.PlaceStateAsync(Place);
-    public string NameSpoken => $"Name of {Heading}";
-    public string RemoveSpoken => $"Remove {Heading}";
+    public string NameSpoken => Phrase.Of($"Name of {Heading}");
+    public string RemoveSpoken => Phrase.Of($"Remove {Heading}");
     /// What came of the last change, beside the box and the button.
     public string Answer { get => answer; set => Set(ref answer, value); }
+    /// The last name that was typed is saved.
+    public bool IsSaved { get; private set; }
 
     public string Name
     {
@@ -34,8 +36,10 @@ internal sealed class PlaceLine(TokenPlace place, TokensModel model) : Observabl
             var name = value.Trim();
             // The same answer as the last time wouldn't be read out again.
             Answer = "";
-            Answer = name == Place.Name ? "" : model.RenamePlace(Place, name) is { Length: > 0 } problem ? $"{problem} It is still called “{Place.Name}”." : "Saved.";
-            if (Answer == "Saved.") Place = Place with { Name = name };
+            var problem = name == Place.Name ? null : model.RenamePlace(Place, name);
+            IsSaved = problem is { Length: 0 };
+            Answer = IsSaved ? Phrase.Of("Saved.") : problem is null ? "" : $"{problem} {Phrase.Of($"It is still called “{Place.Name}”.")}";
+            if (IsSaved) Place = Place with { Name = name };
             foreach (var changed in new[] { nameof(Name), nameof(Heading), nameof(NameSpoken), nameof(RemoveSpoken) }) Changed(changed);
         }
     }
@@ -56,15 +60,16 @@ internal partial class PlacesDialog : Window
     {
         this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         Choose = () =>
         {
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a .claude or .codex folder", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose a .claude or .codex folder"), InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
             return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
         };
-        Confirm = text => QuestionBox.Asks(this, text, "Remove folder");
+        Confirm = text => QuestionBox.Asks(this, text, Phrase.Of("Remove folder"));
         _ = model.LookAtChoicesAsync();
         AddButton.IsEnabled = model.ChoicesProblem.Length == 0;
         lines = new(model.ChoicesProblem.Length > 0 ? [] : model.Choices.Places.Select(p => new PlaceLine(p, model)));
@@ -81,7 +86,7 @@ internal partial class PlacesDialog : Window
     {
         if (busy || Choose() is not { } folder) return;
         busy = true;
-        Say("Looking for chats…");
+        Say(Phrase.Of("Looking for chats…"));
         PlaceLine? line = null;
         var problem = "";
         try
@@ -94,22 +99,22 @@ internal partial class PlacesDialog : Window
             }
         }
         finally { busy = false; }
-        Say(line is null ? problem : $"Added {line.Heading}.{(model.IsOff ? " It is counted once you turn counting on." : "")}");
+        Say(line is null ? problem : Phrase.Of($"Added {line.Heading}.") + (model.IsOff ? " " + Phrase.Of("It is counted once you turn counting on.") : ""));
     }
 
     private async void Remove(object sender, RoutedEventArgs e)
     {
         var line = (PlaceLine)((FrameworkElement)sender).DataContext;
-        if (busy || !Confirm($"Stop counting {line.Heading}?\n\nIts counts are deleted. Chats that are gone from the folder can’t be counted again, even if you add it again. The folder itself stays as it is.")) return;
+        if (busy || !Confirm($"{Phrase.Of($"Stop counting {line.Heading}?")}\n\n{Phrase.Of("Its counts are deleted. Chats that are gone from the folder can’t be counted again, even if you add it again. The folder itself stays as it is.")}")) return;
         busy = true;
-        line.Answer = "Removing…";
+        line.Answer = Phrase.Of("Removing…");
         var problem = await model.RemovePlaceAsync(line.Place);
         busy = false;
         if (model.Choices.Places.Any(p => TokenPlaces.IsSame(p, line.Place))) { line.Answer = problem; return; }
         // The button goes with its line, and nobody should remove the next one by pressing the same key again.
         AddButton.Focus();
         lines.Remove(line);
-        Say(problem.Length > 0 ? problem : $"Removed {line.Heading}.");
+        Say(problem.Length > 0 ? problem : Phrase.Of($"Removed {line.Heading}."));
     }
 
     private void Say(string text)
@@ -134,7 +139,7 @@ internal partial class PlacesDialog : Window
         {
             box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
             // It was refused, and the reason would go with the window.
-            e.Cancel |= line.Answer != "Saved.";
+            e.Cancel |= !line.IsSaved;
         }
         base.OnClosing(e);
     }

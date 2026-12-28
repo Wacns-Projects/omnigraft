@@ -1,0 +1,80 @@
+# Open sessions, what they ask for and the messages to them, stopped sessions, helper agents, the commands of the apps, and dictation.
+AgentsModel
+Dictation
+AskModel
+CommandsDialog
+AgentsPage
+HookFile
+WhatGoesOn
+StoppedModel
+DictationBox
+HelpersModel
+AgentGuard
+RunningCommands
+StoppedDialog
+OpenSessions
+Asks
+MainModel.Short
+AskPipe
+SpeechModel
+ClaudeMessage
+AgentAlerts
+Agents
+StoppedSessions
+DictationBar
+HelpersWindow
+AskWindow
+MainModel.Stopped
+Microphone
+Agents.KimiGrok
+UserPath
+DictationSettings
+Recogniser
+SessionFiles
+Backend.Short
+AgentMessage
+ProgramTable
+ProgramTable.Agents
+SpeechText
+HookCall
+DictationDesk
+Crew
+SessionMarks
+# Names of products, tools and keys, what is written into settings or sent to an agent, and what the code reads.
+no: Codex
+no: Claude
+no: Bash
+no: The user wants to keep planning, and wrote in OmniGraft: {0}
+no: The user wants to keep planning.
+no: Asking in OmniGraft for up to 30 seconds
+no: Claude Code
+no: 16 hex digits are needed.
+no: & '{0}' hook codex {1} {2}
+no: ^& '((?:[^'\u2018-\u201B]|['\u2018-\u201B]{2})+)' hook codex ([0-9A-Fa-f]{16}) ([0-9A-Fa-f]{16})\z
+no: SELECT thread_id FROM thread_goals WHERE status = 'active' AND thread_id NOT IN (SELECT thread_id FROM thread_goal_continuation_deferrals)
+no: SELECT DISTINCT thread_id FROM queued_items
+no: Kimi
+no: Grok
+no: Agent
+no: Task
+no: Workflow
+no: Skill
+no: ^\*\*\* (?:(?:Add|Update|Delete) File|Move to): ([^\r\n]+)
+no: Grok Build
+no: Kimi Code
+no: Held peer message
+no: [ ! ] Action Required | 
+no: [ . ] Action Required | 
+no: Plan
+no: Environment
+no: Path
+no: Insert
+no: ar bg ca cs da de el en es et fa fi fr he hi hr hu id it ja ko lt lv ms nl no pl pt ro ru sk sl sr sv th tr uk ur vi zh
+no: Cascadia Mono, Consolas
+no: Antigravity
+no: (?i:(?:(?:soft|gentle|upbeat|dramatic|quiet|loud|background|audience|crowd) )?(?:laughs?|laughing|laughter|chuckles?|chuckling|giggles|giggling|music|music playing|applause|clapping|cheering
+no: |speaking (?:in )?(?:a )?foreign language|water running|engine running|wind blowing|bells? ringing|phone ringing|birds chirping|dog barking|door (?:opens|closes|slams|creaks))|笑|音楽|音乐|拍手|掌声
+no: The user denied this in OmniGraft.
+no: OmniGraft dictation
+no: Counting
+no: Kimi Code Web

@@ -10,8 +10,8 @@ public sealed class NotNotedException(string message) : AtWorkException(message)
 /// whose key for that works only once. The shape is from its maker's source, github.com/xai-org/grok-build of 29 September 2026: extensions/billing.rs, unified_log.rs, limits.rs and xai-grok-login.
 public static partial class Usage
 {
-    public const string GrokUnused = "There are no figures of this sign-in yet. Grok writes its limit down while it is used. Use Grok once in this account, then look again.";
-    private const string GrokUnclear = "It isn't certain that the figures in Grok's log are of this sign-in, so none are shown. Close every Grok that is open in this account, open it again and use Grok once, then look again. If that doesn't help, update Grok.";
+    public static string GrokUnused => Phrase.Of("There are no figures of this sign-in yet. Grok writes its limit down while it is used. Use Grok once in this account, then look again.");
+    private static string GrokUnclear => Phrase.Of("It isn't certain that the figures in Grok's log are of this sign-in, so none are shown. Close every Grok that is open in this account, open it again and use Grok once, then look again. If that doesn't help, update Grok.");
     private const string GrokSays = "billing: fetched credits config", GrokStarts = "AuthManager::new", GrokLoaded = "AuthManager::new auth.json load result", GrokIsReady = "process resource limits",
         GrokSwapped = "auth hot-swapped from disk", GrokWrote = "auth update disk written", GrokAsks = "oidc refresh attempting idp", GrokRenewed = "auth.refresh.success";
     /// The lines that count, by a part of each. All others are neither parsed nor kept.
@@ -30,10 +30,10 @@ public static partial class Usage
         var home = TokenRecords.Home(account);
         var file = Path.Combine(home, "auth.json");
         if (KimiGrok.GrokKey(file) is null)
-            throw new NotNotedException("OmniGraft doesn't know the kind of sign-in Grok has here. So it can't tell whose the figures in Grok's log are, and shows none.");
+            throw new NotNotedException(Phrase.Of("OmniGraft doesn't know the kind of sign-in Grok has here. So it can't tell whose the figures in Grok's log are, and shows none."));
         // An API key, for one. Figures already shown couldn't be taken away when somebody else signs in, as nothing would tell.
         if (SignIn.Read(account).Email is null)
-            throw new NotNotedException("Grok's sign-in here doesn't say whose it is. OmniGraft couldn't tell when somebody else signs in, so it shows no figures.");
+            throw new NotNotedException(Phrase.Of("Grok's sign-in here doesn't say whose it is. OmniGraft couldn't tell when somebody else signs in, so it shows no figures."));
         take();
         var lines = LinesOfGrok(Path.Combine(home, "logs", "unified.jsonl"));
         var answers = Enumerable.Range(0, lines.Count).Reverse().Where(i => lines[i].Says == GrokSays && lines[i].At <= now).ToList();
@@ -101,8 +101,8 @@ public static partial class Usage
         var period = config.Field("currentPeriod");
         // Grok shows a missing share as none used. That isn't said anywhere, so here it is not known.
         if (config.Field("creditUsagePercent").Number() is not (>= 0 and <= 100 and var used) || period.Field("end").Date() is not { } end)
-            throw new NotNotedException("What Grok last wrote down doesn't say how much of its limit is used, so nothing is shown.");
-        if (end <= now) throw new NotNotedException("The limit has reset since Grok was last used in this account. Its new figures show after you use Grok again.");
+            throw new NotNotedException(Phrase.Of("What Grok last wrote down doesn't say how much of its limit is used, so nothing is shown."));
+        if (end <= now) throw new NotNotedException(Phrase.Of("The limit has reset since Grok was last used in this account. Its new figures show after you use Grok again."));
         var name = period.Field("type").Text() switch { "USAGE_PERIOD_TYPE_WEEKLY" => "Weekly", "USAGE_PERIOD_TYPE_MONTHLY" => "Monthly", _ => "Usage" };
         var plan = said.Field("subscriptionTier").Text()?.Trim();
         // Without a name for people, the maker's settings hold one for programs.
@@ -120,14 +120,14 @@ public static partial class Usage
                 // Grok must still be able to write, and to cut off the older half.
                 using var log = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 // Grok keeps it below 5 MB.
-                if (log.Length > 64 << 20) throw new GraftException("Grok's log is too large to be read.");
+                if (log.Length > 64 << 20) throw new GraftException(Phrase.Of("Grok's log is too large to be read."));
                 using var copy = new MemoryStream();
                 log.CopyTo(copy);
                 return copy.ToArray();
             });
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return []; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException("Grok's log couldn't be read now."); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of("Grok's log couldn't be read now.")); }
 
         var lines = new List<GrokLine>();
         foreach (var part in ((ReadOnlySpan<byte>)all).Split((byte)'\n'))

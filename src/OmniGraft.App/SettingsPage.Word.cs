@@ -16,11 +16,11 @@ internal partial class SettingsPage
         var isOn = look.Word.Length > 0 && look.IsFound;
         WordSwitch.IsChecked = isOn;
         WordSwitch.IsEnabled = isOn || look is { CanAdd: true, Elsewhere: null };
-        WordLine.Note = look.CanAdd ? $"Keeps {Short(look.Folder)} at the end of your PATH, the list of folders that terminals search. The installer turns this on."
+        WordLine.Note = look.CanAdd ? Phrase.Of($"Keeps {Short(look.Folder)} at the end of your PATH, the list of folders that terminals search. The installer turns this on.")
             // Where the command is in any case. The other folder has it only when somebody put it there.
-            : $"This copy of OmniGraft has a folder of its own, so it leaves your PATH alone. To type omnigraft, add this folder to your PATH yourself: {Short(Path.GetDirectoryName(model.OmniGraftProgram)!)}";
-        if (look.Elsewhere is { } own && Files.Same(own, model.OmniGraftProgram)) ShowWordState("Terminals find this omnigraft.");
-        else if (look.Elsewhere is { } other) ShowWordState(isOn ? $"Another omnigraft comes first: {other}" : $"Terminals find another omnigraft already: {other}");
+            : Phrase.Of($"This copy of OmniGraft has a folder of its own, so it leaves your PATH alone. To type omnigraft, add this folder to your PATH yourself: {Short(Path.GetDirectoryName(model.OmniGraftProgram)!)}");
+        if (look.Elsewhere is { } own && Files.Same(own, model.OmniGraftProgram)) ShowWordState(Phrase.Of("Terminals find this omnigraft."));
+        else if (look.Elsewhere is { } other) ShowWordState(isOn ? Phrase.Of($"Another omnigraft comes first: {other}") : Phrase.Of($"Terminals find another omnigraft already: {other}"));
         else if (look.Problem is { } problem) ShowWordState(problem);
     }
 
@@ -43,7 +43,7 @@ internal partial class SettingsPage
         if (on && problem is null) problem = await model.AddShortsToPathAsync();
         ShowWordState("");
         await LookForOmniGraftAsync();
-        ShowWordState(problem ?? (on ? "Done. Open a new terminal to use it." : "Done. New terminals don’t know omnigraft any more."), saysAgain: false);
+        ShowWordState(problem ?? (on ? Phrase.Of("Done. Open a new terminal to use it.") : Phrase.Of("Done. New terminals don’t know omnigraft any more.")), saysAgain: false);
         MainWindow.Announce(WordState);
     }
 }

@@ -48,7 +48,7 @@ internal static class Wsl
     /// Throws for a folder in a Linux that doesn't run. Nothing happens for others.
     internal static void Require(string? path)
     {
-        if (Split(path) is var (name, _) && !Runs(name)) throw new IOException($"Linux ({name}) isn't running. Start it, then try again.");
+        if (Split(path) is var (name, _) && !Runs(name)) throw new IOException(Phrase.Of($"Linux ({name}) isn't running. Start it, then try again."));
     }
 
     private static bool IsInstalled(string name)

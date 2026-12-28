@@ -14,6 +14,7 @@ internal partial class HelpBox : UserControl
     public HelpBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         Show = window => { window.Owner = Window.GetWindow(this); window.ShowDialog(); };
         // Both ways, as an answer can come after the person went to another category.
         IsVisibleChanged += (_, _) => ProjectText.Text = LogProblem.Text = "";

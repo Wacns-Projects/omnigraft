@@ -43,8 +43,8 @@
                 <DockPanel>
                   <ComboBox x:Name="KindBox" DockPanel.Dock="Right" SelectedValuePath="Tag" SelectedValue="{Binding Kind}" PreviewMouseWheel="PassWheelOn" MinWidth="200" Margin="12,0,0,4" AutomationProperties.Name="{Binding KindSpoken}">
                     <ComboBoxItem Content="{Binding ListText}" Tag="{x:Static local:PriceKind.List}" />
-                    <ComboBoxItem Content="Same as another model" Tag="{x:Static local:PriceKind.Same}" />
-                    <ComboBoxItem Content="My own price" Tag="{x:Static local:PriceKind.Own}" />
+                    <ComboBoxItem Content="{local:Said 'Same as another model'}" Tag="{x:Static local:PriceKind.Same}" />
+                    <ComboBoxItem Content="{local:Said 'My own price'}" Tag="{x:Static local:PriceKind.Own}" />
                   </ComboBox>
                   <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level3" />
                 </DockPanel>

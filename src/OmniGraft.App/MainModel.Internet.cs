@@ -8,22 +8,26 @@ internal sealed partial class MainModel
     /// Also with an own proxy that can't be used, as nothing goes past that.
     public bool IsOffline => Settings.Internet.Refusal is not null;
     /// Why nothing is read, and where to change it. "" while there is a way.
-    public string WhyOffline => HealthModel.Curly(Settings.Internet.Refusal ?? "");
+    public string WhyOffline => HealthModel.Curly(InternetChoice.Said(Settings.Internet.Refusal ?? ""));
     /// Below each choice that does nothing meanwhile.
-    public string OfflineNote => IsOffline ? "Paused now. " + WhyOffline : "";
+    public string OfflineNote => IsOffline ? $"{Phrase.Of("Paused now.")} {WhyOffline}" : "";
     /// The same on the page where that can be changed.
-    public string OfflineNoteHere => Settings.Internet.Refusal switch
+    public string OfflineNoteHere
     {
-        null => "",
-        InternetChoice.IsOffline => "Paused now, because Stay offline is on, under Internet.",
-        InternetChoice.Unknown => "Paused now, because your settings couldn’t be read. Turn off Stay offline, under Internet, to go on.",
-        ProxyPassword.Unreadable => "Paused now, because the password of your proxy can’t be read. Type it again, under Internet.",
-        _ => "Paused now, because your own proxy can’t be used as it is set. Correct it under Internet.",
-    };
-    private const string RowIsOffline = "Usage isn’t read while OmniGraft is offline.";
+        get
+        {
+            var its = Settings.Internet;
+            return its.Refusal is not { } why ? ""
+                : its.IsUnknown ? Phrase.Of("Paused now, because your settings couldn’t be read. Turn off Stay offline, under Internet, to go on.")
+                : its.Offline ? Phrase.Of("Paused now, because Stay offline is on, under Internet.")
+                : why == ProxyPassword.Unreadable ? Phrase.Of("Paused now, because the password of your proxy can’t be read. Type it again, under Internet.")
+                : Phrase.Of("Paused now, because your own proxy can’t be used as it is set. Correct it under Internet.");
+        }
+    }
+    private static string RowIsOffline => Phrase.Of("Usage isn’t read while OmniGraft is offline.");
 
     /// From the list of the connections themselves, so that a new one is named here too.
-    public static string OfflineStops { get; } = $"Stops all that OmniGraft itself asks the internet for: {string.Join(", ", Internet.Places.SkipLast(1).Select(p => p.What))}, and {Internet.Places[^1].What}. Accounts that you open or sign in to still connect.";
+    public static string OfflineStops => Phrase.Of($"Stops all that OmniGraft itself asks the internet for: {string.Join(Phrase.Comma, Internet.Places.SkipLast(1).Select(p => p.What))}, and {Internet.Places[^1].What}. Accounts that you open or sign in to still connect.");
 
     public bool StaysOffline
     {
@@ -41,23 +45,27 @@ internal sealed partial class MainModel
         }
     }
 
-    public static IReadOnlyList<Choice<ProxyUse>> ProxyUses { get; } = [new(Core.ProxyUse.Windows, "Same as Windows"), new(Core.ProxyUse.None, "No proxy"), new(Core.ProxyUse.Own, "My own")];
+    public static IReadOnlyList<Choice<ProxyUse>> ProxyUses => [new(Core.ProxyUse.Windows, Phrase.Of("Same as Windows")), new(Core.ProxyUse.None, Phrase.Of("No proxy")), new(Core.ProxyUse.Own, Phrase.Of("My own", "a proxy"))];
     /// A list without the saved choice hands back null.
     public ProxyUse? ProxyUse { get => Settings.ProxyUse; set { if (value is not { } its || its == Settings.ProxyUse) return; Settings.ProxyUse = its; InternetChanged(); } }
     public bool HasOwnProxy => Settings.ProxyUse == Core.ProxyUse.Own;
     private bool HasProxyAddress => OwnProxy.Read(Settings.ProxyAddress).Problem is null;
-    public string ProxyButton => HasProxyAddress ? "Change…" : "Set up…";
+    public string ProxyButton => Phrase.Of(HasProxyAddress ? "Change…" : "Set up…");
     /// Never the name or the password.
-    public string ProxyNote => !HasProxyAddress ? "It has no address yet, so nothing is read from the internet."
-        : (Settings.Internet with { Offline = false }).Refusal switch
-        {
-            null or InternetChoice.Unknown => ProxyText,
+    public string ProxyNote => !HasProxyAddress ? Phrase.Of("It has no address yet, so nothing is read from the internet.")
+        : Settings.Internet is { IsUnknown: false } its && (its with { Offline = false }).Refusal is { } why
             // The button beside it corrects both.
-            ProxyPassword.Unreadable => "The password can’t be read on this PC. Choose Change to type it again.",
-            _ => "The exceptions can’t be used as they are set. Choose Change to correct them.",
-        };
-    private string ProxyText => Settings.ProxyAddress + (Settings.ProxyUser.Length == 0 ? "" : Settings.ProxyPassword.Length == 0 ? ", with a name" : ", with a name and a password")
-            + OwnProxy.Exceptions(Settings.ProxyExcept).Count switch { 0 => "", 1 => ", except for 1 site", var n => $", except for {n} sites" };
+            ? Phrase.Of(why == ProxyPassword.Unreadable ? "The password can’t be read on this PC. Choose Change to type it again." : "The exceptions can’t be used as they are set. Choose Change to correct them.")
+        : ProxyText;
+    private string ProxyText
+    {
+        get
+        {
+            var (address, sites) = (Settings.ProxyAddress, OwnProxy.Exceptions(Settings.ProxyExcept).Count);
+            var its = Settings.ProxyUser.Length == 0 ? Phrase.Apart(address) : Settings.ProxyPassword.Length == 0 ? Phrase.Of($"{address}, with a name") : Phrase.Of($"{address}, with a name and a password");
+            return sites == 0 ? its : Phrase.Count(sites, $"{its}, except for 1 site", $"{its}, except for {Numbers.Count(sites):count} sites");
+        }
+    }
 
     /// Without a new password the one that is there stays, which is only for the same address and name.
     public void SaveProxy(Uri address, string except, string user, string? password)
@@ -105,7 +113,7 @@ internal sealed partial class MainModel
         (ConnectionState, ConnectionSign) = ("", "");
         SayRefresh(Nothing);
         // Rows without figures say why there are none.
-        const string choose = "Choose Refresh to see this account’s usage.";
+        var choose = Phrase.Of("Choose Refresh to see this account’s usage.");
         foreach (var row in AllRows.Where(r => !AppParts.LimitsAreHere(r.Provider) && r.UsageNote == (IsOffline ? choose : RowIsOffline))) row.UsageNote = IsOffline ? RowIsOffline : choose;
         if (updateMessage.StartsWith(NotChecked, StringComparison.Ordinal)) SayUpdate("");
         Changed("");
@@ -114,7 +122,7 @@ internal sealed partial class MainModel
         Health.InternetChanged();
     }
 
-    private const string NotChecked = "Updates weren’t looked for.";
+    private static string NotChecked => Phrase.Of("Updates weren’t looked for.");
 
     public string ConnectionState { get; private set; } = "";
     /// A sign too, so that it isn't only the words that differ.
@@ -123,7 +131,7 @@ internal sealed partial class MainModel
     private CancellationTokenSource? test;
     public bool IsTesting => test is not null;
     public bool CanTest => !Settings.Offline;
-    public string TestNote => Settings.Offline ? "Not while OmniGraft stays offline" : $"Asks {string.Join(", ", ConnectionHosts.SkipLast(1))} and {ConnectionHosts[^1]}, without a sign-in";
+    public string TestNote => Settings.Offline ? Phrase.Of("Not while OmniGraft stays offline") : Phrase.Of($"Asks {string.Join(Phrase.Comma, ConnectionHosts.SkipLast(1))} and {ConnectionHosts[^1]}, without a sign-in");
     private static readonly IReadOnlyList<string> ConnectionHosts = Internet.Places.First(p => p.Use == InternetUse.Check).Hosts;
 
     /// Through the proxy that is chosen now. It changes nothing. False when there is no answer, as something else was chosen meanwhile.
@@ -132,12 +140,12 @@ internal sealed partial class MainModel
         if (IsTesting || !CanTest) return false;
         if (HasOwnProxy && IsOffline)
         {
-            SayConnection("\uE7BA", $"Your own proxy can’t be used. Nothing was asked. {ProxyNote}");
+            SayConnection("\uE7BA", $"{Phrase.Of("Your own proxy can’t be used. Nothing was asked.")} {ProxyNote}");
             return true;
         }
         using var mine = CancellationTokenSource.CreateLinkedTokenSource(quitting.Token);
         test = mine;
-        SayConnection("", "Testing…");
+        SayConnection("", Phrase.Of("Testing…"));
         string sign, text;
         try
         {
@@ -145,7 +153,7 @@ internal sealed partial class MainModel
             var step = found.Step is { Place: not HealthPlace.Internet } its ? " " + its.Tell : "";
             (sign, text) = (found.Level == HealthLevel.Fine ? "\uE73E" : "\uE7BA", HealthModel.Curly($"{found.Title}. {found.Meaning}{step}"));
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { (sign, text) = ("\uE7BA", Problem.Describe(e, "The connection couldn’t be tested.")); }
+        catch (Exception e) when (e is not OutOfMemoryException) { (sign, text) = ("\uE7BA", Problem.Describe(e, Phrase.Of("The connection couldn’t be tested."))); }
         if (test != mine) return false;
         test = null;
         if (quitting.IsCancellationRequested) return false;

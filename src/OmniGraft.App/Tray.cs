@@ -99,7 +99,7 @@ internal sealed class Tray : IDisposable
         var wanted = model.TrayIcons;
         hasDot = model.UpdateWaits;
         icon.Text = model.HasSeveralIcons && wanted is [{ Row: not null } first, ..] ? Hint(first, model.OnScreen, model.UpdateHint) : Hint(model.Lowest, model.OnScreen, wanted is [{ Row: not null } one] ? one.Words : "", model.UpdateHint);
-        if (model.Scene is not null) icon.Text = "OmniGraft demo";
+        if (model.Scene is not null) icon.Text = Phrase.Of("OmniGraft demo");
         Draw(icon, wanted.FirstOrDefault());
         for (var i = 0; i < more.Length; i++)
         {
@@ -123,7 +123,7 @@ internal sealed class Tray : IDisposable
 
     /// For an icon that stands for one account: what it shows, and every limit of that account.
     internal static string Hint(TrayIcon its, string onScreen = "", string update = "") =>
-        Fit((update.Length > 0 ? update + "\n" : "") + (onScreen.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(onScreen), 60) + "\n" + its.Words : its.Words), its.Shown is null || its.Row!.Newest.Stopped is not null || its.Row.Chosen.Count < 2 ? [] : its.Row.Chosen.Select(l => $"{Wording.Capital(l.Label)}: {(its.Row.ShowsUsed ? Wording.Used(l.Limit.Remaining) : Wording.Left(l.Limit.Remaining))}"));
+        Fit((update.Length > 0 ? update + "\n" : "") + (onScreen.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(onScreen), 60) + "\n" + its.Words : its.Words), its.Shown is null || its.Row!.Newest.Stopped is not null || its.Row.Chosen.Count < 2 ? [] : its.Row.Chosen.Select(l => $"{Wording.LimitName(l.Label)}: {(its.Row.ShowsUsed ? Wording.Used(l.Limit.Remaining) : Wording.Left(l.Limit.Remaining))}"));
 
     private static string Fit(string text, IEnumerable<string> lines)
     {
@@ -141,12 +141,12 @@ internal sealed class Tray : IDisposable
         Fit(onScreen.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(onScreen), 60) + (update.Length > 0 ? "\n" + update : "") : update.Length > 0 ? update : "OmniGraft",
             lowest.Select(r => r.TrayTextWithApp).Where(l => !shown.StartsWith(l, StringComparison.OrdinalIgnoreCase)).Prepend(shown).Where(l => l.Length > 0));
 
-    public void Tell(string title, string text, string undetailed = Undetailed.Any, Func<string>? words = null) => Tell(title, text, "", null, undetailed, words);
+    public void Tell(string title, string text, string? undetailed = null, Func<string>? words = null) => Tell(title, text, "", null, undetailed, words);
 
     /// The sound is as in Settings.AgentSound, and left out while it should be quiet.
     /// Undetailed is what it says while details are hidden. A click then shows in the window what was left out, whether or not there is a list of past ones.
     /// Words writes the text anew, for when names were hidden or shown until then.
-    public void Tell(string title, string text, string sound, Action? click, string undetailed = Undetailed.Any, Func<string>? words = null)
+    public void Tell(string title, string text, string sound, Action? click, string? undetailed = null, Func<string>? words = null)
     {
         var shown = Shown(model, title, text, undetailed);
         clicked = click;
@@ -157,7 +157,7 @@ internal sealed class Tray : IDisposable
         }
         ComeToTell();
         // It comes up beside those of the real one.
-        Pop(model.Scene is null ? shown.Title : "Demo: " + shown.Title, shown.Text, model.Heard(sound));
+        Pop(model.Scene is null ? shown.Title : Phrase.Of($"Demo: {shown.Title}"), shown.Text, model.Heard(sound));
     }
 
     /// Set while a hidden icon is there for a notification, which Windows shows only for an icon.
@@ -206,7 +206,7 @@ internal sealed class Tray : IDisposable
         _ = Sounds.Windows.Play(sound);
     }
 
-    internal static (string Title, string Text) Shown(MainModel model, string title, string text, string undetailed) => model.HideDetails ? (Undetailed.Title, undetailed) : (title, text);
+    internal static (string Title, string Text) Shown(MainModel model, string title, string text, string? undetailed) => model.HideDetails ? (Undetailed.Title, undetailed ?? Undetailed.Any) : (title, text);
 
     /// Windows Forms can't show one without a sound, so Windows is asked directly, for the same icon.
     internal static bool Quietly(Forms.NotifyIcon icon, string title, string text)
@@ -257,18 +257,18 @@ internal sealed class Tray : IDisposable
                 case TrayItem.Open: items.Add(label, null, (_, _) => show()); break;
                 case TrayItem.Mini:
                     if (has) items.Add(new Forms.ToolStripMenuItem(label, null, (_, _) => model.ShowMini = !model.ShowMini) { Checked = model.ShowMini });
-                    if (model.TrayHasRings) items.Add("Go to the rings", null, (_, _) => model.GoToRings?.Invoke());
+                    if (model.TrayHasRings) items.Add(Phrase.Of("Go to the rings"), null, (_, _) => model.GoToRings?.Invoke());
                     break;
                 // Here too, as it is wanted just before a screen is shared, whatever window is open.
                 case TrayItem.Names when has: items.Add(new Forms.ToolStripMenuItem(label, null, (_, _) => model.HideNames = !model.HideNames) { Checked = model.HideNames }); break;
                 // The bar can only be clicked, so what it offers is here for the keyboard too.
                 case TrayItem.Dictation:
-                    if (model.Dictation.CanCancel) items.Add("Cancel dictation", null, (_, _) => model.Dictation.Cancel());
-                    if (model.Dictation.HasWords) items.Add("Copy dictated words", null, (_, _) => model.Dictation.CopyWords());
+                    if (model.Dictation.CanCancel) items.Add(Phrase.Of("Cancel dictation"), null, (_, _) => model.Dictation.Cancel());
+                    if (model.Dictation.HasWords) items.Add(Phrase.Of("Copy dictated words"), null, (_, _) => model.Dictation.CopyWords());
                     break;
                 case TrayItem.Accounts:
                     Line();
-                    if (model.LoadError.Length > 0) items.Add(new Forms.ToolStripMenuItem("The account list can’t be read") { Enabled = false });
+                    if (model.LoadError.Length > 0) items.Add(new Forms.ToolStripMenuItem(Phrase.Of("The account list can’t be read")) { Enabled = false });
                     if (has) AddAccounts(items, model);
                     Line();
                     break;
@@ -277,7 +277,7 @@ internal sealed class Tray : IDisposable
                     items.Add(new Forms.ToolStripMenuItem(label, null, (_, _) => model.StartsWithWindows = !model.StartsWithWindows) { Checked = model.StartsWithWindows });
                     break;
                 case TrayItem.Updates:
-                    if (model.UpdateIsReady) items.Add("Restart to update", null, async (_, _) => { show(); await model.UpdateAsync(); });
+                    if (model.UpdateIsReady) items.Add(Phrase.Of("Restart to update"), null, async (_, _) => { show(); await model.UpdateAsync(); });
                     else if (has) items.Add(label, null, async (_, _) => { show(); await model.CheckForUpdateAsync(asked: true); });
                     break;
                 case TrayItem.Quit: items.Add(label, null, (_, _) => quit()); break;
@@ -296,7 +296,7 @@ internal sealed class Tray : IDisposable
             foreach (var row in group.Rows)
                 items.Add(new Forms.ToolStripMenuItem("    " + row.TrayText, null, async (_, _) => await model.OpenAsync(row))
                 {
-                    Enabled = group.Installed && row.CanOpen, AccessibleName = $"{(row.CanOpen ? "Open " : "")}{row.FullName}, {row.TrayText}",
+                    Enabled = group.Installed && row.CanOpen, AccessibleName = $"{(row.CanOpen ? Phrase.Of($"Open {row.FullName}") : row.FullName)}{Phrase.Comma}{row.TrayText}",
                 });
         }
     }

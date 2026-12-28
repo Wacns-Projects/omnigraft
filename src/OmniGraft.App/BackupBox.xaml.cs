@@ -8,7 +8,7 @@ namespace OmniGraft.App;
 /// <summary>What is inside the category Backup and reset of the settings.</summary>
 internal partial class BackupBox : UserControl
 {
-    internal const string FileFilter = $"OmniGraft backup (*{BackupFile.Ending})|*{BackupFile.Ending}|All files|*.*";
+    internal static string FileFilter => Phrase.Of("OmniGraft backup") + $" (*{BackupFile.Ending})|*{BackupFile.Ending}|" + Phrase.Of("All files") + "|*.*";
 
     /// Replaced by tests, which can't answer a dialog.
     internal Func<string, string?> AskWhere { get; set; }
@@ -18,8 +18,9 @@ internal partial class BackupBox : UserControl
     public BackupBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         var owner = () => Window.GetWindow(this);
-        AskWhere = name => new Microsoft.Win32.SaveFileDialog { Title = "Save a backup", Filter = FileFilter, DefaultExt = BackupFile.Ending, FileName = name } is var dialog && dialog.ShowDialog(owner()) == true ? dialog.FileName : null;
+        AskWhere = name => new Microsoft.Win32.SaveFileDialog { Title = Phrase.Of("Save a backup"), Filter = FileFilter, DefaultExt = BackupFile.Ending, FileName = name } is var dialog && dialog.ShowDialog(owner()) == true ? dialog.FileName : null;
         AskWhat = dialog => { dialog.Owner = owner(); return dialog.ShowDialog() == true; };
         AskToErase = dialog => { dialog.Owner = owner(); return dialog.ShowDialog() == true; };
         IsVisibleChanged += (_, _) => { if (IsVisible) _ = Model?.LookAsync(); };

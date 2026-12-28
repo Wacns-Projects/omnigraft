@@ -28,8 +28,8 @@
       </StackPanel>
     </ScrollViewer>
     <StackPanel Grid.Row="1" Margin="24,16,24,24">
-      <Label Content="_Type erase to go on" Target="{Binding ElementName=WordBox}" Padding="0,0,0,6" />
-      <TextBox x:Name="WordBox" MaxLength="20" TextChanged="WordChanged" AutomationProperties.Name="Type erase to go on" />
+      <Label x:Name="WordLabel" Target="{Binding ElementName=WordBox}" Padding="0,0,0,6" />
+      <TextBox x:Name="WordBox" MaxLength="20" TextChanged="WordChanged" />
       <WrapPanel HorizontalAlignment="Right" Margin="0,16,0,0">
         <Button x:Name="Accept" Content="Erase and restart" Click="AcceptClick" MinWidth="96" Margin="0,0,8,0" IsEnabled="False" />
         <Button x:Name="Cancel" Content="Cancel" IsCancel="True" IsDefault="True" MinWidth="96" />

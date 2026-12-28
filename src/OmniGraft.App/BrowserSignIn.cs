@@ -29,7 +29,7 @@ internal sealed partial class MainModel
             await Task.Run(() => backend.SignInAsync(account, withCode, show, stop.Token));
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { problem = () => ""; }
-        catch (Exception e) { problem = () => Problem.Describe(e, "The sign-in didn’t work."); }
+        catch (Exception e) { problem = () => Problem.Describe(e, Phrase.Of("The sign-in didn’t work.")); }
         finally
         {
             if (before is not null) after = await Task.Run(() => backend.ReadSignIn(account));
@@ -47,10 +47,10 @@ internal sealed partial class MainModel
             if (after != before) _ = ReadUsageAsync(row);
             return new(false, problem);
         }
-        if (after is { SignedIn: false }) return new(false, () => "Codex finished the sign-in, but there is none in this account’s folder. Open the account and sign in inside the ChatGPT window.");
+        if (after is { SignedIn: false }) return new(false, () => Phrase.Of("Codex finished the sign-in, but there is none in this account’s folder. Open the account and sign in inside the ChatGPT window."));
         _ = RefreshOneAsync(row);
-        return new(true, () => isAnother ? "Signed in, but as another account than before. Its earlier figures are no longer shown."
-            : after?.Email is { Length: > 0 } email && !HidesEmails ? $"Signed in as {email}." : "Signed in.", isAnother);
+        return new(true, () => isAnother ? Phrase.Of("Signed in, but as another account than before. Its earlier figures are no longer shown.")
+            : after?.Email is { Length: > 0 } email && !HidesEmails ? Phrase.Of($"Signed in as {email}.") : Phrase.Of("Signed in."), isAnother);
     }
 
     /// Returns what is wrong, or null.
@@ -58,7 +58,7 @@ internal sealed partial class MainModel
     {
         try { await Task.Run(() => backend.OpenPage(step)); }
         // Windows' own words hold the link.
-        catch (Exception) { return "The browser couldn’t be opened. " + (step.Code is null ? "Copy the link instead." : "Open a browser yourself and type the address above."); }
+        catch (Exception) { return $"{Phrase.Of("The browser couldn’t be opened.")} {Phrase.Of(step.Code is null ? "Copy the link instead." : "Open a browser yourself and type the address above.")}"; }
         return null;
     }
 
@@ -68,7 +68,7 @@ internal sealed partial class MainModel
     public async Task<string?> SignInToCommandAsync(AccountRow row, string? region = null)
     {
         try { await Task.Run(() => backend.SignInToCommand(row.Account, region)); }
-        catch (Exception e) { return Problem.Describe(e, "The terminal couldn’t be opened."); }
+        catch (Exception e) { return Problem.Describe(e, Phrase.Of("The terminal couldn’t be opened.")); }
         return null;
     }
 }
@@ -94,29 +94,31 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     private string? region = row.Account.Provider == Provider.Kimi && row.SignIn?.SignedIn != true ? model.KimiRegion : null;
     private static string SiteOf(string region) => KimiGrok.Sites.First(s => s.Region == region).Site;
     private static string Other(string region) => KimiGrok.Sites.First(s => s.Region != region).Region;
-    public string Title => row.IsInTerminal ? $"Sign in to {Providers.Label(App)} as “{row.Name}”" : InTerminal ? $"Sign in to Claude Code as “{row.Name}”" : $"Sign in to “{row.Name}”";
+    public string Title => row.IsInTerminal ? Phrase.Of($"Sign in to {Providers.Label(App)} as “{row.Name}”") : InTerminal ? Phrase.Of($"Sign in to Claude Code as “{row.Name}”") : Phrase.Of($"Sign in to “{row.Name}”");
     public string Intro => row.IsInTerminal
-        ? $"A terminal opens and signs {Providers.Label(App)}’s own command in for this account{(region is null ? "" : $", at {SiteOf(region)}")}. " + (App == Provider.Grok
-                ? "It shows a link and a code. Open the link in the browser where you use this account, and compare the code."
+        ? (region is null ? Phrase.Of($"A terminal opens and signs {Providers.Label(App)}’s own command in for this account.")
+                : Phrase.Of($"A terminal opens and signs {Providers.Label(App)}’s own command in for this account, at {SiteOf(region)}."))
+            + " " + Phrase.Of(App == Provider.Grok ? "It shows a link and a code. Open the link in the browser where you use this account, and compare the code."
                 : "The link opens in your browser. To use another browser, copy it from the terminal.")
-            + $"\n\nThe sign-in that {Providers.Label(App)} already has on this PC isn’t copied, as two copies would sign each other out. It stays as it is."
+            + "\n\n" + Phrase.Of($"The sign-in that {Providers.Label(App)} already has on this PC isn’t copied, as two copies would sign each other out. It stays as it is.")
         : InTerminal
-        ? "A terminal opens and signs in Claude Code for this account. The Claude app has a sign-in of its own: open the account for that.\n\n"
-            + "If the browser doesn’t come back, copy the link from the terminal and paste the code there. OmniGraft can’t see how the sign-in ends, or whether it is for the same person as before."
-        : "Your browser opens ChatGPT’s own sign-in page. OmniGraft doesn’t see your password." + (wasSignedIn ? " The name, chats and settings of this account stay. The old sign-in stays until the new one is finished." : "");
+        ? Phrase.Of("A terminal opens and signs in Claude Code for this account. The Claude app has a sign-in of its own: open the account for that.") + "\n\n"
+            + Phrase.Of("If the browser doesn’t come back, copy the link from the terminal and paste the code there. OmniGraft can’t see how the sign-in ends, or whether it is for the same person as before.")
+        : Phrase.Of("Your browser opens ChatGPT’s own sign-in page. OmniGraft doesn’t see your password.")
+            + (wasSignedIn ? " " + Phrase.Of("The name, chats and settings of this account stay. The old sign-in stays until the new one is finished.") : "");
 
     /// Asked for anew when the names or emails are hidden, as it can have one.
     public string Status => status();
     public void FollowNames(bool follows) { if (follows) model.NamesChanged += NamesChanged; else model.NamesChanged -= NamesChanged; }
     private void NamesChanged() => Changed("");
     public string Code => step?.Code ?? "";
-    public string CodeHelp => step?.Code is null ? "" : $"Open {step.Address} and type this code there. Only type it on that page, and give it to nobody.";
-    public string CloseText => isDone || InTerminal ? "Close" : "Cancel";
+    public string CodeHelp => step?.Code is null ? "" : Phrase.Of($"Open {step.Address} and type this code there. Only type it on that page, and give it to nobody.");
+    public string CloseText => isDone || InTerminal ? Phrase.Of("Close", "a button") : Phrase.Of("Cancel");
 
-    public string MainAction => InTerminal ? "_Open terminal" : isDone ? "_Sign in again" : !withCode ? "_Open browser" : step is null && !isStarting ? "_Get a code" : "_Open page";
+    public string MainAction => InTerminal ? Phrase.Of("_Open terminal") : isDone ? Phrase.Of("_Sign in again") : !withCode ? Phrase.Of("_Open browser") : step is null && !isStarting ? Phrase.Of("_Get a code") : Phrase.Of("_Open page");
     public string MainSpoken => MainAction.Replace("_", "");
-    public string CopyAction => withCode ? "_Copy code" : "_Copy link";
-    public string SwitchAction => region is { } at ? $"_Use {SiteOf(Other(at))} instead" : withCode ? "_Use the browser instead" : "_Use a code instead";
+    public string CopyAction => withCode ? Phrase.Of("_Copy code") : Phrase.Of("_Copy link");
+    public string SwitchAction => region is { } at ? Phrase.Of($"_Use {SiteOf(Other(at))} instead") : withCode ? Phrase.Of("_Use the browser instead") : Phrase.Of("_Use a code instead");
     public bool HasMain => !isDone || isAnother;
     public bool HasCopy => !InTerminal && !isDone && !(withCode && step is null);
     public bool HasSwitch => region is not null || !InTerminal && !isDone;
@@ -138,19 +140,19 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     {
         if (InTerminal)
         {
-            Update(await model.SignInToCommandAsync(row, region) ?? (row.IsInTerminal ? "Finish the sign-in in the terminal. The account then shows it by itself."
-                : "Finish the sign-in in the terminal, then choose Refresh usage in the account’s menu."));
+            Update(await model.SignInToCommandAsync(row, region) ?? (row.IsInTerminal ? Phrase.Of("Finish the sign-in in the terminal. The account then shows it by itself.")
+                : Phrase.Of("Finish the sign-in in the terminal, then choose Refresh usage in the account’s menu.")));
             return;
         }
         if (step is { } known) await OpenPageAsync(known);
-        else if (isStarting) Then(OpenPageAsync, withCode ? "The page opens as soon as the code is there." : "The browser opens as soon as the link is there.");
+        else if (isStarting) Then(OpenPageAsync, withCode ? Phrase.Of("The page opens as soon as the code is there.") : Phrase.Of("The browser opens as soon as the link is there."));
         else await StartAsync(withCode ? null : OpenPageAsync);
     }
 
     public async Task CopyAsync()
     {
         if (step is { } known) Copy(known);
-        else if (isStarting) Then(CopyLater, "The link is copied as soon as it is there.");
+        else if (isStarting) Then(CopyLater, Phrase.Of("The link is copied as soon as it is there."));
         else await StartAsync(CopyLater);
     }
 
@@ -163,7 +165,7 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     private void Then(Func<SignInStep, Task> what, string say)
     {
         then = what;
-        Update("Starting… " + say);
+        Update($"{Phrase.Of("Starting…")} {say}");
     }
 
     public Task SwitchAsync()
@@ -171,7 +173,7 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
         if (region is { } at)
         {
             region = Other(at);
-            Update($"The sign-in will be at {SiteOf(region)}.");
+            Update(Phrase.Of($"The sign-in will be at {SiteOf(region)}."));
             return Task.CompletedTask;
         }
         withCode = !withCode;
@@ -181,7 +183,7 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     /// Codex ends a moment later, without anybody waiting for it.
     public void Cancel() => attempt?.Cancel();
 
-    private const string Waiting = "Waiting for you to finish in the browser…";
+    private static string Waiting => Phrase.Of("Waiting for you to finish in the browser…");
 
     private async Task OpenPageAsync(SignInStep its)
     {
@@ -194,8 +196,8 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     {
         try { copy(its.Code ?? its.Link); }
         // Another program can be holding the clipboard.
-        catch (Exception) { Update("It couldn’t be copied. Try again."); return; }
-        Update(its.Code is null ? "Link copied. Open it in a browser on this PC, and don’t share it." : "Code copied. " + Waiting);
+        catch (Exception) { Update(Phrase.Of("It couldn’t be copied. Try again.")); return; }
+        Update(its.Code is null ? Phrase.Of("Link copied. Open it in a browser on this PC, and don’t share it.") : $"{Phrase.Of("Code copied.")} {Waiting}");
     }
 
     private async Task StartAsync(Func<SignInStep, Task>? first)
@@ -205,7 +207,7 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
         var (last, ended) = (running, new TaskCompletionSource());
         running = ended.Task;
         (step, then, isStarting, isDone, isAnother) = (null, first, true, false, false);
-        Update("Starting…");
+        Update(Phrase.Of("Starting…"));
         try
         {
             await last;
@@ -215,7 +217,7 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
             {
                 if (attempt != mine || mine.IsCancellationRequested || !isStarting) return;
                 (step, isStarting) = (its, false);
-                Update(its.Code is null ? Waiting : "The code is ready. " + Waiting);
+                Update(its.Code is null ? Waiting : $"{Phrase.Of("The code is ready.")} {Waiting}");
                 if (then is not null) await then(its);
             }), mine.Token);
             if (!end.Done && attempt != mine) return;

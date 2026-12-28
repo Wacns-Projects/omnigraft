@@ -17,6 +17,7 @@ internal partial class HelpersWindow : Window
     {
         DataContext = this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         GrowingWindow.Follow(this, Root, () => new(Math.Max(360, 240 * TextSize.Scale), Math.Max(300, 240 * TextSize.Scale)));
         Width = Math.Min(620 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(560 * TextSize.Scale, SystemParameters.WorkArea.Height);

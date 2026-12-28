@@ -77,7 +77,7 @@ public static class AccountTags
     internal static IReadOnlyList<string> Of(Account account, string root)
     {
         try { return Of(account.Group, Read(root).TryGetValue(KeyOf(account), out var its) ? Join(null, its.Tags) : null); }
-        catch (Exception e) when (IsUnreadable(e)) { throw new GraftException($"Tags can’t be changed now, as {FileIn(root)} can’t be read. Fix it or move it aside. Everything else here can be saved."); }
+        catch (Exception e) when (IsUnreadable(e)) { throw new GraftException(Phrase.Of($"Tags can’t be changed now, as {FileIn(root)} can’t be read. Fix it or move it aside. Everything else here can be saved.")); }
     }
 
     private static bool IsUnreadable(Exception e) => e is IOException or UnauthorizedAccessException or JsonException or DecoderFallbackException;
@@ -94,7 +94,7 @@ public static class AccountTags
         byte[]? was;
         var file = FileIn(root);
         try { (all, was) = (Read(root), File.Exists(file) ? Files.Retry(() => File.ReadAllBytes(file)) : null); }
-        catch (Exception e) when (IsUnreadable(e)) { throw new GraftException($"{FileIn(root)} can't be read, so nothing was changed. Fix it or move it aside."); }
+        catch (Exception e) when (IsUnreadable(e)) { throw new GraftException(Phrase.Of($"{FileIn(root)} can't be read, so nothing was changed. Fix it or move it aside.")); }
         foreach (var key in gone) all.Remove(key);
         foreach (var account in changed)
             if (account.MoreTags is { } more) all[KeyOf(account)] = new(Providers.Key(account.Provider), account.DataDir ?? "", account.Created, more.Split('\n'));

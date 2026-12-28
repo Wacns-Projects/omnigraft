@@ -33,7 +33,7 @@
       <StackPanel>
         <WrapPanel>
           <Button x:Name="OpenButton" Click="Open" Style="{DynamicResource AccentButtonStyle}" Margin="0,2,8,2" ToolTip="Read what the selected helper agent did (Enter)" AutomationProperties.Name="Open the selected helper agent">
-            <AccessText Style="{StaticResource ButtonWord}" Text="_Open" />
+            <AccessText Style="{StaticResource ButtonWord}" Text="{local:Said _Open}" />
           </Button>
           <Button x:Name="AllButton" Content="{Binding AllText}" Click="ShowAll" Margin="0,2,12,2" ToolTip="All helper agents of this conversation" Visibility="{Binding AllText, Converter={StaticResource HasText}}" />
         </WrapPanel>

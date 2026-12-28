@@ -9,6 +9,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -41,8 +42,9 @@ internal partial class EdgeWindow : Window
     {
         (this.model, this.show, this.choose) = (model, show, choose);
         InitializeComponent();
+        Languages.Dress(this);
         DemoPart.Show(model);
-        if (model.Scene is not null) Title = $"{DemoMark.Title} usage";
+        if (model.Scene is not null) Title = Phrase.Of("OmniGraft demo usage");
         WindowFamily.KeepOnTop(this, OnTop.Limits);
         TextSize.Follow(this, Root, _ =>
         {
@@ -211,7 +213,7 @@ internal partial class EdgeWindow : Window
         (Panel.CornerRadius, Panel.BorderThickness) = IsRight ? (new(Round, 0, 0, Round), new(1, 1, 0, 1)) : (new CornerRadius(0, Round, Round, 0), new Thickness(0, 1, 1, 1));
         Handle.HorizontalAlignment = IsRight ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         SlideSign.Text = model.MiniSlides ? "\uE718" : IsRight ? "\uE76C" : "\uE76B";
-        SlideButton.ToolTip = model.MiniSlides ? "Keep on screen" : "Slide away. Rest the mouse on the handle to bring it back";
+        SlideButton.ToolTip = model.MiniSlides ? Phrase.Of("Keep on screen") : Phrase.Of("Slide away. Rest the mouse on the handle to bring it back");
         AutomationProperties.SetName(SlideButton, (string)SlideButton.ToolTip);
     }
 
@@ -380,8 +382,8 @@ internal partial class EdgeWindow : Window
             if (top < -1) above.Add(lines[i].Ring);
             else if (top + cell.ActualHeight > Scroller.ViewportHeight + 1) below.Add(lines[i].Ring);
         }
-        More(Above, fits, above, "\uE70E", "above");
-        More(Below, fits, below, "\uE70D", "below");
+        More(Above, fits, above, "\uE70E", true);
+        More(Below, fits, below, "\uE70D", false);
         // What goes on is cut off softly.
         const double soft = 14;
         var share = Math.Min(0.5, soft / Math.Max(1, Scroller.ViewportHeight));
@@ -389,7 +391,7 @@ internal partial class EdgeWindow : Window
     }
 
     /// Both keep their room while there is anything to scroll, or the list would jump.
-    private static void More(Button button, bool fits, List<EdgeRing> rings, string arrow, string where)
+    private static void More(Button button, bool fits, List<EdgeRing> rings, string arrow, bool isAbove)
     {
         var count = rings.Count;
         button.Visibility = fits ? Visibility.Collapsed : count == 0 ? Visibility.Hidden : Visibility.Visible;
@@ -402,7 +404,8 @@ internal partial class EdgeWindow : Window
         var low = rings.Count(r => r.State is RingState.Low or RingState.UsedUp);
         if (low > 0) { text.Inlines.Add(" "); text.Inlines.Add(Sign("\uE7BA")); }
         button.Content = text;
-        AutomationProperties.SetName(button, $"{count} more {(count == 1 ? "account" : "accounts")} {where}{(low > 0 ? $", {low} low or used up" : "")}");
+        AutomationProperties.SetName(button, (isAbove ? Phrase.Count(count, $"1 more account above", $"{Wording.Plain(count):count} more accounts above") : Phrase.Count(count, $"1 more account below", $"{Wording.Plain(count):count} more accounts below"))
+            + (low > 0 ? Phrase.Comma + Phrase.Count(low, $"1 low or used up", $"{Wording.Plain(low):count} low or used up", "accounts") : ""));
     }
 
     private void PageUp(object sender, RoutedEventArgs e) => Turn(-1);

@@ -124,7 +124,7 @@ internal sealed class ResetTrack : Panel
     {
         if (Span is not { } span) return;
         var (height, end) = (ActualHeight, 0.0);
-        var ticks = ResetCalendar.Ticks(span.From, span.To).Prepend((At: span.From, Name: "Now"));
+        var ticks = ResetCalendar.Ticks(span.From, span.To).Prepend((At: span.From, Name: Phrase.Of("Now", "on a line of time")));
         foreach (var (at, name) in ticks)
         {
             var x = Math.Round(At(at, span.From, span.To, ActualWidth)) + 0.5;

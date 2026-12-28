@@ -64,14 +64,14 @@ public sealed partial class AccountStore
             return false;
         }
         catch (Exception e) when (e is JsonException or DecoderFallbackException) { return true; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{Path.Combine(Root, file)} can’t be opened now, so nothing was changed. Another program may be using it. Try again in a moment."); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"{Path.Combine(Root, file)} can’t be opened now, so nothing was changed. Another program may be using it. Try again in a moment.")); }
     }
 
     /// Throws when any part of the list can't be read or is missing, so that no backup is made of a poorer one.
     public IReadOnlyList<BackupAccount> ForBackup()
     {
-        if (Damaged() is { Count: > 0 } damaged) throw new DamagedException($"{Wording(damaged)} damaged.", damaged);
-        if (HasLostList) throw new DamagedException("The list of accounts is missing, though there are folders of accounts.", [.. new[] { false, true }.Where(IsListLost).Select(n => NewerApps.FileFor(ListName, n))]);
+        if (Damaged() is { Count: > 0 } damaged) throw new DamagedException(Wording(damaged), damaged);
+        if (HasLostList) throw new DamagedException(Phrase.Of("The list of accounts is missing, though there are folders of accounts."), [.. new[] { false, true }.Where(IsListLost).Select(n => NewerApps.FileFor(ListName, n))]);
         var saved = Saved();
         return [.. UsualForBackup(_ => false), .. saved.Select(For)];
     }
@@ -84,7 +84,11 @@ public sealed partial class AccountStore
             .Where(a => !NewerApps.Has(a.Provider) || hasNewer || a != Account.Default(a.Provider) || isNeeded(a.Provider)).Select(For);
     }
 
-    private static string Wording(IReadOnlyList<string> files) => files.Count == 1 ? $"{files[0]} is" : $"{string.Join(", ", files.SkipLast(1))} and {files[^1]} are";
+    private static string Wording(IReadOnlyList<string> files)
+    {
+        var its = files.Count == 1 ? files[0] : Phrase.Of($"{string.Join(Phrase.Comma, files.SkipLast(1))} and {files[^1]}");
+        return Phrase.Count(files.Count, $"{its} is damaged.", $"{its} are damaged.", "several files");
+    }
 
     private bool HasFolders() => HasFolders(false) || HasFolders(true);
 
@@ -135,8 +139,9 @@ public sealed partial class AccountStore
 
     private static List<string> Changes(Account a, Account b) => [.. new (string What, bool IsOther)[]
     {
-        ("name", a.Name != b.Name), ("tags", !a.Tags.SequenceEqual(b.Tags)), ("note", a.Note != b.Note), ("initials", a.Initials != b.Initials), ("colour", a.Colour != b.Colour),
-        ("pause", a.Paused != b.Paused), ("sign-in for limits", LimitSource.Known(a.ReadFrom) != LimitSource.Known(b.ReadFrom)),
+        (Phrase.Of("name", "what changes of an account"), a.Name != b.Name), (Phrase.Of("tags", "what changes of an account"), !a.Tags.SequenceEqual(b.Tags)), (Phrase.Of("note", "what changes of an account"), a.Note != b.Note),
+        (Phrase.Of("initials", "what changes of an account"), a.Initials != b.Initials), (Phrase.Of("colour", "what changes of an account"), a.Colour != b.Colour),
+        (Phrase.Of("pause", "what changes of an account"), a.Paused != b.Paused), (Phrase.Of("sign-in for limits", "what changes of an account"), LimitSource.Known(a.ReadFrom) != LimitSource.Known(b.ReadFrom)),
     }.Where(c => c.IsOther).Select(c => c.What)];
 
     private List<Step> Plan(IReadOnlyList<Account> list, IReadOnlyList<BackupAccount> saved, bool isUndo)
@@ -303,7 +308,7 @@ public sealed partial class AccountStore
     internal int Unlist(Account account) => Locked(list =>
     {
         var at = list.FindIndex(a => IsSame(a, account));
-        if (at < 0) throw new GraftException($"'{account.Name}' was changed or removed meanwhile.");
+        if (at < 0) throw new GraftException(Phrase.Of($"'{account.Name}' was changed or removed meanwhile."));
         list.RemoveAt(at);
         return at;
     });

@@ -111,7 +111,7 @@
                        Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
             <DockPanel Visibility="{Binding ShownNote, Converter={StaticResource HasText}}">
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,2,8,0"
-                         Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
+                         Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="{local:Said Problem}"
                          Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
               <TextBlock Text="{Binding ShownNote}" local:Messages.SaysAgain="True" Style="{StaticResource Quiet}" local:Messages.IsMessage="True" />
             </DockPanel>
@@ -126,8 +126,8 @@
             </Button>
             <Button x:Name="OpenButton" Content="{Binding Action}" MinWidth="76" Click="Open" IsEnabled="{Binding Installed}"
                     AutomationProperties.Name="{Binding ActionSpoken}" />
-            <local:DetailsButton Tag="Details" IsOpen="{Binding IsChosen}" Style="{DynamicResource {x:Type Button}}" Margin="6,0,0,0" Width="34" Padding="0" VerticalAlignment="Stretch" Click="ToggleDetails"
-                    AutomationProperties.Name="{Binding MenuSpoken}" ToolTip="Details, and everything you can do with this account">
+            <local:DetailsButton Tag="details" IsOpen="{Binding IsChosen}" Style="{DynamicResource {x:Type Button}}" Margin="6,0,0,0" Width="34" Padding="0" VerticalAlignment="Stretch" Click="ToggleDetails"
+                    AutomationProperties.Name="{Binding MenuSpoken}" ToolTip="{local:Said 'Details, and everything you can do with this account'}">
               <TextBlock Text="&#xE712;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
             </local:DetailsButton>
           </StackPanel>
@@ -245,7 +245,7 @@
     <Style x:Key="StripButton" TargetType="Button" BasedOn="{StaticResource ListButton}">
       <Setter Property="Margin" Value="-6,0,14,0" />
       <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
-      <Setter Property="ToolTip" Value="Show this account" />
+      <Setter Property="ToolTip" Value="{local:Said 'Show this account'}" />
       <Setter Property="Visibility" Value="{Binding Name, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
       <EventSetter Event="Click" Handler="ShowNamed" />
       <Setter Property="ContentTemplate">
@@ -271,7 +271,7 @@
         </DockPanel>
         <DockPanel x:Name="FaultLine" Margin="2,-4,0,8" Visibility="{Binding Fault, Converter={StaticResource HasText}}">
           <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,3,8,0" VerticalAlignment="Top" local:AppFont.Beside="14"
-                     Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Fault" />
+                     Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="{local:Said Fault}" />
           <TextBlock x:Name="FaultText" local:Messages.SaysAgain="True" local:Messages.IsMessage="True" FontSize="12" TextWrapping="Wrap">
             <Run Text="{Binding Fault, Mode=OneWay}" />
             <Hyperlink Click="ShowFaultPage" AutomationProperties.Name="{Binding FaultPageSpoken}"><Run Text="{Binding FaultPage, Mode=OneWay}" /></Hyperlink>
@@ -280,7 +280,7 @@
         <TextBlock Text="{Binding Missing}" Style="{StaticResource Quiet}" Margin="2,0,0,8"
                    Visibility="{Binding Missing, Converter={StaticResource HasText}}" />
         <TextBlock Text="{Binding Version}" Style="{StaticResource Quiet}" Margin="2,-4,0,8" HorizontalAlignment="Left"
-                   ToolTip="Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them."
+                   ToolTip="{local:Said 'Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them.'}"
                    Visibility="{Binding Version, Converter={StaticResource HasText}}" />
         <local:ClaudeUpdateNote DataContext="{Binding Updates}" />
         <TextBlock Text="{Binding Together}" Style="{StaticResource Quiet}" Margin="2,-4,0,8"
@@ -332,7 +332,7 @@
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock x:Name="Heading" Text="Accounts" Style="{StaticResource PageTitle}" />
+        <TextBlock x:Name="Heading" Text="Accounts" local:Languages.About="a heading" Style="{StaticResource PageTitle}" />
         <TextBlock x:Name="RefreshText" local:Messages.SaysAgain="True" Grid.Column="1" Text="{Binding RefreshState}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" />
         <StackPanel x:Name="HeaderButtons" Grid.Column="2" Orientation="Horizontal">
           <!-- Only while they are hidden, as nobody else would need it here. The menu by the clock hides them. -->
@@ -386,7 +386,7 @@
                  AutomationProperties.Name="Search accounts" PreviewKeyDown="SearchKey" />
       </StackPanel>
       <StackPanel Orientation="Horizontal">
-      <Label Content="S_how" Target="{Binding ElementName=FilterChoice}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
+      <Label Content="S_how" local:Languages.About="what is listed" Target="{Binding ElementName=FilterChoice}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
       <ComboBox x:Name="FilterChoice" MinWidth="150" MaxWidth="240" Margin="0,0,16,8" ItemsSource="{Binding ShownChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Shown}"
                 ToolTip="Accounts in one state, or with one tag" AutomationProperties.Name="Show accounts" />
       </StackPanel>

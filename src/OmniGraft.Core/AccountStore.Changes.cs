@@ -1,7 +1,7 @@
 namespace OmniGraft.Core;
 
 /// <summary>What the person noted was changed by someone else since it was shown.</summary>
-public sealed class ChangedMeanwhileException(Account now) : GraftException($"The note was changed meanwhile, to “{now.Note ?? ""}”. Nothing was saved. Save again to put yours in its place.")
+public sealed class ChangedMeanwhileException(Account now) : GraftException(Phrase.Of($"The note was changed meanwhile, to “{now.Note ?? ""}”. Nothing was saved. Save again to put yours in its place."))
 {
     public Account Now => now;
 }
@@ -21,7 +21,7 @@ public sealed partial class AccountStore
             using var gate = Gate();
             return change();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The change couldn’t be saved. {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The change couldn’t be saved. {e.Message}")); }
     }
 
     internal bool IsListed(Account account) => account.IsDefault || Saved().Any(a => IsSame(a, account));
@@ -36,7 +36,7 @@ public sealed partial class AccountStore
 
     private static void RefuseIfAnother(Account now, Account shown)
     {
-        if (!now.IsDefault && !IsSame(now, shown)) throw new GraftException($"'{shown.Name}' is another account now. Nothing was changed.");
+        if (!now.IsDefault && !IsSame(now, shown)) throw new GraftException(Phrase.Of($"'{shown.Name}' is another account now. Nothing was changed."));
     }
 
     /// The account as it is saved now, or a refusal when its name belongs to another one.
@@ -73,7 +73,7 @@ public sealed partial class AccountStore
     public Account ChangeNote(Provider provider, string name, string? note, Account? shown = null)
     {
         // Rather than cut it, as nobody would see that here.
-        if (ChatNote.Tidy(note ?? "", int.MaxValue).Length > LongestNote) throw new GraftException($"A note has at most {LongestNote} characters. Nothing was changed.");
+        if (ChatNote.Tidy(note ?? "", int.MaxValue).Length > LongestNote) throw new GraftException(Phrase.Count(LongestNote, $"A note has at most 1 character. Nothing was changed.", $"A note has at most {LongestNote:count} characters. Nothing was changed."));
         return Edit(provider, name, now =>
         {
             if (shown is not null) RefuseIfAnother(now, shown);
@@ -86,7 +86,7 @@ public sealed partial class AccountStore
     private Account Tagged(Account now, Func<IReadOnlyList<string>, IReadOnlyList<string>> change)
     {
         var tags = change(AccountTags.Of(now, Root)).Distinct(AccountTags.Same).ToList();
-        if (tags.Count > ChatNote.MostTags) throw new GraftException($"An account has at most {ChatNote.MostTags} tags. Nothing was changed.");
+        if (tags.Count > ChatNote.MostTags) throw new GraftException(Phrase.Count(ChatNote.MostTags, $"An account has at most 1 tag. Nothing was changed.", $"An account has at most {ChatNote.MostTags:count} tags. Nothing was changed."));
         var first = Tidy(tags.FirstOrDefault(), ChatNote.LongestTag);
         return now with { Group = first, MoreTags = AccountTags.Join(first, tags.Skip(1)) };
     }

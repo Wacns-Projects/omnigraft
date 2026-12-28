@@ -109,7 +109,7 @@ internal sealed partial class ProgramTable(ConsoleHelper? consoles = null) : IPr
         return hasEnded || text?.Split('\0').Contains($"{RunningCommands.Mark}=1") == true ? null : about.File;
     }
 
-    private const string NotOurs = "It runs as administrator or for somebody else.";
+    private static string NotOurs => Phrase.Of("It runs as administrator or for somebody else.");
 
     // What it was started with can hold a password, so only a name of a file that is surely the script comes out of these.
 

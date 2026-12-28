@@ -28,8 +28,9 @@ internal partial class AccountsPage : AppPage
     public AccountsPage(MainModel model)
     {
         DataContext = this.model = model;
-        (Title, Wanted, Least) = ("Accounts", new(968, 780), new(360, 320));
+        (Title, Wanted, Least) = (Phrase.Of("Accounts"), new(968, 780), new(360, 320));
         InitializeComponent();
+        Languages.Dress(this);
         Actions = MakeActions();
         TypedText.Keep(SearchBox);
         Drag = new(model, Scroller);
@@ -71,28 +72,28 @@ internal partial class AccountsPage : AppPage
 
     private IReadOnlyList<AccountAction> MakeActions() =>
     [
-        new("Open", "\uE756", _ => "Open _terminal as this account", r => r.OpensApart && !r.IsInTerminal, async r => await model.OpenTerminalAsync(r)),
-        new("Open", "\uE838", _ => "Open terminal in _another folder…", r => r.OpensApart && !r.PageIsOn, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
-        new("Open", "\uE774", r => r.BrowserAction, r => r.OpensApart && AppParts.HasPage(r.Provider), OpenBrowser),
-        new("Open", "\uE774", r => r.PageAction, r => r.HasOwnPage, async r => await model.OpenPageAsync(r)),
-        new("Open", "\uE71A", _ => "Stop we_b page…", r => r.PageIsOn, async r => { if (QuestionBox.Asks(Host, MainModel.StopPageQuestion(r), image: MessageBoxImage.Question)) await model.StopPageAsync(r); }),
-        new("Open", "\uE8B7", _ => "Show _folder", _ => true, async r => await model.DoAsync(b => b.ShowFolder(r.Account), null, "The folder couldn’t be opened.")),
+        new(SeveralWork.Open, "\uE756", _ => Phrase.Of("Open _terminal as this account"), r => r.OpensApart && !r.IsInTerminal, async r => await model.OpenTerminalAsync(r)),
+        new(SeveralWork.Open, "\uE838", _ => Phrase.Of("Open terminal in _another folder…"), r => r.OpensApart && !r.PageIsOn, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Open, "\uE774", r => r.BrowserAction, r => r.OpensApart && AppParts.HasPage(r.Provider), OpenBrowser),
+        new(SeveralWork.Open, "\uE774", r => r.PageAction, r => r.HasOwnPage, async r => await model.OpenPageAsync(r)),
+        new(SeveralWork.Open, "\uE71A", _ => Phrase.Of("Stop we_b page…"), r => r.PageIsOn, async r => { if (QuestionBox.Asks(Host, MainModel.StopPageQuestion(r), image: MessageBoxImage.Question)) await model.StopPageAsync(r); }),
+        new(SeveralWork.Open, "\uE8B7", _ => Phrase.Of("Show _folder"), _ => true, async r => await model.DoAsync(b => b.ShowFolder(r.Account), null, Phrase.Of("The folder couldn’t be opened."))),
         // Every letter of it is taken.
-        new("Open", "\uE777", _ => "Restart…", r => r.CanQuit, r => End([r], restarts: true, [])),
-        new("Open", "\uE711", _ => "_Close…", r => r.CanClose, r => End([r], restarts: false, [])),
-        new("Open", "\uE7E8", _ => "_Quit…", r => r.CanQuit, async r => { if (AccountTray.Confirm(Host, r, "Quit")) await model.QuitAsync(r); }),
-        new("Limits", "\uE72C", _ => "Refr_esh usage", r => r.ChecksUsage, async r => await model.RefreshOneAsync(r)),
-        new("Limits", "\uE9D2", _ => "L_imits in detail…", r => r.HasLimits, r => new LimitWindow(Host, model, r).ShowDialog()),
-        new("Limits", "\uE90E", _ => "Status _line in the terminal…", r => !r.Account.LimitsOnly && AppParts.HasStatusLine(r.Provider), r => { if (HiddenNames.MayShowReal(Host)) new StatusLineDialog(Host, model, r).ShowDialog(); }),
-        new("Account", "\uE77B", r => r.SignInAction, r => r.SignsIn, r => new BrowserSignInDialog(Host, new(model, r)).ShowDialog()),
-        new("Account", "\uE8EC", _ => "Colour, ta_gs and note…", _ => true, r => { if (HiddenNames.MayShowReal(Host)) new DetailsDialog(Host, model, r).ShowDialog(); }),
-        new("Account", "\uE713", _ => "Terminal _options…", r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new StartDialog(Host, model, r).ShowDialog(); }),
-        new("Account", "\uE943", _ => "S_hort command and project folders…", r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new ShortDialog(Host, model, r).ShowDialog(); }),
-        new("Account", "\uE8AC", _ => "Re_name…", r => r.IsExtra, r => { if (HiddenNames.MayShowReal(Host)) NameDialog.Rename(Host, model, r).ShowDialog(); }),
-        new("Arrange", "\uE74A", _ => "Move _up", r => r.ShowsMove, async r => await MoveAsync(r, up: true)) { Keys = "Alt+Up" },
-        new("Arrange", "\uE74B", _ => "Move do_wn", r => r.ShowsMove, async r => await MoveAsync(r, up: false)) { Keys = "Alt+Down" },
-        new("Arrange", "\uE8E5", _ => "Create _desktop shortcut", r => r.OpensApart, async r => await model.DoAsync(b => b.CreateShortcut(r.Account), () => $"A shortcut to “{r.Name}” is on your desktop.", "The shortcut couldn’t be created.")),
-        new("Remove", "\uE74D", _ => "_Remove…", r => r.IsExtra, r => { if (HiddenNames.MayShowReal(Host)) new RemoveDialog(Host, model, r).ShowDialog(); }) { IsLast = true },
+        new(SeveralWork.Open, "\uE777", _ => Phrase.Of("Restart…"), r => r.CanQuit, r => End([r], restarts: true, [])),
+        new(SeveralWork.Open, "\uE711", _ => Phrase.Of("_Close…"), r => r.CanClose, r => End([r], restarts: false, [])),
+        new(SeveralWork.Open, "\uE7E8", _ => Phrase.Of("_Quit…"), r => r.CanQuit, async r => { if (AccountTray.Confirm(Host, r)) await model.QuitAsync(r); }),
+        new(SeveralWork.Limits, "\uE72C", _ => Phrase.Of("Refr_esh usage"), r => r.ChecksUsage, async r => await model.RefreshOneAsync(r)),
+        new(SeveralWork.Limits, "\uE9D2", _ => Phrase.Of("L_imits in detail…"), r => r.HasLimits, r => new LimitWindow(Host, model, r).ShowDialog()),
+        new(SeveralWork.Limits, "\uE90E", _ => Phrase.Of("Status _line in the terminal…"), r => !r.Account.LimitsOnly && AppParts.HasStatusLine(r.Provider), r => { if (HiddenNames.MayShowReal(Host)) new StatusLineDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Account, "\uE77B", r => r.SignInAction, r => r.SignsIn, r => new BrowserSignInDialog(Host, new(model, r)).ShowDialog()),
+        new(SeveralWork.Account, "\uE8EC", _ => Phrase.Of("Colour, ta_gs and note…"), _ => true, r => { if (HiddenNames.MayShowReal(Host)) new DetailsDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Account, "\uE713", _ => Phrase.Of("Terminal _options…"), r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new StartDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Account, "\uE943", _ => Phrase.Of("S_hort command and project folders…"), r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new ShortDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Account, "\uE8AC", _ => Phrase.Of("Re_name…"), r => r.IsExtra, r => { if (HiddenNames.MayShowReal(Host)) NameDialog.Rename(Host, model, r).ShowDialog(); }),
+        new(ActionGroup.Arrange, "\uE74A", _ => Phrase.Of("Move _up"), r => r.ShowsMove, async r => await MoveAsync(r, up: true)) { Keys = "Alt+Up" },
+        new(ActionGroup.Arrange, "\uE74B", _ => Phrase.Of("Move do_wn"), r => r.ShowsMove, async r => await MoveAsync(r, up: false)) { Keys = "Alt+Down" },
+        new(ActionGroup.Arrange, "\uE8E5", _ => Phrase.Of("Create _desktop shortcut"), r => r.OpensApart, async r => await model.DoAsync(b => b.CreateShortcut(r.Account), () => Phrase.Of($"A shortcut to “{r.Name}” is on your desktop."), Phrase.Of("The shortcut couldn’t be created."))),
+        new(SeveralWork.Remove, "\uE74D", _ => Phrase.Of("_Remove…"), r => r.IsExtra, r => { if (HiddenNames.MayShowReal(Host)) new RemoveDialog(Host, model, r).ShowDialog(); }) { IsLast = true },
     ];
 
     private async void OpenBrowser(AccountRow row)
@@ -122,7 +123,7 @@ internal partial class AccountsPage : AppPage
         AutomationProperties.SetLiveSetting(PickAnswer, SeveralPane.IsVisible ? AutomationLiveSetting.Off : AutomationLiveSetting.Polite);
         if (SeveralPane.IsVisible) KeepAge(AnswerAge);
         PickBar.Visibility = IsPicking && !hasRoom ? Visibility.Visible : Visibility.Collapsed;
-        SeveralPane.SayLeave(IsCovered ? "Back to the list" : "Stop choosing several");
+        SeveralPane.SayLeave(IsCovered ? Phrase.Of("Back to the list") : Phrase.Of("Stop choosing several"));
         // What is under it can't be reached by the keyboard either.
         Body.Visibility = fills ? Visibility.Hidden : Visibility.Visible;
         // Nor what is partly under it, as nobody would see where the keyboard is.
@@ -133,7 +134,8 @@ internal partial class AccountsPage : AppPage
         NamesText.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
         var isShort = width < (model.HideNames ? 435 : 380);
         (AddWords.Visibility, AddIcon.Visibility) = (isShort ? Visibility.Collapsed : Visibility.Visible, isShort ? Visibility.Visible : Visibility.Collapsed);
-        (IsNarrow, IsTight, CardColumns) = (width < 720, width < 500, Math.Max(1, (int)((width - 48) / 350)));
+        // The words beside the bars are longer in most languages.
+        (IsNarrow, IsTight, CardColumns) = (width < (Phrase.Book is null ? 720 : 860), width < 500, Math.Max(1, (int)((width - 48) / 350)));
         // What came of a refresh gets a line of its own when it would push the title away.
         var below = width < 620;
         (int row, int column, int span) = below ? (1, 0, 3) : (0, 1, 1);
@@ -193,7 +195,7 @@ internal partial class AccountsPage : AppPage
         if (row is null && hadKeyboard) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (chosen is null && !(Held is UIElement { IsVisible: true } held && IsAncestorOf(held))) GiveKeyboard(before is not null && DetailsButton(before) is { IsVisible: true } button ? button : AddButton); });
     }
 
-    private Button? DetailsButton(AccountRow row) => Parts(Scroller).OfType<Button>().FirstOrDefault(b => b.DataContext == row && Equals(b.Tag, "Details"));
+    private Button? DetailsButton(AccountRow row) => Parts(Scroller).OfType<Button>().FirstOrDefault(b => b.DataContext == row && Equals(b.Tag, "details"));
 
     internal static IEnumerable<DependencyObject> Parts(DependencyObject whole)
     {
@@ -358,7 +360,7 @@ internal partial class AccountsPage : AppPage
         var group = (AppGroup)((FrameworkContentElement)sender).DataContext;
         if (ServiceStatus.PageOf(group.Provider) is not { } page) return;
         // Stands beside the link until the fault is shown again, a minute later at most.
-        if (await model.OpenPageAsync(page) is { Length: > 0 } problem) group.Fault = $"{problem} It is at {page}";
+        if (await model.OpenPageAsync(page) is { Length: > 0 } problem) group.Fault = $"{problem} {Phrase.Of($"It is at {page}")}";
     }
 
     private void Fold(object sender, RoutedEventArgs e) { Row(sender).Fold(); ExplainMark(); }
@@ -400,10 +402,11 @@ internal partial class AccountsPage : AppPage
         if (model.SavedLogins is { Count: > 0 } names)
         {
             var answer = QuestionBox.Ask(Host,
-                $"Bring the saved logins for {(HiddenNames.Hides ? names.Count == 1 ? "1 account" : $"{names.Count} accounts" : string.Join(", ", names))} too, so you don’t have to sign in again?\n\n"
-                + "Quit Codex Account Switcher first, and stop using it for these accounts afterwards: a login used by both apps can stop working.\n\n"
-                + "Choose No to add only the names and sign in to each once.",
-                "Import accounts", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+                (HiddenNames.Hides ? Phrase.Count(names.Count, $"Bring the saved logins for 1 account too, so you don’t have to sign in again?", $"Bring the saved logins for {Numbers.Count(names.Count):count} accounts too, so you don’t have to sign in again?")
+                    : Phrase.Of($"Bring the saved logins for {string.Join(Phrase.Comma, names)} too, so you don’t have to sign in again?")) + "\n\n"
+                + Phrase.Of("Quit Codex Account Switcher first, and stop using it for these accounts afterwards: a login used by both apps can stop working.") + "\n\n"
+                + Phrase.Of("Choose No to add only the names and sign in to each once."),
+                Phrase.Of("Import accounts"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (answer == MessageBoxResult.Cancel) return;
             withLogins = answer == MessageBoxResult.Yes;
         }

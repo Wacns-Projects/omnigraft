@@ -8,10 +8,10 @@ internal sealed partial class MainModel
 {
     public Task<ShortLook> ShortOfAsync(AccountRow row) => Task.Run(() => backend.ShortOf(row.Account));
     /// <param name="shown">The word that the person saw.</param>
-    public Task<string?> SetShortAsync(AccountRow row, string? word, string shown) => TryAsync(() => backend.SetShort(row.Account, word, shown), "The short command couldn’t be changed.");
+    public Task<string?> SetShortAsync(AccountRow row, string? word, string shown) => TryAsync(() => backend.SetShort(row.Account, word, shown), Phrase.Of("The short command couldn’t be changed."));
     public Task<ShortLook> ItselfShortAsync() => Task.Run(backend.ItselfShort);
-    public Task<string?> SetItselfShortAsync(bool on) => TryAsync(() => backend.SetItselfShort(on), "The word omnigraft couldn’t be changed.");
-    public Task<string?> AddShortsToPathAsync() => TryAsync(backend.AddShortsToPath, "The PATH couldn’t be changed.");
+    public Task<string?> SetItselfShortAsync(bool on) => TryAsync(() => backend.SetItselfShort(on), Phrase.Of("The word omnigraft couldn’t be changed."));
+    public Task<string?> AddShortsToPathAsync() => TryAsync(backend.AddShortsToPath, Phrase.Of("The PATH couldn’t be changed."));
     /// The installer changed something for the person without asking, so it is said once, with the place to undo it.
     public async Task TellOfCommandAsync()
     {
@@ -20,19 +20,19 @@ internal sealed partial class MainModel
         var tab = false;
         try { tab = await Task.Run(backend.Tab) is { IsOn: true, IsOurs: true }; }
         catch (Exception e) when (e is not OutOfMemoryException) { }
-        Say(tab ? "You can type omnigraft in every new terminal, and Tab completes it in PowerShell. The installer added its folder to your PATH and one line to your PowerShell profile. To take either out, turn it off in Settings, under Windows and updates."
-            : "You can type omnigraft in every new terminal. The installer added its folder to your PATH. To take it out, turn it off in Settings, under Windows and updates.");
+        Say(tab ? Phrase.Of("You can type omnigraft in every new terminal, and Tab completes it in PowerShell. The installer added its folder to your PATH and one line to your PowerShell profile. To take either out, turn it off in Settings, under Windows and updates.")
+            : Phrase.Of("You can type omnigraft in every new terminal. The installer added its folder to your PATH. To take it out, turn it off in Settings, under Windows and updates."));
     }
     public Task<TabLook> TabAsync() => Task.Run(backend.Tab);
-    public Task<string?> SetTabAsync(bool on) => TryAsync(() => backend.SetTab(on), "Your PowerShell profile couldn’t be changed.");
+    public Task<string?> SetTabAsync(bool on) => TryAsync(() => backend.SetTab(on), Phrase.Of("Your PowerShell profile couldn’t be changed."));
 
     /// With the names of the other accounts that it was tied to until now.
     public async Task<(string? Problem, IReadOnlyList<string> From)> TieProjectAsync(AccountRow row, string folder)
     {
         IReadOnlyList<string> from = [];
-        return (await TryAsync(() => from = backend.TieProject(row.Account, folder), "The folder couldn’t be tied to this account."), from);
+        return (await TryAsync(() => from = backend.TieProject(row.Account, folder), Phrase.Of("The folder couldn’t be tied to this account.")), from);
     }
-    public Task<string?> UntieProjectAsync(AccountRow row, string folder) => TryAsync(() => { if (!backend.UntieProject(row.Account, folder)) throw new GraftException($"{folder} was untied meanwhile."); }, "The folder couldn’t be untied.", text => HiddenNames.Said(text, "This folder is tied to another account by now, so nothing was changed."));
+    public Task<string?> UntieProjectAsync(AccountRow row, string folder) => TryAsync(() => { if (!backend.UntieProject(row.Account, folder)) throw new GraftException(Phrase.Of($"{folder} was untied meanwhile.")); }, Phrase.Of("The folder couldn’t be untied."), text => HiddenNames.Said(text, Phrase.Of("This folder is tied to another account by now, so nothing was changed.")));
 
     /// The folders of this account with what is wrong with each, and which of the others are tied to another account.
     public Task<(IReadOnlyList<(string Folder, string? Problem)> Own, IReadOnlyDictionary<string, string> Others)> TiedFoldersAsync(AccountRow row, IReadOnlyList<string> others) => Task.Run(() =>

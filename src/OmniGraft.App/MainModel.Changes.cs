@@ -18,8 +18,8 @@ internal sealed partial class MainModel
         if (due.Count == 0) return;
         // A service that gives one back mostly gives all of them back.
         var (first, app) = (due.MaxBy(d => d.Early.Due), Providers.Label(row.Account.Provider));
-        var left = string.Join(" ", due.Select(d => $"{Wording.Capital(d.Label)} limit, {Wording.Within(d.Limit.Remaining, false)}."));
-        var notice = new HeldNotice(now(), $"{app} limit reset early", $"{listed.RealName}: {left}{(first.Early.MayBeSaved ? " Using a saved reset would look the same." : "")}{(first.Early.MayBePlan ? " A new plan would look the same." : "")}",
+        var left = string.Join(" ", due.Select(d => LeftOf(d.Limit, d.Label)));
+        var notice = new HeldNotice(now(), Phrase.Of($"{app} limit reset early"), $"{listed.RealName}: {left}{(first.Early.MayBeSaved ? " " + Phrase.Of("Using a saved reset would look the same.") : "")}{(first.Early.MayBePlan ? " " + Phrase.Of("A new plan would look the same.") : "")}",
             due.Count == 1 ? [new(HeldKind.WasDue, first.Early.Due)] : [], App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account));
         TellAll(listed, [(notice, EventOf(row, listed, first.Limit, LimitEvent.EarlyReset))], [.. due.Where(d => d.Limit != first.Limit).Select(d => EventOf(row, listed, d.Limit, LimitEvent.EarlyReset))], marked: true);
     }
@@ -47,8 +47,8 @@ internal sealed partial class MainModel
                         // Turned off, or removed from the list, while the chats were counted.
                         if (quitting.IsCancellationRequested || !AllRows.Contains(row) || change is null || !LowUsage.WorthChanged(Settings, MarksOf(row).Account, limit.Name, change)) continue;
                         var listed = row.Shares is null ? row : row.StandsAt ?? row;
-                        var notice = new HeldNotice(now(), change.Times < 1 ? $"A {Providers.Label(row.Account.Provider)} limit seems to buy less" : $"A {Providers.Label(row.Account.Provider)} limit seems to buy more",
-                            $"{listed.RealName}: One percent of the {Inside(label)} limit seems to buy {LimitLook.Than(change.Times)}, since about {Wording.At(change.Since, now())}. {(change.IsSamePlan ? "Steady use elsewhere would look the same." : "A new plan or steady use elsewhere would look the same.")}",
+                        var notice = new HeldNotice(now(), change.Times < 1 ? Phrase.Of($"A {Providers.Label(row.Account.Provider)} limit seems to buy less") : Phrase.Of($"A {Providers.Label(row.Account.Provider)} limit seems to buy more"),
+                            $"{listed.RealName}: {Phrase.Of($"One percent of the {Inside(label)} limit seems to buy {LimitLook.Than(change.Times)}, since about {Wording.At(change.Since, now())}.")} {(change.IsSamePlan ? Phrase.Of("Steady use elsewhere would look the same.") : Phrase.Of("A new plan or steady use elsewhere would look the same."))}",
                             About: Place.Usage, App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account));
                         TellAll(listed, [(notice, EventOf(row, listed, limit, LimitEvent.WorthChange))], [], marked: true);
                     }

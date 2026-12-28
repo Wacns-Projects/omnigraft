@@ -23,7 +23,7 @@ public static class Running
         catch (Exception e) when (e is ManagementException or COMException or UnauthorizedAccessException)
         {
             if (!anyOpen()) return [];
-            throw new GraftException("Windows couldn't say which accounts are open. Try again, or restart the PC if it keeps happening.");
+            throw new GraftException(Phrase.Of("Windows couldn't say which accounts are open. Try again, or restart the PC if it keeps happening."));
         }
     }
 
@@ -169,7 +169,7 @@ public static class Running
             using var search = new ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, Name, CreationDate FROM Win32_Process");
             using var results = search.Get();
             return results.Cast<ManagementObject>().Where(p => p["CreationDate"] is string)
-                .Select(p => new Node((int)(uint)p["ProcessId"], (int)(uint)p["ParentProcessId"], (string)p["Name"],
+                .Select(p => new Node((int)(uint)p["ProcessId"], (int)(uint)p["ParentProcessId"], (string)p[nameof(Node.Name)],
                     ManagementDateTimeConverter.ToDateTime((string)p["CreationDate"]))).ToList();
         }
         catch (Exception e) when (e is ManagementException or COMException or UnauthorizedAccessException) { return []; }
@@ -202,7 +202,7 @@ public static class Running
         }
         catch (InvalidOperationException) { return; } // It closed in between.
         catch (Win32Exception) { }
-        throw new GraftException("Windows wouldn't let OmniGraft stop it. It may be running as administrator.");
+        throw new GraftException(Phrase.Of("Windows wouldn't let OmniGraft stop it. It may be running as administrator."));
     }
 
     /// What Windows says to a program that it needs closed, for an update as an example. Its windows can refuse.

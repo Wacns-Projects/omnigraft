@@ -6,7 +6,11 @@ namespace OmniGraft.App;
 /// <summary>Whether and how OmniGraft connects to the internet, in Settings.</summary>
 internal partial class InternetBox : UserControl
 {
-    public InternetBox() => InitializeComponent();
+    public InternetBox()
+    {
+        InitializeComponent();
+        Languages.Dress(this);
+    }
 
     private MainModel Model => (MainModel)DataContext;
 

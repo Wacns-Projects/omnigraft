@@ -33,15 +33,15 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
         {
             var (packed, places) = (new List<PackedChat>(), new Dictionary<string, (string From, PackedFile Item)>(StringComparer.OrdinalIgnoreCase));
             var its = chats.GroupBy(c => (c.Home.Provider, c.Id.ToUpperInvariant())).Select(g => g.MaxBy(c => c.Last)!).ToList();
-            if (its.Count > MostChats) throw new GraftException($"A file can have up to {MessageNumbers.Count(MostChats)} conversations. Choose fewer.");
+            if (its.Count > MostChats) throw new GraftException(Phrase.Count(MostChats, $"A file can have up to 1 conversation. Choose fewer.", $"A file can have up to {MessageNumbers.Count(MostChats):count} conversations. Choose fewer."));
             using (var zip = new ZipArchive(new FileStream(made, FileMode.Create), ZipArchiveMode.Create))
             {
                 var count = 0;
                 foreach (var chat in its)
                 {
                     cancel.ThrowIfCancellationRequested();
-                    if (!CanPack(chat)) throw new GraftException("OmniGraft can't pack this conversation.");
-                    if (!File.Exists(chat.File)) throw new GraftException($"“{chat.Title}” isn't there any more.");
+                    if (!CanPack(chat)) throw new GraftException(Phrase.Of("OmniGraft can't pack this conversation."));
+                    if (!File.Exists(chat.File)) throw new GraftException(Phrase.Of($"“{chat.Title}” isn't there any more."));
                     var (app, items, files) = (chat.Home.Provider, new List<PackedFile>(), Of(chat, () => PlacesOf(chat, cancel).ToList()));
                     var positions = app == Provider.ChatGpt ? Of(chat, () => Positions.Of(files.Select(f => (f.Place, new Func<Stream>(() => ChatFiles.Open(f.From, out _)))).ToList(), cancel)) : null;
                     foreach (var (from, place) in files)
@@ -49,11 +49,11 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
                         // Two conversations can begin with the same earlier one.
                         if (places.TryGetValue($"{app}/{place}", out var before))
                         {
-                            if (!Files.Same(before.From, from)) throw new GraftException($"“{chat.Title}” shares a file with a conversation of another account. Save them one after the other.");
+                            if (!Files.Same(before.From, from)) throw new GraftException(Phrase.Of($"“{chat.Title}” shares a file with a conversation of another account. Save them one after the other."));
                             items.Add(before.Item);
                             continue;
                         }
-                        if (++count > MostFiles) throw new GraftException("These conversations have too many files for one package. Choose fewer.");
+                        if (++count > MostFiles) throw new GraftException(Phrase.Of("These conversations have too many files for one package. Choose fewer."));
                         using var stream = zip.CreateEntry($"{count}").Open();
                         using var source = ChatFiles.Open(from, out _);
                         using var target = new Counted(stream, LargestFile);
@@ -72,11 +72,11 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
             }
             // Better to know here than on the other PC.
             try { Look(made); }
-            catch (GraftException) { throw new GraftException("The file couldn't be made in a way that OmniGraft can open again, so nothing was saved. Try fewer conversations."); }
+            catch (GraftException) { throw new GraftException(Phrase.Of("The file couldn't be made in a way that OmniGraft can open again, so nothing was saved. Try fewer conversations.")); }
             File.Move(made, file, overwrite: true);
             return packed.Count;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The file couldn't be written. {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The file couldn't be written. {e.Message}")); }
         finally { TryDelete(made); }
 
         // With several, the person has to know which one to leave out.
@@ -98,14 +98,14 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
         var project = Path.GetDirectoryName(Files.Full(chat.File))!;
         foreach (var file in DeletedChats.Together(chat).Where(f => Files.IsInside(f, project)))
             if ($"projects/{Path.GetFileName(project)}/{Path.GetRelativePath(project, file).Replace('\\', '/')}" is var place && IsPlace(Provider.Claude, place)) yield return (file, place);
-            else if (Files.Same(file, chat.File)) throw new GraftException("The folder of this conversation has a name that OmniGraft can't pack.");
+            else if (Files.Same(file, chat.File)) throw new GraftException(Phrase.Of("The folder of this conversation has a name that OmniGraft can't pack."));
     }
 
     /// Codex sorts its records by the day in their name. One from the archive is no longer archived on the other PC.
     private static string PlaceOf(string name)
     {
         if (name.EndsWith(".zst", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
-        return Rollout().Match(name) is { Success: true } its ? $"sessions/{its.Groups[1].Value}/{its.Groups[2].Value}/{its.Groups[3].Value}/{name}" : throw new GraftException("This conversation has a file with a name that OmniGraft doesn't know.");
+        return Rollout().Match(name) is { Success: true } its ? $"sessions/{its.Groups[1].Value}/{its.Groups[2].Value}/{its.Groups[3].Value}/{name}" : throw new GraftException(Phrase.Of("This conversation has a file with a name that OmniGraft doesn't know."));
     }
 
     [GeneratedRegex(@"\Arollout-(\d{4})-(\d\d)-(\d\d)T\d\d-\d\d-\d\d-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:_[0-9a-f-]{36})?\.jsonl\z", RegexOptions.CultureInvariant)]
@@ -129,8 +129,8 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
             using var zip = ZipFile.OpenRead(file);
             return Look(zip, new FileInfo(file).Length);
         }
-        catch (Exception e) when (e is InvalidDataException or JsonException or NotSupportedException) { throw new GraftException("This isn't a file with conversations from OmniGraft, or it is damaged."); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The file couldn't be opened. {e.Message}"); }
+        catch (Exception e) when (e is InvalidDataException or JsonException or NotSupportedException) { throw new GraftException(Phrase.Of("This isn't a file with conversations from OmniGraft, or it is damaged.")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The file couldn't be opened. {e.Message}")); }
     }
 
     private static IReadOnlyList<PackedChat> Look(ZipArchive zip, long packed)
@@ -140,7 +140,7 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
         using (var stream = index.Open()) CopyUpTo(stream, list, LargestIndex);
         list.Position = 0;
         var manifest = JsonSerializer.Deserialize<Manifest>(list) ?? throw new InvalidDataException();
-        if (manifest.Format > Format) throw new GraftException("This file was made by a newer OmniGraft. Update OmniGraft on this PC first.");
+        if (manifest.Format > Format) throw new GraftException(Phrase.Of("This file was made by a newer OmniGraft. Update OmniGraft on this PC first."));
         if (manifest.Format != Format || manifest.Chats is not { Count: > 0 and <= MostChats } chats) throw new InvalidDataException();
         var (places, entries, ids) = (new Dictionary<string, PackedFile>(StringComparer.OrdinalIgnoreCase), new HashSet<string>(), new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         foreach (var chat in chats)
@@ -164,9 +164,9 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
     /// Adds those of the account's app, and says how many it was and how many were there already.
     public (int Added, int Known) Add(string file, Account target, CancellationToken cancel)
     {
-        if (target is not { IsPlace: false, LimitsOnly: false, IsExport: false } || !AppParts.HasChatFiles(target.Provider)) throw new GraftException("Conversations can't be added to this account.");
+        if (target is not { IsPlace: false, LimitsOnly: false, IsExport: false } || !AppParts.HasChatFiles(target.Provider)) throw new GraftException(Phrase.Of("Conversations can't be added to this account."));
         var home = Files.Full(TokenRecords.Home(target));
-        if (!Directory.Exists(home)) throw new GraftException("That account has no folder yet. Open its app once first.");
+        if (!Directory.Exists(home)) throw new GraftException(Phrase.Of("That account has no folder yet. Open its app once first."));
         try
         {
             using var zip = ZipFile.OpenRead(file);
@@ -185,23 +185,23 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
                     if (target.Provider == Provider.ChatGpt) List(chat, target);
                 }
                 catch (GraftException e) { problem ??= new($"“{chat.Title}”: {e.Message}"); }
-                catch (Exception e) when (e is InvalidDataException or NotSupportedException) { problem ??= new($"“{chat.Title}” is damaged in this file, so it wasn't added."); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { problem ??= new($"“{chat.Title}” couldn't be added. {e.Message}"); }
-            return problem is null ? (added, known) : throw new GraftException(added == 0 ? problem.Message : $"{problem.Message} {(added == 1 ? "1 conversation was" : $"{MessageNumbers.Count(added)} conversations were")} added.");
+                catch (Exception e) when (e is InvalidDataException or NotSupportedException) { problem ??= new(Phrase.Of($"“{chat.Title}” is damaged in this file, so it wasn't added.")); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { problem ??= new(Phrase.Of($"“{chat.Title}” couldn't be added. {e.Message}")); }
+            return problem is null ? (added, known) : throw new GraftException(added == 0 ? problem.Message : $"{problem.Message} {Phrase.Count(added, $"1 conversation was added.", $"{MessageNumbers.Count(added):count} conversations were added.")}");
         }
-        catch (Exception e) when (e is InvalidDataException or JsonException or NotSupportedException) { throw new GraftException("This isn't a file with conversations from OmniGraft, or it is damaged."); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The conversations couldn't be added. {e.Message}"); }
+        catch (Exception e) when (e is InvalidDataException or JsonException or NotSupportedException) { throw new GraftException(Phrase.Of("This isn't a file with conversations from OmniGraft, or it is damaged.")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The conversations couldn't be added. {e.Message}")); }
     }
 
     private void List(PackedChat chat, Account target)
     {
         try { codex.TakeBack(target, chat.Files.Select(f => CodexChats.IdOf(f.Place)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList(), chat.Name is { Length: > 0 and < 500 } name ? name : null); }
-        catch (GraftException e) { throw new GraftException($"The conversation is added, but Codex didn't put it in its list. {e.Message}"); }
+        catch (GraftException e) { throw new GraftException(Phrase.Of($"The conversation is added, but Codex didn't put it in its list. {e.Message}")); }
     }
 
     private static void Add(ZipArchive zip, PackedChat chat, Account target, string home, CancellationToken cancel)
     {
-        if (!Files.HasRoom(home, chat.Files.Sum(f => f.Size) + LeaveFree)) throw new GraftException("There is too little room on the disk to add it.");
+        if (!Files.HasRoom(home, chat.Files.Sum(f => f.Size) + LeaveFree)) throw new GraftException(Phrase.Of("There is too little room on the disk to add it."));
         var (made, moved, isWhole) = (new List<(string From, string To)>(), new List<string>(), false);
         // Every record is read from the package as often as needed, and never more of it than its size says.
         Checked Open(PackedFile item) => new((zip.GetEntry(item.Entry) ?? throw new InvalidDataException()).Open(), item.Size);
@@ -213,7 +213,7 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
                 cancel.ThrowIfCancellationRequested();
                 var to = Path.GetFullPath(Path.Combine(home, item.Place.Replace('/', '\\')));
                 var folder = Path.GetDirectoryName(to)!;
-                if (!Files.IsInside(to, home) || DeletedChats.HasLink(folder, home)) throw new GraftException("A folder in this account is a link to another place, so OmniGraft doesn't write there.");
+                if (!Files.IsInside(to, home) || DeletedChats.HasLink(folder, home)) throw new GraftException(Phrase.Of("A folder in this account is a link to another place, so OmniGraft doesn't write there."));
                 Directory.CreateDirectory(folder);
                 var part = Path.Combine(folder, Begun + Guid.NewGuid().ToString("N")[..8] + Unfinished);
                 made.Add((part, to));
@@ -236,7 +236,7 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
                 if (Path.Exists(to))
                 {
                     // What it began with came with another conversation.
-                    if (item == chat.Files[0] || !File.Exists(to) || DeletedChats.HashOf(to) != hash) throw new GraftException("That account has other files of a conversation with this ID.");
+                    if (item == chat.Files[0] || !File.Exists(to) || DeletedChats.HashOf(to) != hash) throw new GraftException(Phrase.Of("That account has other files of a conversation with this ID."));
                     made.RemoveAt(made.Count - 1);
                     TryDelete(part);
                     continue;
@@ -275,7 +275,7 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
         public override bool CanWrite => true;
         public override void Write(ReadOnlySpan<byte> part)
         {
-            if ((Size += part.Length) > most) throw new GraftException("A file of this conversation is too large to pack.");
+            if ((Size += part.Length) > most) throw new GraftException(Phrase.Of("A file of this conversation is too large to pack."));
             hash.AppendData(part);
             Inner.Write(part);
         }

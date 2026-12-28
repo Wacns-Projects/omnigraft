@@ -1,4 +1,5 @@
 using System.Globalization;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -10,8 +11,10 @@ internal sealed class DictationSettings
     public static readonly IReadOnlyList<(string Name, int Key)> Keys = [("F7", 0x76), ("F8", 0x77), ("F9", 0x78), ("F13", 0x7C), ("Insert", 0x2D)];
 
     /// Those that Whisper knows best. Only English was tried.
-    public static readonly IReadOnlyList<KeyValuePair<string, string>> Languages = "ar bg ca cs da de el en es et fa fi fr he hi hr hu id it ja ko lt lv ms nl no pl pt ro ru sk sl sr sv th tr uk ur vi zh"
-        .Split(' ').Select(c => new KeyValuePair<string, string>(c, CultureInfo.GetCultureInfo(c).EnglishName)).OrderBy(l => l.Value, StringComparer.Ordinal).ToList();
+    private static readonly string[] Known = "ar bg ca cs da de el en es et fa fi fr he hi hr hu id it ja ko lt lv ms nl no pl pt ro ru sk sl sr sv th tr uk ur vi zh".Split(' ');
+    /// While OmniGraft is in another language, each has the name that it calls itself by.
+    public static IReadOnlyList<KeyValuePair<string, string>> Languages => Known
+        .Select(c => new KeyValuePair<string, string>(c, Phrase.Book is null ? CultureInfo.GetCultureInfo(c).EnglishName : CultureInfo.GetCultureInfo(c).NativeName)).OrderBy(l => l.Value, StringComparer.Ordinal).ToList();
 
     public bool On { get; set; }
     public string Key { get; set; } = "F9";
@@ -24,7 +27,7 @@ internal sealed class DictationSettings
         saved ??= new();
         if (!Keys.Any(k => k.Name == saved.Key)) saved.Key = "F9";
         if (!SpeechModel.All.Any(m => m.Id == saved.Model)) saved.Model = SpeechModel.All[0].Id;
-        if (!Languages.Any(l => l.Key == saved.Language)) saved.Language = OfWindows();
+        if (!Known.Contains(saved.Language)) saved.Language = OfWindows();
         return saved;
     }
 
@@ -32,6 +35,6 @@ internal sealed class DictationSettings
     {
         var code = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
         if (code is "nb" or "nn") code = "no";
-        return Languages.Any(l => l.Key == code) ? code : "en";
+        return Known.Contains(code) ? code : "en";
     }
 }

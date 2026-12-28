@@ -20,7 +20,7 @@ public sealed class ChatCopies(ICodexThreads? codex = null, Func<Provider, strin
     private static int Copied(IReadOnlyList<Chat> chats, Account target, Action<Chat> copy)
     {
         var there = chats.Where(c => IsIn(target, c)).Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return DeletedChats.Each(chats, chat => { if (there.Contains(chat.Id) || !IsIn(target, chat)) copy(chat); }, "copied");
+        return DeletedChats.Each(chats, chat => { if (there.Contains(chat.Id) || !IsIn(target, chat)) copy(chat); }, count => Phrase.Count(count, $"1 other was copied.", $"{MessageNumbers.Count(count):count} others were copied."));
     }
 
     private static bool IsIn(Account target, Chat chat)
@@ -32,32 +32,32 @@ public sealed class ChatCopies(ICodexThreads? codex = null, Func<Provider, strin
 
     public int ShowAll(IReadOnlyList<Chat> chats) => DeletedChats.Each(chats, chat =>
     {
-        if (!CanShow(chat)) throw new GraftException("OmniGraft can't show this conversation in ChatGPT.");
+        if (!CanShow(chat)) throw new GraftException(Phrase.Of("OmniGraft can't show this conversation in ChatGPT."));
         codex.Show(chat.Home, chat.Id, chat.Archived);
-    }, "shown");
+    }, count => Phrase.Count(count, $"1 other was shown.", $"{MessageNumbers.Count(count):count} others were shown."));
 
     /// With the accounts, it is noticed when another one has the conversation open.
     public void Copy(Chat chat, Account target, CancellationToken cancel, IReadOnlyList<Account>? accounts = null)
     {
-        if (!CanCopy(chat) || !CanTake(target, chat)) throw new GraftException("OmniGraft can't copy this conversation to that account.");
+        if (!CanCopy(chat) || !CanTake(target, chat)) throw new GraftException(Phrase.Of("OmniGraft can't copy this conversation to that account."));
         var (from, to, made) = (Files.Full(TokenRecords.Home(chat.Home)), Files.Full(TokenRecords.Home(target)), new List<string>());
         var isWhole = false;
         try
         {
-            if (!File.Exists(chat.File)) throw new GraftException("This conversation isn't there any more.");
-            if (!Directory.Exists(to)) throw new GraftException("That account has no folder yet. Open its app once first.");
+            if (!File.Exists(chat.File)) throw new GraftException(Phrase.Of("This conversation isn't there any more."));
+            if (!Directory.Exists(to)) throw new GraftException(Phrase.Of("That account has no folder yet. Open its app once first."));
             if (chat.Home.Provider == Provider.Kimi) { KimiCopy.Copy(chat, target, whyNotClosed, cancel); return; }
             var isCodex = chat.Home.Provider == Provider.ChatGpt;
             // The record comes first in it.
             var files = isCodex ? CodexChats.Together(chat, cancel) : DeletedChats.Together(chat);
             if (isCodex) CodexChats.RefuseIfOfAnother(chat.File, target);
             DeletedChats.RefuseIfInUse(chat, files, accounts);
-            if (isCodex ? CodexChats.Has(target, chat.Id) : ClaudeChats.Has(target, chat.Id)) throw new GraftException("That account already has this conversation, so nothing was copied.");
+            if (isCodex ? CodexChats.Has(target, chat.Id) : ClaudeChats.Has(target, chat.Id)) throw new GraftException(Phrase.Of("That account already has this conversation, so nothing was copied."));
             var items = files.Select(f => (From: f, To: Path.Combine(to, Path.GetRelativePath(from, f)), Written: File.GetLastWriteTimeUtc(f))).ToList();
             if (!isCodex) ChatResume.RefuseIfRunFrom(to, items.Where(i => !File.Exists(i.To)).Select(i => i.To));
             if (items.Any(i => DeletedChats.HasLink(Path.GetDirectoryName(i.From)!, from) || DeletedChats.HasLink(Path.GetDirectoryName(i.To)!, to) || File.GetAttributes(i.From).HasFlag(FileAttributes.ReparsePoint)))
-                throw new GraftException("A folder of this conversation is a link to another place, so OmniGraft doesn't copy it.");
-            if (!Files.HasRoom(to, items.Sum(i => new FileInfo(i.From).Length) + LeaveFree)) throw new GraftException("There is too little room on the disk to copy it.");
+                throw new GraftException(Phrase.Of("A folder of this conversation is a link to another place, so OmniGraft doesn't copy it."));
+            if (!Files.HasRoom(to, items.Sum(i => new FileInfo(i.From).Length) + LeaveFree)) throw new GraftException(Phrase.Of("There is too little room on the disk to copy it."));
             var hashes = new Dictionary<string, string>();
             // The record goes last, because the tool finds the rest through it.
             foreach (var item in items.AsEnumerable().Reverse())
@@ -71,18 +71,18 @@ public sealed class ChatCopies(ICodexThreads? codex = null, Func<Provider, strin
             isWhole = true;
             if (isCodex)
                 try { codex.TakeBack(target, files.Select(CodexChats.IdOf).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList(), CodexChats.NameOf(chat)); }
-                catch (GraftException e) { throw new GraftException($"The conversation is copied, but Codex didn't put it in its list. {e.Message}"); }
+                catch (GraftException e) { throw new GraftException(Phrase.Of($"The conversation is copied, but Codex didn't put it in its list. {e.Message}")); }
 
             // What was written to it meanwhile would be missing from the copy.
             void RefuseIfChanged()
             {
                 DeletedChats.RefuseIfInUse(chat, files, accounts);
-                if (hashes.Any(h => DeletedChats.HashOf(h.Key) != h.Value)) throw new GraftException("This conversation changed while it was being copied. Try again when it isn't in use.");
+                if (hashes.Any(h => DeletedChats.HashOf(h.Key) != h.Value)) throw new GraftException(Phrase.Of("This conversation changed while it was being copied. Try again when it isn't in use."));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new GraftException(Files.IsInUse(e) ? "Another program uses this conversation now, so it wasn't copied." : $"The conversation couldn't be copied. {e.Message}");
+            throw new GraftException(Files.IsInUse(e) ? Phrase.Of("Another program uses this conversation now, so it wasn't copied.") : Phrase.Of($"The conversation couldn't be copied. {e.Message}"));
         }
         finally
         {

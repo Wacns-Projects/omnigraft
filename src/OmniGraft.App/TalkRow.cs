@@ -19,7 +19,7 @@ internal abstract class TalkRow : Observable
 /// <summary>Something to do with the chosen conversations. The letter after _ is its key in the menu.</summary>
 internal sealed record ChatAction(string Group, string Icon, string Label, Action Do)
 {
-    internal const string Open = "Open", Arrange = "Arrange", Save = "Copy and save", Delete = "Delete";
+    internal const string Open = "open", Arrange = "arrange", Save = "save", Delete = "delete";
     /// In a menu of its own, when there are any.
     public IReadOnlyList<ChatAction> Choices { get; init; } = [];
 }

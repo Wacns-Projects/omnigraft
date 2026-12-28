@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -13,7 +14,7 @@ internal static class SignOut
     public static void Wait(Window window, BackupModel backup)
     {
         var handle = backup.IsMoving ? new WindowInteropHelper(window).Handle : 0;
-        if (handle != 0) ShutdownBlockReasonCreate(handle, "OmniGraft is putting an account into the Recycle Bin.");
+        if (handle != 0) ShutdownBlockReasonCreate(handle, Phrase.Of("OmniGraft is putting an account into the Recycle Bin."));
         backup.Finish(Longest);
         if (handle != 0) ShutdownBlockReasonDestroy(handle);
     }

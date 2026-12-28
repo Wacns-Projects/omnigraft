@@ -91,7 +91,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
             };
         }
         catch (GraftException e) { return new(HookState.Unreadable, e.Message); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(HookState.Unreadable, $"The settings of {(account.Provider == Provider.ChatGpt ? "Codex" : "Claude Code")} can't be read. {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(HookState.Unreadable, Phrase.Of($"The settings of {(account.Provider == Provider.ChatGpt ? "Codex" : "Claude Code")} can't be read. {e.Message}")); }
     }
 
     /// The entry as it would be in a file with nothing else, to show it before it is added.
@@ -143,7 +143,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
         foreach (var place in store.All().Where(a => Refusal(a, HookKind.Ask) is null).Select(Place.Of).Concat(Noted()).DistinctBy(p => p.File, StringComparer.OrdinalIgnoreCase).Where(p => !Files.IsInside(p.File, store.Root) && MayHold(p)))
             try
             {
-                if (place.Kinds.Any(k => Load(place, k) is { Count: > 0 }) && File.GetAttributes(place.File).HasFlag(FileAttributes.ReadOnly)) stuck.Add(new(place.File, "It is read-only."));
+                if (place.Kinds.Any(k => Load(place, k) is { Count: > 0 }) && File.GetAttributes(place.File).HasFlag(FileAttributes.ReadOnly)) stuck.Add(new(place.File, Phrase.Of("It is read-only.")));
             }
             catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { stuck.Add(new(place.File, e.Message)); }
         return stuck;
@@ -168,11 +168,11 @@ public sealed class HookFile(AccountStore store, string program, string instance
     }
 
     private static string? Refusal(Account account, HookKind kind) =>
-        !AppParts.HasSessions(account.Provider) ? "This works only for accounts of Claude and ChatGPT."
-        : account.Provider != Provider.Claude && kind != HookKind.Ask ? "This works only for accounts of Claude."
+        !AppParts.HasSessions(account.Provider) ? Phrase.Of("This works only for accounts of Claude and ChatGPT.")
+        : account.Provider != Provider.Claude && kind != HookKind.Ask ? Phrase.Of("This works only for accounts of Claude.")
         : account.LimitsOnly ? Account.OnlyRead
-        : account.IsPlace || account.IsExport ? "OmniGraft only reads this folder, so it changes nothing in it."
-        : Wsl.IsPath(TokenRecords.Home(account)) ? $"This account's folder is inside Linux, where {Place.Of(account).App} can't start OmniGraft."
+        : account.IsPlace || account.IsExport ? Phrase.Of("OmniGraft only reads this folder, so it changes nothing in it.")
+        : Wsl.IsPath(TokenRecords.Home(account)) ? Phrase.Of($"This account's folder is inside Linux, where {Place.Of(account).App} can't start OmniGraft.")
         : null;
 
     private static Place PlaceOf(Account account, HookKind kind) => Refusal(account, kind) is { } why ? throw new GraftException(why) : Place.Of(account);
@@ -182,7 +182,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
     {
         if (account.IsDefault) return;
         for (var at = home; at is not null; at = Path.GetDirectoryName(at))
-            if (Files.IsLink(at)) throw new GraftException($"{at} is a link to another folder, so OmniGraft changes no settings in it.");
+            if (Files.IsLink(at)) throw new GraftException(Phrase.Of($"{at} is a link to another folder, so OmniGraft changes no settings in it."));
     }
 
     /// Whether something was changed.
@@ -203,7 +203,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
                 try { Forget(place, kind); }
                 catch (Exception other) when (other is GraftException or IOException or UnauthorizedAccessException) { }
                 if (e is GraftException) throw;
-                throw new GraftException($"{file} couldn't be changed. {e.Message}");
+                throw new GraftException(Phrase.Of($"{file} couldn't be changed. {e.Message}"));
             }
         }
     }
@@ -217,8 +217,8 @@ public sealed class HookFile(AccountStore store, string program, string instance
             var found = text?.Count ?? 0;
             if (aim == Aim.Remove ? found == 0 : found > 0 && text!.IsRight(program)) return false;
             if (aim == Aim.Add && found == 0 && place.IsCodex && (text?.Ignored ?? new CodexConfig(place.Home).Blocked) is { } why) throw new GraftException(why);
-            if (aim == Aim.Repair && found == 0) throw new GraftException("The entry of OmniGraft isn't in these settings any more. Turn this on again.");
-            if (before is not null && File.GetAttributes(file).HasFlag(FileAttributes.ReadOnly)) throw new GraftException($"{file} is read-only, so nothing was changed.");
+            if (aim == Aim.Repair && found == 0) throw new GraftException(Phrase.Of("The entry of OmniGraft isn't in these settings any more. Turn this on again."));
+            if (before is not null && File.GetAttributes(file).HasFlag(FileAttributes.ReadOnly)) throw new GraftException(Phrase.Of($"{file} is read-only, so nothing was changed."));
             var note = ReadNote(place, kind);
             byte[]? after;
             if (aim == Aim.Remove) after = text!.Without(note?.Made ?? HookMade.Nothing, note?.Blank ?? "");
@@ -237,7 +237,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
             if (aim == Aim.Remove && note is not null && !place.IsCodex) PassOn(place, kind, note);
             return true;
         }
-        throw new GraftException($"Another program keeps changing {file}, so OmniGraft left it alone. Try again in a moment.");
+        throw new GraftException(Phrase.Of($"Another program keeps changing {file}, so OmniGraft left it alone. Try again in a moment."));
     }
 
     /// What was made for this entry stays for one of another kind, which has to take it away in its turn. Of two that made the same, only the first
@@ -257,11 +257,11 @@ public sealed class HookFile(AccountStore store, string program, string instance
     private static byte[]? Read(string file)
     {
         // An entry on a disk that isn't connected isn't gone.
-        if (Path.GetPathRoot(file) is { } disk && !Directory.Exists(disk)) throw new IOException($"{disk} isn't connected.");
+        if (Path.GetPathRoot(file) is { } disk && !Directory.Exists(disk)) throw new IOException(Phrase.Of($"{disk} isn't connected."));
         try
         {
             // Files.IsLink knows only folders. Writing would put a plain file in place of the link.
-            if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) throw new GraftException($"{file} is a link to another file, so OmniGraft doesn't change it.");
+            if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) throw new GraftException(Phrase.Of($"{file} is a link to another file, so OmniGraft doesn't change it."));
             return File.ReadAllBytes(file);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
@@ -322,7 +322,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
         string[] kept = [BackupOf(place, kind), NoteOf(place, kind)];
         if (!kept.Any(File.Exists) || Load(place, kind) is { Count: > 0 }) return;
         try { foreach (var file in kept) Files.Retry(() => { File.Delete(file); return true; }); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The entry is gone, but a copy of the earlier settings is left in {Own}. Delete it yourself. {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The entry is gone, but a copy of the earlier settings is left in {Own}. Delete it yourself. {e.Message}")); }
     }
 
     /// Null when there is none. Without it, empty brackets can stay behind in the settings, which do no harm.
@@ -385,8 +385,8 @@ internal sealed partial class HookText
     public bool AllOff => root.Inside.LastOrDefault(n => n.Name == "disableAllHooks")?.Kind == JsonTokenType.True;
 
     /// Codex passes over the whole file for things that Claude Code allows. Null when there are none.
-    public string? Ignored => bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? $"Codex ignores the whole {file}, because it begins with an invisible mark (a BOM). Save it as UTF-8 without one, then try again."
-        : root.Inside.FirstOrDefault(n => n.Name is not (Hooks or "description")) is { } other ? $"Codex ignores the whole {file} because of “{other.Name}” in it. Correct it, then try again." : null;
+    public string? Ignored => bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Phrase.Of($"Codex ignores the whole {file}, because it begins with an invisible mark (a BOM). Save it as UTF-8 without one, then try again.")
+        : root.Inside.FirstOrDefault(n => n.Name is not (Hooks or "description")) is { } other ? Phrase.Of($"Codex ignores the whole {file} because of “{other.Name}” in it. Correct it, then try again.") : null;
 
     public bool IsFollowed => ours.Any(o => o.Handlers.Inside.Skip(o.Handlers.Inside.IndexOf(o.Handler) + 1).Any(h => !IsOurs(h)));
 
@@ -420,7 +420,7 @@ internal sealed partial class HookText
         // The second is for text that is half a character.
         catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
-            throw new GraftException($"{file} has a mistake, a comment or an extra comma in it, so OmniGraft leaves it alone. Correct it, then try again.");
+            throw new GraftException(Phrase.Of($"{file} has a mistake, a comment or an extra comma in it, so OmniGraft leaves it alone. Correct it, then try again."));
         }
     }
 
@@ -441,11 +441,11 @@ internal sealed partial class HookText
     private Node? Only(Node node, string name, JsonTokenType kind)
     {
         var found = node.Inside.Where(n => n.Name == name).ToList();
-        if (found.Count > 1) throw new GraftException($"{file} has “{name}” twice in the same place, so OmniGraft leaves it alone. Correct it, then try again.");
+        if (found.Count > 1) throw new GraftException(Phrase.Of($"{file} has “{name}” twice in the same place, so OmniGraft leaves it alone. Correct it, then try again."));
         return found.Count == 0 ? null : found[0].Kind == kind ? found[0] : throw Unexpected();
     }
 
-    private GraftException Unexpected() => new(isCodex ? $"{file} isn't written as Codex expects, so OmniGraft leaves it alone. Correct it, then try again." : $"The hooks in {file} aren't written as Claude Code expects, so OmniGraft leaves them alone. Correct them, then try again.");
+    private GraftException Unexpected() => new(isCodex ? Phrase.Of($"{file} isn't written as Codex expects, so OmniGraft leaves it alone. Correct it, then try again.") : Phrase.Of($"The hooks in {file} aren't written as Claude Code expects, so OmniGraft leaves them alone. Correct them, then try again."));
 
     private JsonElement Value(Node node) => JsonSerializer.Deserialize<JsonElement>(bytes.AsSpan(node.Start, node.End - node.Start));
 
@@ -517,7 +517,7 @@ internal sealed partial class HookText
         return (after, made, blank);
     }
 
-    private static GraftException Unsure(string file) => new($"OmniGraft couldn't make sure that everything else in {file} stays as it is, so nothing was changed.");
+    private static GraftException Unsure(string file) => new(Phrase.Of($"OmniGraft couldn't make sure that everything else in {file} stays as it is, so nothing was changed."));
 
     /// Null when the file was made for our entry and nothing else is in it.
     public byte[]? Without(HookMade made, string blank)
@@ -627,32 +627,32 @@ internal static class HookProgram
 
     public static void Require(string program, string app = "Claude Code")
     {
-        const string Advice = "Install OmniGraft, or move its folder into your own user folder, then try again.";
+        var advice = Phrase.Of("Install OmniGraft, or move its folder into your own user folder, then try again.");
         try
         {
             if (!Path.IsPathFullyQualified(program) || program.StartsWith(@"\\") || new DriveInfo(program).DriveType != DriveType.Fixed)
-                throw new GraftException($"OmniGraft has to be on a disk of this PC for this. {Advice}");
+                throw new GraftException($"{Phrase.Of("OmniGraft has to be on a disk of this PC for this.")} {advice}");
             if (!File.Exists(program) || !Path.GetFileName(program).Equals("omnigraft.exe", StringComparison.OrdinalIgnoreCase))
-                throw new GraftException($"{program} isn't there, and {app} would have to start it. Install OmniGraft again, then try again.");
-            RequireOwnPlace(program, Advice);
+                throw new GraftException(Phrase.Of($"{program} isn't there, and {app} would have to start it. Install OmniGraft again, then try again."));
+            RequireOwnPlace(program, advice);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or NotSupportedException)
         {
-            throw new GraftException($"OmniGraft couldn't check who can change its folder. {Advice} {e.Message}");
+            throw new GraftException($"{Phrase.Of("OmniGraft couldn't check who can change its folder.")} {advice} {e.Message}");
         }
     }
 
     internal static void RequireOwnPlace(string program, string advice)
     {
         for (var at = Files.Full(program); Path.GetDirectoryName(at) is { } above; at = above)
-            if (File.GetAttributes(at).HasFlag(FileAttributes.ReparsePoint)) throw new GraftException($"{at} is a link to another place. {advice}");
+            if (File.GetAttributes(at).HasFlag(FileAttributes.ReparsePoint)) throw new GraftException($"{Phrase.Of($"{at} is a link to another place.")} {advice}");
         using var identity = WindowsIdentity.GetCurrent();
         // A drive letter can be made up, and stand for a folder that others can change.
         var real = Files.Real(program);
         for (var at = real; at is not null; at = Path.GetDirectoryName(at))
         {
             FileSystemSecurity access = at == real ? new FileInfo(at).GetAccessControl() : new DirectoryInfo(at).GetAccessControl();
-            if (OthersCanChange(access, Path.GetDirectoryName(at) is null, identity.User!)) throw new GraftException($"Other people who use this PC could change {at}, and so put another program in the place of OmniGraft. {advice}");
+            if (OthersCanChange(access, Path.GetDirectoryName(at) is null, identity.User!)) throw new GraftException($"{Phrase.Of($"Other people who use this PC could change {at}, and so put another program in the place of OmniGraft.")} {advice}");
         }
     }
 

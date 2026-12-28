@@ -62,7 +62,7 @@ public sealed partial class AgentGuard
         if (rules.Runaway && agents.FirstOrDefault(a => a.State == AgentState.Working) is { } working)
         {
             var free = freeOn(working.Chat?.File ?? TokenRecords.Home(working.Home));
-            if (free < NearlyFull && !isFull) warnings.Add(new(working, "the disk has less than 2 GB left"));
+            if (free < NearlyFull && !isFull) warnings.Add(new(working, Phrase.Of("the disk has less than 2 GB left")));
             isFull = free < NearlyFull * (isFull ? 2 : 1);
         }
         return warnings;
@@ -98,21 +98,21 @@ public sealed partial class AgentGuard
         if (agent.Failed is { } failed && failed != its.Failed)
         {
             its.Failed = failed;
-            if (rules.Runaway && failed > began) found("stopped with an error");
+            if (rules.Runaway && failed > began) found(Phrase.Of("stopped with an error"));
         }
         if (rules.Runaway)
         {
             var time = now();
             its.Sizes.Enqueue((time, about.Length));
             while (time - its.Sizes.Peek().At > Hour) its.Sizes.Dequeue();
-            if (about.Length - its.Sizes.Peek().Length > FastGrowth && its.Told.Add("size")) found("its record grew by more than 500 MB within an hour");
+            if (about.Length - its.Sizes.Peek().Length > FastGrowth && its.Told.Add("size")) found(Phrase.Of("its record grew by more than 500 MB within an hour"));
         }
         // Grok keeps its counts in a file of their own, which comes after the first turn.
         var counts = agent.Home.Provider == Provider.Grok ? new FileInfo(Path.Combine(about.DirectoryName!, "usage.json")) : about;
         if (rules.Cost > 0 && counts.Exists && now() - its.Counted > CountsAgain && its.CountedAt != (counts.LastWriteTimeUtc, counts.Length) && now() - its.CostTold > Hour)
         {
             (its.Counted, its.CountedAt) = (now(), (counts.LastWriteTimeUtc, counts.Length));
-            if (SpentInAnHour(agent, counts.FullName, rules.Prices, cancel) >= rules.Cost) { its.CostTold = now(); found($"used tokens worth more than ${rules.Cost} within an hour, at API prices"); }
+            if (SpentInAnHour(agent, counts.FullName, rules.Prices, cancel) >= rules.Cost) { its.CostTold = now(); found(Phrase.Of($"used tokens worth more than ${rules.Cost} within an hour, at API prices")); }
         }
 
         void Check(ChatStep step)
@@ -120,16 +120,16 @@ public sealed partial class AgentGuard
             if (step.Kind == StepKind.Result)
             {
                 its.Failures = step.Failed ? its.Failures + 1 : 0;
-                if (rules.Runaway && its.Failures == FailuresInARow) found($"{FailuresInARow} commands in a row failed");
+                if (rules.Runaway && its.Failures == FailuresInARow) found(Phrase.Count(FailuresInARow, $"1 command in a row failed", $"{MessageNumbers.Count(FailuresInARow):count} commands in a row failed"));
             }
-            else if (step.Kind == StepKind.Note && step.Failed && rules.Runaway) found("stopped with an error");
+            else if (step.Kind == StepKind.Note && step.Failed && rules.Runaway) found(Phrase.Of("stopped with an error"));
             if (step.Kind is not (StepKind.Command or StepKind.Change)) return;
             // What is written into a file isn't looked at, only which file it is.
             var text = step.Kind != StepKind.Change ? step.Text : step.Name.Length > 0 ? step.Name : string.Join('\n', PatchedFile().Matches(step.Text).Select(m => m.Groups[1].Value));
             if (rules.Secrets && (step.Kind == StepKind.Change || UsesFiles(step.Name)))
-                foreach (var secret in SecretsIn(text)) if (its.Told.Add("secret " + secret)) found($"named the file {secret}, which can hold secrets");
+                foreach (var secret in SecretsIn(text)) if (its.Told.Add("secret " + secret)) found(Phrase.Of($"named the file {secret}, which can hold secrets"));
             foreach (var word in rules.Words)
-                if ($"{step.Name} {text}".Contains(word, StringComparison.OrdinalIgnoreCase) && its.Told.Add("word " + word)) found($"“{word}” is in {(step.Kind == StepKind.Change ? "the name of a file it changed" : "a command it ran")}");
+                if ($"{step.Name} {text}".Contains(word, StringComparison.OrdinalIgnoreCase) && its.Told.Add("word " + word)) found(step.Kind == StepKind.Change ? Phrase.Of($"“{word}” is in the name of a file it changed") : Phrase.Of($"“{word}” is in a command it ran"));
         }
     }
 

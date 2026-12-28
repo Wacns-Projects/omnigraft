@@ -6,7 +6,7 @@ namespace OmniGraft.Core;
 /// <summary>The conversations of Claude Code. Its records are internal to it and change between versions, so anything unknown is passed over.</summary>
 internal sealed partial class ClaudeChats : ChatReader
 {
-    internal const string OnlyInTheApp = "An agent of the Claude app made this conversation, so it can only be continued there.";
+    internal static string OnlyInTheApp => Phrase.Of("An agent of the Claude app made this conversation, so it can only be continued there.");
 
     // The newest title and the last message were nearly always within the first of these from the end.
     private const int Usual = 256 << 10, Most = 1 << 20;
@@ -284,7 +284,7 @@ internal sealed partial class ClaudeChats : ChatReader
             foreach (var (step, _) in StepsOf(line, false))
             {
                 if (step.Kind == StepKind.Prompt) { FirstPrompt = Tidy(step.Text); return; }
-                if (command.Length == 0 && step is { Kind: StepKind.Note, Name: TypedCommand }) command = Tidy(step.Text);
+                if (command.Length == 0 && step.IsTyped) command = Tidy(step.Text);
             }
         }
 
@@ -321,7 +321,7 @@ internal sealed partial class ClaudeChats : ChatReader
             var steps = StepsOf(line, helper).Select(s => s.Step).ToList();
             // Pictures can come before the text they were sent with.
             var first = steps.FindIndex(s => s.Kind != StepKind.Picture);
-            if (first >= 0 && steps[first] is { Kind: StepKind.Prompt } or { Kind: StepKind.Note, Name: TypedCommand } && line.Field("type").Text() == "user" && line.Field("parentUuid").Text() is { } after)
+            if (first >= 0 && (steps[first].Kind == StepKind.Prompt || steps[first].IsTyped) && line.Field("type").Text() == "user" && line.Field("parentUuid").Text() is { } after)
                 steps[first] = steps[first] with { After = after };
             return steps;
         };
@@ -467,7 +467,7 @@ internal sealed partial class ClaudeChats : ChatReader
             if (self is not null && about.Field("parentAgentId").Text() != self) continue;
             var run = file.Directory!.Name.StartsWith(OfWorkflow) ? file.Directory.Name : "";
             if (run.Length > 0 && !workflows.ContainsKey(run))
-                workflows[run] = (Files.IsLink(Path.Combine(folder, "workflows")) ? null : About(Path.Combine(folder, "workflows", run + ".json"))).Field("workflowName").Text() is { Length: > 0 } name ? OneLine(name) : "Without a name";
+                workflows[run] = (Files.IsLink(Path.Combine(folder, "workflows")) ? null : About(Path.Combine(folder, "workflows", run + ".json"))).Field("workflowName").Text() is { Length: > 0 } name ? OneLine(name) : Phrase.Of("Without a name");
             found.Add(new(chat.Home, $"{Path.GetFileName(folder)}/{Path.GetFileNameWithoutExtension(file.Name)}", file.FullName, OneLine(about.Field("description").Text() ?? ""), chat.Folder, file.LastWriteTimeUtc)
             {
                 Size = file.Length, OnlyRead = OnlyWithItsChat,
@@ -513,7 +513,7 @@ internal sealed partial class ClaudeChats : ChatReader
         StepsOf(line, true).Skip(part).Select(s => s.Image).FirstOrDefault() is { ValueKind: JsonValueKind.Object } source
             && source.Field("data") is { ValueKind: JsonValueKind.String } data && data.TryGetBytesFromBase64(out var bytes) ? bytes : null;
 
-    private const string TypedCommand = ChatStep.Typed;
+    private static string TypedCommand => ChatStep.Typed;
 
     /// The steps of a line in their order, and where the data of a picture is. It looks at nothing but this line, so that a step keeps its number.
     private static IEnumerable<(ChatStep Step, JsonElement? Image)> StepsOf(JsonElement line, bool helper)
@@ -551,15 +551,15 @@ internal sealed partial class ClaudeChats : ChatReader
                 case "text":
                     var text = Whole(part.ValueKind == JsonValueKind.String ? part : part.Field("text"));
                     if (string.IsNullOrWhiteSpace(text)) break;
-                    if (summary) yield return (New(StepKind.Note, at, ChatStep.Shortened, text), null);
-                    else if (AppText.Command(text) is { } command) yield return (New(StepKind.Note, at, TypedCommand, command), null);
+                    if (summary) yield return (New(StepKind.Note, at, () => ChatStep.Shortened, text), null);
+                    else if (AppText.Command(text) is { } command) yield return (New(StepKind.Note, at, () => TypedCommand, command), null);
                     else if (byPerson && AppText.Woken(text) is { } woken)
                     {
                         yield return (New(StepKind.Prompt, at, "", woken.Asked), null);
-                        yield return (New(StepKind.Note, at, NameOf(text, sender), woken.Around), null);
+                        yield return (New(StepKind.Note, at, () => NameOf(text, sender), woken.Around), null);
                     }
                     else if (byPerson && !AppText.IsFromApp(text)) yield return (New(StepKind.Prompt, at, "", text), null);
-                    else yield return (New(StepKind.Note, at, NameOf(text, sender), text), null);
+                    else yield return (New(StepKind.Note, at, () => NameOf(text, sender), text), null);
                     break;
                 default:
                     foreach (var step in Other(part, at)) yield return step;
@@ -569,8 +569,8 @@ internal sealed partial class ClaudeChats : ChatReader
     }
 
     private static string NameOf(string text, string? sender) =>
-        text.TrimStart().StartsWith(AppText.Interrupted) ? "Interrupted"
-        : sender switch { "task-notification" => "Background task", "peer" or "coordinator" => "Message from another agent", _ => "Added by the app" };
+        text.TrimStart().StartsWith(AppText.Interrupted) ? Phrase.Of("Interrupted", "a step")
+        : sender switch { "task-notification" => Phrase.Of("Background task"), "peer" or "coordinator" => Phrase.Of("Message from another agent"), _ => Phrase.Of("Added by the app") };
 
     private static IEnumerable<(ChatStep, JsonElement?)> Answered(JsonElement? message, DateTimeOffset? at)
     {
@@ -582,7 +582,7 @@ internal sealed partial class ClaudeChats : ChatReader
             {
                 case "text":
                     var text = Whole(part.ValueKind == JsonValueKind.String ? part : part.Field("text"));
-                    if (!string.IsNullOrWhiteSpace(text)) yield return (byApp ? New(StepKind.Note, at, "Added by the app", text) : New(StepKind.Reply, at, "", text), null);
+                    if (!string.IsNullOrWhiteSpace(text)) yield return (byApp ? New(StepKind.Note, at, () => Phrase.Of("Added by the app"), text) : New(StepKind.Reply, at, "", text), null);
                     break;
                 // Most thoughts are saved without their text.
                 case "thinking":
@@ -620,7 +620,7 @@ internal sealed partial class ClaudeChats : ChatReader
         else if (part.Field("type").Text() == "document")
         {
             var source = part.Field("source");
-            yield return (New(StepKind.Note, at, part.Field("title").Text() ?? "Document", source.Field("type").Text() == "text" ? Whole(source.Field("data")) : ""), null);
+            yield return (New(StepKind.Note, at, () => part.Field("title").Text() ?? Phrase.Of("Document", "a step"), source.Field("type").Text() == "text" ? Whole(source.Field("data")) : ""), null);
         }
     }
 
@@ -659,6 +659,7 @@ internal sealed partial class ClaudeChats : ChatReader
     }
 
     private static ChatStep New(StepKind kind, DateTimeOffset? at, string name, string text) => new(kind, at, name, text, default);
+    private static ChatStep New(StepKind kind, DateTimeOffset? at, Func<string> name, string text) => New(kind, at, "", text).Named(name);
 
     /// The content of a message is a text or a list of parts.
     internal static IEnumerable<JsonElement> Blocks(JsonElement? content) => content is { ValueKind: JsonValueKind.String } text ? [text] : content.Items();

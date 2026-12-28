@@ -1,0 +1,66 @@
+# The menu of places, Settings > Look, Several PCs, folders you have, made files, continuing in another app.
+MainWindow
+MainWindow.Pages
+MenuPages
+OutPage
+KeyTip
+SettingsPage
+SettingsPage.Search
+SettingLine
+SettingFinder
+SettingStyles
+SchemeBox
+ColourBox
+BackgroundBox
+FontBox
+SizeAndTimeBox
+TrayIconBox
+PanelBox
+UsageKeyBox
+OrderBox
+PagesBox
+MainModel.Look
+MainModel.Colours
+MainModel.Panel
+MainModel.Tray
+MainModel.TrayMenu
+MainModel.Edge
+MainModel.Pages
+MainModel.Keys
+AnywhereKey
+UsageKey
+ZoomKeys
+ThemeFile
+Wallpaper
+WindowPaint
+MarkKey
+SyncBox
+SyncDialog
+SyncBackDialog
+SyncGroup
+SyncModel
+SyncMerge
+SyncState
+SyncFiles
+MainModel.Sync
+FolderDialog
+MainModel.Folder
+MadeFilesWindow
+MadeFilesModel
+ChatModel.Files
+ChatWindow.Files
+Backend.Files
+HandOverDialog
+HandOverModel
+category: Look
+no: Segoe Fluent Icons, Segoe MDL2 Assets
+no: OmniGraft shortcut
+no: Glyph
+no: Media
+no: Words
+no: Ink
+no: Keys
+no: For
+no: Text
+no: Also
+no: OmniGraft settings

@@ -16,19 +16,20 @@ internal sealed class OfferLine(AccountOffer offer, bool hidesEmail) : Observabl
     public bool CanRename => offer.Kind == OfferKind.New;
     public bool Chosen { get => chosen; set => Set(ref chosen, value); }
     public string Name { get => offer.Name; set { offer.Name = value; Changed(); Changed(nameof(Spoken)); } }
-    public string Spoken => $"Import {App} ({offer.Name}). {About}";
-    public string NameSpoken => $"Name of this {App} account";
+    public string Spoken => $"{Phrase.Of($"Import {App} ({offer.Name})")}. {About}";
+    public string NameSpoken => Phrase.Of($"Name of this {App} account");
     public string About => string.Join(". ", new[]
     {
-        offer.Remark, offer.Kind == OfferKind.Known ? "" : offer.HasLogin ? "Comes with its login" : "Needs a sign-in",
-        offer.Email is { } email ? hidesEmail ? "Its email address is hidden, as chosen in Settings" : $"The file says it is {email}" : "", offer.Tags.Count > 0 ? $"{(offer.Tags.Count == 1 ? "Tag" : "Tags")}: {string.Join(", ", offer.Tags)}" : "", offer.Note ?? "",
+        offer.Remark, offer.Kind == OfferKind.Known ? "" : offer.HasLogin ? Phrase.Of("Comes with its login") : Phrase.Of("Needs a sign-in"),
+        offer.Email is { } email ? hidesEmail ? Phrase.Of("Its email address is hidden, as chosen in Settings") : Phrase.Of($"The file says it is {email}") : "", AccountRow.TextOf(offer.Tags), offer.Note ?? "",
     }.Where(t => t.Length > 0));
 }
 
 /// <summary>Adds accounts from a file, after showing what is in it.</summary>
 internal partial class ImportAccountsDialog : Window
 {
-    internal const string OwnFiles = "Accounts from OmniGraft (*" + AccountFile.Ending + ")|*" + AccountFile.Ending;
+    internal static string OwnFiles => Phrase.Of($"Accounts from OmniGraft ({Kind()})") + "|" + Kind();
+    private static string Kind() => "*" + AccountFile.Ending;
     private readonly MainModel model;
     private List<OfferLine> lines = [];
     private string file = "";
@@ -41,13 +42,14 @@ internal partial class ImportAccountsDialog : Window
     {
         this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         Choose = () =>
         {
             // Codex' folder is hidden in some places.
-            var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose a file with accounts", ShowHiddenItems = true, Filter = $"Accounts (*{AccountFile.Ending}, *.json)|*{AccountFile.Ending};*.json|All files|*.*" };
+            var dialog = new Microsoft.Win32.OpenFileDialog { Title = Phrase.Of("Choose a file with accounts"), ShowHiddenItems = true, Filter = Phrase.Of($"Accounts ({Kind()}, *.json)") + $"|{Kind()};*.json|{Phrase.Of("All files")}|*.*" };
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         };
         Loaded += (_, _) => ChooseButton.Focus();
@@ -76,7 +78,7 @@ internal partial class ImportAccountsDialog : Window
     {
         if (busy) return;
         Fill([]);
-        Work(true, "Reading the file…");
+        Work(true, Phrase.Of("Reading the file…"));
         var (offers, problem, needsPassword) = await model.LookAtAccountsAsync(file, password);
         if (needsPassword) PasswordPart.Visibility = Visibility.Visible;
         else if (offers.Count > 0)
@@ -85,12 +87,12 @@ internal partial class ImportAccountsDialog : Window
             PasswordField.Clear();
         }
         Fill(offers);
-        Work(false, needsPassword ? "This file has a password. Type it, then choose Open." : problem.Length > 0 ? problem
-            : offers.All(o => o.Kind == OfferKind.Known) ? "Everything in this file is here already." : $"{Count(offers.Count)} in this file. Choose which to import.");
+        Work(false, needsPassword ? Phrase.Of("This file has a password. Type it, then choose Open.") : problem.Length > 0 ? problem
+            : offers.All(o => o.Kind == OfferKind.Known) ? Phrase.Of("Everything in this file is here already.")
+            : Phrase.Count(offers.Count, $"1 account in this file. Choose which to import.", $"{Numbers.Count(offers.Count):count} accounts in this file. Choose which to import."));
         if (PasswordPart.IsVisible || needsPassword) { PasswordField.Focus(); PasswordField.SelectAll(); }
     }
 
-    private static string Count(int count) => count == 1 ? "1 account" : $"{count} accounts";
 
     private void Fill(IReadOnlyList<AccountOffer> offers)
     {
@@ -105,7 +107,7 @@ internal partial class ImportAccountsDialog : Window
     {
         var chosen = lines.Where(l => l.Chosen && l.CanChoose).ToList();
         ImportButton.Visibility = lines.Any(l => l.CanChoose) ? Visibility.Visible : Visibility.Collapsed;
-        ImportButton.Content = $"Import {Count(chosen.Count)}";
+        ImportButton.Content = Phrase.Count(chosen.Count, $"Import 1 account", $"Import {Numbers.Count(chosen.Count):count} accounts");
         ImportButton.IsEnabled = !busy && chosen.Count > 0;
         ChooseButton.IsEnabled = OpenButton.IsEnabled = List.IsEnabled = !busy;
         LoginPart.Visibility = chosen.Any(l => l.Offer.HasLogin) ? Visibility.Visible : Visibility.Collapsed;
@@ -128,13 +130,13 @@ internal partial class ImportAccountsDialog : Window
         {
             if (line.Name != line.Name.Trim()) line.Name = line.Name.Trim();
             if (AccountFile.IsName(line.Name)) continue;
-            Work(false, $"“{line.Name}” can’t be the name of an account. Use 1 to 40 letters, digits, “-” or “_”, without spaces, not starting with “-”.");
+            Work(false, Phrase.Of($"“{line.Name}” can’t be the name of an account. Use 1 to 40 letters, digits, “-” or “_”, without spaces, not starting with “-”."));
             if (List.ItemContainerGenerator.ContainerFromItem(line) is ContentPresenter row && row.ContentTemplate.FindName("NameBox", row) is TextBox box) { box.Focus(); box.SelectAll(); }
             return;
         }
         var chosen = lines.Where(l => l.Chosen && l.CanChoose).Select(l => l.Offer).ToList();
         var left = lines.Where(l => !l.Chosen && l.CanChoose && l.Offer.HasLogin).Select(l => l.Name).ToList();
-        Work(true, "Importing…");
+        Work(true, Phrase.Of("Importing…"));
         var (done, answer) = await model.ImportAccountsAsync(chosen, OnlyHere.IsChecked == true, left);
         // Nothing is left to do under the cover, so what came of it is said in the main window. When it failed, all is still there to try again.
         if (done && Covered.Is(this))

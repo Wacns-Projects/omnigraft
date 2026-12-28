@@ -128,10 +128,10 @@ public sealed partial class TokensWindowTests
         var row = model.Rows.Single(r => r.Name == "one");
         var (dialog, _, save) = await DetailsFor(model, row);
         var (initials, colour, preview) = ((TextBox)dialog.FindName("InitialsBox"), (ComboBox)dialog.FindName("ColourChoice"), (AccountMark)dialog.FindName("Preview"));
-        Assert.Equal(("", "None", "O|"), (initials.Text, (string)colour.SelectedItem, $"{preview.Sign}|{preview.Stripe}"));
-        Assert.Equal(["None", .. AccountMarks.Colours], colour.Items.Cast<string>());
+        Assert.Equal(("", "None", "O|"), (initials.Text, $"{colour.SelectedItem}", $"{preview.Sign}|{preview.Stripe}"));
+        Assert.Equal(["None", .. AccountMarks.Colours], colour.Items.Cast<Choice<string>>().Select(c => c.Value));
         initials.Text = " שלום";
-        colour.SelectedItem = "Violet";
+        colour.SelectedValue = "Violet";
         await Settle(dialog);
         Assert.Equal("של|Violet", $"{preview.Sign}|{preview.Stripe}");
         Assert.Equal("O", row.Letter);
@@ -156,7 +156,7 @@ public sealed partial class TokensWindowTests
         var (dialog, _, save) = await DetailsFor(model, row);
         // The file is put right while the dialog is open, which shows neither.
         backend.SavedMarks["one"] = ("NW", "Teal");
-        ((ComboBox)dialog.FindName("ColourChoice")).SelectedItem = "Pink";
+        ((ComboBox)dialog.FindName("ColourChoice")).SelectedValue = "Pink";
         var shown = 0;
         model.UsageShown += () => shown++;
         save.RaiseEvent(new(ButtonBase.ClickEvent));

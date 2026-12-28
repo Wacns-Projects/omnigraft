@@ -27,7 +27,7 @@ public sealed record TerminalChoice
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new(); }
         catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{FileIn(root)} can’t be read. It holds the terminal you chose, so fix it or move it aside.");
+            throw new GraftException(Phrase.Of($"{FileIn(root)} can’t be read. It holds the terminal you chose, so fix it or move it aside."));
         }
     }
 

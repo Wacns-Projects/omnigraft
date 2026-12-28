@@ -58,7 +58,7 @@ public sealed class ChatNotes(string root)
                 if (change(notes.GetValueOrDefault(key) ?? new()) is { IsEmpty: false } next) notes[key] = next;
                 else notes.Remove(key);
             try { Files.WriteAtomic(Place, JsonSerializer.Serialize(new SortedDictionary<string, ChatNote>(notes, StringComparer.Ordinal), Json)); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The names and tags of conversations couldn't be saved. {e.Message}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The names and tags of conversations couldn't be saved. {e.Message}")); }
             return notes;
         }
     }
@@ -74,7 +74,7 @@ public sealed class ChatNotes(string root)
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return []; }
         catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{Place} can't be read, so nothing was changed. Fix it or move it aside.");
+            throw new GraftException(Phrase.Of($"{Place} can't be read, so nothing was changed. Fix it or move it aside."));
         }
     }
 }

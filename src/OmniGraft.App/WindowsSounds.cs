@@ -1,5 +1,6 @@
 using System.IO;
 using Microsoft.Win32;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -9,11 +10,11 @@ internal static class WindowsSounds
     /// Stands for the person's own file, whose path is a setting of its own.
     public const string Own = "own";
     private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media");
-    private static readonly (string File, string Name)[] All =
+    private static (string File, string Name)[] All =>
     [
-        ("Windows Notify Calendar.wav", "Calendar"), ("Windows Notify Email.wav", "Email"), ("Windows Notify Messaging.wav", "Message"),
-        ("Windows Ding.wav", "Ding"), ("Windows Exclamation.wav", "Exclamation"), ("chimes.wav", "Chimes"), ("chord.wav", "Chord"), ("tada.wav", "Tada"),
-        ("Alarm01.wav", "Alarm"), ("Ring01.wav", "Ring"),
+        ("Windows Notify Calendar.wav", Phrase.Of("Calendar", "a sound")), ("Windows Notify Email.wav", Phrase.Of("Email", "a sound")), ("Windows Notify Messaging.wav", Phrase.Of("Message", "a sound")),
+        ("Windows Ding.wav", Phrase.Of("Ding", "a sound")), ("Windows Exclamation.wav", Phrase.Of("Exclamation", "a sound")), ("chimes.wav", Phrase.Of("Chimes", "a sound")),
+        ("chord.wav", Phrase.Of("Chord", "a sound")), ("tada.wav", Phrase.Of("Tada", "a sound")), ("Alarm01.wav", Phrase.Of("Alarm", "a sound")), ("Ring01.wav", Phrase.Of("Ring", "a sound")),
     ];
 
     public static bool IsKnown(string sound) => sound is "" or Settings.Silent or Own || All.Any(s => s.File == sound);
@@ -21,7 +22,7 @@ internal static class WindowsSounds
     /// Those that this Windows has, and the chosen one.
     public static IReadOnlyList<Choice<string>> Choices(string chosen) =>
     [
-        new("", "Windows’ notification sound"), new(Settings.Silent, "None"),
+        new("", Phrase.Of("Windows’ notification sound")), new(Settings.Silent, Phrase.Of("None")),
         .. All.Where(s => s.File == chosen || File.Exists(Path.Combine(Folder, s.File))).Select(s => new Choice<string>(s.File, s.Name)),
     ];
 

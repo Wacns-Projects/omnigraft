@@ -18,7 +18,11 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        if (Options.IsLinkMisused(args)) return Fail("This link can’t be opened.", false);
+        if (Options.IsLinkMisused(args))
+        {
+            Languages.StartFrom(AccountStore.DefaultRoot);
+            return Fail(Phrase.Of("This link can’t be opened."), false);
+        }
         // Setup starts the app with its own options, which end the process here.
         if (!args.Contains("--demo"))
             VelopackApp.Build().OnAfterInstallFastCallback(_ => SetUpShorts())
@@ -26,11 +30,13 @@ internal static class Program
                 .OnAfterUpdateFastCallback(_ => Shortcuts.Shield(Environment.ProcessPath!))
                 .OnBeforeUninstallFastCallback(_ => { Shortcuts.Unshield(Environment.ProcessPath!); RemoveHooks(); RemoveShorts(); ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
 
+        // Before anything makes a text. The demo knows nothing of the settings, and takes its language from the options.
+        if (!args.Contains("--demo")) Languages.StartFrom(AccountStore.DefaultRoot);
+
         Options options;
         try
         {
             options = Options.Parse(args);
-            // Before anything makes a text that stays.
             if (options.Language is { } language) Languages.Try(language);
         }
         catch (GraftException e) { return Fail(e.Message, args.Contains("--screenshot")); }
@@ -77,19 +83,20 @@ internal static class Program
     }
 
     internal static string RunsAsAdministrator(bool hidesIcon) =>
-        $"OmniGraft is already running as administrator. Quit it {(hidesIcon ? "in its settings, under Windows and updates," : "from its icon by the clock,")} then open it again.";
+        Phrase.Of(hidesIcon ? "OmniGraft is already running as administrator. Quit it in its settings, under Windows and updates, then open it again."
+            : "OmniGraft is already running as administrator. Quit it from its icon by the clock, then open it again.");
 
     internal static string InstanceName(string root) => RunningApp.NameOf(root);
 
     internal static string WhyNotOpened(Exception e, Provider app, string name, bool hides) =>
-        hides ? $"The {Providers.Label(app)} account of this shortcut couldn’t be opened. Open OmniGraft and show names again to see more, then try once more."
-            : Problem.Describe(e, $"The {Providers.Label(app)} account “{name}” couldn’t be opened.");
+        hides ? Phrase.Of($"The {Providers.Label(app)} account of this shortcut couldn’t be opened. Open OmniGraft and show names again to see more, then try once more.")
+            : Problem.Describe(e, Phrase.Of($"The {Providers.Label(app)} account “{name}” couldn’t be opened."));
 
     /// A shortcut keeps the name an account had when it was made.
     internal static Account ForShortcut(AccountStore store, Provider provider, string name) =>
         store.All().FirstOrDefault(a => a.Provider == provider && a.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-        ?? throw new GraftException($"There is no {Providers.Label(provider)} account called “{name}” any more. It was renamed or removed. "
-            + "Delete this shortcut, then open OmniGraft and create a new one for the account you want.");
+        ?? throw new GraftException(Phrase.Of($"There is no {Providers.Label(provider)} account called “{name}” any more. It was renamed or removed.") + " "
+            + Phrase.Of("Delete this shortcut, then open OmniGraft and create a new one for the account you want."));
 
     private static int RunOnce(Options options, Mutex only, EventWaitHandle shown, EventWaitHandle answered)
     {
@@ -101,7 +108,7 @@ internal static class Program
             if (options.Link is { } link)
             {
                 var isMine = StartTurn.HandOverOrTake(only, () => LinkPipe.Send(PipeName, link, TimeSpan.FromSeconds(1)), StartTurn.Patience);
-                if (isMine is null) return Fail("OmniGraft didn’t answer. Try the link again in a moment.", false);
+                if (isMine is null) return Fail(Phrase.Of("OmniGraft didn’t answer. Try the link again in a moment."), false);
                 if (isMine == false) return 0;
             }
             // One that Windows starts needs no window of the first.
@@ -118,6 +125,8 @@ internal static class Program
             if (returns.Take()) options = options with { Background = false, NoWindow = false, Minimized = false, Behind = false };
             // Before anything reads the settings or the accounts.
             var began = new Backups(new AccountStore(AccountStore.DefaultRoot)).Start();
+            // A restore or a reset can have brought another one.
+            if (began is not null) Languages.StartFrom(AccountStore.DefaultRoot);
             var backend = new LiveBackend();
             _ = Task.Run(backend.KeepShortsAsync);
             Shortcuts.Unshield(Environment.ProcessPath!);
@@ -151,7 +160,7 @@ internal static class Program
     internal static void StartAgain()
     {
         try { if ((next = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false })) is { } its) AllowSetForegroundWindow(its.Id); }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { StartsAgain = false; Fail("OmniGraft couldn’t open itself again. Open it from the Start menu to finish.", false); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { StartsAgain = false; Fail(Phrase.Of("OmniGraft couldn’t open itself again. Open it from the Start menu to finish."), false); }
     }
 
     private static string PipeName => InstanceName(AccountStore.DefaultRoot)[@"Local\".Length..] + ".Link";
@@ -194,9 +203,9 @@ internal static class Program
         if (backend.StartsWithWindows) backend.StartsWithWindows = false;
     }
 
-    private static bool Confirms(string question) => QuestionBox.Asks(null, $"{HiddenNames.Said(question, SharesChats)}\n\nOpen it anyway?");
+    private static bool Confirms(string question) => QuestionBox.Asks(null, $"{HiddenNames.Said(question, SharesChats)}\n\n{Phrase.Of("Open it anyway?")}");
     /// The same question without a name.
-    internal const string SharesChats = "The Claude app of another account is open and lists conversations that this one lists too. Don’t continue the same conversation in both: parts of it can be lost.";
+    internal static string SharesChats => Phrase.Of("The Claude app of another account is open and lists conversations that this one lists too. Don’t continue the same conversation in both: parts of it can be lost.");
 
     private static int Fail(string message, bool quietly)
     {
@@ -218,8 +227,6 @@ internal static class Program
 
         var model = new MainModel(backend) { ConfirmOpen = Confirms, AgreesTo = question => QuestionBox.Asks(null, question) };
         HiddenNames.Follow(model);
-        // A language that is tried is there since the options were read.
-        if (!options.Demo) Languages.Start(model.Settings.Language);
         model.TakeLook();
         // A picture has the size it was asked for.
         if (options.TextScale is null) TextSize.Zoom = model.Zoom / 100.0;
@@ -334,7 +341,7 @@ internal sealed class Session
         {
             e.Handled = true;
             if (Problem.IsNew(e.Exception)) model.Log(new(LogEvent.Crash, Error: e.Exception));
-            model.Say(Problem.Describe(e.Exception, "Something went wrong. If OmniGraft misbehaves, quit it and open it again."), true);
+            model.Say(Problem.Describe(e.Exception, Phrase.Of("Something went wrong. If OmniGraft misbehaves, quit it and open it again.")), true);
         };
         window.Closing += (_, e) =>
         {
@@ -346,8 +353,8 @@ internal sealed class Session
             if (model.Settings.ToldAboutTray || window.IsVisible || model.IsUpdating) return;
             model.Settings.ToldAboutTray = true;
             model.SaveSettings();
-            const string where = "Open it from its icon by the clock. To stop it, right-click the icon and choose Quit.";
-            tray.Tell("OmniGraft is still running", where, undetailed: where);
+            var where = Phrase.Of("Open it from its icon by the clock. To stop it, right-click the icon and choose Quit.");
+            tray.Tell(Phrase.Of("OmniGraft is still running"), where, undetailed: where);
         };
         model.PlaySound = sound => _ = Sounds.Windows.Play(sound);
         model.StopSound = () => _ = Sounds.Windows.Stop();
@@ -560,7 +567,7 @@ internal sealed class Session
     private bool ends;
 
     /// For whoever chooses it. A restart that something else needs was agreed to before.
-    private void QuitIfAgreed() { if (!ends && model.MayEndPages("Quit OmniGraft?")) Quit(); }
+    private void QuitIfAgreed() { if (!ends && model.MayEndPages(Phrase.Of("Quit OmniGraft?"))) Quit(); }
 
     private async void Quit()
     {
@@ -922,7 +929,7 @@ internal static class Screenshot
 
     private static MainWindow KeyTaken(MainWindow window, MainModel model)
     {
-        model.OpenKey.Start(key => key?.Key == 'K' ? $"Another program already uses {key}." : null);
+        model.OpenKey.Start(key => key?.Key == 'K' ? Phrase.Of($"Another program already uses {key}.") : null);
         foreach (var key in new[] { "Ctrl+Shift+O", "Ctrl+Shift+K" }) model.OpenKey.Choose(KeyCombination.Read(key)!);
         return ShownAt(window, p => p.WindowsAndUpdates);
     }

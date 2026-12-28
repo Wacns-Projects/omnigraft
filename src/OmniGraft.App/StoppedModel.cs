@@ -20,10 +20,10 @@ internal sealed class StoppedRow(StoppedSession its) : Observable
     public bool IsFirst { get; private set; }
     public bool IsLast { get; private set; }
     /// With all that stands in the row, as nothing else in it is reached with the keyboard.
-    public string Spoken => string.Join(". ", new[] { $"{Title}, {Place.Replace(" · ", ", ")}, {Facts.Replace(" · ", ", ")}", Notes.TrimEnd('.'), Answer.TrimEnd('.') }.Where(p => p.Length > 0));
+    public string Spoken => string.Join(". ", new[] { string.Join(Phrase.Comma, Title, Place.Replace(" · ", Phrase.Comma), Facts.Replace(" · ", Phrase.Comma)), Notes.TrimEnd('.'), Answer.TrimEnd('.') }.Where(p => p.Length > 0));
     /// For the button of a row without a box.
     public string HideHelp => string.Join(" ", new[] { Why, Answer }.Where(p => p.Length > 0));
-    public string HideSpoken => $"Don’t list: {Title}";
+    public string HideSpoken => Phrase.Of($"Don’t list: {Title}");
     /// It was opened, and stays for its answer until the list is opened again.
     public bool IsOver { get; private set; }
     /// It isn't found any more, and is only here for its answer.
@@ -47,23 +47,23 @@ internal sealed class StoppedRow(StoppedSession its) : Observable
         Answer = Worded();
         foreach (var name in new[] { nameof(Answer), nameof(Spoken), nameof(HideHelp), nameof(CanChoose), nameof(CanHide), nameof(HasBox), nameof(HasNoBox) }) Changed(name);
     }
-    private string Worded() => HiddenNames.Said(answer, HasFailed ? "It wasn’t opened." : "Opened in a terminal. Write to it to go on.");
+    private string Worded() => HiddenNames.Said(answer, HasFailed ? Phrase.Of("It wasn’t opened.") : Phrase.Of("Opened in a terminal. Write to it to go on."));
 
     public void Show(StoppedSession its, bool isFirst, bool isLast, DateTimeOffset now, string room, DateTimeOffset? openedAt)
     {
         (Session, IsFirst, IsLast, OpenedAt, Answer) = (its, isFirst, isLast, openedAt, Worded());
         Notes = string.Join(" ", new[]
         {
-            its.MovedTo.Length > 0 ? $"Its folder is gone, so it opens in {HiddenNames.Folder(its.MovedTo)}." : "", its.Later,
-            openedAt is { } at && !IsOver ? $"OmniGraft opened it {Wording.At(at, now)}, and nothing new is in it since. It may still be open there." : "",
+            its.MovedTo.Length > 0 ? Phrase.Of($"Its folder is gone, so it opens in {HiddenNames.Folder(its.MovedTo)}.") : "", its.Later,
+            openedAt is { } at && !IsOver ? Phrase.Of($"OmniGraft opened it {Wording.At(at, now)}, and nothing new is in it since. It may still be open there.") : "",
         }.Where(p => p.Length > 0));
-        Why = HiddenNames.Said(its.WhyNot, "It can’t be continued from here.");
-        Title = its.Chat.Title is { Length: > 0 } title ? ChatModel.OneLine(HiddenNames.Own(title), 120) : "Without a title";
+        Why = HiddenNames.Said(its.WhyNot, Phrase.Of("It can’t be continued from here."));
+        Title = its.Chat.Title is { Length: > 0 } title ? ChatModel.OneLine(HiddenNames.Own(title), 120) : Phrase.Of("Without a title");
         Place = string.Join(" · ", new[] { ChatsModel.TitleOf(its.Chat.Home), ChatsModel.NameOf(its.Chat.Project) }.Where(p => p.Length > 0));
         Facts = string.Join(" · ", new[]
         {
-            $"{(its.Kind == StopKind.AtLimit ? "Stopped at a limit" : "Cut off at work")}, {Wording.At(its.At, now)}", room,
-            its.Cache is { } cache && cache.IsKept(now) ? $"its cached text runs out {Wording.In(cache.Until, now)}" : "",
+            its.Kind == StopKind.AtLimit ? Phrase.Of($"Stopped at a limit, {Wording.At(its.At, now)}") : Phrase.Of($"Cut off at work, {Wording.At(its.At, now)}"), room,
+            its.Cache is { } cache && cache.IsKept(now) ? Phrase.Of($"its cached text runs out {Wording.In(cache.Until, now)}") : "",
         }.Where(p => p.Length > 0));
         var next = string.Join("\n", Title, Place, Facts, Why, Notes, Answer, isFirst, isLast);
         if (next == shown) return;
@@ -104,13 +104,13 @@ internal sealed class StoppedModel(IBackend backend, Func<IReadOnlyList<Account>
     /// The line on the page, or "" when there is none.
     public string Line { get; private set => Set(ref field, value); } = "";
     /// For a page without room for the line.
-    public string ShortButton => Waiting == 0 ? "_Stopped sessions…" : Waiting == 1 ? "_Continue 1 stopped session…" : $"_Continue {Numbers.Count(Waiting)} stopped sessions…";
+    public string ShortButton => Waiting == 0 ? Phrase.Of("_Stopped sessions…") : Phrase.Count(Waiting, $"_Continue 1 stopped session…", $"_Continue {Numbers.Count(Waiting):count} stopped sessions…");
     public string ShortLine => ShortButton.Replace("_", "");
     public bool IsBusy { get; private set { Set(ref field, value); Changed(nameof(CanContinue)); Changed(nameof(CanChoose)); } }
     public bool CanChoose => !IsBusy;
     private List<StoppedRow> Chosen => [.. Rows.Where(r => r is { IsChosen: true, CanChoose: true })];
     public bool CanContinue => !IsBusy && Chosen.Count > 0;
-    public string ContinueText => Chosen.Count > 1 ? $"_Continue {Numbers.Count(Chosen.Count)} sessions" : "_Continue";
+    public string ContinueText => Chosen.Count > 1 ? Phrase.Count(Chosen.Count, $"_Continue 1 session", $"_Continue {Numbers.Count(Chosen.Count):count} sessions") : Phrase.Of("_Continue");
 
     /// With every look at the open sessions. It looks itself once a minute, and at once when one of those has ended.
     public Task FollowAsync(IReadOnlyList<Agent> agents, CancellationToken cancel)
@@ -155,7 +155,8 @@ internal sealed class StoppedModel(IBackend backend, Func<IReadOnlyList<Account>
             var its = last.FirstOrDefault(s => s.Mark == all[i].Session.Mark) ?? all[i].Session;
             ShowRow(i, its);
         }
-        Line = Waiting switch { 0 => last.Count switch { 0 => "", 1 => "1 stopped session was opened already.", var many => $"{Numbers.Count(many)} stopped sessions were opened already." }, 1 => "1 session stopped in the middle of its work.", var many => $"{Numbers.Count(many)} sessions stopped in the middle of their work." };
+        Line = Waiting > 0 ? Phrase.Count(Waiting, $"1 session stopped in the middle of its work.", $"{Numbers.Count(Waiting):count} sessions stopped in the middle of their work.")
+            : last.Count > 0 ? Phrase.Count(last.Count, $"1 stopped session was opened already.", $"{Numbers.Count(last.Count):count} stopped sessions were opened already.") : "";
         foreach (var name in new[] { nameof(IsEmpty), nameof(HasRows), nameof(HasStopped), nameof(HasSeveral), nameof(ShortLine) }) Changed(name);
         Count();
     }
@@ -194,28 +195,34 @@ internal sealed class StoppedModel(IBackend backend, Func<IReadOnlyList<Account>
         if (IsBusy || chosen.Count == 0) return "";
         // Also one that was opened from its conversation a moment ago.
         var again = chosen.Where(r => OpenedAt(r.Session) is not null).ToList();
-        if (again.Count > 0 && !Confirm($"OmniGraft opened {(again.Count == 1 ? $"“{again[0].Title}”" : $"{Numbers.Count(again.Count)} of these")} already, and nothing new is in {(again.Count == 1 ? "it" : "them")} since. Look for the terminal first: if a session goes on in two places at once, parts of it can be lost.\n\nOpen {(again.Count == 1 ? "it" : "them")} again?")) return "";
+        if (again.Count > 0)
+        {
+            var known = again.Count == 1 ? Phrase.Of($"OmniGraft opened “{again[0].Title}” already, and nothing new is in it since.")
+                : Phrase.Count(again.Count, $"OmniGraft opened 1 of these already, and nothing new is in it since.", $"OmniGraft opened {Numbers.Count(again.Count):count} of these already, and nothing new is in them since.");
+            var first = Phrase.Of("Look for the terminal first: if a session goes on in two places at once, parts of it can be lost.");
+            if (!Confirm($"{known} {first}\n\n{Phrase.Of(again.Count == 1 ? "Open it again?" : "Open them again?")}")) return "";
+        }
         IsBusy = true;
-        foreach (var row in chosen) row.Say("Opening…", isOver: false);
+        foreach (var row in chosen) row.Say(Phrase.Of("Opening…"), isOver: false);
         IReadOnlyList<string> said = [];
         try
         {
             var (sessions, from) = (chosen.Select(r => r.Session).ToList(), accounts());
             if (sessions.Count > 0) said = await Task.Run(() => backend.ContinueStopped(sessions, from));
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { said = [.. chosen.Select(_ => Problem.Describe(e, "The terminal couldn’t be opened."))]; }
+        catch (Exception e) when (e is not OutOfMemoryException) { said = [.. chosen.Select(_ => Problem.Describe(e, Phrase.Of("The terminal couldn’t be opened.")))]; }
         finally { IsBusy = false; }
         var opened = 0;
         foreach (var (row, why) in chosen.Zip(said))
         {
             if (why.Length == 0) { opened++; Resumed[row.Session.Chat.Key] = now(); }
-            row.Say(why.Length > 0 ? why : row.Session.MovedTo is { Length: > 0 } folder ? $"Opened in a terminal, in {folder}. Write to it to go on." : "Opened in a terminal. Write to it to go on.", isOver: why.Length == 0, hasFailed: why.Length > 0);
+            row.Say(why.Length > 0 ? why : row.Session.MovedTo is { Length: > 0 } folder ? Phrase.Of($"Opened in a terminal, in {folder}. Write to it to go on.") : Phrase.Of("Opened in a terminal. Write to it to go on."), isOver: why.Length == 0, hasFailed: why.Length > 0);
         }
         foreach (var row in chosen) row.IsChosen = false;
         Show(last);
         // What changed since then stands in the row, so that it can be chosen again knowing that.
         if (opened < chosen.Count) await LookAsync();
-        return opened == chosen.Count ? opened == 1 ? "Opened in a terminal." : $"{Numbers.Count(opened)} were opened, each in a terminal." : $"{Numbers.Count(opened)} of {Numbers.Count(chosen.Count)} were opened.";
+        return opened == chosen.Count ? Phrase.Count(opened, $"Opened in a terminal.", $"{Numbers.Count(opened):count} were opened, each in a terminal.", "conversations") : Phrase.Count(opened, $"1 of {Numbers.Count(chosen.Count)} were opened.", $"{Numbers.Count(opened):count} of {Numbers.Count(chosen.Count)} were opened.");
     }
 
     /// Off the list until it stops again. Nothing happens to the conversation.
@@ -223,7 +230,7 @@ internal sealed class StoppedModel(IBackend backend, Func<IReadOnlyList<Account>
     {
         if (IsBusy || !row.CanHide) return;
         try { await Task.Run(() => backend.HideStopped(row.Session)); }
-        catch (Exception e) when (e is not OutOfMemoryException) { row.Say(Problem.Describe(e, "It couldn’t be taken off the list."), isOver: false); return; }
+        catch (Exception e) when (e is not OutOfMemoryException) { row.Say(Problem.Describe(e, Phrase.Of("It couldn’t be taken off the list.")), isOver: false); return; }
         all.Remove(row);
         Show([.. last.Where(s => s.Mark != row.Session.Mark)]);
     }

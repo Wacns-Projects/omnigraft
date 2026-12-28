@@ -16,6 +16,17 @@ public sealed record SecretHit(SecretKind Kind, string Shown, string Mark, Chat 
     /// Whether the app lists the conversation, or the one whose helper agent has it.
     public bool IsListed { get; init; } = true;
     public bool IsOfHelper => Chat.Helper is not null || Aside == SecretRecord.OfHelper;
+    /// Aside for the window, at the beginning of a line or behind something else.
+    public string SaysAside(bool isFirst) => Aside switch
+    {
+        SecretRecord.OfHelper => Phrase.Of(isFirst ? "Helper agent" : "helper agent", "where it was found"),
+        SecretRecord.Loose => Phrase.Of(isFirst ? "File beside the conversations" : "file beside the conversations", "where it was found"),
+        SecretRecord.Attached => Phrase.Of(isFirst ? "Attached file" : "attached file", "where it was found"),
+        SecretRecord.LongOutput => Phrase.Of(isFirst ? "Long output" : "long output", "where it was found"),
+        SecretRecord.Damaged => Phrase.Of(isFirst ? "Damaged part" : "damaged part", "where it was found"),
+        SecretRecord.NotShown => Phrase.Of(isFirst ? "Saved with the conversation, but not shown" : "saved with the conversation, but not shown", "where it was found"),
+        _ => Aside,
+    };
     /// The folder of the conversation, or "" when its name isn't surely harmless.
     public string Folder { get; init; } = "";
 }

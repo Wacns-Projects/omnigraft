@@ -24,7 +24,7 @@ public static class RunningApp
     private const int Version = 1;
     /// How long a caller has to say what it wants, and then to hang up.
     internal static TimeSpan ToSend { get; set; } = TimeSpan.FromSeconds(5);
-    private static string OutOfReach => Environment.IsPrivilegedProcess ? "OmniGraft's window can't be reached from here, so nothing was changed. Change this in its window." : "OmniGraft runs as administrator, so a normal terminal can't reach it. Quit it and open it again, or change this in its window.";
+    private static string OutOfReach => Environment.IsPrivilegedProcess ? Phrase.Of("OmniGraft's window can't be reached from here, so nothing was changed. Change this in its window.") : Phrase.Of("OmniGraft runs as administrator, so a normal terminal can't reach it. Quit it and open it again, or change this in its window.");
 
     /// A copy with an OMNIGRAFT_HOME of its own must not hand over to the installed one, which shows the real accounts.
     public static string NameOf(string root) => @"Local\OmniGraft.App."
@@ -87,7 +87,7 @@ public static class RunningApp
         catch (UnauthorizedAccessException) { throw new GraftException(OutOfReach); }
         // Before anything is sent.
         if (!isOurs(pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier))
-            throw new GraftException("Something that doesn't belong to your Windows account answers in place of OmniGraft's window, so nothing was sent to it.");
+            throw new GraftException(Phrase.Of("Something that doesn't belong to your Windows account answers in place of OmniGraft's window, so nothing was sent to it."));
         using var late = new CancellationTokenSource(answer);
         try
         {
@@ -110,7 +110,7 @@ public static class RunningApp
             }
         }
         catch (Exception e) when (e is IOException or OperationCanceledException or JsonException) { }
-        return new(false, "OmniGraft's window didn't answer in time. Look there whether it was done.");
+        return new(false, Phrase.Of("OmniGraft's window didn't answer in time. Look there whether it was done."));
     }
 
     /// The window listens until stop. Whatever arrives is checked again there, and one that says nothing is hung up on.

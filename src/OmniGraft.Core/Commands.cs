@@ -112,8 +112,8 @@ public static class Commands
         }
 
         foreach (var folder in path.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(f => Environment.ExpandEnvironmentVariables(f.Trim('"', ' '))).Where(Path.IsPathFullyQualified)) Add(In(folder), true);
-        foreach (var folder in new[] { Path.GetDirectoryName(Apps.OwnPlace(app))!, Path.Combine(Apps.Roaming, "npm"), Path.Combine(Apps.Local, "Microsoft", "WinGet", "Links"),
-                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WinGet", "Links") }) Add(In(folder), false);
+        foreach (var folder in new[] { Path.GetDirectoryName(Apps.OwnPlace(app))!, Path.Combine(Apps.Roaming, "npm"), Path.Combine(Apps.Local, @"Microsoft\WinGet\Links"),
+                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"WinGet\Links") }) Add(In(folder), false);
 
         // OmniGraft starts the program itself and not the script of npm.
         var ours = Apps.FindCli(app);
@@ -130,7 +130,7 @@ public static class Commands
         // First, because Node can come from WinGet, and then npm's commands are in a folder of WinGet.
         if (PackageFile(app, file) is { } package && File.Exists(package)) return CommandSource.Npm;
         if (Within(@"\WinGet\Links\") || Within(@"\WinGet\Packages\")) return CommandSource.WinGet;
-        if (Within(@"\WindowsApps\") || app == Provider.ChatGpt && Files.IsInside(file, Path.Combine(Apps.Local, "OpenAI", "Codex", "bin"))) return CommandSource.App;
+        if (Within(@"\WindowsApps\") || app == Provider.ChatGpt && Files.IsInside(file, Path.Combine(Apps.Local, @"OpenAI\Codex\bin"))) return CommandSource.App;
         return CommandSource.Unknown;
     }
 
@@ -182,7 +182,7 @@ public static class Commands
 
     internal static ProcessStartInfo Updating(CommandCopy copy, string path, IProgramTable programs)
     {
-        var line = copy.UpdateForCmd ?? throw new GraftException("OmniGraft doesn’t know how this copy was installed.");
+        var line = copy.UpdateForCmd ?? throw new GraftException(Phrase.Of("OmniGraft doesn’t know how this copy was installed."));
         if (CommandInUse.Why(copy, programs) is { } why) throw new GraftException(why);
         // The account that is used without OmniGraft, whatever this was started from.
         var start = Launcher.StartInfo(Launcher.CliPlan(Account.Default(copy.App), Path.Combine(Environment.SystemDirectory, "cmd.exe"), []));

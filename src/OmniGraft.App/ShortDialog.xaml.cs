@@ -1,14 +1,23 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
+/// <summary>What a screen reader says of the button that unties a folder.</summary>
+internal sealed class UntieName : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => Phrase.Of($"Untie {value}");
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+}
+
 /// <summary>How an account is used from the person's own terminals: by a word of its own, and by the folder they work in. Everything counts at once.</summary>
 internal partial class ShortDialog : Window
 {
+    public static IValueConverter UntieName { get; } = new UntieName();
     private readonly MainModel model;
     private readonly AccountRow row;
     private ShortLook? look;
@@ -18,17 +27,18 @@ internal partial class ShortDialog : Window
     private string filled = "";
     /// The news about a tied folder, while it stands there. It names another account.
     private Func<string>? tied;
-    private string Run => "omnigraft run " + Providers.Key(row.Account.Provider);
+    private string Run => $"omnigraft run {Providers.Key(row.Account.Provider)}";
     private string Command => Apps.CliName(row.Account.Provider);
 
     public ShortDialog(Window? owner, MainModel model, AccountRow row)
     {
         (this.model, this.row) = (model, row);
         InitializeComponent();
+        Languages.Dress(this);
         Owner = owner;
-        Title = "Short command and project folders of " + row.FullName;
-        WordLine.Note = $"Starts {Command} as this account from any terminal. Plain “{Command}” doesn’t change";
-        FolderLine.Note = $"In them and in all below, “{Run}” uses this account when you name none. Plain “{Command}” doesn’t change";
+        Title = Phrase.Of($"Short command and project folders of {row.FullName}");
+        WordLine.Note = Phrase.Of($"Starts {Command} as this account from any terminal. Plain “{Command}” doesn’t change");
+        FolderLine.Note = Phrase.Of($"In them and in all below, “{Run}” uses this account when you name none. Plain “{Command}” doesn’t change");
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -56,7 +66,7 @@ internal partial class ShortDialog : Window
         catch (Exception e)
         {
             look = null;
-            Say(WordText, Problem.Describe(e, "The short command couldn’t be read."));
+            Say(WordText, Problem.Describe(e, Phrase.Of("The short command couldn’t be read.")));
             (WordBox.IsEnabled, SaveButton.IsEnabled) = (false, false);
             return;
         }
@@ -74,8 +84,8 @@ internal partial class ShortDialog : Window
         SaveButton.IsEnabled = !has || look.Problem is not null || !WordBox.Text.Trim().Equals(look.Word, StringComparison.OrdinalIgnoreCase);
         PathLine.Visibility = has && !look.IsFound ? Visibility.Visible : Visibility.Collapsed;
         PathButton.Visibility = look.CanAdd ? Visibility.Visible : Visibility.Collapsed;
-        if (!look.CanAdd) PathLine.Note = "This OmniGraft has a folder of its own, so it leaves your PATH alone. Add this folder to it yourself.";
-        Say(WordText, !has ? "" : look.Problem ?? (look.IsFound ? $"{look.Word} works in every terminal you open from now on." : $"{look.Word} is saved, but terminals don’t find it yet."));
+        if (!look.CanAdd) PathLine.Note = Phrase.Of("This OmniGraft has a folder of its own, so it leaves your PATH alone. Add this folder to it yourself.");
+        Say(WordText, !has ? "" : look.Problem ?? (look.IsFound ? Phrase.Of($"{look.Word} works in every terminal you open from now on.") : Phrase.Of($"{look.Word} is saved, but terminals don’t find it yet.")));
     }
 
     private void Typed(object sender, TextChangedEventArgs e) => ShowState();
@@ -102,7 +112,7 @@ internal partial class ShortDialog : Window
     private async void Browse(object sender, RoutedEventArgs e)
     {
         if (isBusy) return;
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder to tie to this account" };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose the folder to tie to this account") };
         // Its window must not close under it when names are hidden.
         isBusy = true;
         bool isChosen;
@@ -137,7 +147,7 @@ internal partial class ShortDialog : Window
         if (await model.SetShortAsync(row, null, word ?? "") is { } problem) { await ShowWordAsync(fill: true); Tell(WordText, problem); return; }
         await ShowWordAsync(fill: true);
         await ShowItselfAsync();
-        Tell(WordText, $"Removed {word}.");
+        Tell(WordText, Phrase.Of($"Removed {word}."));
         // The button is gone.
         WordBox.Focus();
     });
@@ -162,7 +172,7 @@ internal partial class ShortDialog : Window
         catch (Exception e)
         {
             AddButton.IsEnabled = false;
-            Say(FolderNews, Problem.Describe(e, "The project folders couldn’t be read."));
+            Say(FolderNews, Problem.Describe(e, Phrase.Of("The project folders couldn’t be read.")));
         }
     }
 
@@ -174,14 +184,15 @@ internal partial class ShortDialog : Window
         ItselfLine.Visibility = itself is null or { Word: "", Elsewhere: not null } ? Visibility.Collapsed : Visibility.Visible;
         if (itself is null) return;
         var (asks, isOther) = (Asks(itself), itself.Elsewhere is not null);
-        ItselfLine.Text = isOther ? "Terminals find another omnigraft" : asks || !itself.IsFound ? "Let terminals find omnigraft" : "Terminals find omnigraft";
-        ItselfLine.Note = isOther ? $"It isn’t OmniGraft’s own, so “{Run}” may not work as described here. Take the other one out of your PATH, or remove this word"
-            : !asks ? itself.IsFound ? $"“{Run}” works in every terminal you open from now on" : "This OmniGraft has a folder of its own, so it leaves your PATH alone. Add this folder to it yourself."
-            : $"Until then, “{Run}” doesn’t work in your terminals. OmniGraft can put the word omnigraft into its folder for short commands" + (itself.IsFound ? ", which terminals search already."
-            : itself.CanAdd ? ", and add that folder at the end of your PATH, the list of folders that terminals search. Everything else in it stays as it is." : ". You then add that folder to your PATH yourself.");
+        ItselfLine.Text = Phrase.Of(isOther ? "Terminals find another omnigraft" : asks || !itself.IsFound ? "Let terminals find omnigraft" : "Terminals find omnigraft");
+        ItselfLine.Note = isOther ? Phrase.Of($"It isn’t OmniGraft’s own, so “{Run}” may not work as described here. Take the other one out of your PATH, or remove this word")
+            : !asks ? itself.IsFound ? Phrase.Of($"“{Run}” works in every terminal you open from now on") : Phrase.Of("This OmniGraft has a folder of its own, so it leaves your PATH alone. Add this folder to it yourself.")
+            : itself.IsFound ? Phrase.Of($"Until then, “{Run}” doesn’t work in your terminals. OmniGraft can put the word omnigraft into its folder for short commands, which terminals search already.")
+            : itself.CanAdd ? Phrase.Of($"Until then, “{Run}” doesn’t work in your terminals. OmniGraft can put the word omnigraft into its folder for short commands, and add that folder at the end of your PATH, the list of folders that terminals search. Everything else in it stays as it is.")
+            : Phrase.Of($"Until then, “{Run}” doesn’t work in your terminals. OmniGraft can put the word omnigraft into its folder for short commands. You then add that folder to your PATH yourself.");
         ItselfFolder.Text = itself.Folder;
         ItselfFolder.Visibility = itself.IsFound || isOther ? Visibility.Collapsed : Visibility.Visible;
-        ItselfButton.Content = asks ? itself.IsFound || !itself.CanAdd ? "Add the word _omnigraft" : "Add _omnigraft and this folder to my PATH" : "Remove the word _omnigraft";
+        ItselfButton.Content = Phrase.Of(asks ? itself.IsFound || !itself.CanAdd ? "Add the word _omnigraft" : "Add _omnigraft and this folder to my PATH" : "Remove the word _omnigraft");
         System.Windows.Automation.AutomationProperties.SetName(ItselfButton, ((string)ItselfButton.Content).Replace("_", ""));
         Say(ItselfText, itself.Problem ?? "");
     }
@@ -201,7 +212,7 @@ internal partial class ShortDialog : Window
         await ShowItselfAsync();
         // Without the word the line goes when terminals find another omnigraft.
         var place = ItselfLine.Visibility == Visibility.Visible ? ItselfText : FolderNews;
-        Tell(place, problem ?? (!asks ? "Removed the word omnigraft." : itself?.Problem ?? (itself?.IsFound == true ? "Open a new terminal to use omnigraft." : "The word omnigraft is there. Terminals find it once this folder is in your PATH.")));
+        Tell(place, problem ?? (!asks ? Phrase.Of("Removed the word omnigraft.") : itself?.Problem ?? (itself?.IsFound == true ? Phrase.Of("Open a new terminal to use omnigraft.") : Phrase.Of("The word omnigraft is there. Terminals find it once this folder is in your PATH."))));
         // Not on the button, which does something else by now.
         place.Focus();
     });
@@ -211,7 +222,12 @@ internal partial class ShortDialog : Window
         var (problem, from) = await model.TieProjectAsync(row, folder);
         if (problem is not null) { Tell(FolderNews, problem); return; }
         await ShowFoldersAsync();
-        string News() => $"Tied {folder}." + (from.Count > 0 ? $" It was tied to “{string.Join("” and “", from.Select(n => HiddenNames.Name(row.Provider, n, null)))}” until now." : "");
+        string News()
+        {
+            var names = from.Select(n => HiddenNames.Name(row.Provider, n, null)).ToList();
+            var done = Phrase.Of($"Tied {folder}.");
+            return names.Count == 0 ? done : done + " " + Phrase.Of($"It was tied to {names.Skip(1).Aggregate(Phrase.Of($"“{names[0]}”"), (all, name) => Phrase.Of($"{all} and “{name}”"))} until now.");
+        }
         Tell(FolderNews, News());
         tied = News;
     });
@@ -220,7 +236,7 @@ internal partial class ShortDialog : Window
     {
         if (await model.UntieProjectAsync(row, folder) is { } problem) { await ShowFoldersAsync(); Tell(FolderNews, problem); AddButton.Focus(); return; }
         await ShowFoldersAsync();
-        Tell(FolderNews, $"Untied {folder}.");
+        Tell(FolderNews, Phrase.Of($"Untied {folder}."));
         // The button is gone.
         AddButton.Focus();
     });

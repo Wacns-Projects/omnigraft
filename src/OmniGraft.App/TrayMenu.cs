@@ -1,3 +1,5 @@
+using OmniGraft.Core;
+
 namespace OmniGraft.App;
 
 /// <summary>What the menu of the icon by the clock has, in its original order. Saved by name.</summary>
@@ -9,8 +11,8 @@ internal static class TrayMenu
 {
     public static string Label(TrayItem item) => item switch
     {
-        TrayItem.Open => "Show OmniGraft", TrayItem.Mini => "Mini window", TrayItem.Names => "Hide names and emails", TrayItem.StartWithWindows => "Start with Windows",
-        TrayItem.Updates => "Check for updates", _ => item.ToString(),
+        TrayItem.Open => Phrase.Of("Show OmniGraft"), TrayItem.Mini => Phrase.Of("Mini window"), TrayItem.Names => Phrase.Of("Hide names and emails"), TrayItem.StartWithWindows => Phrase.Of("Start with Windows"),
+        TrayItem.Updates => Phrase.Of("Check for updates"), TrayItem.Dictation => Phrase.Of("Dictation"), TrayItem.Accounts => Phrase.Of("Accounts"), TrayItem.Refresh => Phrase.Of("Refresh"), _ => Phrase.Of("Quit"),
     };
 
     /// Without the first and the last, OmniGraft could be out of reach or never end.

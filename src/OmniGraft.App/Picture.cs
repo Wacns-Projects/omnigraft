@@ -33,7 +33,7 @@ internal static class Picture
         using var made = new MemoryStream();
         new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } }.Save(made);
         // That would make a folder which is missing, such as on a drive that went away.
-        if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder && !Directory.Exists(folder)) throw new DirectoryNotFoundException($"Could not find the folder '{folder}'.");
+        if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder && !Directory.Exists(folder)) throw new DirectoryNotFoundException(Phrase.Of($"Could not find the folder '{folder}'."));
         Files.WriteAtomic(path, made.ToArray());
     }
 }

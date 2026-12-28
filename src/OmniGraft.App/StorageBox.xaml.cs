@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -15,9 +16,10 @@ internal partial class StorageBox : UserControl
     public StorageBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         AskOwn = lines => new CachesDialog(CachesDialog.Own, lines) { Owner = Window.GetWindow(this) }.ShowDialog() == true;
         Ask = lines => new CachesDialog(CachesDialog.Caches, lines) { Owner = Window.GetWindow(this) }.ShowDialog() == true;
-        Confirm = text => QuestionBox.Asks(Window.GetWindow(this), text, "Delete folder");
+        Confirm = text => QuestionBox.Asks(Window.GetWindow(this), text, Phrase.Of("Delete folder"));
         IsVisibleChanged += (_, _) => { if (IsVisible) _ = Model?.ComeAsync(); else Model?.Leave(); };
         // The page can be there before it knows its model.
         DataContextChanged += (_, e) =>
@@ -87,7 +89,7 @@ internal partial class StorageBox : UserControl
         var line = (LeftLine)((FrameworkElement)sender).DataContext;
         var at = Model!.Left.ToList().IndexOf(line);
         var isGone = await Model.RecycleAsync(line, text => HiddenNames.MayShowReal(Window.GetWindow(this)) && Confirm(text));
-        if (isGone) MainWindow.Tell(MeasureButton, "The folder is in the Recycle Bin."); else SayAnswer(line);
+        if (isGone) MainWindow.Tell(MeasureButton, Phrase.Of("The folder is in the Recycle Bin.")); else SayAnswer(line);
         UpdateLayout();
         // The one that took its place, at its harmless button.
         KeepKeyboard(!isGone ? LeftButtons(line).LastOrDefault() : Model.Left.Count > 0 ? LeftButtons(Model.Left[Math.Min(at, Model.Left.Count - 1)]).FirstOrDefault() : null);

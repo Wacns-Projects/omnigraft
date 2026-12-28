@@ -23,9 +23,9 @@ internal sealed class CodexConfig
 
     /// Why an entry would do nothing, or harm, or null.
     public string? Blocked =>
-        AllOff ? "Codex runs no entries of this kind for this account (hooks = false in config.toml)."
-        : Table(all, "hooks") is { } own && own.Keys.Any(k => k != "state") ? "Codex warns at every start when both config.toml and hooks.json have entries, and config.toml of this account has some of its own."
-        : all?.GetValueOrDefault("approvals_reviewer") is { } reviewer and not "user" ? "Codex lets an automatic reviewer decide for this account. An answer from here would skip it, so nothing is asked here."
+        AllOff ? Phrase.Of("Codex runs no entries of this kind for this account (hooks = false in config.toml).")
+        : Table(all, "hooks") is { } own && own.Keys.Any(k => k != "state") ? Phrase.Of("Codex warns at every start when both config.toml and hooks.json have entries, and config.toml of this account has some of its own.")
+        : all?.GetValueOrDefault("approvals_reviewer") is { } reviewer and not "user" ? Phrase.Of("Codex lets an automatic reviewer decide for this account. An answer from here would skip it, so nothing is asked here.")
         : null;
 
     /// Place is what comes after the file in Codex's name for the entry.

@@ -27,7 +27,7 @@ public static class CodexSwitcher
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return []; }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"Codex Account Switcher's list, {file}, can't be read. Open the Switcher to check it, then try again.");
+            throw new GraftException(Phrase.Of($"Codex Account Switcher's list, {file}, can't be read. Open the Switcher to check it, then try again."));
         }
         var found = new List<Login>();
         foreach (var entry in state.Accounts ?? [])
@@ -75,32 +75,33 @@ public static class CodexSwitcher
     {
         account.RefuseIfOnlyRead();
         if (IsRunning())
-            throw new GraftException("Codex Account Switcher is running and could renew this login meanwhile. Quit it from its icon near the clock, then try again.");
+            throw new GraftException(Phrase.Of("Codex Account Switcher is running and could renew this login meanwhile. Quit it from its icon near the clock, then try again."));
         if (Running.Find(account) is not null)
-            throw new GraftException($"“{account.Name}” is open. Quit it first, then try again.");
+            throw new GraftException(Phrase.Of($"“{account.Name}” is open. Quit it first, then try again."));
         BringLogin(login, account, Launcher.UsualCodexHomes, store.All(), store.Root);
     }
 
     internal static void BringLogin(Login login, Account account, IReadOnlyList<string> usualHomes, IReadOnlyList<Account> all, string root)
     {
         if (login.File is not { } file || account.HomeDir is not { } home || account.Provider != Provider.ChatGpt)
-            throw new GraftException($"There is no saved login to bring for “{login.Name}”. Open the account and sign in once.");
+            throw new GraftException(Phrase.Of($"There is no saved login to bring for “{login.Name}”. Open the account and sign in once."));
         var target = Path.Combine(home, "auth.json");
-        if (File.Exists(target)) throw new GraftException($"“{account.Name}” already has a login, so it was kept.");
+        if (File.Exists(target)) throw new GraftException(Phrase.Of($"“{account.Name}” already has a login, so it was kept."));
         CodexLogin saved;
         try { saved = CodexLogin.Read(file); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"The saved login for “{login.Name}” can't be read. Open the account and sign in once.");
+            throw new GraftException(Phrase.Of($"The saved login for “{login.Name}” can't be read. Open the account and sign in once."));
         }
         catch (GraftException)
         {
-            throw new GraftException($"The saved login for “{login.Name}” isn't usable. Open the account and sign in once.");
+            throw new GraftException(Phrase.Of($"The saved login for “{login.Name}” isn't usable. Open the account and sign in once."));
         }
         if (login.AccountId is { } expected && saved.AccountId != expected)
-            throw new GraftException($"The saved login for “{login.Name}” isn't usable. Open the account and sign in once.");
+            throw new GraftException(Phrase.Of($"The saved login for “{login.Name}” isn't usable. Open the account and sign in once."));
         if (saved.UserOf(all, usualHomes) is { } user)
-            throw new GraftException($"“{login.Name}” is the login {(user.IsDefault ? "your usual ChatGPT" : $"“{user.Name}”")} uses, so it wasn't copied: sharing it would sign one of them out.");
+            throw new GraftException(user.IsDefault ? Phrase.Of($"“{login.Name}” is the login your usual ChatGPT uses, so it wasn't copied: sharing it would sign one of them out.")
+                : Phrase.Of($"“{login.Name}” is the login “{user.Name}” uses, so it wasn't copied: sharing it would sign one of them out."));
         saved.Write(home, root);
     }
 }

@@ -33,9 +33,10 @@ internal partial class SubscriptionsPage : AppPage
     public SubscriptionsPage(MainModel model)
     {
         this.model = model;
-        (Title, Wanted, Least) = ("Subscriptions", new(860, 760), new(360, 320));
+        (Title, Wanted, Least) = (Phrase.Of("Subscriptions"), new(860, 760), new(360, 320));
         InitializeComponent();
-        Confirm = text => QuestionBox.Asks(Host, text, "Remove subscription", MessageBoxImage.Question);
+        Languages.Dress(this);
+        Confirm = text => QuestionBox.Asks(Host, text, Phrase.Of("Remove subscription"), MessageBoxImage.Question);
         OpenDialog = one =>
         {
             if (one is not null && !HiddenNames.MayShowReal(Host)) return null;
@@ -107,11 +108,11 @@ internal partial class SubscriptionsPage : AppPage
     {
         (Nothing.Visibility, Figures.Visibility) = list.Count == 0 ? (Visibility.Visible, Visibility.Collapsed) : (Visibility.Collapsed, Visibility.Visible);
         Intro.TextAlignment = list.Count == 0 ? TextAlignment.Center : TextAlignment.Left;
-        Intro.Text = (list.Count == 0 ? "Add a plan you pay for to see when it renews. " : "") + "OmniGraft shows only what you type here. It doesn’t check it with any service.";
+        Intro.Text = (list.Count == 0 ? Phrase.Of("Add a plan you pay for to see when it renews.") + " " : "") + Phrase.Of("OmniGraft shows only what you type here. It doesn’t check it with any service.");
         var costs = SubscriptionText.Costs(list);
         if (Costs.ItemsSource is not IReadOnlyList<CostFigure> before || !before.SequenceEqual(costs)) Costs.ItemsSource = costs;
         CostNone.Visibility = costs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        CostNone.Text = list.Any(s => s.Renews) ? "Unknown" : "None";
+        CostNone.Text = list.Any(s => s.Renews) ? Phrase.Of("Unknown", "a price") : Phrase.Of("None", "a price");
         CostNote.Text = SubscriptionText.CostNote(list);
         (NextDay.Text, NextFor.Text) = SubscriptionText.Next(list, today);
         (PlanCount.Text, PlanKinds.Text) = (Numbers.Count(list.Count), SubscriptionText.Kinds(list, today));
@@ -180,7 +181,7 @@ internal partial class SubscriptionsPage : AppPage
     {
         await model.LoadSubscriptionsAsync();
         if (model.SubscriptionsProblem.Length == 0) { AddButton.Focus(); return; }
-        AgainAnswer.Text = "It still can’t be read.";
+        AgainAnswer.Text = Phrase.Of("It still can’t be read.");
         MainWindow.Announce(AgainAnswer);
     }
 
@@ -210,17 +211,17 @@ internal partial class SubscriptionsPage : AppPage
     {
         Say("");
         if (OpenDialog(one) is not { } saved) return;
-        if (one is null) Say($"Added “{HiddenNames.Own(saved)}”.");
-        else Answer(one.Id, "Saved.");
+        if (one is null) Say(Phrase.Of($"Added “{HiddenNames.Own(saved)}”."));
+        else Answer(one.Id, Phrase.Of("Saved."));
     }
 
     private async void Remove(object sender, RoutedEventArgs e)
     {
         var one = One(sender);
         Say("");
-        if (HiddenNames.Has(one.Name) && !HiddenNames.MayShowReal(Host) || !Confirm($"Remove “{one.Name}” from your list?\n\nThis doesn’t cancel the subscription itself.")) return;
+        if (HiddenNames.Has(one.Name) && !HiddenNames.MayShowReal(Host) || !Confirm(Phrase.Of($"Remove “{one.Name}” from your list?") + "\n\n" + Phrase.Of("This doesn’t cancel the subscription itself."))) return;
         if (await model.RemoveSubscriptionAsync(one) is { } problem) Answer(one.Id, problem);
-        else Say($"Removed “{HiddenNames.Own(one.Name)}”.");
+        else Say(Phrase.Of($"Removed “{HiddenNames.Own(one.Name)}”."));
     }
 
     private void Answer(Guid id, string text)

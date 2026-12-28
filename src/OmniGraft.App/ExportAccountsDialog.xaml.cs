@@ -33,6 +33,7 @@ internal partial class ExportAccountsDialog : Window, IWritesNames
         this.model = model;
         lines = model.Exportable.Select(r => new ExportLine(r)).ToList();
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -42,8 +43,8 @@ internal partial class ExportAccountsDialog : Window, IWritesNames
         {
             var dialog = new Microsoft.Win32.SaveFileDialog
             {
-                Title = "Export accounts", Filter = ImportAccountsDialog.OwnFiles, DefaultExt = AccountFile.Ending,
-                FileName = $"Accounts {DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}{AccountFile.Ending}",
+                Title = Phrase.Of("Export accounts"), Filter = ImportAccountsDialog.OwnFiles, DefaultExt = AccountFile.Ending,
+                FileName = Phrase.Bare(Phrase.Of($"Accounts {DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}")) + AccountFile.Ending,
             };
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         };
@@ -69,15 +70,15 @@ internal partial class ExportAccountsDialog : Window, IWritesNames
         // What is being saved can't change any more, above all the password.
         List.IsEnabled = WithLogins.IsEnabled = PasswordPart.IsEnabled = !busy;
         SaveButton.IsEnabled = !busy && lines.Any(l => l.Chosen);
-        Note.Text = lines.Count == 0 ? "There are no accounts to export yet. Those you add show up here."
-            : withLogins ? "Only logins of ChatGPT can be moved. Sign in once to the other accounts on the other PC. Conversations aren’t in the file either."
-            : "The file has their names, tags and notes, which anyone who has it can read. On the other PC, sign in once to each. Conversations aren’t in it.";
+        Note.Text = lines.Count == 0 ? Phrase.Of("There are no accounts to export yet. Those you add show up here.")
+            : withLogins ? Phrase.Of("Only logins of ChatGPT can be moved. Sign in once to the other accounts on the other PC. Conversations aren’t in the file either.")
+            : Phrase.Of("The file has their names, tags and notes, which anyone who has it can read. On the other PC, sign in once to each. Conversations aren’t in it.");
     }
 
     private void CopyPassword(object sender, RoutedEventArgs e)
     {
-        try { Copy(PasswordBox.Text); Say("The password is on the clipboard."); }
-        catch (Exception x) when (x is ExternalException) { Say("Another program is using the clipboard. Try again."); }
+        try { Copy(PasswordBox.Text); Say(Phrase.Of("The password is on the clipboard.")); }
+        catch (Exception x) when (x is ExternalException) { Say(Phrase.Of("Another program is using the clipboard. Try again.")); }
     }
 
     private async void SaveClick(object sender, RoutedEventArgs e)
@@ -87,7 +88,7 @@ internal partial class ExportAccountsDialog : Window, IWritesNames
         if (busy || Choose() is not { } file) return;
         busy = true;
         Refresh();
-        Say(password is null ? "Saving…" : "Saving… This can take a minute or two if limits are being checked.");
+        Say(Phrase.Of(password is null ? "Saving…" : "Saving… This can take a minute or two if limits are being checked."));
         var answer = await model.ExportAccountsAsync(file, lines.Where(l => l.Chosen).Select(l => l.Row).ToList(), password);
         busy = false;
         Refresh();

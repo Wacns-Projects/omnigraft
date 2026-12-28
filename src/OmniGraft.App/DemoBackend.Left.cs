@@ -21,7 +21,7 @@ internal partial class DemoBackend
         {
             Of(4100, Provider.Claude, 95, 412, [5173], @"C:\Users\you\Projects\shop", "Try the new checkout page", ("node", "vite.js"), ("esbuild", "")) with { MayBeUsedBy = ["ChatGPT"] },
             Of(4200, Provider.ChatGpt, 1320, 88, [8000], @"C:\Users\you\Projects\monthly-report", "", ("python", "server.py")),
-            Of(4300, Provider.Claude, 200, 64, [], @"C:\Users\you\Projects\shop", "", ("node", "watch.js")) with { WhyNot = "What started it had ended before OmniGraft saw it, so it isn’t certain that it comes from an agent." },
+            Of(4300, Provider.Claude, 200, 64, [], @"C:\Users\you\Projects\shop", "", ("node", "watch.js")) with { WhyNot = Phrase.Of("What started it had ended before OmniGraft saw it, so it isn’t certain that it comes from an agent.") },
         }.Where(p => !ended.Contains(p.Id.Number)).ToList();
     }
 

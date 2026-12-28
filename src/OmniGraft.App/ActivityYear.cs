@@ -9,8 +9,9 @@ internal sealed record ActivityDay(DateOnly Date, TokenSum Sum, int Level)
     public override string ToString()
     {
         var day = Date.ToDateTime(default).ToString("ddd d MMM yyyy", Wording.Dates);
-        if (Sum.Replies == 0) return $"{day}: nothing";
-        return $"{day}: {TokensModel.TokensOf(Sum)} tokens, {(Price.Length > 0 ? Price : "no known price")}, {(Sum.Replies == 1 ? "1 reply" : $"{Numbers.Count(Sum.Replies)} replies")}";
+        if (Sum.Replies == 0) return Phrase.Of($"{day}: nothing");
+        var (tokens, price) = (Phrase.Of($"{TokensModel.TokensOf(Sum)} tokens"), Price.Length > 0 ? Price : Phrase.Of("no known price"));
+        return $"{day}: {tokens}, {price}, {Phrase.Count(Sum.Replies, $"1 reply", $"{Numbers.Count(Sum.Replies):count} replies")}";
     }
 }
 
@@ -54,15 +55,21 @@ internal sealed record ActivityYear(IReadOnlyList<ActivityDay> Days, int ActiveD
         return from > first.ToDateTime(default) ? DateOnly.FromDateTime(from.AddDays(1).AddTicks(-1)) : null;
     }
 
-    private static string Count(int days) => days == 1 ? "1 day" : $"{Numbers.Count(days)} days";
-    private string Least => CountedFrom is null ? "" : "at least ";
-    public string Used => Least + Count(ActiveDays);
+    private static string Count(int days, bool isLeast) => isLeast ? Phrase.Count(days, $"at least 1 day", $"at least {Numbers.Count(days):count} days", "inside a sentence") : Phrase.Count(days, $"1 day", $"{Numbers.Count(days):count} days");
+    private static string Alone(int days, bool isLeast) => isLeast ? Phrase.Count(days, $"At least 1 day", $"At least {Numbers.Count(days):count} days") : Count(days, false);
+    private bool IsLeast => CountedFrom is not null;
     /// One that began later is known in full.
-    public string Streak => Current == 0 ? "" : (Days.Reverse().SkipWhile(d => d.Sum.Replies == 0).Take(Current).LastOrDefault()?.Date <= CountedFrom ? Least : "") + Count(Current);
-    public string LongestStreak => Least + Count(Longest);
+    private bool IsLeastNow => IsLeast && Days.Reverse().SkipWhile(d => d.Sum.Replies == 0).Take(Current).LastOrDefault()?.Date <= CountedFrom;
+    public string Used => Count(ActiveDays, IsLeast);
+    public string Streak => Current == 0 ? "" : Count(Current, IsLeastNow);
+    public string LongestStreak => Count(Longest, IsLeast);
+    /// The same as figures of their own, outside a sentence.
+    public string UsedAlone => Alone(ActiveDays, IsLeast);
+    public string StreakAlone => Current == 0 ? "" : Alone(Current, IsLeastNow);
+    public string LongestAlone => Alone(Longest, IsLeast);
 
-    public string Summary => $"Used on {Used}. {(Current > 0 ? $"Streak now: {Streak}" : "No streak now")}. Longest streak: {LongestStreak}.";
+    public string Summary => Current > 0 ? Phrase.Of($"Used on {Used}. Streak now: {Streak}. Longest streak: {LongestStreak}.") : Phrase.Of($"Used on {Used}. No streak now. Longest streak: {LongestStreak}.");
 
     public string Note => CountedFrom is { } day
-        ? $"{(day <= Days[^1].Date ? $"Complete since {day.ToDateTime(default).ToString("d MMMM yyyy", Wording.Dates)}. " : "")}Older chats may be missing, because Claude Code deletes them after a while." : "";
+        ? (day <= Days[^1].Date ? Phrase.Of($"Complete since {day.ToDateTime(default).ToString("d MMMM yyyy", Wording.Dates)}.") + " " : "") + Phrase.Of("Older chats may be missing, because Claude Code deletes them after a while.") : "";
 }

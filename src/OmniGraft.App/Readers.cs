@@ -27,7 +27,7 @@ internal sealed class Readers
             both.Token.ThrowIfCancellationRequested();
             return work(both.Token);
         }
-        catch (OperationCanceledException) when (isAsked && away.IsCancellationRequested) { throw new GraftException("OmniGraft is erasing its data, so this can’t be done now."); }
+        catch (OperationCanceledException) when (isAsked && away.IsCancellationRequested) { throw new GraftException(Phrase.Of("OmniGraft is erasing its data, so this can’t be done now.")); }
         finally { lock (gate) inside--; }
     }
 

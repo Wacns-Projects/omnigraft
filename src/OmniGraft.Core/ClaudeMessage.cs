@@ -22,14 +22,14 @@ public sealed record ClaudeMessage(Agent Agent, string Text, string Id) : AgentM
     /// Why none can be sent to that session, or null. Bypass is what our program saw when the session began, or null when none is there.
     public static string? WhyNot(Agent agent, ClaudeBypass? bypass, IEnumerable<Agent> all)
     {
-        if (agent is not { Home.Provider: Provider.Claude, Process: > 0, Started: not null, Chat: not null }) return "Nothing can be sent before the first message in its terminal.";
-        if (bypass is null) return "OmniGraft can't reach this session. Messages work in sessions that begin after you turn them on, so close it and resume it.";
+        if (agent is not { Home.Provider: Provider.Claude, Process: > 0, Started: not null, Chat: not null }) return Phrase.Of("Nothing can be sent before the first message in its terminal.");
+        if (bypass is null) return Phrase.Of("OmniGraft can't reach this session. Messages work in sessions that begin after you turn them on, so close it and resume it.");
         // Both write one record, and each message would show in only one of them.
-        if (all.Count(a => a.Id == agent.Id && a.Home.Provider == Provider.Claude) > 1 || IsOpenTwice(agent)) return "This conversation is open in two terminals. Close one of them first.";
+        if (all.Count(a => a.Id == agent.Id && a.Home.Provider == Provider.Claude) > 1 || IsOpenTwice(agent)) return Phrase.Of("This conversation is open in two terminals. Close one of them first.");
         return ClaudeSettings.LetsIn(TokenRecords.Home(agent.Home), agent.Folder) switch
         {
-            false => "The settings of Claude Code let no messages in (crossSessionInbound).",
-            null when bypass != ClaudeBypass.No => "This session may work without asking you for permission, or OmniGraft can't be sure, so nothing is sent to it. To allow it, set crossSessionInbound to \"accept\" in the settings of Claude Code.",
+            false => Phrase.Of("The settings of Claude Code let no messages in (crossSessionInbound)."),
+            null when bypass != ClaudeBypass.No => Phrase.Of("This session may work without asking you for permission, or OmniGraft can't be sure, so nothing is sent to it. To allow it, set crossSessionInbound to \"accept\" in the settings of Claude Code."),
             _ => null,
         };
     }
@@ -51,7 +51,7 @@ public sealed record ClaudeMessage(Agent Agent, string Text, string Id) : AgentM
         text = Tidy(text);
         var read = new FileInfo(agent.Chat!.File).Length;
         var id = Guid.NewGuid().ToString("N");
-        if (!await say(agent, new(id, agent.Id, text))) throw new GraftException("Claude Code didn't take the message.");
+        if (!await say(agent, new(id, agent.Id, text))) throw new GraftException(Phrase.Of("Claude Code didn't take the message."));
         return new(agent, text, id) { Read = read, Sent = now };
     }
 

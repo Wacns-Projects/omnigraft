@@ -30,7 +30,7 @@
         <Border Style="{StaticResource Card}" Margin="0,0,0,8">
         <StackPanel>
           <DockPanel>
-            <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="Update…" Click="Update" IsEnabled="{Binding IsFree}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding UpdateSpoken}"
+            <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="{local:Said Update…}" Click="Update" IsEnabled="{Binding IsFree}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding UpdateSpoken}"
                     Visibility="{Binding CanBeUpdated, Converter={StaticResource Shown}}" />
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{Binding File}" TextWrapping="Wrap" />
@@ -41,13 +41,13 @@
             <TextBlock x:Name="UpdateAnswer" Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" Margin="0,8,0,0"
                        Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
           </StackPanel>
-          <Expander x:Name="Removal" Header="How to remove this copy" Margin="0,12,0,0" Visibility="{Binding IsOneOfSeveral, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RemoveSpoken}">
+          <Expander x:Name="Removal" Header="{local:Said 'How to remove this copy'}" Margin="0,12,0,0" Visibility="{Binding IsOneOfSeveral, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RemoveSpoken}">
             <StackPanel>
               <TextBlock Text="{Binding RemoveText}" TextWrapping="Wrap" />
               <StackPanel Visibility="{Binding RemoveLine, Converter={StaticResource HasText}}">
                 <TextBox Text="{Binding RemoveLine, Mode=OneTime}" Style="{StaticResource Line}" AutomationProperties.Name="{Binding RemoveSpoken}" />
                 <WrapPanel Margin="0,4,0,0">
-                  <Button x:Name="CopyRemoval" Content="Copy" Click="CopyRemoveLine" Margin="0,2,12,2" AutomationProperties.Name="{Binding CopyRemoveSpoken}" />
+                  <Button x:Name="CopyRemoval" Content="{local:Said Copy, 'a button'}" Click="CopyRemoveLine" Margin="0,2,12,2" AutomationProperties.Name="{Binding CopyRemoveSpoken}" />
                   <TextBlock Text="{Binding RemoveAnswer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" />
                 </WrapPanel>
               </StackPanel>
@@ -77,8 +77,8 @@
                   <TextBlock Text="{Binding InstallText}" TextWrapping="Wrap" />
                   <TextBox Text="{Binding InstallLine, Mode=OneTime}" Style="{StaticResource Line}" AutomationProperties.Name="{Binding InstallSpoken}" />
                   <WrapPanel Margin="0,4,0,0">
-                    <Button x:Name="CopyInstall" Content="Copy" Click="CopyInstallLine" Margin="0,2,8,2" AutomationProperties.Name="{Binding CopyInstallSpoken}" />
-                    <Button x:Name="PageButton" Content="Open its page" Click="ShowPage" Margin="0,2,12,2" AutomationProperties.Name="{Binding PageSpoken}" />
+                    <Button x:Name="CopyInstall" Content="{local:Said Copy, 'a button'}" Click="CopyInstallLine" Margin="0,2,8,2" AutomationProperties.Name="{Binding CopyInstallSpoken}" />
+                    <Button x:Name="PageButton" Content="{local:Said 'Open its page'}" Click="ShowPage" Margin="0,2,12,2" AutomationProperties.Name="{Binding PageSpoken}" />
                     <TextBlock x:Name="InstallAnswer" Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" />
                   </WrapPanel>
                 </StackPanel>

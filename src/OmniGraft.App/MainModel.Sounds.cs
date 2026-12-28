@@ -1,4 +1,5 @@
 using System.IO;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -62,7 +63,7 @@ internal sealed partial class MainModel
         if (mine != soundChoices) return;
         // A look at the old one that began in the meantime would replace what is said now.
         soundChoices++;
-        if (problem.Length > 0) { SaySound(() => $"“{SoundName(path)}” wasn’t taken. {problem}", saysAgain: false); return; }
+        if (problem.Length > 0) { SaySound(() => Phrase.Of($"“{SoundName(path)}” wasn’t taken. {problem}"), saysAgain: false); return; }
         Choose(() => (Settings.LimitSoundFile, Settings.LimitSound) = (path, WindowsSounds.Own));
         SaySound(() => Cut(length));
     }
@@ -75,9 +76,9 @@ internal sealed partial class MainModel
         var path = Settings.LimitSoundFile;
         var (problem, length) = await Task.Run(() => LookAtFile(path));
         if (mine != soundChoices) return;
-        SaySound(() => problem.Length > 0 ? $"“{SoundName(path)}” can’t be played. {problem} You hear Windows’ notification sound instead." : Cut(length));
+        SaySound(() => problem.Length > 0 ? Phrase.Of($"“{SoundName(path)}” can’t be played. {problem} You hear Windows’ notification sound instead.") : Cut(length));
         if (asked && LimitSoundState.Length > 0) SoundAnswered?.Invoke();
     }
 
-    private static string Cut(TimeSpan length) => length <= SoundFile.Longest ? "" : $"It is long. Only its first {SoundFile.Longest.TotalSeconds:0} seconds are played.";
+    private static string Cut(TimeSpan length) => length <= SoundFile.Longest ? "" : Phrase.Of($"It is long. Only its first {SoundFile.Longest.TotalSeconds:0} seconds are played.");
 }

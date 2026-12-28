@@ -10,7 +10,8 @@ namespace OmniGraft.App;
 /// from elsewhere goes through the one that fits: Own for a few words a person wrote, Folder for a path, Said for a message.</summary>
 internal static partial class HiddenNames
 {
-    internal const string Unclear = "hidden name", Email = "hidden email";
+    internal static string Unclear => Phrase.Of("hidden name");
+    internal static string Email => Phrase.Of("hidden email");
 
     private sealed record Known(Provider App, string Name, int Number);
     private static readonly Lock gate = new();
@@ -49,14 +50,17 @@ internal static partial class HiddenNames
     }
 
     /// Keeps its number like an account, so that nobody deletes another one than they mean.
-    public static string RemovedFolder(LeftSpace left)
+    public static string RemovedFolder(LeftSpace left) => Hides ? Phrase.Of($"Folder {NumberOf(left)} of a removed {Providers.Label(left.App)} account") : Phrase.Of($"Folder “{left.Name}” of a removed {Providers.Label(left.App)} account");
+    public static string OpenRemoved(LeftSpace left) => Hides ? Phrase.Of($"Open the folder {NumberOf(left)} of a removed {Providers.Label(left.App)} account") : Phrase.Of($"Open the folder “{left.Name}” of a removed {Providers.Label(left.App)} account");
+    public static string DeleteRemoved(LeftSpace left) => Hides ? Phrase.Of($"Delete the folder {NumberOf(left)} of a removed {Providers.Label(left.App)} account") : Phrase.Of($"Delete the folder “{left.Name}” of a removed {Providers.Label(left.App)} account");
+
+    private static int NumberOf(LeftSpace left)
     {
-        if (!Hides) return $"folder “{left.Name}” of a removed {Providers.Label(left.App)} account";
         lock (gate)
         {
             var key = (left.App, left.Folder.ToUpperInvariant());
             if (!removed.TryGetValue(key, out var number)) removed[key] = number = removed.Keys.Count(k => k.Item1 == left.App) + 1;
-            return $"folder {number} of a removed {Providers.Label(left.App)} account";
+            return number;
         }
     }
 
@@ -85,24 +89,26 @@ internal static partial class HiddenNames
     private static bool IsOwn(Account account) => account is { IsDefault: true, IsExport: false };
     private static string Neutral(Provider app, int number) => number == 0 ? Unclear : $"{Providers.Label(app)} {number}";
 
-    public static string Name(Account account) => IsOwn(account) ? "Default" : Hides ? Neutral(account.Provider, NumberOf(account)) : account.Name;
+    public static string Name(Account account) => IsOwn(account) ? Phrase.Of("Default", "an account") : Hides ? Neutral(account.Provider, NumberOf(account)) : account.Name;
     /// The app and the name, where the app isn't said otherwise. Between stands what separates them.
     public static string WithApp(Account account, string between = " ", string? usual = null) =>
         Hides && !IsOwn(account) ? Name(account) : Providers.Label(account.Provider) + between + (IsOwn(account) && usual is not null ? usual : Name(account));
-    public static string FullName(Account account) => IsOwn(account) ? $"{Providers.Label(account.Provider)} default account"
-        : Hides ? $"{Providers.Label(account.Provider)} account {NumberOf(account)}" : $"{Providers.Label(account.Provider)} account {account.Name}";
+    public static string FullName(Account account) => IsOwn(account) ? Phrase.Of($"{Providers.Label(account.Provider)} default account")
+        : Hides ? Phrase.Of($"{Providers.Label(account.Provider)} account {NumberOf(account)}") : Phrase.Of($"{Providers.Label(account.Provider)} account {account.Name}");
     /// What goes on its square. Initials can be those of a person.
     public static string Letter(Account account) => !Hides ? AccountMark.LetterOf(account) : IsOwn(account) ? "D" : $"{NumberOf(account)}";
     /// For what was kept with the real name, such as a notification from the night. The key is that of its account, as another one can have had the name before.
     /// What an older version kept has none.
     public static string Name(Provider app, string real, string? key)
     {
-        if (!Hides) return real;
+        if (key is not null && key == Figures.KeyOf(Account.Default(app))) return Phrase.Of("Default", "an account");
+        // No other account can have this name.
+        if (!Hides) return real == Account.DefaultName ? Phrase.Of("default", "an account") : real;
         lock (gate)
         {
-            if (key is not null) return key == Figures.KeyOf(Account.Default(app)) ? "Default" : Neutral(app, numbers.GetValueOrDefault((app, key.ToUpperInvariant())));
+            if (key is not null) return Neutral(app, numbers.GetValueOrDefault((app, key.ToUpperInvariant())));
             var fits = known.Where(k => k.App == app && k.Number > 0 && k.Name.Equals(real, StringComparison.OrdinalIgnoreCase)).Select(k => k.Number).Distinct().ToList();
-            return real == Account.DefaultName ? fits.Count == 0 ? real : Unclear : Neutral(app, fits.Count == 1 ? fits[0] : 0);
+            return real == Account.DefaultName ? fits.Count == 0 ? Phrase.Of("default", "an account") : Unclear : Neutral(app, fits.Count == 1 ? fits[0] : 0);
         }
     }
     /// For an icon that is made from the name.
@@ -191,7 +197,7 @@ internal static partial class HiddenNames
         if (app.Length > 0) return name.StartsWith(app, StringComparison.OrdinalIgnoreCase) ? name : $"{app} {name}";
         // "Claude account 1", as FullName has it.
         var at = name.LastIndexOf(' ');
-        return before.EndsWith($"{name[..at]} account ", StringComparison.OrdinalIgnoreCase) ? name[(at + 1)..] : name;
+        return at > 0 && before.EndsWith($"{name[..at]} account ", StringComparison.OrdinalIgnoreCase) ? name[(at + 1)..] : name;
     }
 
     /// Two apps can have an account of the same name. What stands before it, such as a path, can say which it is.
@@ -219,7 +225,7 @@ internal static partial class HiddenNames
     private static partial Regex Quoted();
 
     /// Asked before a window whose purpose is the real name, a tag, a folder or a command. Replaced by tests, which can't answer.
-    internal static Func<Window?, string, bool> Confirm { get; set; } = (owner, text) => QuestionBox.Asks(owner, text, "Names are hidden", MessageBoxImage.Question);
+    internal static Func<Window?, string, bool> Confirm { get; set; } = (owner, text) => QuestionBox.Asks(owner, text, Phrase.Of("Names are hidden"), MessageBoxImage.Question);
 
-    public static bool MayShowReal(Window? owner) => !Hides || Confirm(owner, "This window shows real names, folders or notes, which others could see on your screen.\n\nOpen it anyway?");
+    public static bool MayShowReal(Window? owner) => !Hides || Confirm(owner, Phrase.Of("This window shows real names, folders or notes, which others could see on your screen.\n\nOpen it anyway?"));
 }

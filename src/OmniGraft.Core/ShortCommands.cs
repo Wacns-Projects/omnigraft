@@ -78,7 +78,7 @@ public sealed class ShortCommands(AccountStore store)
         }
         catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{Place} can’t be read. It holds the short commands of your accounts, so fix it or move it aside.");
+            throw new GraftException(Phrase.Of($"{Place} can’t be read. It holds the short commands of your accounts, so fix it or move it aside."));
         }
     }
 
@@ -130,8 +130,8 @@ public sealed class ShortCommands(AccountStore store)
     {
         var (saved, searched) = (Read(), Searched);
         var entry = saved.Commands.FirstOrDefault(e => e.Is(account));
-        var problem = entry is null ? null : !IsOurs(entry, saved) ? $"The file of {entry.Word} is missing or was replaced. Save another name, or remove the short command."
-            : Other(entry.Word, searched, first: true) is { } other ? $"Terminals start another program of that name instead: {other}. Choose another name." : null;
+        var problem = entry is null ? null : !IsOurs(entry, saved) ? Phrase.Of($"The file of {entry.Word} is missing or was replaced. Save another name, or remove the short command.")
+            : Other(entry.Word, searched, first: true) is { } other ? Phrase.Of($"Terminals start another program of that name instead: {other}. Choose another name.") : null;
         return new(entry?.Word ?? "", Suggest(account, saved, searched), Folder, PathText.Has(searched, Folder), store.UserPath is not null, problem);
     }
 
@@ -142,7 +142,7 @@ public sealed class ShortCommands(AccountStore store)
         var entry = saved.Commands.FirstOrDefault(e => e.IsItself);
         var other = OtherItself(saved, searched);
         return new(entry?.Word ?? "", Itself, Folder, PathText.Has(searched, Folder), store.UserPath is not null,
-            entry is null ? null : other is not null ? $"Terminals start another omnigraft instead: {other}." : IsOurs(entry, saved) ? null : "The file of omnigraft is missing or was replaced. Add it again.", other);
+            entry is null ? null : other is not null ? Phrase.Of($"Terminals start another omnigraft instead: {other}.") : IsOurs(entry, saved) ? null : Phrase.Of("The file of omnigraft is missing or was replaced. Add it again."), other);
     }
 
     /// An omnigraft that terminals find without our word, or before it. With the word, the program it was made from is no other one.
@@ -182,15 +182,16 @@ public sealed class ShortCommands(AccountStore store)
     /// Why a word can't be used, or null. The hyphen keeps it apart from what Windows, cmd and PowerShell have themselves, and from slips such as “claud”.
     private string? ProblemOf(string word, Account account, Saved saved, string searched)
     {
-        if (!IsPlain(word)) return $"Use only letters a to z, digits and at least one hyphen between them, such as {Apps.CliName(account.Provider)}-work. That keeps it apart from other commands. At most {Longest} characters fit.";
+        if (!IsPlain(word)) return Phrase.Of($"Use only letters a to z, digits and at least one hyphen between them, such as {Apps.CliName(account.Provider)}-work. That keeps it apart from other commands.") + " "
+            + Phrase.Count(Longest, $"At most 1 character fits.", $"At most {Longest:count} characters fit.");
         var first = word[..word.IndexOf('-')];
-        if (first == "git") return $"Git would take {word} for a command of its own. Choose another name.";
-        if (Verbs.Contains(first)) return $"PowerShell names its own commands like {word}. Begin with another word, such as {Apps.CliName(account.Provider)}.";
-        if (Known.Contains(word)) return $"{word} is the name of another tool. Choose another name.";
+        if (first == "git") return Phrase.Of($"Git would take {word} for a command of its own. Choose another name.");
+        if (Verbs.Contains(first)) return Phrase.Of($"PowerShell names its own commands like {word}. Begin with another word, such as {Apps.CliName(account.Provider)}.");
+        if (Known.Contains(word)) return Phrase.Of($"{word} is the name of another tool. Choose another name.");
         if (saved.Commands.FirstOrDefault(e => e.Word == word && !e.Is(account)) is { } taken)
-            return store.All().Any(taken.Is) ? $"{word} is the short command of another account. Choose another name."
-                : $"{word} was for an account that isn’t in the list any more. Choose another name, or take it away first: omnigraft alias {word} --remove";
-        return Other(word, searched) is { } file ? $"There is a command called {word} already: {file}. Choose another name." : null;
+            return store.All().Any(taken.Is) ? Phrase.Of($"{word} is the short command of another account. Choose another name.")
+                : Phrase.Of($"{word} was for an account that isn’t in the list any more. Choose another name, or take it away first: omnigraft alias {word} --remove");
+        return Other(word, searched) is { } file ? Phrase.Of($"There is a command called {word} already: {file}. Choose another name.") : null;
     }
 
     /// A program or script of that name that a terminal finds, other than in our folder. With first, only one that it finds before ours.
@@ -208,7 +209,7 @@ public sealed class ShortCommands(AccountStore store)
     public string Set(Account account, string word, string program, string? shown = null) => store.Alone(() =>
     {
         account.RefuseIfOnlyRead();
-        if (!store.IsListed(account)) throw new GraftException("This account was removed meanwhile, so nothing was changed.");
+        if (!store.IsListed(account)) throw new GraftException(Phrase.Of("This account was removed meanwhile, so nothing was changed."));
         var saved = Read();
         RefuseIfChanged(saved, account, shown);
         word = word.Trim().ToLowerInvariant();
@@ -221,7 +222,7 @@ public sealed class ShortCommands(AccountStore store)
     public void SetItself(string program) => store.Alone(() =>
     {
         var saved = Read();
-        if (OtherItself(saved, Searched) is { } file) throw new GraftException($"Terminals find omnigraft already: {file}. Nothing was changed.");
+        if (OtherItself(saved, Searched) is { } file) throw new GraftException(Phrase.Of($"Terminals find omnigraft already: {file}. Nothing was changed."));
         saved = saved with { IsUnwanted = false };
         Make(saved, new("", "", default, Itself, ""), e => e.IsItself, program);
         return true;
@@ -231,7 +232,7 @@ public sealed class ShortCommands(AccountStore store)
     {
         var now = saved.Commands.FirstOrDefault(e => e.Is(account))?.Word ?? "";
         if (shown is not null && shown != now)
-            throw new GraftException(now.Length == 0 ? $"The short command {shown} was removed meanwhile. Nothing was changed." : $"The short command of this account is {now} by now. Nothing was changed.");
+            throw new GraftException(now.Length == 0 ? Phrase.Of($"The short command {shown} was removed meanwhile. Nothing was changed.") : Phrase.Of($"The short command of this account is {now} by now. Nothing was changed."));
     }
 
     /// The list is written before each step, so that it knows every file of ours whenever this ends. A step that fails is taken back.
@@ -242,7 +243,7 @@ public sealed class ShortCommands(AccountStore store)
         if (old is [var same] && same.Word == made.Word && IsOurs(same, saved)) return;
         // Without its entry it is still ours when it is this very program, as after the list was moved aside.
         var isThere = File.Exists(file);
-        if (isThere && !old.Any(e => e.Word == made.Word && IsOurs(e, saved)) && !IsOurs(file, saved, IdOf(program))) throw new GraftException($"{file} is there already, and OmniGraft didn’t make it. Choose another name, or move that file.");
+        if (isThere && !old.Any(e => e.Word == made.Word && IsOurs(e, saved)) && !IsOurs(file, saved, IdOf(program))) throw new GraftException(Phrase.Of($"{file} is there already, and OmniGraft didn’t make it. Choose another name, or move that file."));
         made = made with { File = CheckedId(program) };
         if (isThere) made = made with { File = IdOf(file) ?? made.File };
         // One of the same word whose file is missing has nothing to be taken away.
@@ -272,11 +273,11 @@ public sealed class ShortCommands(AccountStore store)
 
     private string CheckedId(string program)
     {
-        if (IdOf(program) is not { } id) throw new GraftException("The omnigraft command is missing from OmniGraft’s folder. Install OmniGraft again.");
+        if (IdOf(program) is not { } id) throw new GraftException(Phrase.Of("The omnigraft command is missing from OmniGraft’s folder. Install OmniGraft again."));
         // Built and not published, it needs the files beside it.
         var part = Path.ChangeExtension(Path.GetFileName(program), ".dll");
-        if (File.Exists(Path.Combine(Path.GetDirectoryName(program)!, part)) && !File.Exists(Path.Combine(Folder, part))) throw new GraftException("This build of OmniGraft can’t make short commands. Use a released one.");
-        return id.Length > 0 ? id : throw new GraftException($"A short command can’t be made on this drive, as it doesn’t tell files apart: {Folder}");
+        if (File.Exists(Path.Combine(Path.GetDirectoryName(program)!, part)) && !File.Exists(Path.Combine(Folder, part))) throw new GraftException(Phrase.Of("This build of OmniGraft can’t make short commands. Use a released one."));
+        return id.Length > 0 ? id : throw new GraftException(Phrase.Of($"A short command can’t be made on this drive, as it doesn’t tell files apart: {Folder}"));
     }
 
     private void Link(string program, string file)
@@ -284,8 +285,8 @@ public sealed class ShortCommands(AccountStore store)
         Directory.CreateDirectory(Folder);
         if (!CreateHardLink(file, program, 0))
             throw new GraftException(Marshal.GetLastPInvokeError() is var code && code is 1 or 17
-                ? $"A short command needs OmniGraft on the same drive as {store.Root}, formatted with NTFS. Move OmniGraft there first."
-                : $"The short command couldn’t be made in {Folder}. Windows said: {new Win32Exception(code).Message}");
+                ? Phrase.Of($"A short command needs OmniGraft on the same drive as {store.Root}, formatted with NTFS. Move OmniGraft there first.")
+                : Phrase.Of($"The short command couldn’t be made in {Folder}. Windows said: {new Win32Exception(code).Message}"));
     }
 
     /// Takes the file of a command out of our folder, also while it runs. Sweep deletes it. Never a file that isn't ours.
@@ -304,7 +305,7 @@ public sealed class ShortCommands(AccountStore store)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Write(saved);
-            throw new GraftException($"Another program uses the file of {entry.Word} now, so nothing was changed. Try again in a moment.");
+            throw new GraftException(Phrase.Of($"Another program uses the file of {entry.Word} now, so nothing was changed. Try again in a moment."));
         }
     }
 
@@ -434,11 +435,11 @@ public sealed class ShortCommands(AccountStore store)
     /// Adds our folder at the end of the PATH. Only called after the person agreed to it.
     public void AddToPath() => store.Alone(() =>
     {
-        if (store.UserPath is not { } path) throw new GraftException($"This OmniGraft has a folder of its own, so it leaves your PATH alone. Add this folder to it yourself: {Folder}");
+        if (store.UserPath is not { } path) throw new GraftException(Phrase.Of($"This OmniGraft has a folder of its own, so it leaves your PATH alone. Add this folder to it yourself: {Folder}"));
         var saved = Read();
-        if (saved.Commands.Count == 0) throw new GraftException("There is no short command yet.");
+        if (saved.Commands.Count == 0) throw new GraftException(Phrase.Of("There is no short command yet."));
         if (PathText.Has(path.Searched, Folder)) return false;
-        if (Folder.IndexOfAny([';', '%', '"']) >= 0) throw new GraftException($"A folder with ; or % in its name can’t be in the PATH: {Folder}");
+        if (Folder.IndexOfAny([';', '%', '"']) >= 0) throw new GraftException(Phrase.Of($"A folder with ; or % in its name can’t be in the PATH: {Folder}"));
         var before = path.Read();
         var (text, added) = PathText.Add(before?.Text, Folder);
         // First, or what we put there could stay for good.
@@ -626,10 +627,10 @@ public sealed class ShortCommands(AccountStore store)
     {
         var word = CalledBy(program)!;
         if (!Files.Same(Path.GetDirectoryName(program)!, Folder))
-            throw new GraftException($"{word} belongs to an OmniGraft that keeps its accounts in {Path.GetDirectoryName(Path.GetDirectoryName(program))}, and not in {store.Root}. Nothing was started.");
+            throw new GraftException(Phrase.Of($"{word} belongs to an OmniGraft that keeps its accounts in {Path.GetDirectoryName(Path.GetDirectoryName(program))}, and not in {store.Root}. Nothing was started."));
         if (Read().Commands.FirstOrDefault(e => e.Word.Equals(word, StringComparison.OrdinalIgnoreCase)) is not { } entry)
-            throw new GraftException($"OmniGraft doesn’t know the short command {word} any more. Nothing was started.");
-        return store.All().FirstOrDefault(entry.Is) ?? throw new GraftException($"The account that {word} was for isn’t in the list any more. Nothing was started. To take the word away: omnigraft alias {word} --remove");
+            throw new GraftException(Phrase.Of($"OmniGraft doesn’t know the short command {word} any more. Nothing was started."));
+        return store.All().FirstOrDefault(entry.Is) ?? throw new GraftException(Phrase.Of($"The account that {word} was for isn’t in the list any more. Nothing was started. To take the word away: omnigraft alias {word} --remove"));
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateHardLinkW")]

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Reflection.Emit;
+using OmniGraft.Core;
 
 namespace OmniGraft.AppTests;
 
@@ -40,7 +41,8 @@ internal static class NumberCalls
             if (code.OperandType == OperandType.InlineString) word += method.Module.ResolveString(BitConverter.ToInt32(il, at));
             else if (code.OperandType == OperandType.InlineMethod && Called(method, BitConverter.ToInt32(il, at)) is { } called)
             {
-                if (IsNumber(called, word, isFixed)) return true;
+                // {n:count} only marks a number of things for Phrase, and writes it as it is. The app has Numbers.Count for it.
+                if (IsNumber(called, word, isFixed) && !(word == "count" && method.Module == typeof(Phrase).Module)) return true;
                 // A pattern can be one of several, and only the provider is called after it.
                 if (!typeof(IFormatProvider).IsAssignableFrom((called as MethodInfo)?.ReturnType)) word = "";
                 // The provider is the last thing before the call.

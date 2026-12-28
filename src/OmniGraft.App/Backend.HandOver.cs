@@ -35,6 +35,6 @@ internal sealed partial class LiveBackend
 internal partial class DemoBackend
 {
     public int SecretsIn(Chat chat, IReadOnlyList<ChatStep> steps) => LiveBackend.SecretsIn(chat, steps, demoMarks);
-    public void SaveHandOver(string folder, string name, string text) => throw new GraftException("The demo writes no file.");
-    public string? CommandProblem(Provider provider) => Installed(provider) ? null : "It isn’t installed.";
+    public void SaveHandOver(string folder, string name, string text) => throw new GraftException(Phrase.Of("The demo writes no file."));
+    public string? CommandProblem(Provider provider) => Installed(provider) ? null : Phrase.Of("It isn’t installed.");
 }

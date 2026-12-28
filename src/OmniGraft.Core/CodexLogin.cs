@@ -33,17 +33,17 @@ internal sealed class CodexLogin
         var mode = auth.Field("auth_mode").Text();
         if (mode is not null && mode != Mode || mode is null && auth.Field("personal_access_token").Text() is not null
             || tokens is null && auth.Field("OPENAI_API_KEY").Text() is not null)
-            throw new GraftException("This login uses an API key or an access token. OmniGraft can only bring the login of a ChatGPT account.");
+            throw new GraftException(Phrase.Of("This login uses an API key or an access token. OmniGraft can only bring the login of a ChatGPT account."));
         if (One("id_token") is not { } id || One("access_token") is not { } access || One("refresh_token") is not { } refresh || One("account_id") is not { } account
             || !new[] { id, access, refresh, account }.All(IsPlain)
             || !DateTimeOffset.TryParse(auth.Field("last_refresh").Text(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var last))
-            throw new GraftException("There is no complete ChatGPT login in it. Sign in once instead.");
+            throw new GraftException(Phrase.Of("There is no complete ChatGPT login in it. Sign in once instead."));
         var from = tokens.Field("oauth_provenance");
         if (from is { ValueKind: not JsonValueKind.Null } && (from.Field("issuer").Text() != Issuer || from.Field("client_id").Text() != Client))
-            throw new GraftException("This login was made for another service than OpenAI’s own sign-in, so it wasn’t brought.");
+            throw new GraftException(Phrase.Of("This login was made for another service than OpenAI’s own sign-in, so it wasn’t brought."));
         var its = SignIn.Claims(id);
         if (its is null || its.Field("https://api.openai.com/auth").Field("chatgpt_account_id").Text() is { } named && named != account)
-            throw new GraftException("The parts of this login don’t belong together, so it wasn’t brought.");
+            throw new GraftException(Phrase.Of("The parts of this login don’t belong together, so it wasn’t brought."));
         return new()
         {
             idToken = id, accessToken = access, refreshToken = refresh, accountId = account, names = from is { ValueKind: not JsonValueKind.Null },
@@ -55,7 +55,7 @@ internal sealed class CodexLogin
     public static CodexLogin Read(string file)
     {
         try { return Parse(StrictJson.Read(file, LongestFile)); }
-        catch (Exception e) when (StrictJson.IsDamage(e)) { throw new GraftException("The login can’t be read. Sign in once instead."); }
+        catch (Exception e) when (StrictJson.IsDamage(e)) { throw new GraftException(Phrase.Of("The login can’t be read. Sign in once instead.")); }
     }
 
     private static bool IsPlain(string text) => text.Length is > 0 and <= LongestToken && text.All(c => c is > ' ' and < '\x7f');
@@ -75,13 +75,13 @@ internal sealed class CodexLogin
     /// be able to read it, not even at first.
     public void Write(string home, string? root = null, CodexLogin? older = null)
     {
-        const string kept = "There is a login already, so it was kept.";
+        static GraftException Kept() => new(Phrase.Of("There is a login already, so it was kept."));
         var file = FileIn(home);
         if (root is not null) CodexSandbox.Protect(root);
-        if (older is null ? File.Exists(file) : Saved(home)?.refreshToken != older.refreshToken) throw new GraftException(kept);
+        if (older is null ? File.Exists(file) : Saved(home)?.refreshToken != older.refreshToken) throw Kept();
         // Another program can sign in at this very moment. Windows then refuses the second one.
         try { Files.WriteAtomic(file, System.Text.Encoding.UTF8.GetBytes(ToJson().ToJsonString(new() { WriteIndented = true })), replace: older is not null); }
-        catch (IOException) when (older is null && File.Exists(file)) { throw new GraftException(kept); }
+        catch (IOException) when (older is null && File.Exists(file)) { throw Kept(); }
         CodexSandbox.LockLogin(home);
     }
 
@@ -124,7 +124,7 @@ internal sealed class CodexLogin
         try { return a.HomeDir is { } home ? IsIn(home) : usualHomes.Any(IsIn); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"The login of ChatGPT ({a.Name}) can’t be read, so OmniGraft can’t tell whether this is the same one. Try again in a moment.");
+            throw new GraftException(Phrase.Of($"The login of ChatGPT ({a.Name}) can’t be read, so OmniGraft can’t tell whether this is the same one. Try again in a moment."));
         }
     });
 }

@@ -25,7 +25,7 @@ internal sealed partial class MainModel
     {
         SayStart(() => "");
         try { await Task.Run(backend.ShowStartupApps); }
-        catch (Exception e) when (e is not OutOfMemoryException) { SayStart(() => Problem.Describe(e, "The settings of Windows couldn’t be opened.")); }
+        catch (Exception e) when (e is not OutOfMemoryException) { SayStart(() => Problem.Describe(e, Phrase.Of("The settings of Windows couldn’t be opened."))); }
     }
 
     /// Only versions, numbers and choices from fixed lists. The names and paths that are looked at on the way stay behind.
@@ -42,6 +42,6 @@ internal sealed partial class MainModel
     public async Task<string> OpenPageAsync(string page)
     {
         try { await Task.Run(() => backend.OpenPage(page)); return ""; }
-        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, "The page couldn’t be opened."); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, Phrase.Of("The page couldn’t be opened.")); }
     }
 }

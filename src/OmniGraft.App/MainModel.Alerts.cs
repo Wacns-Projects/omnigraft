@@ -24,15 +24,13 @@ internal sealed partial class MainModel
     public int QuietFrom { get => Settings.QuietFrom; set => Choose(() => Settings.QuietFrom = value); }
     public int QuietTo { get => Settings.QuietTo; set => Choose(() => Settings.QuietTo = value); }
     public IReadOnlyList<Choice<int>> QuietTimes => Enumerable.Range(0, 48).Select(i => new Choice<int>(i * 30, ClockTime.Text(new TimeOnly(i / 2, i % 2 * 30)))).ToList();
-    public string QuietState => !Settings.QuietAtNight ? "" : Settings.QuietFrom == Settings.QuietTo ? "Choose two different times. Until then, nothing is held back."
-        : !Quiet.IsOn ? "" : $"It is quiet now, until {ClockTime.Text(new TimeOnly(Settings.QuietTo / 60, Settings.QuietTo % 60))}."
-            + (Quiet.Count switch { 0 => "", 1 => " 1 notification is held back.", var n => $" {n} notifications are held back." });
+    public string QuietState => !Settings.QuietAtNight ? "" : Settings.QuietFrom == Settings.QuietTo ? Phrase.Of("Choose two different times. Until then, nothing is held back.")
+        : !Quiet.IsOn ? "" : Phrase.Of($"It is quiet now, until {ClockTime.Text(new TimeOnly(Settings.QuietTo / 60, Settings.QuietTo % 60))}.")
+            + (Quiet.Count == 0 ? "" : " " + Phrase.Count(Quiet.Count, $"1 notification is held back.", $"{Wording.Plain(Quiet.Count):count} notifications are held back."));
 
     public bool QuietInFront { get => Settings.QuietInFront; set => Choose(() => Settings.QuietInFront = value); }
-    public string FrontState => Quiet.IsOn || !Quiet.IsLooking ? "" : Quiet.CountInFront switch
-    {
-        0 => "", 1 => "1 notification is held back until you use another program.", var n => $"{n} notifications are held back until you use another program.",
-    };
+    public string FrontState => Quiet.IsOn || !Quiet.IsLooking || Quiet.CountInFront is not (> 0 and var held) ? ""
+        : Phrase.Count(held, $"1 notification is held back until you use another program.", $"{Wording.Plain(held):count} notifications are held back until you use another program.");
 
     /// Holds a notification back in quiet hours. One that isn't kept is forgotten when OmniGraft quits.
     public bool HoldsBack(string title, string text, bool keep, Place about = Place.Accounts, Provider? app = null)
@@ -45,7 +43,7 @@ internal sealed partial class MainModel
 
     /// The page that has more about the notification that is raised now.
     public Place AlertIsAbout { get; private set; }
-    private void Raise(string title, Func<string> text, Place about, string undetailed = Undetailed.Any, CameBack? back = null) { (AlertIsAbout, AlertUndetailed, AlertWords, AlertBack) = (about, undetailed, text, back); Alert?.Invoke(title, text()); }
+    private void Raise(string title, Func<string> text, Place about, string? undetailed = null, CameBack? back = null) { (AlertIsAbout, AlertUndetailed, AlertWords, AlertBack) = (about, undetailed ?? Undetailed.Any, text, back); Alert?.Invoke(title, text()); }
     /// About OmniGraft itself or all apps together, which can't be muted.
     private void Tell(string kind, string title, string text, bool keep, Place about = Place.Accounts)
     {
@@ -90,7 +88,7 @@ internal sealed partial class MainModel
         // The entry it is told about can be signed out by now, though another one read the limit. Your own program still hears of the limit.
         foreach (var its in told.Where(t => t.Notice.Back is { } came && UsabilityOf(came) != Usability.Usable).ToList()) { told.Remove(its); more.Add(its.What); }
         if (expires && row.SavedResets is { FirstExpires: { } end } saved)
-            told.Add((new(now(), $"A saved reset of {Providers.Label(row.Account.Provider)} expires soon", $"{listed.RealName}: {SavedCount(saved)}", [Expiry(saved, end)], App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account)),
+            told.Add((new(now(), Phrase.Of($"A saved reset of {Providers.Label(row.Account.Provider)} expires soon"), $"{listed.RealName}: {SavedCount(saved)}", [Expiry(saved, end)], App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account)),
                 new(LimitEvent.ResetExpires, row.Account.Provider, listed.RealName) { Expires = end }));
         TellAll(listed, told, more, marked);
     }
@@ -114,26 +112,28 @@ internal sealed partial class MainModel
     private (HeldNotice, LimitEvent) Worded(AccountRow row, AccountRow listed, Limit limit, string label, UsageAlert alert)
     {
         var app = Providers.Label(row.Account.Provider);
-        var name = $"{listed.RealName}: {Wording.Capital(label)} limit";
-        var left = $"{name}, {Wording.Within(limit.Remaining, false)}.";
+        var left = $"{listed.RealName}: {LeftOf(limit, label)}";
         var (at, read) = (now(), row.LastSuccess ?? now());
         List<HeldTime> times = limit.Resets is { } end && alert != UsageAlert.Back ? [new(HeldKind.Resets, end)] : [];
         if (alert == UsageAlert.TooFast) times.Insert(0, new(HeldKind.RunsOut, Forecast.RunsOut(limit, read) ?? at));
         var (title, text, kind) = alert switch
         {
-            UsageAlert.Low => ($"{app} usage is low", left, LimitEvent.Low),
-            UsageAlert.UsedUp => ($"{app} limit used up", $"{name}.", LimitEvent.UsedUp),
-            UsageAlert.TooFast => ($"{app} limit may run out early", left, LimitEvent.TooFast),
-            UsageAlert.MuchLeft => ($"Much is left of a {app} limit", left, LimitEvent.MuchLeft),
-            _ => ($"{app} limit is back", left + string.Concat(OwnChosen(row).Where(l => l.Limit.Remaining <= 0).Select(l => $" The {Inside(l.Label)} limit is still used up.")), LimitEvent.Back),
+            UsageAlert.Low => (Phrase.Of($"{app} usage is low"), left, LimitEvent.Low),
+            UsageAlert.UsedUp => (Phrase.Of($"{app} limit used up"), $"{listed.RealName}: {Phrase.Of($"{Wording.LimitName(label)} limit.")}", LimitEvent.UsedUp),
+            UsageAlert.TooFast => (Phrase.Of($"{app} limit may run out early"), left, LimitEvent.TooFast),
+            UsageAlert.MuchLeft => (Phrase.Of($"Much is left of a {app} limit"), left, LimitEvent.MuchLeft),
+            _ => (Phrase.Of($"{app} limit is back"), left + string.Concat(OwnChosen(row).Where(l => l.Limit.Remaining <= 0).Select(l => " " + StillUsedUp(l.Label))), LimitEvent.Back),
         };
         return (new(at, title, text, times, App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account)) { Back = alert == UsageAlert.Back ? BackOf(listed, [limit]) : null }, EventOf(row, listed, limit, kind));
     }
 
+    private static string LeftOf(Limit limit, string label) => Phrase.Of($"{Wording.LimitName(label)} limit, {Wording.Within(limit.Remaining, false)}.");
+    private static string StillUsedUp(string label) => Phrase.Of($"The {Inside(label)} limit is still used up.");
+
     private static LimitEvent EventOf(AccountRow row, AccountRow listed, Limit limit, string kind) =>
         new(kind, row.Account.Provider, listed.RealName) { Limit = limit.Name, Left = limit.Remaining, Resets = limit.Resets };
 
-    private static string SavedCount(SavedResets saved) => $"{(saved.Count == 1 ? "1 saved reset" : $"{saved.Count} saved resets")} to use in ChatGPT.";
+    private static string SavedCount(SavedResets saved) => Phrase.Count(saved.Count, $"1 saved reset to use in ChatGPT.", $"{Wording.Plain(saved.Count):count} saved resets to use in ChatGPT.");
     private static HeldTime Expiry(SavedResets saved, DateTimeOffset end) => new(saved.Count == 1 ? HeldKind.Expires : HeldKind.FirstExpires, end);
     private string SavedText(SavedResets saved) => SavedCount(saved) + (saved.FirstExpires is { } end ? " " + Expiry(saved, end).Text(now(), now()) : "");
 
@@ -173,7 +173,7 @@ internal sealed partial class MainModel
     public string CommandState => commandState() is { Length: > 0 } said ? said : !Settings.RunsCommand ? ""
         : LimitCommand.Unusable(Settings.CommandProgram) ?? (missing == Settings.CommandProgram ? LimitCommand.Missing : "");
     /// For Settings, where the program is not seen otherwise.
-    public string CommandSummary => !Settings.RunsCommand ? "Off" : CommandState is { Length: > 0 } state ? $"On. {state}" : "On";
+    public string CommandSummary => !Settings.RunsCommand ? Phrase.Of("Off") : CommandState is { Length: > 0 } state ? $"{Phrase.Of("On.")} {state}" : Phrase.Of("On");
     private void SayCommand(Func<string> text) { commandState = text; Changed(nameof(CommandState)); Changed(nameof(CommandSummary)); }
 
     /// Not on the window's thread: a program on a network that is away can take many seconds to be missed.
@@ -206,22 +206,22 @@ internal sealed partial class MainModel
             if (!isTry && isFailure) failed = true;
             if (isTry || isFailure || !failed && mine == commands) SayCommand(text);
         }
-        if (isTry && !before.IsCompleted) Result(() => "Waiting for the program that still runs…");
+        if (isTry && !before.IsCompleted) Result(() => Phrase.Of("Waiting for the program that still runs…"));
         await before;
         try
         {
-            Result(() => "Running…");
+            Result(() => Phrase.Of("Running…"));
             var time = now();
             var code = await Task.Run(() => backend.RunCommandAsync(program, arguments, what, quitting.Token));
             var isOff = isTry && !Settings.RunsCommand;
             Result(() => code switch
             {
-                null => $"Started at {ClockTime.Text(time)}, and still running after a minute.",
-                0 => $"Ran at {ClockTime.Text(time)}." + (isOff ? " It doesn’t run on limit events yet: turn it on above." : ""),
-                var other => $"Ran at {ClockTime.Text(time)}, and ended with the code {other}, which mostly means a problem.",
+                null => Phrase.Of($"Started at {ClockTime.Text(time)}, and still running after a minute."),
+                0 => Phrase.Of($"Ran at {ClockTime.Text(time)}.") + (isOff ? " " + Phrase.Of("It doesn’t run on limit events yet: turn it on above.") : ""),
+                var other => Phrase.Of($"Ran at {ClockTime.Text(time)}, and ended with the code {other}, which mostly means a problem."),
             }, code is not (null or 0));
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (e is not OutOfMemoryException) { var problem = Problem.Describe(e, "The program couldn’t be started."); Result(() => problem, true); }
+        catch (Exception e) when (e is not OutOfMemoryException) { var problem = Problem.Describe(e, Phrase.Of("The program couldn’t be started.")); Result(() => problem, true); }
     }
 }

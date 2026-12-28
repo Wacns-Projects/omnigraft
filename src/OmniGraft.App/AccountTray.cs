@@ -35,15 +35,15 @@ internal sealed class AccountTray(MainModel model, Func<Account, string?> pictur
             Text = HiddenNames.Hides ? row.Name : $"{Providers.Label(row.Account.Provider)} ({row.Name})", ContextMenuStrip = new Forms.ContextMenuStrip(),
         };
         icon.MouseClick += async (_, e) => { if (e.Button == Forms.MouseButtons.Left) await model.OpenAsync(row); };
-        icon.ContextMenuStrip.Items.Add($"Show {row.Name}", null, async (_, _) => await model.OpenAsync(row));
-        icon.ContextMenuStrip.Items.Add("Quit…", null, async (_, _) => { if (Confirm(null, row, "Quit")) await model.QuitAsync(row); });
+        icon.ContextMenuStrip.Items.Add(Phrase.Of($"Show {row.Name}", "the window of an account"), null, async (_, _) => await model.OpenAsync(row));
+        icon.ContextMenuStrip.Items.Add(Phrase.Of("Quit…"), null, async (_, _) => { if (Confirm(null, row)) await model.QuitAsync(row); });
         icon.Visible = true;
         return icon;
     }
 
-    internal static bool Confirm(Window? owner, AccountRow row, string action)
+    internal static bool Confirm(Window? owner, AccountRow row)
     {
-        var text = $"{action} {row.FullName}?\n\nIt stops completely, along with anything it is still working on. You stay signed in.";
+        var text = $"{Phrase.Of($"Quit {row.FullName}?")}\n\n{Phrase.Of("It stops completely, along with anything it is still working on. You stay signed in.")}";
         return QuestionBox.Asks(owner, text, image: MessageBoxImage.Question);
     }
 

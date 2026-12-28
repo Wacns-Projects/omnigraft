@@ -23,7 +23,7 @@ internal sealed record RecapCard(string Title, string Dates, string Note, IReadO
     /// Rows without a gap at the end, as far as that goes.
     public int Columns => Figures.Count % 3 == 0 ? 3 : 4;
     public string Text => string.Join('\n', new[] { Title, Dates }.Concat(Figures.Select(f => f.ToString()))
-        .Append(Models).Append(HasBadges ? "Badges: " + string.Join(", ", Badges) : "").Append(Note).Where(t => t.Length > 0));
+        .Append(Models).Append(HasBadges ? Phrase.Of($"Badges: {string.Join(Phrase.Comma, Badges)}") : "").Append(Note).Where(t => t.Length > 0));
 }
 
 /// <summary>A period in a few figures, to share. It has no place for an account, email, project, folder or chat.
@@ -52,13 +52,13 @@ internal sealed record Recap(RecapPeriod Period, DateOnly First, TokenSum Sum, T
         var models = chosen.Where(u => u.Use.Model.Length > 0).GroupBy(u => Prices.Name(u.Use.Model)).Select(g => (Name: g.Key, Tokens: g.Sum(u => u.Use.Total))).ToList();
         var top = models.Where(m => m.Tokens > 0 && known.Contains(m.Name)).OrderByDescending(m => m.Tokens).ThenBy(m => m.Name, StringComparer.Ordinal).Take(MostModels).ToList();
         var rest = sum.Total - top.Sum(m => m.Tokens);
-        if (top.Count > 0 && rest > 0) top.Add(("others", rest));
+        if (top.Count > 0 && rest > 0) top.Add((Phrase.Of("others", "models"), rest));
 
         var columns = period.IsYear ? [] : TokensModel.Columns(first.ToDateTime(default), period.Last.ToDateTime(TimeOnly.MaxValue), hours: first == period.Last);
         var bars = TokensModel.Fill(columns, chosen, prices).Select(s => s.Total).ToList();
         var highest = bars.DefaultIfEmpty().Max();
         return new(period, first, sum, prices.Choices, activity, activity.Days.MaxBy(d => d.Sum.Total)!, top.Select(m => (m.Name, (double)m.Tokens / sum.Total)).ToList(), models.Count,
-            columns.Select((c, i) => new TokenBar($"{c.Name}: {Wording.Tokens(bars[i])} tokens", highest > 0 ? (double)bars[i] / highest : 0)).ToList(),
+            columns.Select((c, i) => new TokenBar($"{c.Name}: {Phrase.Of($"{Wording.Tokens(bars[i])} tokens")}", highest > 0 ? (double)bars[i] / highest : 0)).ToList(),
             columns.Count > 0 ? columns[0].Name : "", columns.Count > 1 ? columns[^1].Name : "", about);
     }
 
@@ -70,37 +70,37 @@ internal sealed record Recap(RecapPeriod Period, DateOnly First, TokenSum Sum, T
             static string Highest(long count, params (long Level, string Badge)[] levels) => levels.LastOrDefault(l => count >= l.Level).Badge ?? "";
             return new[]
             {
-                Highest(Sum.Total, (1_000_000, "1 million tokens"), (10_000_000, "10 million tokens"), (100_000_000, "100 million tokens"), (1_000_000_000, "1 billion tokens")),
-                Highest(Activity.Longest, (7, "7 days in a row"), (30, "30 days in a row"), (100, "100 days in a row")),
-                Highest(Activity.ActiveDays, (100, "100 active days")),
-                Sum.Reused >= 0.9 ? "90% reused from cache" : "",
-                ModelCount >= 5 ? "5 or more models" : "",
+                Highest(Sum.Total, (1_000_000, Phrase.Of("1 million tokens")), (10_000_000, Phrase.Of("10 million tokens")), (100_000_000, Phrase.Of("100 million tokens")), (1_000_000_000, Phrase.Of("1 billion tokens"))),
+                Highest(Activity.Longest, (7, Phrase.Of("7 days in a row")), (30, Phrase.Of("30 days in a row")), (100, Phrase.Of("100 days in a row"))),
+                Highest(Activity.ActiveDays, (100, Phrase.Of("100 active days"))),
+                Sum.Reused >= 0.9 ? Phrase.Of("90% reused from cache") : "",
+                ModelCount >= 5 ? Phrase.Of("5 or more models") : "",
             }.Where(b => b.Length > 0).ToList();
         }
     }
 
     public RecapCard Card(bool price, bool models, bool badges)
     {
-        static string Days(int count) => count == 1 ? "1 day" : $"{Numbers.Count(count)} days";
-        List<RecapFigure> figures = [new("Tokens", TokensModel.TokensOf(Sum))];
-        if (price) figures.Add(new("Estimated API price", TokensModel.PriceOf(Sum, Choices) is { Length: > 0 } known ? known : "Unknown"));
-        figures.Add(new("Replies", $"{Numbers.Count(Sum.Replies)}"));
-        figures.Add(new("Reused from cache", Sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "-"));
+        static string Days(int count) => Phrase.Count(count, $"1 day", $"{Numbers.Count(count):count} days");
+        List<RecapFigure> figures = [new(Phrase.Of("Tokens"), TokensModel.TokensOf(Sum))];
+        if (price) figures.Add(new(Phrase.Of("Estimated API price"), TokensModel.PriceOf(Sum, Choices) is { Length: > 0 } known ? known : Phrase.Of("Unknown")));
+        figures.Add(new(Phrase.Of("Replies"), $"{Numbers.Count(Sum.Replies)}"));
+        figures.Add(new(Phrase.Of("Reused from cache"), Sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "-"));
         if (First < Period.Last)
         {
-            figures.Add(new("Active days", $"{Numbers.Count(Activity.ActiveDays)}", $"of {Numbers.Count(Period.Last.DayNumber - First.DayNumber + 1)}"));
-            figures.Add(new("Longest streak", Days(Activity.Longest)));
-            figures.Add(new("Busiest day", Busiest.Date.ToDateTime(default).ToString("d MMM yyyy", Wording.Dates), $"{TokensModel.TokensOf(Busiest.Sum)} tokens"));
+            figures.Add(new(Phrase.Of("Active days"), $"{Numbers.Count(Activity.ActiveDays)}", Phrase.Of($"of {Numbers.Count(Period.Last.DayNumber - First.DayNumber + 1)}", "days")));
+            figures.Add(new(Phrase.Of("Longest streak"), Days(Activity.Longest)));
+            figures.Add(new(Phrase.Of("Busiest day"), Busiest.Date.ToDateTime(default).ToString("d MMM yyyy", Wording.Dates), Phrase.Of($"{TokensModel.TokensOf(Busiest.Sum)} tokens")));
         }
         var notes = new[]
         {
             About, Activity.Note, Sum.IsLow ? $"{TokensModel.TooLow}." : "",
-            price ? "The price is an estimate for the API, not what the plan costs." : "",
-            price && Sum.Unpriced > 0 ? $"It leaves out {Wording.Tokens(Sum.Unpriced)} tokens whose model has no known price." : "",
+            price ? Phrase.Of("The price is an estimate for the API, not what the plan costs.") : "",
+            price && Sum.Unpriced > 0 ? Phrase.Of($"It leaves out {Wording.Tokens(Sum.Unpriced)} tokens whose model has no known price.") : "",
         };
-        return new(Period.Title, First == Period.Last ? TokensModel.Date(First) : $"{TokensModel.Date(First)} to {TokensModel.Date(Period.Last)}",
-            string.Join(' ', notes.Where(n => n.Length > 0)), figures, Period.IsYear ? "Tokens by day" : "Tokens over time", Bars, From, To, Period.IsYear ? Activity.Days : [],
-            models && TopModels.Count > 0 ? "Models: " + string.Join(", ", TopModels.Select(m => $"{m.Name} {(m.Share < 0.01 ? "<1" : $"{Math.Floor(m.Share * 100):0}")}%")) : "",
+        return new(Period.Title, First == Period.Last ? TokensModel.Date(First) : Phrase.Of($"{TokensModel.Date(First)} to {TokensModel.Date(Period.Last)}"),
+            string.Join(' ', notes.Where(n => n.Length > 0)), figures, Period.IsYear ? Phrase.Of("Tokens by day") : Phrase.Of("Tokens over time"), Bars, From, To, Period.IsYear ? Activity.Days : [],
+            models && TopModels.Count > 0 ? Phrase.Of($"Models: {string.Join(Phrase.Comma, TopModels.Select(m => $"{m.Name} {(m.Share < 0.01 ? "<1" : $"{Math.Floor(m.Share * 100):0}")}%"))}") : "",
             badges ? Badges : []);
     }
 }

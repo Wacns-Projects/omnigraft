@@ -15,7 +15,7 @@ internal sealed class LeftRow(LeftProgram program) : Observable
     public string Why { get; private set; } = "";
     public bool IsFirst { get; private set; }
     public bool IsLast { get; private set; }
-    public string Spoken => $"Stop {Title}";
+    public string Spoken => Phrase.Of($"Stop {Title}");
     /// It has ended, and stays for its answer until the list is opened again.
     public bool IsOver { get; private set; }
     /// It isn't in the list any more, and is only here for its answer.
@@ -43,7 +43,7 @@ internal sealed class LeftRow(LeftProgram program) : Observable
         }.Where(p => p.Length > 0));
         Facts = string.Join(" · ", new[]
         {
-            $"Since {Wording.At(program.Id.Started, now)}", StorageModel.Size(program.Memory), LeftModel.PortsOf(program.Ports), program.Parts.Count > 1 ? $"{Numbers.Count(program.Parts.Count)} programs" : "",
+            Phrase.Of($"Since {Wording.At(program.Id.Started, now)}"), StorageModel.Size(program.Memory), LeftModel.PortsOf(program.Ports), program.Parts.Count > 1 ? Phrase.Count(program.Parts.Count, $"1 program", $"{Numbers.Count(program.Parts.Count):count} programs") : "",
         }.Where(p => p.Length > 0).Select((p, i) => i == 0 ? p : p.Replace(' ', '\u00A0'))); // A number stays with its word.
         var next = string.Join("\n", Title, Place, Facts, Why, isFirst, isLast);
         if (next == shown) return;
@@ -68,7 +68,7 @@ internal sealed class LeftModel(IBackend backend, Func<IReadOnlyList<Account>> a
     /// The line on the page, or "" when nothing is left.
     public string Line { get; private set => Set(ref field, value); } = "";
     /// For a page without room for the line.
-    public string ShortButton => last.Count == 1 ? "1 program _left running…" : $"{Numbers.Count(last.Count)} programs _left running…";
+    public string ShortButton => Phrase.Count(last.Count, $"1 program _left running…", $"{Numbers.Count(last.Count):count} programs _left running…");
     /// The same without the mark of its key.
     public string ShortLine => ShortButton.Replace("_", "");
     public bool IsBusy { get; private set; }
@@ -100,7 +100,8 @@ internal sealed class LeftModel(IBackend backend, Func<IReadOnlyList<Account>> a
         Fill(Sure, [.. all.Where(r => Now(r).WhyNot.Length == 0)]);
         Fill(Unsure, [.. all.Where(r => Now(r).WhyNot.Length > 0)]);
         var ports = found.SelectMany(p => p.Ports).Distinct().Order().ToList();
-        Line = found.Count == 0 ? "" : $"{(found.Count == 1 ? "1 program still runs from a session that has ended" : $"{Numbers.Count(found.Count)} programs still run from sessions that have ended")}: {StorageModel.Size(found.Sum(p => p.Memory))}{(ports.Count > 0 ? $", {PortsOf(ports)}" : "")}.";
+        var uses = string.Join(Phrase.Comma, new[] { StorageModel.Size(found.Sum(p => p.Memory)), PortsOf(ports) }.Where(u => u.Length > 0));
+        Line = found.Count == 0 ? "" : Phrase.Count(found.Count, $"1 program still runs from a session that has ended: {uses}.", $"{Numbers.Count(found.Count):count} programs still run from sessions that have ended: {uses}.");
         foreach (var name in new[] { nameof(HasSure), nameof(HasUnsure), nameof(IsEmpty), nameof(HasRows), nameof(HasLeft), nameof(ShortLine) }) Changed(name);
 
         void Fill(ObservableCollection<LeftRow> rows, List<LeftRow> wanted)
@@ -126,7 +127,8 @@ internal sealed class LeftModel(IBackend backend, Func<IReadOnlyList<Account>> a
 
     internal static string PortsOf(IReadOnlyList<int> ports) => ports.Count switch
     {
-        0 => "", 1 => $"port {ports[0]}", 2 => $"ports {ports[0]} and {ports[1]}", 3 => $"ports {ports[0]}, {ports[1]} and {ports[2]}", _ => $"ports {ports[0]}, {ports[1]} and {ports.Count - 2} more",
+        0 => "", 1 => Phrase.Of($"port {ports[0]}"), 2 => Phrase.Of($"ports {ports[0]} and {ports[1]}"), 3 => Phrase.Of($"ports {ports[0]}, {ports[1]} and {ports[2]}"),
+        var n => Phrase.Count(n - 2, $"ports {ports[0]}, {ports[1]} and 1 more", $"ports {ports[0]}, {ports[1]} and {Numbers.Count(n - 2):count} more"),
     };
 
     /// These are names of files, in which a name can be a part of a longer word.
@@ -135,9 +137,14 @@ internal sealed class LeftModel(IBackend backend, Func<IReadOnlyList<Account>> a
     /// Names every program that ends, and first the apps that may use them.
     public string QuestionOf(LeftProgram its)
     {
-        var from = its.Folder.Length > 0 ? $"An agent started it for {ChatsModel.NameOf(its.Folder)}" : "An agent started it";
-        return $"{(its.Doubt.Length > 0 ? $"{its.Doubt}\n\n" : "")}Stop {Shown(its.Parts[0])}?\n\n{from}, and it runs since {Wording.At(its.Id.Started, now())}. OmniGraft looked for its session, agents in the same folder and connections and found none, but it can’t see every use. What isn’t saved in {(its.Parts.Count > 1 ? "these programs" : "it")} is lost."
-            + (its.Parts.Count > 1 ? $"\n\nThese {Numbers.Count(its.Parts.Count)} programs end: {string.Join(", ", its.Each(Shown))}." : "");
+        var since = Wording.At(its.Id.Started, now());
+        return string.Join("\n\n", new[]
+        {
+            its.Doubt, Phrase.Of($"Stop {Shown(its.Parts[0])}?"),
+            string.Join(" ", its.Folder.Length > 0 ? Phrase.Of($"An agent started it for {ChatsModel.NameOf(its.Folder)}, and it runs since {since}.") : Phrase.Of($"An agent started it, and it runs since {since}."),
+                Phrase.Of("OmniGraft looked for its session, agents in the same folder and connections and found none, but it can’t see every use."), Phrase.Of(its.Parts.Count > 1 ? "What isn’t saved in these programs is lost." : "What isn’t saved in it is lost.")),
+            its.Parts.Count > 1 ? Phrase.Count(its.Parts.Count, $"This 1 program ends: {string.Join(Phrase.Comma, its.Each(Shown))}.", $"These {Numbers.Count(its.Parts.Count):count} programs end: {string.Join(Phrase.Comma, its.Each(Shown))}.") : "",
+        }.Where(t => t.Length > 0));
     }
 
     public Func<string, bool> Confirm { get; set; } = _ => false;
@@ -150,7 +157,7 @@ internal sealed class LeftModel(IBackend backend, Func<IReadOnlyList<Account>> a
         if (!Confirm(QuestionOf(chosen))) return false;
         IsBusy = true;
         foreach (var its in all) its.IsReady = false;
-        row.Say("Stopping…", isOver: false);
+        row.Say(Phrase.Of("Stopping…"), isOver: false);
         var said = new LeftResult(LeftEnd.Partly);
         try
         {
@@ -173,8 +180,8 @@ internal sealed class LeftModel(IBackend backend, Func<IReadOnlyList<Account>> a
         }
         row.Say(said switch
         {
-            { End: LeftEnd.Stopped } => chosen.Parts.Count > 1 ? "They were stopped." : "It was stopped.", { End: LeftEnd.Gone } => "It had ended already.", { End: LeftEnd.Changed } => "Nothing was stopped.", { End: LeftEnd.Refused } => $"It wasn’t stopped. {said.Why}",
-            { Still.Count: > 0 } => $"Still running: {string.Join(", ", said.Still.Select(Shown).Distinct())}. End it in Windows’ Task Manager.", _ => "It couldn’t be stopped. End it in Windows’ Task Manager.",
+            { End: LeftEnd.Stopped } => Phrase.Of(chosen.Parts.Count > 1 ? "They were stopped." : "It was stopped."), { End: LeftEnd.Gone } => Phrase.Of("It had ended already."), { End: LeftEnd.Changed } => Phrase.Of("Nothing was stopped."), { End: LeftEnd.Refused } => $"{Phrase.Of("It wasn’t stopped.")} {said.Why}",
+            { Still.Count: > 0 } => Phrase.Of($"Still running: {string.Join(Phrase.Comma, said.Still.Select(Shown).Distinct())}. End it in Windows’ Task Manager."), _ => Phrase.Of("It couldn’t be stopped. End it in Windows’ Task Manager."),
         }, said.End is LeftEnd.Stopped or LeftEnd.Gone);
         await LookAsync();
         return true;

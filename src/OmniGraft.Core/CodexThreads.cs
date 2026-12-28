@@ -17,16 +17,16 @@ internal sealed class CodexThreads : ICodexThreads
     private static readonly TimeSpan Longest = TimeSpan.FromSeconds(30);
 
     public void Delete(Account account, string id) =>
-        Ask(account, "Codex couldn't delete this conversation. It may be open somewhere. Close it, then try again.", ask => ask("thread/delete", new { threadId = id }));
+        Ask(account, Phrase.Of("Codex couldn't delete this conversation. It may be open somewhere. Close it, then try again."), ask => ask("thread/delete", new { threadId = id }));
 
-    public void TakeBack(Account account, IReadOnlyList<string> ids, string? name) => Ask(account, "Codex didn't take the conversation back.", async ask =>
+    public void TakeBack(Account account, IReadOnlyList<string> ids, string? name) => Ask(account, Phrase.Of("Codex didn't take the conversation back."), async ask =>
     {
         foreach (var id in ids) await ask("thread/read", new { threadId = id, includeTurns = false });
         if (name is not null) await ask("thread/name/set", new { threadId = ids[0], name });
         return default;
     });
 
-    public void Show(Account account, string id, bool isArchived) => Ask(account, "Codex didn't show the conversation.", async ask =>
+    public void Show(Account account, string id, bool isArchived) => Ask(account, Phrase.Of("Codex didn't show the conversation."), async ask =>
     {
         await ask("thread/read", new { threadId = id, includeTurns = false });
         return isArchived ? await ask("thread/unarchive", new { threadId = id }) : default;

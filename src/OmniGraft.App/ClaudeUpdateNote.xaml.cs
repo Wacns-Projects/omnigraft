@@ -8,7 +8,11 @@ namespace OmniGraft.App;
 /// <summary>What came of an update of Claude, with what can be done about it. It stands in the group of Claude, and over the list while Claude is hidden.</summary>
 internal partial class ClaudeUpdateNote : UserControl
 {
-    public ClaudeUpdateNote() => InitializeComponent();
+    public ClaudeUpdateNote()
+    {
+        InitializeComponent();
+        Languages.Dress(this);
+    }
 
     private ClaudeUpdates Updates => (ClaudeUpdates)DataContext;
 

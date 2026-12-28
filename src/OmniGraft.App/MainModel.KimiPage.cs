@@ -22,7 +22,7 @@ internal sealed partial class MainModel
             var isOn = row.HasOwnPage && backend.KimiPageIsOn(row.Account);
             if (row.PageIsOn == isOn) continue;
             (row.PageIsOn, changed) = (isOn, true);
-            if (!isOn && !pagesAtWork.Contains(row) && !Several.IsQuitting) SayPage(row, () => "Kimi ended its web page by itself.");
+            if (!isOn && !pagesAtWork.Contains(row) && !Several.IsQuitting) SayPage(row, () => Phrase.Of("Kimi ended its web page by itself."));
         }
         if (changed) LookWhyItWaits();
     }
@@ -35,14 +35,14 @@ internal sealed partial class MainModel
     public async Task OpenPageAsync(AccountRow row)
     {
         if (!pagesAtWork.Add(row)) return;
-        if (!row.PageIsOn) SayPage(row, () => "Starting Kimi’s web page…");
+        if (!row.PageIsOn) SayPage(row, () => Phrase.Of("Starting Kimi’s web page…"));
         try
         {
             RefuseWhileErasing(row.Account);
             await Task.Run(() => backend.OpenKimiPage(row.Account));
-            SayPage(row, () => "Kimi’s web page opens in your browser.");
+            SayPage(row, () => Phrase.Of("Kimi’s web page opens in your browser."));
         }
-        catch (Exception e) { SayPage(row, () => HiddenNames.Said(Problem.Describe(e, "Kimi’s web page couldn’t be opened."), "Kimi’s web page couldn’t be opened.")); }
+        catch (Exception e) { SayPage(row, () => HiddenNames.Said(Problem.Describe(e, Phrase.Of("Kimi’s web page couldn’t be opened.")), Phrase.Of("Kimi’s web page couldn’t be opened."))); }
         ShowPages();
         // The account left the list while the page was starting.
         if (!AllRows.Contains(row)) { row.PageIsOn = backend.KimiPageIsOn(row.Account); StopPageOf(row); }
@@ -52,19 +52,19 @@ internal sealed partial class MainModel
     public async Task StopPageAsync(AccountRow row)
     {
         if (!pagesAtWork.Add(row)) return;
-        SayPage(row, () => "Stopping Kimi’s web page…");
+        SayPage(row, () => Phrase.Of("Stopping Kimi’s web page…"));
         try
         {
             await Task.Run(() => backend.StopKimiPage(row.Account));
-            SayPage(row, () => "Kimi’s web page was stopped.");
+            SayPage(row, () => Phrase.Of("Kimi’s web page was stopped."));
         }
-        catch (Exception e) { SayPage(row, () => HiddenNames.Said(Problem.Describe(e, "Kimi’s web page couldn’t be stopped."), "Kimi’s web page couldn’t be stopped.")); }
+        catch (Exception e) { SayPage(row, () => HiddenNames.Said(Problem.Describe(e, Phrase.Of("Kimi’s web page couldn’t be stopped.")), Phrase.Of("Kimi’s web page couldn’t be stopped."))); }
         ShowPages();
         pagesAtWork.Remove(row);
     }
 
-    internal static string StopPageQuestion(AccountRow row) => $"Stop Kimi’s web page of “{row.Name}”?\n\n{WhatEnds}";
-    private const string WhatEnds = "What Kimi is still doing there is cut off, and its tabs in the browser stop working. The conversations stay.";
+    internal static string StopPageQuestion(AccountRow row) => $"{Phrase.Of($"Stop Kimi’s web page of “{row.Name}”?")}\n\n{WhatEnds}";
+    private static string WhatEnds => Phrase.Of("What Kimi is still doing there is cut off, and its tabs in the browser stop working. The conversations stay.");
 
     /// Quitting then has a question of its own, and one is enough.
     public bool AsksToEndPages => WithPage.Any();
@@ -74,6 +74,8 @@ internal sealed partial class MainModel
     {
         var all = WithPage.ToList();
         if (all.Count == 0) return true;
-        return AgreesTo($"{why}\n\n{(all.Count == 1 ? $"Kimi’s web page of “{all[0].Name}” is on and ends" : $"Kimi’s web pages of {all.Count} accounts are on and end")} with OmniGraft. {WhatEnds}");
+        var ends = all.Count == 1 ? Phrase.Of($"Kimi’s web page of “{all[0].Name}” is on and ends with OmniGraft.")
+            : Phrase.Count(all.Count, $"Kimi’s web page of 1 account is on and ends with OmniGraft.", $"Kimi’s web pages of {Numbers.Count(all.Count):count} accounts are on and end with OmniGraft.");
+        return AgreesTo($"{why}\n\n{ends} {WhatEnds}");
     }
 }

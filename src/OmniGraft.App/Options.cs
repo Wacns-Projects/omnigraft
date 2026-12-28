@@ -48,7 +48,7 @@ internal sealed record Options
         "how-to", "how-to-open", "how-to-demo", "info", "guide", "guide-done", "guide-none", "guide-import", .. DemoScenes.All.Select(s => "demo-" + s.Key),
         "status-line", "status-line-space", "status-line-end", "status-line-other", "status-line-ours", "status-line-agy", "status-line-codex"
     ];
-    private static string ViewNames => $"{string.Join(", ", Views[..^1])} or {Views[^1]}";
+    private static string ViewNames => Phrase.Of($"{string.Join(Phrase.Comma, Views[..^1])} or {Views[^1]}");
 
     /// Windows puts whatever a page calls a link between quotes in a command line, and a quote in it would begin other options. So nothing else may stand beside it.
     public static bool IsLinkMisused(string[] args) => args.Contains("--link") && !(args is ["--link", var link] && ChatLink.Parse(link) is not null);
@@ -59,7 +59,7 @@ internal sealed record Options
         for (var i = 0; i < args.Length; i++)
         {
             var option = args[i];
-            string Next(string what) => ++i < args.Length ? args[i] : throw new GraftException($"{option} needs {what}.");
+            string Next(string what) => ++i < args.Length ? args[i] : throw new GraftException(Phrase.Of($"{option} needs {what}."));
             options = args[i] switch
             {
                 "--background" => options with { Background = true },
@@ -67,34 +67,34 @@ internal sealed record Options
                 InTaskbar => options with { Background = true, NoWindow = true, Minimized = true },
                 BehindOthers => options with { Background = true, NoWindow = true, Behind = true },
                 "--demo" => options with { Demo = true },
-                "--screenshot" => options with { Screenshot = Next("a file name ending in .png") },
-                "--theme" => options with { Theme = Next("light or dark") },
-                "--scene" => options with { Scene = DemoScenes.Of(Next(DemoScenes.Names)) ?? throw new GraftException($"--scene needs {DemoScenes.Names}.") },
+                "--screenshot" => options with { Screenshot = Next(Phrase.Of("a file name ending in .png")) },
+                "--theme" => options with { Theme = Next(Phrase.Of("light or dark")) },
+                "--scene" => options with { Scene = DemoScenes.Of(Next(DemoScenes.Names)) ?? throw new GraftException(Phrase.Of($"--scene needs {DemoScenes.Names}.")) },
                 "--view" => options with { View = Next(ViewNames) },
-                "--text-scale" => options with { TextScale = Percent(Next("a percentage from 100 to 225")) },
-                "--language" => options with { Language = Next("a language such as ar, or a file ending in .json") },
-                "--size" => options with { Size = SizeIn(Next("a width and a height, such as 860x700")) },
-                "--open" => options with { Open = (Providers.Parse(Next("an app and an account name")), Next("an account name")) },
-                "--link" => options with { Link = ChatLink.Parse(Next("a link")) ?? throw new GraftException("This isn’t a link to a conversation that OmniGraft knows.") },
-                _ => throw new GraftException($"OmniGraft doesn't know the option '{args[i]}'."),
+                "--text-scale" => options with { TextScale = Percent(Next(Phrase.Of("a percentage from 100 to 225"))) },
+                "--language" => options with { Language = Next(Phrase.Of("a language such as ar, or a file ending in .po")) },
+                "--size" => options with { Size = SizeIn(Next(Phrase.Of("a width and a height, such as 860x700"))) },
+                "--open" => options with { Open = (Providers.Parse(Next(Phrase.Of("an app and an account name"))), Next(Phrase.Of("an account name"))) },
+                "--link" => options with { Link = ChatLink.Parse(Next(Phrase.Of("a link"))) ?? throw new GraftException(Phrase.Of("This isn’t a link to a conversation that OmniGraft knows.")) },
+                _ => throw new GraftException(Phrase.Of($"OmniGraft doesn't know the option '{args[i]}'.")),
             };
         }
-        if (options.Theme is not (null or "light" or "dark")) throw new GraftException("--theme needs light or dark.");
+        if (options.Theme is not (null or "light" or "dark")) throw new GraftException(Phrase.Of("--theme needs light or dark."));
         if (options.View is not null && !Views.Contains(options.View.Split('+')[0]) || options.View is not null && options.Screenshot is null)
-            throw new GraftException($"--view needs {ViewNames}, and --screenshot.");
+            throw new GraftException(Phrase.Of($"--view needs {ViewNames}, and --screenshot."));
         if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && (options.TextScale is not null || options.Size is not null || options.Language is not null))
-            throw new GraftException("--screenshot, --theme, --text-scale, --size and --language only work together with --demo.");
-        if (options.Scene is not null && (!options.Demo || options.View is not null)) throw new GraftException("--scene only works together with --demo, and not with --view.");
+            throw new GraftException(Phrase.Of("--screenshot, --theme, --text-scale, --size and --language only work together with --demo."));
+        if (options.Scene is not null && (!options.Demo || options.View is not null)) throw new GraftException(Phrase.Of("--scene only works together with --demo, and not with --view."));
         if (options.Open is not null && (options.Demo || options.Background))
-            throw new GraftException("--open can't be combined with other options.");
+            throw new GraftException(Phrase.Of("--open can't be combined with other options."));
         return options;
     }
 
     private static double Percent(string text) =>
         double.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value is >= 100 and <= 225
-            ? value / 100 : throw new GraftException("--text-scale needs a percentage from 100 to 225.");
+            ? value / 100 : throw new GraftException(Phrase.Of("--text-scale needs a percentage from 100 to 225."));
 
     private static System.Windows.Size SizeIn(string text) =>
         text.Split('x') is [var wide, var high] && int.TryParse(wide, out var width) && int.TryParse(high, out var height) && width is >= 200 and <= 4000 && height is >= 200 and <= 4000
-            ? new(width, height) : throw new GraftException("--size needs a width and a height, such as 860x700.");
+            ? new(width, height) : throw new GraftException(Phrase.Of("--size needs a width and a height, such as 860x700."));
 }

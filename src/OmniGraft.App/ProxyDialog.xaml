@@ -21,11 +21,11 @@
     <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="24,16,24,0">
-        <local:SettingCard Heading="Proxy">
+        <local:SettingCard Heading="Proxy" local:Languages.About="a heading">
           <local:SettingLine Text="_Address and port" Note="Such as proxy.example.com:8080, or socks5://proxy.example.com:1080" Control="{Binding ElementName=AddressBox}">
             <local:SettingLine.Below>
               <StackPanel Margin="0,8,0,4">
-                <TextBox x:Name="AddressBox" MaxLength="300" TextChanged="Typed" />
+                <TextBox x:Name="AddressBox" FlowDirection="LeftToRight" MaxLength="300" TextChanged="Typed" />
                 <TextBlock x:Name="AddressProblem" Style="{StaticResource Wrong}" />
               </StackPanel>
             </local:SettingLine.Below>
@@ -33,7 +33,7 @@
           <local:SettingLine Text="_Not for these sites" Note="With commas between them. *.example.com stands for all below example.com. Can be left empty." Control="{Binding ElementName=ExceptBox}">
             <local:SettingLine.Below>
               <StackPanel Margin="0,8,0,4">
-                <TextBox x:Name="ExceptBox" MaxLength="2000" TextWrapping="Wrap" TextChanged="Typed" />
+                <TextBox x:Name="ExceptBox" FlowDirection="LeftToRight" MaxLength="2000" TextWrapping="Wrap" TextChanged="Typed" />
                 <TextBlock x:Name="ExceptProblem" Style="{StaticResource Wrong}" />
               </StackPanel>
             </local:SettingLine.Below>

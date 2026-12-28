@@ -70,16 +70,17 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
     public IReadOnlyList<MadeBackup> Made => made;
     public string DailyNote => string.Join(" ", new[]
     {
-        $"Once a day, when something changed. The last {Backups.Most} are kept in OmniGraft’s folder.",
-        daily.Length > 0 ? daily : made.FirstOrDefault(m => !m.IsAhead) is { } last ? $"Last one: {TimeOf(last.Made)}." : "None yet.",
-        found is not null && made.FirstOrDefault(m => m.IsLastGood) is { } good ? $"The one from {TimeOf(good.Made)} is kept until you restore one, as {Backups.Names(found.Files)} damaged or missing after it.{(made.Count(m => m.IsKept) switch { 0 => "", 1 => " So is one from before an earlier damage.", var n => $" So are {n} from before earlier damages." })}" : "",
+        Phrase.Count(Backups.Most, $"Once a day, when something changed. The last 1 is kept in OmniGraft’s folder.", $"Once a day, when something changed. The last {Numbers.Count(Backups.Most):count} are kept in OmniGraft’s folder."),
+        daily.Length > 0 ? daily : made.FirstOrDefault(m => !m.IsAhead) is { } last ? Phrase.Of($"Last one: {TimeOf(last.Made)}.") : Phrase.Of("None yet.", "a backup"),
+        found is not null && made.FirstOrDefault(m => m.IsLastGood) is { } good ? Phrase.Count(found.Files.Count, $"The one from {TimeOf(good.Made)} is kept until you restore one, as {Backups.Names(found.Files)} was damaged or missing after it.", $"The one from {TimeOf(good.Made)} is kept until you restore one, as {Backups.Names(found.Files)} were damaged or missing after it.") : "",
+        found is not null && made.Any(m => m.IsLastGood) && made.Count(m => m.IsKept) is > 0 and var kept ? Phrase.Count(kept, $"So is one from before an earlier damage.", $"So are {Numbers.Count(kept):count} from before earlier damages.") : "",
     }.Where(s => s.Length > 0));
     public bool CanUndoRestore => undo is { Kind: not NextKind.Reset };
     public bool CanUndoReset => undo is { Kind: NextKind.Reset };
-    public string UndoRestoreNote => undo is null ? "" : $"Restored {TimeOf(undo.At)}. You see what would change before anything does.";
-    public string UndoResetNote => undo is null ? "" : $"Reset {TimeOf(undo.At)}. You see what would change before anything does.";
+    public string UndoRestoreNote => undo is null ? "" : Phrase.Of($"Restored {TimeOf(undo.At)}. You see what would change before anything does.");
+    public string UndoResetNote => undo is null ? "" : Phrase.Of($"Reset {TimeOf(undo.At)}. You see what would change before anything does.");
 
-    public string TimeOf(DateTimeOffset time) => time.ToLocalTime().Date == now().LocalDateTime.Date ? $"today {Wording.At(time, now())}" : Wording.At(time, now());
+    public string TimeOf(DateTimeOffset time) => time.ToLocalTime().Date == now().LocalDateTime.Date ? Phrase.Of($"today {Wording.At(time, now())}") : Wording.At(time, now());
 
     public string NameForFile => $"OmniGraft {now().LocalDateTime:yyyy-MM-dd}{BackupFile.Ending}";
 
@@ -87,7 +88,7 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
     public void Tell(StartResult result)
     {
         // A failure can name an account.
-        Func<string> its = result.Failed ? () => HiddenNames.Said(result.Text, "It couldn’t be done.") : () => result.Text;
+        Func<string> its = result.Failed ? () => HiddenNames.Said(result.Text, Phrase.Of("It couldn’t be done.")) : () => result.Text;
         if (result.Kind == NextKind.Erase) Say(ref erased, nameof(EraseState), its);
         else if (result.IsOfReset) Say(ref reset, nameof(ResetState), its);
         else Say(ref restored, nameof(RestoreState), its);
@@ -112,30 +113,30 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
             (looked, daily) = (now().LocalDateTime.Date, "");
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (e is not OutOfMemoryException) { daily = Problem.Describe(e, "The last one couldn’t be made."); }
+        catch (Exception e) when (e is not OutOfMemoryException) { daily = Problem.Describe(e, Phrase.Of("The last one couldn’t be made.")); }
         finally { isTrying = false; }
         await LookAsync();
     }
 
     public async Task SaveAsync(string file)
     {
-        if (!await WorkAsync(() => backups.Save(file), e => Say(ref saved, nameof(SaveState), () => Problem.Describe(e, "The backup couldn’t be saved.")))) return;
-        Say(ref saved, nameof(SaveState), () => $"Saved as {HiddenNames.Folder(Path.GetFileName(file))}. Names and notes in it can be read by whoever has the file.");
+        if (!await WorkAsync(() => backups.Save(file), e => Say(ref saved, nameof(SaveState), () => Problem.Describe(e, Phrase.Of("The backup couldn’t be saved."))))) return;
+        Say(ref saved, nameof(SaveState), () => Phrase.Of($"Saved as {HiddenNames.Folder(Path.GetFileName(file))}. Names and notes in it can be read by whoever has the file."));
     }
 
     /// For the dialog. A text says what is wrong.
     public async Task<(RestoreOffer? Offer, string Problem)> ReadAsync(string file)
     {
         try { return (await Task.Run(() => backups.Read(file), quit), ""); }
-        catch (Exception e) when (e is not OutOfMemoryException) { return (null, Problem.Describe(e, "The backup couldn’t be opened.")); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return (null, Problem.Describe(e, Phrase.Of("The backup couldn’t be opened."))); }
     }
 
     public async Task<IReadOnlyList<SettingChange>> LookAtResetAsync()
     {
         Say(ref reset, nameof(ResetState), Nothing);
         IReadOnlyList<SettingChange> changes = [];
-        if (!await WorkAsync(() => changes = backups.LookAtReset(), e => Say(ref reset, nameof(ResetState), () => Problem.Describe(e, "The settings couldn’t be read.")))) return [];
-        if (changes.Count == 0) Say(ref reset, nameof(ResetState), () => "Every choice is as at the beginning already.");
+        if (!await WorkAsync(() => changes = backups.LookAtReset(), e => Say(ref reset, nameof(ResetState), () => Problem.Describe(e, Phrase.Of("The settings couldn’t be read."))))) return [];
+        if (changes.Count == 0) Say(ref reset, nameof(ResetState), () => Phrase.Of("Every choice is as at the beginning already."));
         return changes;
     }
 
@@ -145,9 +146,9 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
         Action<Func<string>> say = CanUndoReset ? e => Say(ref reset, nameof(ResetState), e) : e => Say(ref restored, nameof(RestoreState), e);
         say(Nothing);
         RestoreOffer? offer = null;
-        if (!await WorkAsync(() => offer = backups.LookAtUndo(), e => say(() => Problem.Describe(e, "What there was before couldn’t be read.")))) return null;
+        if (!await WorkAsync(() => offer = backups.LookAtUndo(), e => say(() => Problem.Describe(e, Phrase.Of("What there was before couldn’t be read."))))) return null;
         if (offer!.HasDamagedSettings || offer.Settings.Count > 0 || offer.Accounts is { } plan && (plan.ChangesOrder || plan.Lines.Any(l => l.Kind != RestoreKind.Same))) return offer;
-        say(() => "Everything is as it was before already.");
+        say(() => Phrase.Of("Everything is as it was before already."));
         return null;
     }
 
@@ -159,31 +160,31 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
     {
         if (WhyNoRestart() is { Length: > 0 } why) { say(() => why); return; }
         say(Nothing);
-        if (await WorkAsync(prepare, e => say(() => Problem.Describe(e, "This couldn’t be done, and nothing was changed.")))) Restart?.Invoke();
+        if (await WorkAsync(prepare, e => say(() => Problem.Describe(e, Phrase.Of("This couldn’t be done, and nothing was changed."))))) Restart?.Invoke();
     }
 
     /// Null when there is something in the way, which stands beside the button then.
     public async Task<EraseLook?> LookAtEraseAsync()
     {
-        Say(ref erased, nameof(EraseState), () => "Looking at what there is…");
+        Say(ref erased, nameof(EraseState), () => Phrase.Of("Looking at what there is…"));
         EraseLook? look = null;
         HoldsChecks = true;
-        if (!await WorkAsync(() => look = backups.LookAtErase(), e => Say(ref erased, nameof(EraseState), () => Problem.Describe(e, "OmniGraft couldn’t look at everything, so nothing can be erased.")), quiet, isOnlyLook: true)) { LetChecks(); return null; }
+        if (!await WorkAsync(() => look = backups.LookAtErase(), e => Say(ref erased, nameof(EraseState), () => Problem.Describe(e, Phrase.Of("OmniGraft couldn’t look at everything, so nothing can be erased."))), quiet, isOnlyLook: true)) { LetChecks(); return null; }
         if (look!.Blocks.Count == 0) { Say(ref erased, nameof(EraseState), Nothing); return look; }
         LetChecks();
-        Say(ref erased, nameof(EraseState), () => string.Join("\n", look.Blocks.Take(5).Select(b => b.Account is { } account ? $"{HiddenNames.FullName(account)}: {b.Why}" : HiddenNames.Said(b.Why, "Something is in the way."))
-            .Prepend("Nothing was erased, as this is in the way:").Concat(look.Blocks.Count > 5 ? [$"And {look.Blocks.Count - 5} more."] : [])));
+        Say(ref erased, nameof(EraseState), () => string.Join("\n", look.Blocks.Take(5).Select(b => b.Account is { } account ? $"{HiddenNames.FullName(account)}: {b.Why}" : HiddenNames.Said(b.Why, Phrase.Of("Something is in the way.")))
+            .Prepend(Phrase.Of("Nothing was erased, as this is in the way:")).Concat(look.Blocks.Count > 5 ? [Phrase.Count(look.Blocks.Count - 5, $"And 1 more.", $"And {Numbers.Count(look.Blocks.Count - 5):count} more.")] : [])));
         return null;
     }
 
     public async Task EraseAsync(EraseLook look)
     {
         var gone = 0;
-        var at = new Progress<int>(i => { for (; gone < i; gone++) Gone?.Invoke(look.Accounts[gone]); if (isBusy) Say(ref erased, nameof(EraseState), () => i < look.Accounts.Count ? $"Erasing account {i + 1} of {look.Accounts.Count}…" : "Erasing the rest…"); });
-        Say(ref erased, nameof(EraseState), () => "Erasing…");
+        var at = new Progress<int>(i => { for (; gone < i; gone++) Gone?.Invoke(look.Accounts[gone]); if (isBusy) Say(ref erased, nameof(EraseState), () => i < look.Accounts.Count ? Phrase.Of($"Erasing account {i + 1} of {look.Accounts.Count}…") : Phrase.Of("Erasing the rest…")); });
+        Say(ref erased, nameof(EraseState), () => Phrase.Of("Erasing…"));
         (HoldsChecks, IsErasing) = (true, true);
         var isDone = false;
-        try { restarts = isDone = await WorkAsync(() => backups.EraseAccounts(look, i => { isMoving = true; ((IProgress<int>)at).Report(i); }, stop.Token), e => Say(ref erased, nameof(EraseState), () => Problem.Describe(e, "Not everything could be erased."))); }
+        try { restarts = isDone = await WorkAsync(() => backups.EraseAccounts(look, i => { isMoving = true; ((IProgress<int>)at).Report(i); }, stop.Token), e => Say(ref erased, nameof(EraseState), () => Problem.Describe(e, Phrase.Of("Not everything could be erased.")))); }
         finally { IsErasing = isMoving = false; }
         if (isDone) { Restart?.Invoke(); return; }
         HoldsChecks = false;
@@ -193,7 +194,7 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
     /// One at a time. False when it failed.
     private async Task<bool> WorkAsync(Action work, Action<Exception> failed, Func<Task>? first = null, bool isOnlyLook = false)
     {
-        if (!IsFree) { failed(new GraftException(Waits.Length > 0 ? Waits : "Something else is still being done.")); return false; }
+        if (!IsFree) { failed(new GraftException(Waits.Length > 0 ? Waits : Phrase.Of("Something else is still being done."))); return false; }
         isBusy = true;
         Changed(nameof(IsFree));
         try

@@ -43,10 +43,10 @@ internal static class KimiCopy
     public static void Copy(Chat chat, Account target, Func<Provider, string, IReadOnlyList<string>, string?> whyNotClosed, CancellationToken cancel)
     {
         var (from, to, source) = (Files.Full(TokenRecords.Home(chat.Home)), Files.Full(TokenRecords.Home(target)), SessionFiles.FolderOf(chat)!);
-        if (IsIn(target, chat.Id)) throw new GraftException("That account already has this conversation, so nothing was copied.");
+        if (IsIn(target, chat.Id)) throw new GraftException(Phrase.Of("That account already has this conversation, so nothing was copied."));
         var (files, folders) = SessionFiles.Belonging(chat);
         DeletedChats.RefuseUnlessClosed(whyNotClosed, Provider.Kimi, from, folders);
-        if (!Files.HasRoom(to, files.Sum(f => new FileInfo(f).Length) + LeaveFree)) throw new GraftException("There is too little room on the disk to copy it.");
+        if (!Files.HasRoom(to, files.Sum(f => new FileInfo(f).Length) + LeaveFree)) throw new GraftException(Phrase.Of("There is too little room on the disk to copy it."));
         var hashes = files.ToDictionary(f => f, DeletedChats.HashOf);
         var group = Path.GetFileName(Path.GetDirectoryName(source))!;
         var about = Read(Path.Combine(source, About), chat.Id, group);
@@ -54,7 +54,7 @@ internal static class KimiCopy
         var organization = KimiRecord.OrganizationIn(about["snapshot"]);
         var id = IdFor(chat.Id);
         var parent = Path.Combine(to, "sessions", group);
-        if (DeletedChats.HasLink(parent, to)) throw new GraftException("A folder of that account is a link to another place, so OmniGraft doesn't copy it.");
+        if (DeletedChats.HasLink(parent, to)) throw new GraftException(Phrase.Of("A folder of that account is a link to another place, so OmniGraft doesn't copy it."));
         foreach (var old in Files.Abandoned(to, Ending).Where(f => Path.GetFileName(f).StartsWith(Made, StringComparison.Ordinal))) Files.DeleteTree(old);
         // Kimi doesn't look here, and gets all of it at once under its name.
         var made = Path.Combine(to, Made + Guid.NewGuid().ToString("N")[..8] + Ending);
@@ -91,7 +91,7 @@ internal static class KimiCopy
             // What was written to it meanwhile would be missing from the copy.
             DeletedChats.RefuseUnlessClosed(whyNotClosed, Provider.Kimi, from, folders);
             if (!SessionFiles.Belonging(chat).Files.ToHashSet().SetEquals(files) || files.Any(f => DeletedChats.HashOf(f) != hashes[f])) throw Changed();
-            if (IsIn(target, chat.Id)) throw new GraftException("That account already has this conversation, so nothing was copied.");
+            if (IsIn(target, chat.Id)) throw new GraftException(Phrase.Of("That account already has this conversation, so nothing was copied."));
             isNew = !Directory.Exists(parent);
             Directory.CreateDirectory(parent);
             Files.Move(made, Path.Combine(parent, id));
@@ -108,7 +108,7 @@ internal static class KimiCopy
             || parts.Length > 1 && parts[0].Equals("agents", StringComparison.OrdinalIgnoreCase) && !agents.Any(a => a.Key.Equals(parts[1], StringComparison.OrdinalIgnoreCase)));
     }
 
-    private static GraftException Changed() => new("This conversation changed while it was being copied. Try again when it isn't in use.");
+    private static GraftException Changed() => new(Phrase.Of("This conversation changed while it was being copied. Try again when it isn't in use."));
 
     /// Only a session that says what is known here. Kimi would find a copy of another one under the wrong project, or not at all.
     private static JsonObject Read(string file, string id, string group)
@@ -122,7 +122,7 @@ internal static class KimiCopy
             throw KimiRecord.Unknown();
         var folders = new[] { its.Field("cwd").Text(), its.Field("environmentCwd").Text() }.OfType<string>().ToList();
         if (its.Field("environmentId").Text() is not (null or "local") || folders.Count == 0 || folders.Any(f => GroupOf(f) != group))
-            throw new GraftException("Kimi keeps this conversation under a project that the other account doesn't know, so OmniGraft can't copy it.");
+            throw new GraftException(Phrase.Of("Kimi keeps this conversation under a project that the other account doesn't know, so OmniGraft can't copy it."));
         return about!;
     }
 
@@ -136,6 +136,6 @@ internal static class KimiCopy
             var first = JsonFields.Parse(reader.ReadLine() ?? "");
             if (first.Field("type").Text() == "metadata" && stream.Seek(-1, SeekOrigin.End) >= 0 && stream.ReadByte() == '\n') return;
         }
-        throw new GraftException("A record of this conversation isn't whole, so OmniGraft can't copy it.");
+        throw new GraftException(Phrase.Of("A record of this conversation isn't whole, so OmniGraft can't copy it."));
     }
 }

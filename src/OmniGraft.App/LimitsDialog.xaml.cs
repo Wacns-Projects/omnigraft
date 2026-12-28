@@ -11,7 +11,7 @@ namespace OmniGraft.App;
 internal sealed class LimitLine(LimitChoice choice, Action changed, Action<LimitLine> pinned) : Observable
 {
     public LimitChoice Choice { get; private set; } = choice;
-    public string Name => Wording.Capital(Choice.Name);
+    public string Name => Wording.LimitName(Choice.Name);
     public bool Shown { get => !Choice.Hidden; set { Choice = Choice with { Hidden = !value }; changed(); } }
     /// Handled here and not on a click, as a screen reader can switch it without one.
     public bool Pinned
@@ -41,11 +41,11 @@ internal sealed class LimitLine(LimitChoice choice, Action changed, Action<Limit
     public Provider Provider => Choice.App;
     public bool CanGoUp { get; private set; }
     public bool CanGoDown { get; private set; }
-    public string ShowSpoken => $"Show the {Name} limit of {Providers.Label(Choice.App)}";
-    public string NameSpoken => $"Name of the {Name} limit of {Providers.Label(Choice.App)}";
-    public string PinSpoken => $"Keep the {Name} limit of {Providers.Label(Choice.App)} at the top";
-    public string UpSpoken => $"Move the {Name} limit of {Providers.Label(Choice.App)} up";
-    public string DownSpoken => $"Move the {Name} limit of {Providers.Label(Choice.App)} down";
+    public string ShowSpoken => Phrase.Of($"Show the {Name} limit of {Providers.Label(Choice.App)}");
+    public string NameSpoken => Phrase.Of($"Name of the {Name} limit of {Providers.Label(Choice.App)}");
+    public string PinSpoken => Phrase.Of($"Keep the {Name} limit of {Providers.Label(Choice.App)} at the top");
+    public string UpSpoken => Phrase.Of($"Move the {Name} limit of {Providers.Label(Choice.App)} up");
+    public string DownSpoken => Phrase.Of($"Move the {Name} limit of {Providers.Label(Choice.App)} down");
 
     public void Place(LimitLine? before, LimitLine? after)
     {
@@ -67,6 +67,7 @@ internal partial class LimitsDialog : Window
     {
         this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;

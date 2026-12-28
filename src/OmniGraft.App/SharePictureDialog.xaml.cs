@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -20,6 +21,7 @@ internal partial class SharePictureDialog : Window
     {
         (this.model, this.copy) = (model, copy ?? Clipboard.SetImage);
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(690 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -71,7 +73,7 @@ internal partial class SharePictureDialog : Window
 
     private void ChooseFile(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = FileName, Filter = "Picture (*.png)|*.png", DefaultExt = ".png" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = FileName, Filter = Phrase.Of("Picture (*.png)") + "|*.png", DefaultExt = ".png" };
         if (dialog.ShowDialog(this) == true) Save(dialog.FileName);
     }
 
@@ -80,9 +82,9 @@ internal partial class SharePictureDialog : Window
         try
         {
             Picture.Save(Render(), path);
-            Say("Saved.");
+            Say(Phrase.Of("Saved."));
         }
-        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { Say(Problem.Describe(problem, "The picture couldn’t be saved.")); }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { Say(Problem.Describe(problem, Phrase.Of("The picture couldn’t be saved."))); }
     }
 
     private void Copy(object sender, RoutedEventArgs e)
@@ -90,8 +92,8 @@ internal partial class SharePictureDialog : Window
         try
         {
             copy(Render());
-            Say("Copied.");
+            Say(Phrase.Of("Copied."));
         }
-        catch (ExternalException) { Say("The picture couldn’t be copied, because another program is using the clipboard. Try again."); }
+        catch (ExternalException) { Say(Phrase.Of("The picture couldn’t be copied, because another program is using the clipboard. Try again.")); }
     }
 }

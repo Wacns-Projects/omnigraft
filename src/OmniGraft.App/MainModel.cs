@@ -62,7 +62,7 @@ internal sealed partial class MainModel : Observable
         StartKeys();
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now, IsMuted = a => Mutes(a.Home.Provider), IsQuiet = () => Quiet.IsOn, UnseenBefore = Settings.Finished };
-        AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
+        AgentAlerts.OnScreenChanged += () => { Changed(nameof(OnScreen)); Changed(nameof(OnScreenText)); };
         Faults = new(backend, Groups, () => Settings.ShowFaults && !IsOffline, this.now, quitting.Token);
         Storage = new(backend, () => Counted, this.now, quitting.Token) { Found = left => HiddenNames.LearnRemoved(this, left) };
         Health = new(backend, this.now, Log, quitting.Token) { Choice = () => Settings.Internet };
@@ -109,7 +109,7 @@ internal sealed partial class MainModel : Observable
         get
         {
             try { return SentNames.Lines(backend.NamesSent()); }
-            catch (GraftException) { return "The list of accounts can’t be read now, and then no name is sent."; }
+            catch (GraftException) { return Phrase.Of("The list of accounts can’t be read now, and then no name is sent."); }
         }
     }
     public Task<HookLook> HookOfAsync(Account account, HookKind kind) => Task.Run(() => backend.HookOf(account, kind));
@@ -123,7 +123,7 @@ internal sealed partial class MainModel : Observable
             await Asks.StartAsync();
             return "";
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, $"The settings of {(account.Provider == Provider.ChatGpt ? "Codex" : "Claude Code")} couldn’t be changed."); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, Phrase.Of($"The settings of {(account.Provider == Provider.ChatGpt ? "Codex" : "Claude Code")} couldn’t be changed.")); }
     }
     public string HookLines(Account account, HookKind kind) => backend.HookLines(account, kind);
     /// After a restart, as it was chosen.
@@ -161,7 +161,7 @@ internal sealed partial class MainModel : Observable
     private IReadOnlyList<Account> Counted => [.. AllRows.Select(r => r.Account), .. withoutRow];
     /// Those a subscription can be for.
     public IReadOnlyList<(AccountLink Link, string Name)> Payable =>
-        [.. AllRows.Select(r => (LinkTo(r), r.FullName)), .. withoutRow.Select(a => (LinkTo(a), $"{Providers.Label(a.Provider)} default account"))];
+        [.. AllRows.Select(r => (LinkTo(r), r.FullName)), .. withoutRow.Select(a => (LinkTo(a), Phrase.Of($"{Providers.Label(a.Provider)} default account")))];
 
     public bool Loaded { get => loaded; private set { loaded = value; Changed(""); } }
     public string LoadError { get => loadError; private set { loadError = value; Changed(""); } }
@@ -174,7 +174,9 @@ internal sealed partial class MainModel : Observable
     public bool Refreshing { get => refreshing; private set { Set(ref refreshing, value); Changed(nameof(RefreshState)); } }
     public string Updated => updatedAt is { } at ? UpdatedAt(at) : "";
     /// Beside the Refresh button, which is where the person looks for it.
-    public string RefreshState => refreshing ? "Refreshing…" : refreshNote() is { Length: > 0 } note ? note : IsOffline ? $"Offline. {Updated}".TrimEnd() : Updated;
+    public string RefreshState => refreshing ? Asking : refreshNote() is { Length: > 0 } note ? note : IsOffline ? $"{Phrase.Of("Offline.")} {Updated}".TrimEnd() : Updated;
+    /// What stands beside a button while it is asked for. The code also knows by it that an account is being refreshed, so nobody else writes it.
+    internal static string Asking => Phrase.Of("Refreshing…");
     private void SayRefresh(Func<string> text)
     {
         (refreshNote, refreshNoted) = (text, now());
@@ -189,7 +191,11 @@ internal sealed partial class MainModel : Observable
     private bool importPutOff;
 
     public string ImportOffer => importPutOff ? "" : string.Join("\n", imports.GroupBy(i => i.Tool).Select(g =>
-        $"{g.Key} has {(g.Count() == 1 ? "an account that isn’t" : $"{g.Count()} accounts that aren’t")} listed here{(HiddenNames.Hides ? "" : ": " + string.Join(", ", g.Select(i => i.Name)))}."));
+    {
+        var (tool, count, names) = (g.Key, g.Count(), string.Join(Phrase.Comma, g.Select(i => i.Name)));
+        return HiddenNames.Hides ? Phrase.Count(count, $"{tool} has an account that isn’t listed here.", $"{tool} has {Wording.Plain(count):count} accounts that aren’t listed here.")
+            : Phrase.Count(count, $"{tool} has an account that isn’t listed here: {names}.", $"{tool} has {Wording.Plain(count):count} accounts that aren’t listed here: {names}.");
+    }));
 
     public int AlertBelow { get => Settings.AlertBelow; set => Choose(() => Settings.AlertBelow = value); }
     public bool AlertWhenUsedUp { get => Settings.AlertWhenUsedUp; set => Choose(() => Settings.AlertWhenUsedUp = value); }
@@ -208,12 +214,13 @@ internal sealed partial class MainModel : Observable
     public string WarnOfWords { get => Settings.WarnOfWords; set => Choose(() => Settings.WarnOfWords = value.Trim()); }
     /// Over the limits in the panel by the clock.
     public string OnScreen => AgentAlerts.OnScreen;
+    public string OnScreenText => Phrase.Of($"On screen: {OnScreen}");
     public bool AlertsAboutAgents => ShowConversations && (AlertWhenAgentWaits || AlertWhenAgentIsDone || Guard is not null);
     /// A list without the saved choice hands back null.
     public string? AgentSound { get => Settings.AgentSound; set { if (value is not null) Choose(() => Settings.AgentSound = value); } }
     public IReadOnlyList<Choice<string>> SoundChoices =>
     [
-        new("", "Windows’ notification sound"), new(Settings.Silent, "None"),
+        new("", Phrase.Of("Windows’ notification sound")), new(Settings.Silent, Phrase.Of("None")),
         .. Settings.AgentSound is not ("" or Settings.Silent) and var file ? [new Choice<string>(file, System.IO.Path.GetFileName(file))] : Array.Empty<Choice<string>>(),
     ];
     public AgentAlerts AgentAlerts { get; }
@@ -300,14 +307,15 @@ internal sealed partial class MainModel : Observable
             var (all, cancel) = (Counted, quitting.Token);
             var count = await Task.Run(() => backend.KeepOldChats(all, cancel), cancel);
             var at = now();
-            SayKept(() => $"Last looked {Wording.At(at, at)}: {(count switch { 0 => "nothing new to keep", 1 => "1 copy was made", _ => $"{Numbers.Count(count)} copies were made" })}.");
+            SayKept(() => count == 0 ? Phrase.Of($"Last looked {Wording.At(at, at)}: nothing new to keep.")
+                : Phrase.Count(count, $"Last looked {Wording.At(at, at)}: 1 copy was made.", $"Last looked {Wording.At(at, at)}: {Numbers.Count(count):count} copies were made."));
         }
         // Sent away while something was erased, so it begins again soon.
         catch (OperationCanceledException) { keptLast = null; }
         catch (Exception e)
         {
             var before = KeepState;
-            SayKept(() => Problem.Describe(e, "Copies couldn’t be made."));
+            SayKept(() => Problem.Describe(e, Phrase.Of("Copies couldn’t be made.")));
             keepAsked |= KeepState != before;
         }
         finally { keepingOld = false; }
@@ -426,7 +434,7 @@ internal sealed partial class MainModel : Observable
         {
             var was = StartsWithWindows;
             try { backend.StartsWithWindows = value; }
-            catch (Exception e) { Say(Problem.Describe(e, "Couldn’t change whether OmniGraft starts with Windows."), true); }
+            catch (Exception e) { Say(Problem.Describe(e, Phrase.Of("Couldn’t change whether OmniGraft starts with Windows.")), true); }
             if (was && !StartsWithWindows) TurnedStartOff();
             Changed();
             LookAtStart();
@@ -468,8 +476,8 @@ internal sealed partial class MainModel : Observable
     public string UpdateOffer { get => updateOffer; private set { Set(ref updateOffer, value); Changed(nameof(UpdateStatus)); Changed(nameof(OffersUpdate)); Changed(nameof(OffersInstall)); Changed(nameof(HasSkipped)); } }
     public bool OffersUpdate => updateOffer.Length > 0;
     /// Beside the button, so that the answer is where the person looks for it.
-    public string UpdateStatus => updateMessage.Length > 0 ? updateMessage : OffersUpdate ? OfferNow : checking ? "Checking for updates…" : IsOffline ? $"{Version}. Offline, so no updates are looked for."
-        : HasSkipped ? $"{Version}. You skipped {Skipped}." : HasNews ? $"Updated to {Version}." : Version;
+    public string UpdateStatus => updateMessage.Length > 0 ? updateMessage : OffersUpdate ? OfferNow : checking ? Phrase.Of("Checking for updates…") : IsOffline ? Phrase.Of($"{Version}. Offline, so no updates are looked for.")
+        : HasSkipped ? Phrase.Of($"{Version}. You skipped {Skipped}.") : HasNews ? Phrase.Of($"Updated to {Version}.") : Version;
     public bool HasNews => Settings.NewsSeen != VersionNumber;
     /// The page about the version on offer, whose changes this copy can't know yet. Null when the news is in the app.
     public string? NewsPage => OffersUpdate && newVersion is { } version ? $"{News.Releases}/tag/v{version}" : null;
@@ -489,8 +497,8 @@ internal sealed partial class MainModel : Observable
     public event Action? UpdateStopped;
     /// Downloaded, so that only a restart is left.
     public bool UpdateIsReady => newVersion is not null && readyVersion == newVersion;
-    public string UpdateAction => UpdateIsReady ? "Restart now" : "Install and restart";
-    public string UpdateActionName => UpdateIsReady ? "Restart OmniGraft to install the update" : "Install the update and restart OmniGraft";
+    public string UpdateAction => UpdateIsReady ? Phrase.Of("Restart now") : Phrase.Of("Install and restart");
+    public string UpdateActionName => UpdateIsReady ? Phrase.Of("Restart OmniGraft to install the update") : Phrase.Of("Install the update and restart OmniGraft");
     /// Being downloaded or prepared. It ends OmniGraft by itself.
     public bool IsUpdating => updating;
     public bool CanUpdate => !updating && !checking;
@@ -538,7 +546,7 @@ internal sealed partial class MainModel : Observable
         // Nobody asked, and the next check is hours away.
         catch (Exception e)
         {
-            if (checkAsked) SayUpdate(Problem.Describe(e, "Couldn’t check for updates."), true);
+            if (checkAsked) SayUpdate(Problem.Describe(e, Phrase.Of("Couldn’t check for updates.")), true);
             // The next look tries it again.
             if (goesOn is not null) (lastChecked, Settings.UpdatesChecked) = (null, null);
         }
@@ -555,7 +563,7 @@ internal sealed partial class MainModel : Observable
         await Task.Run(backend.NewestVersion) is { } newest && newest != newVersion && IsNewer(newest);
 
     private string Offered(string version) =>
-        UpdateIsReady ? $"OmniGraft {version} is ready. Restart to install it." : $"OmniGraft {version} is available.";
+        UpdateIsReady ? Phrase.Of($"OmniGraft {version} is ready. Restart to install it.") : Phrase.Of($"OmniGraft {version} is available.");
 
     /// Downloads without being asked. When that fails, the update can still be installed by hand.
     private async Task<bool> FetchAsync(string version, bool wasAsked)
@@ -578,9 +586,9 @@ internal sealed partial class MainModel : Observable
         using var its = CancellationTokenSource.CreateLinkedTokenSource(quitting.Token, cancel);
         download = its;
         UpdateStateChanged();
-        UpdateOffer = $"Downloading OmniGraft {version}…";
+        UpdateOffer = Phrase.Of($"Downloading OmniGraft {version}…");
         // The last reports can arrive after the end.
-        var progress = new Progress<int>(done => { if (running && !its.IsCancellationRequested) (Downloaded, UpdateOffer) = (done, $"Downloading OmniGraft {version}… {done}%"); });
+        var progress = new Progress<int>(done => { if (running && !its.IsCancellationRequested) (Downloaded, UpdateOffer) = (done, Phrase.Of($"Downloading OmniGraft {version}… {done}%")); });
         try
         {
             await Task.Run(() => backend.DownloadUpdate(((IProgress<int>)progress).Report, its.Token));
@@ -666,10 +674,10 @@ internal sealed partial class MainModel : Observable
         if (System.Version.Parse(VersionNumber) >= wanted)
         {
             if (byItself) NoteQuietUpdate(version);
-            else if (noWindow) Tell(NoticeKind.Update, $"OmniGraft was updated to {version}", minimized ? InTaskbarText : ComesBackText, keep: false);
+            else if (noWindow) Tell(NoticeKind.Update, Phrase.Of($"OmniGraft was updated to {version}"), minimized ? InTaskbarText : ComesBackText, keep: false);
             return;
         }
-        var text = $"OmniGraft {version} couldn’t be installed, so this is still {VersionNumber}. Quit the accounts that are open and try again, or restart the PC.";
+        var text = Phrase.Of($"OmniGraft {version} couldn’t be installed, so this is still {VersionNumber}. Quit the accounts that are open and try again, or restart the PC.");
         if (byItself) { SetUpdateMessage(text, true); TellQuietFailed(version); } else SayUpdate(text, true);
         installFailed = true;
     }
@@ -689,25 +697,25 @@ internal sealed partial class MainModel : Observable
             if (!await IsStillOfferedAsync(version, changed: press?.Changed)) { UpdateStopped?.Invoke(); return; }
             cancel.ThrowIfCancellationRequested();
             if (!UpdateIsReady) await DownloadAsync(version, cancel);
-            UpdateOffer = $"Installing OmniGraft {version}…";
+            UpdateOffer = Phrase.Of($"Installing OmniGraft {version}…");
             // An account that was closed to be restarted would stay closed.
             if (!Several.IsIdle)
             {
-                const string waits = "OmniGraft is still at work on your accounts, and restarts when that is done.";
+                var waits = Phrase.Of("OmniGraft is still at work on your accounts, and restarts when that is done.");
                 SayUpdate(waits, again: () => waits);
                 await Several.IdleAsync().WaitAsync(cancel);
                 ClearUpdateMessage();
             }
             if (Backup.IsErasing)
             {
-                const string waits = "The update waits until OmniGraft is done erasing its data.";
+                var waits = Phrase.Of("The update waits until OmniGraft is done erasing its data.");
                 SayUpdate(waits, again: () => waits);
                 await Backup.ErasedAsync().WaitAsync(cancel);
                 ClearUpdateMessage();
             }
             await Backup.ErasedAsync().WaitAsync(cancel);
             // Only now, as a page can be opened during a download, and a question about a restart that doesn't come would be for nothing.
-            if (!gently && !Several.IsQuitting && !cancel.IsCancellationRequested && !MayEndPages("Restart OmniGraft for the update?"))
+            if (!gently && !Several.IsQuitting && !cancel.IsCancellationRequested && !MayEndPages(Phrase.Of("Restart OmniGraft for the update?")))
             {
                 UpdateOffer = Offered(version);
                 UpdateStopped?.Invoke();
@@ -718,10 +726,10 @@ internal sealed partial class MainModel : Observable
             cancel.ThrowIfCancellationRequested();
             if (gently)
             {
-                if (await StillBusyAsync() is { } busy) throw new GraftException(busy);
+                if (await StillBusyAsync() is { } busy) throw new GraftException(SaidBusy(busy));
                 // Only after that wait, as a session can begin during it.
                 if (await Task.Run(() => backend.IsCommandInUse)) throw new StillRunsException("OmniGraft");
-                if (WhyBusy() is { } why) throw new GraftException(why);
+                if (WhyBusy() is { } why) throw new GraftException(SaidBusy(why));
             }
             // From here on it can't be cancelled any more.
             press?.Begins();
@@ -741,7 +749,7 @@ internal sealed partial class MainModel : Observable
             ForgetInstalling();
             UpdateOffer = Offered(version);
             var runs = e as StillRunsException;
-            SayUpdate(runs?.Shown ?? Problem.Describe(e, "The update couldn’t be installed."), true, runs is null ? null : () => runs.Shown);
+            SayUpdate(runs?.Shown ?? Problem.Describe(e, Phrase.Of("The update couldn’t be installed.")), true, runs is null ? null : () => runs.Shown);
             _ = Asks.StartAgainAsync();
         }
         finally
@@ -772,14 +780,14 @@ internal sealed partial class MainModel : Observable
         // First, as the time of a change is that of now. An erasing takes the note away, and it isn't made again.
         if (backup?.IsAtWork != true) Sync.Made();
         try { backend.SaveSettings(Settings); }
-        catch (Exception e) { Say(Problem.Describe(e, "Couldn’t save the settings."), true); }
+        catch (Exception e) { Say(Problem.Describe(e, Phrase.Of("Couldn’t save the settings.")), true); }
         Changed(nameof(SettingsNote));
         Sync.Soon();
     }
 
     /// Above the settings, as what they show isn't what the person has saved.
-    public string SettingsNote => (Settings.AreNotOwn || Settings.IsOnlyForNow(nameof(Settings.HideNames)) ? "Your settings couldn’t be read when OmniGraft started, so it uses the original ones and hid names and emails." : "")
-        + (Settings.AreNotOwn ? " What you change now is added to yours as soon as the file can be read. To use yours again, quit OmniGraft and open it again." : "");
+    public string SettingsNote => (Settings.AreNotOwn || Settings.IsOnlyForNow(nameof(Settings.HideNames)) ? Phrase.Of("Your settings couldn’t be read when OmniGraft started, so it uses the original ones and hid names and emails.") : "")
+        + (Settings.AreNotOwn ? " " + Phrase.Of("What you change now is added to yours as soon as the file can be read. To use yours again, quit OmniGraft and open it again.") : "");
 
     /// What is still to be saved is, unless that takes long. Nothing in there waits for this thread.
     public void Quit() { if (Settings.HasUnsaved) SaveSettings(); else if (backup?.IsAtWork != true) Sync.Made(); quitting.Cancel(); saving.Wait(SavesAtMost); }
@@ -818,7 +826,7 @@ internal sealed partial class MainModel : Observable
         }
         catch (Exception e)
         {
-            LoadError = Problem.Describe(e, "The account list can’t be read.");
+            LoadError = Problem.Describe(e, Phrase.Of("The account list can’t be read."));
             return;
         }
         // Without an answer, a new ChatGPT account is opened as before.
@@ -946,8 +954,8 @@ internal sealed partial class MainModel : Observable
     /// Reads one account because the person asked for it. The answer shows with its figures. True when it was read.
     public async Task<bool> RefreshOneAsync(AccountRow row)
     {
-        if (row.Asked == "Refreshing…") return false;
-        (row.Asked, row.AskedAt, row.Opened) = ("Refreshing…", now(), "");
+        if (row.Asked == Asking) return false;
+        (row.Asked, row.AskedAt, row.Opened) = (Asking, now(), "");
         // One under way may only look at the sign-in. If it does read, the next one is refused.
         var before = row.LastSuccess;
         while (row.Reading) await Task.Delay(50);
@@ -956,7 +964,7 @@ internal sealed partial class MainModel : Observable
         var read = row.LastSuccess is { } success && success != before ? true : await ReadUsageAsync(row, asked: true);
         var at = now();
         // When figures were written down says how new they are, not when they were looked up.
-        row.SayAsked(read == true ? AppParts.LimitsAreHere(row.Provider) && row.LastSuccess is { } noted ? () => $"As of {Wording.At(noted, at)}" : () => UpdatedAt(at) : read is null && HoldsUsage ? () => UsageWaits : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || !row.ChecksUsage ? Nothing : Refusal(row));
+        row.SayAsked(read == true ? AppParts.LimitsAreHere(row.Provider) && row.LastSuccess is { } noted ? () => Phrase.Of($"As of {Wording.At(noted, at)}") : () => UpdatedAt(at) : read is null && HoldsUsage ? () => UsageWaits : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || !row.ChecksUsage ? Nothing : Refusal(row));
         row.AskedAt = at;
         SaveFigures();
         return read == true;
@@ -965,10 +973,10 @@ internal sealed partial class MainModel : Observable
     private Func<string> Refusal(AccountRow row)
     {
         var (app, at) = (Providers.Label(row.Account.Provider), now());
-        return row.WaitUntil is { } end && end > at && !IsOffline ? () => $"{app} asked OmniGraft to wait until {Wording.When(end, at)}."
-            : row.AtWork && AppParts.LimitsAreHere(row.Provider) ? () => $"{app} hasn’t written anything newer."
-            : IsOffline ? () => "Nothing was read. " + WhyOffline
-            : row.AtWork ? () => "Not checked, so that Antigravity isn’t interrupted." : () => "Checked less than a minute ago. Try again shortly.";
+        return row.WaitUntil is { } end && end > at && !IsOffline ? () => Phrase.Of($"{app} asked OmniGraft to wait until {Wording.When(end, at)}.")
+            : row.AtWork && AppParts.LimitsAreHere(row.Provider) ? () => Phrase.Of($"{app} hasn’t written anything newer.")
+            : IsOffline ? () => Phrase.Of("Nothing was read.") + " " + WhyOffline
+            : row.AtWork ? () => Phrase.Of("Not checked, so that Antigravity isn’t interrupted.") : () => Phrase.Of("Checked less than a minute ago. Try again shortly.");
     }
 
     public async Task RefreshAsync(bool asked = false) => await RefreshAsync(asked, _ => true);
@@ -1006,13 +1014,13 @@ internal sealed partial class MainModel : Observable
                 Changed(nameof(RefreshState));
             }
             else if (asked && !follows && HoldsUsage) SayRefresh(() => UsageWaits);
-            else if (asked && !follows && IsOffline) SayRefresh(() => "Nothing was read. " + WhyOffline);
+            else if (asked && !follows && IsOffline) SayRefresh(() => Phrase.Of("Nothing was read.") + " " + WhyOffline);
             else if (asked && !follows && read.All(r => r is null) && Rows.Any(r => r.LastRead is not null || r.HeldBack))
-                SayRefresh((Rows.FirstOrDefault(r => r.WaitUntil > now()) ?? Rows.FirstOrDefault(r => r.AtWork && (!AppParts.LimitsAreHere(r.Provider) || Rows.All(a => a.AtWork || !a.ChecksUsage)))) is { } busy ? Refusal(busy) : () => "Checked less than a minute ago. Try again shortly.");
+                SayRefresh((Rows.FirstOrDefault(r => r.WaitUntil > now()) ?? Rows.FirstOrDefault(r => r.AtWork && (!AppParts.LimitsAreHere(r.Provider) || Rows.All(a => a.AtWork || !a.ChecksUsage)))) is { } busy ? Refusal(busy) : () => Phrase.Of("Checked less than a minute ago. Try again shortly."));
             if (asked && read.Any(r => r == false))
             {
                 var at = now();
-                SayRefresh(read.Any(r => r == true) ? () => $"{UpdatedAt(at)}, but not every account" : () => "Usage couldn’t be read");
+                SayRefresh(read.Any(r => r == true) ? () => Phrase.Of($"{UpdatedAt(at)}, but not every account") : () => Phrase.Of("Usage couldn’t be read"));
             }
         }
         finally { Refreshing = false; }
@@ -1057,8 +1065,8 @@ internal sealed partial class MainModel : Observable
             row.SignIn = signIn;
             if (!row.HasReadableLimits)
             {
-                row.UsageNote = signIn.SignedIn == false ? row.SignsIn ? "Choose “Sign in” in the menu of this account to use it." : $"Open {Providers.Label(account.Provider)} here to sign in."
-                    : $"OmniGraft can’t read the limits of {Providers.Label(account.Provider)} yet.";
+                row.UsageNote = signIn.SignedIn == false ? row.SignsIn ? Phrase.Of("Choose “Sign in” in the menu of this account to use it.") : Phrase.Of($"Open {Providers.Label(account.Provider)} here to sign in.")
+                    : Phrase.Of($"OmniGraft can’t read the limits of {Providers.Label(account.Provider)} yet.");
                 return null;
             }
             ShowPaid(row);
@@ -1074,8 +1082,8 @@ internal sealed partial class MainModel : Observable
             if (row.SignIn.SignedIn == false)
             {
                 Forget(row);
-                row.UsageNote = account.LimitsOnly ? "There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to."
-                    : $"{(row.CanSignInHere ? "Usage shows here once you sign in: open this account, or choose “Sign in” in its menu." : "Usage shows here once you open this account and sign in.")} {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
+                row.UsageNote = account.LimitsOnly ? Phrase.Of("There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to.")
+                    : $"{(row.CanSignInHere ? Phrase.Of("Usage shows here once you sign in: open this account, or choose “Sign in” in its menu.") : Phrase.Of("Usage shows here once you open this account and sign in."))} {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
                 return null;
             }
             // "Sign in first" is no longer true.
@@ -1084,7 +1092,7 @@ internal sealed partial class MainModel : Observable
             if (!asked && !row.AtWork && AwaitsSignIn(row))
             {
                 // Keeps the reason from the last time the person asked.
-                if (!row.UsageFailed) row.UsageNote = "Once you have signed in to this account, choose Refresh to see its usage.";
+                if (!row.UsageFailed) row.UsageNote = Phrase.Of("Once you have signed in to this account, choose Refresh to see its usage.");
                 return null;
             }
             // Before the service answers, so that nobody sees figures of an account that is no longer theirs.
@@ -1092,7 +1100,7 @@ internal sealed partial class MainModel : Observable
             Follow(row);
             if (!service)
             {
-                if (isTry && row.Chosen.Count == 0 && !row.UsageFailed && row.UsageNote.Length == 0) row.UsageNote = IsOffline && !AppParts.LimitsAreHere(row.Provider) ? RowIsOffline : "Choose Refresh to see this account’s usage.";
+                if (isTry && row.Chosen.Count == 0 && !row.UsageFailed && row.UsageNote.Length == 0) row.UsageNote = IsOffline && !AppParts.LimitsAreHere(row.Provider) ? RowIsOffline : Phrase.Of("Choose Refresh to see this account’s usage.");
                 return null;
             }
             // One answer is enough for every entry signed in to the account.
@@ -1116,7 +1124,7 @@ internal sealed partial class MainModel : Observable
             (row.LastRead, row.HeldBack, row.AtWork, note) = (now(), false, false, row.NoteWords);
             // Now, so that a restart doesn't ask again too soon.
             SaveFigures();
-            if (row.Chosen.Count == 0) row.UsageNote = "Reading usage…";
+            if (row.Chosen.Count == 0) row.UsageNote = Phrase.Of("Reading usage…");
             using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             giveUp.CancelAfter(ReadGivesUpAfter);
             var report = await Task.Run(() => backend.ReadUsage(account, giveUp.Token), giveUp.Token);
@@ -1138,7 +1146,7 @@ internal sealed partial class MainModel : Observable
             row.LastOf = null;
             (row.UsageFailed, row.Restored, row.IsOutdated, row.Failures, row.FailureLogged, row.WaitUntil) = (false, false, false, 0, null, null);
             row.IsOutdated = report.AsOf is { } noted && IsOld(now() - noted);
-            row.UsageNote = row.RawLimits.Count == 0 ? $"{Providers.Label(account.Provider)} reports no usage limits for this account." : "";
+            row.UsageNote = row.RawLimits.Count == 0 ? Phrase.Of($"{Providers.Label(account.Provider)} reports no usage limits for this account.") : "";
             ShowLimits(row);
             // What was written down before is in the history already.
             if (report.AsOf is null || row.LastSuccess != before) Record(row);
@@ -1205,8 +1213,8 @@ internal sealed partial class MainModel : Observable
                 row.FailureLogged = logged;
             }
             var why = e is OperationCanceledException
-                ? $"{Providers.Label(row.Account.Provider)} took too long to answer."
-                : Problem.Describe(e, "Usage couldn’t be read.");
+                ? Phrase.Of($"{Providers.Label(row.Account.Provider)} took too long to answer.")
+                : Problem.Describe(e, Phrase.Of("Usage couldn’t be read."));
             var problem = () => why;
             if (e is not BusyException) (row.IsUnpaid, row.Refused) = (e is UnpaidException, e is RefusedException ? why : null);
             var refused = row.Refused;
@@ -1216,8 +1224,8 @@ internal sealed partial class MainModel : Observable
             {
                 var (app, at) = (Providers.Label(row.Account.Provider), now());
                 row.WaitUntil = at + wait;
-                problem = () => refused is null ? $"{app} is getting too many usage checks and asked to wait. OmniGraft can read it again from {Wording.When(at + wait, at)}."
-                    : $"{refused} OmniGraft can ask again from {Wording.When(at + wait, at)}.";
+                problem = () => refused is null ? Phrase.Of($"{app} is getting too many usage checks and asked to wait. OmniGraft can read it again from {Wording.When(at + wait, at)}.")
+                    : Phrase.Of($"{refused} OmniGraft can ask again from {Wording.When(at + wait, at)}.");
             }
             row.ProblemWords = problem;
             ShowOlder(row, problem);
@@ -1267,7 +1275,7 @@ internal sealed partial class MainModel : Observable
     private Func<string> AsRead(AccountRow row, Func<string> why)
     {
         var at = now();
-        return row.Chosen.Count > 0 && !(row.UsageFailed && row.IsCurrent) && row.ReadAt is { } last ? () => $"Shown as of {Wording.At(last, at)}. {why()}" : why;
+        return row.Chosen.Count > 0 && !(row.UsageFailed && row.IsCurrent) && row.ReadAt is { } last ? () => Phrase.Of($"Shown as of {Wording.At(last, at)}. {why()}") : why;
     }
 
     /// The other entries signed in to the same account.
@@ -1396,7 +1404,7 @@ internal sealed partial class MainModel : Observable
         }
         catch (Exception e)
         {
-            var problem = Problem.Describe(e, change is null ? "The list of subscriptions couldn’t be read." : "The list of subscriptions couldn’t be saved.");
+            var problem = Problem.Describe(e, change is null ? Phrase.Of("The list of subscriptions couldn’t be read.") : Phrase.Of("The list of subscriptions couldn’t be saved."));
             if (change is null) ShowSubscriptions([], problem);
             return problem;
         }
@@ -1499,7 +1507,7 @@ internal sealed partial class MainModel : Observable
         // In turn, or a reading that is still being saved would bring the file back.
         Save(() => { try { backend.ClearHistory(account); } catch (Exception e) { problem = e; } });
         await saving;
-        return problem is null ? null : Problem.Describe(problem, "The history couldn’t be cleared.");
+        return problem is null ? null : Problem.Describe(problem, Phrase.Of("The history couldn’t be cleared."));
     }
 
     /// Says how old figures are once that matters.
@@ -1507,11 +1515,11 @@ internal sealed partial class MainModel : Observable
     {
         // The note says it then.
         if (row.UsageFailed && !row.IsCurrent || row.AtWork || row.Chosen.Count == 0) return "";
-        return OldSince(row) is { } read ? $"As of {Wording.At(read, now())}" : "";
+        return OldSince(row) is { } read ? Phrase.Of($"As of {Wording.At(read, now())}") : "";
     }
 
     /// Goes after an old figure. Whatever isn't IsCurrent is never told as if it were of now: no warning, no pace, no advice, no icon.
-    private string AsOf(AccountRow row) => OldSince(row) is { } read ? $" as of {Wording.At(read, now())}" : "";
+    private string AsOf(AccountRow row) => OldSince(row) is { } read ? " " + Phrase.Of($"as of {Wording.At(read, now())}", "after a figure") : "";
     private DateTimeOffset? OldSince(AccountRow row) => row.ReadAt is { } read && (!row.IsCurrent || IsOld(now() - read)) ? read : null;
 
     private bool IsOld(TimeSpan age) => DailyShare.IsOld(age, Settings.RefreshEvery);
@@ -1526,7 +1534,7 @@ internal sealed partial class MainModel : Observable
             var holding = row.RawLimits.Where(l => Figures.StillHolds(l, read, now())).ToList();
             KeepOver(row, holding);
             (row.RawLimits, row.OverOf) = (holding, read);
-            if (row.RawLimits.Count == 0 && row.UsageNote.Length == 0) row.UsageNote = "The limits have reset since they were last read. Choose Refresh to see them.";
+            if (row.RawLimits.Count == 0 && row.UsageNote.Length == 0) row.UsageNote = Phrase.Of("The limits have reset since they were last read. Choose Refresh to see them.");
         }
     }
 
@@ -1541,30 +1549,32 @@ internal sealed partial class MainModel : Observable
         if (row.UsageFailed && !row.Reading && row.Problem.Length > 0) row.SayNote(AsRead(row, row.ProblemWords));
         row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, Settings, now(), row.ReadAt, l.Label) with { IsPinned = l.Pinned }).ToList();
         var lines = row.Chosen.Select(l => (Name: l.Label, End: EndOf(row, l.Limit))).Where(l => l.End is not null)
-            .Select(l => $"At this pace, the {Inside(l.Name)} limit runs out about {Wording.When(l.End!.Value, now())}.").ToList();
+            .Select(l => Phrase.Of($"At this pace, the {Inside(l.Name)} limit runs out about {Wording.When(l.End!.Value, now())}.")).ToList();
         var soon = lines.ToList();
         // Once one has expired, only a new reading can say how many are left.
         if (from.SavedResets is { } saved && !(saved.FirstExpires <= now()))
             lines.Add(SavedText(saved));
         lines.AddRange(Wording.Spending(from.Spending));
-        if (row.IsCurrent && from.Stopped is { } stopped) lines.Insert(0, stopped);
+        var stopped = row.IsCurrent && from.Stopped is { } why ? Usage.Said(why) : null;
+        if (stopped is not null) lines.Insert(0, stopped);
         // Claude and ChatGPT normally have one, so that its absence could look like a fault.
         if (row.IsCurrent && row.Provider is (Provider.Claude or Provider.ChatGpt) && from.RawLimits.Count > 0 && from.NoShortLimit)
-            lines.Add("This account has no 5-hour limit.");
-        if (from.RawLimits.Count > 0 && row.Chosen.Count == 0) lines.Add("Every limit of this account is hidden. Choose in Settings which ones to show.");
+            lines.Add(Phrase.Of("This account has no 5-hour limit."));
+        var allHidden = from.RawLimits.Count > 0 && row.Chosen.Count == 0 ? Phrase.Of("Every limit of this account is hidden. Choose in Settings which ones to show.") : null;
+        if (allHidden is not null) lines.Add(allHidden);
         row.Outlook = string.Join("\n", lines);
-        row.Soon = string.Join("\n", soon.Concat(lines.Where(l => l == from.Stopped || l.StartsWith("Every limit", StringComparison.Ordinal))).Distinct());
+        row.Soon = string.Join("\n", soon.Concat(new[] { stopped, allHidden }.OfType<string>()).Distinct());
         row.ReadWith = from == row && row.RawLimits.Count > 0 ? Wording.ReadWith(row.Source, row.Account.ReadFrom) : "";
         (row.Age, row.AsOf) = (Age(row), AsOf(row));
     }
 
     /// The name of a limit inside a sentence.
-    private static string Inside(string limit) => limit == "Weekly" ? "weekly" : limit;
+    private static string Inside(string limit) => Wording.LimitWithin(limit);
 
     private static void Pause(AccountRow row)
     {
         Forget(row);
-        row.UsageNote = "Usage checks are off for this account.";
+        row.UsageNote = Phrase.Of("Usage checks are off for this account.");
     }
 
     private static void Forget(AccountRow row)
@@ -1646,7 +1656,7 @@ internal sealed partial class MainModel : Observable
             if (state is not { Reached: true } || !IsDue(choices)) return;
             Settings.BudgetTold = Budget.Mark(choices.Budget!, time);
             SaveSettings();
-            Tell(NoticeKind.Budget, "Token budget reached", $"{Wording.Capital(state.Amounts)} this month, estimated at API prices. This is not a bill.", keep: true, Place.Usage);
+            Tell(NoticeKind.Budget, Phrase.Of("Token budget reached"), Phrase.Of($"{Wording.Capital(state.Amounts)} this month, estimated at API prices. This is not a bill."), keep: true, Place.Usage);
         }
         // Usage and cost says what is wrong with a file, and the next look tries again.
         catch (Exception e) when (e is OperationCanceledException || TokenCounting.IsUnreadable(e)) { }
@@ -1678,7 +1688,7 @@ internal sealed partial class MainModel : Observable
             await LaunchAsync(row.Account);
             Log(new(LogEvent.Opened, row.Account));
         }
-        catch (Exception e) { Say(() => Problem.Describe(e, $"{row.FullName} couldn’t be opened."), true); }
+        catch (Exception e) { Say(() => Problem.Describe(e, Phrase.Of($"{row.FullName} couldn’t be opened.")), true); }
         finally { row.Busy = false; }
         await PollAsync();
     }
@@ -1688,8 +1698,8 @@ internal sealed partial class MainModel : Observable
     {
         if (row.Busy) return;
         var (result, problem) = await EndAsync(row);
-        if (problem is not null) Say(() => Problem.Describe(problem, $"{row.FullName} couldn’t be closed."), true);
-        else if (result == CloseResult.StillOpen) Say(() => $"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.", true);
+        if (problem is not null) Say(() => Problem.Describe(problem, Phrase.Of($"{row.FullName} couldn’t be closed.")), true);
+        else if (result == CloseResult.StillOpen) Say(() => Phrase.Of($"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu."), true);
         await PollAsync();
     }
 
@@ -1697,7 +1707,7 @@ internal sealed partial class MainModel : Observable
     {
         if (row.Busy) return;
         // It can have been removed while the person was asked, and another one can use its folder now.
-        if (!AllRows.Contains(row)) { Say(() => $"{row.FullName} isn’t in the list any more, so nothing was done.", true); return; }
+        if (!AllRows.Contains(row)) { Say(() => Phrase.Of($"{row.FullName} isn’t in the list any more, so nothing was done."), true); return; }
         (row.Closes, row.Busy) = (true, true);
         ClaudeUpdates.Closes(row.Account);
         try
@@ -1706,7 +1716,7 @@ internal sealed partial class MainModel : Observable
             Log(new(LogEvent.Closed, row.Account));
             Say("");
         }
-        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(() => Problem.Describe(e, $"{row.FullName} couldn’t be stopped."), true); }
+        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(() => Problem.Describe(e, Phrase.Of($"{row.FullName} couldn’t be stopped.")), true); }
         finally { (row.Closes, row.Busy) = (false, false); }
         await PollAsync();
     }
@@ -1717,14 +1727,14 @@ internal sealed partial class MainModel : Observable
         var (added, problem) = await AddOnlyAsync(provider, name);
         if (added is not { } row) return problem;
         var account = row.Account;
-        if (row.IsInTerminal) Say(() => $"Added “{HiddenNames.Name(account)}”. Choose “Sign in” in its menu next.");
+        if (row.IsInTerminal) Say(() => Phrase.Of($"Added “{HiddenNames.Name(account)}”. Choose “Sign in” in its menu next."));
         else if (row.Installed)
         {
-            string said() => $"Added “{HiddenNames.Name(account)}”. Sign in once in the {Providers.Label(provider)} window that opens. {SignIn.Caution(provider)}".TrimEnd();
+            string said() => $"{Phrase.Of($"Added “{HiddenNames.Name(account)}”. Sign in once in the {Providers.Label(provider)} window that opens.")} {SignIn.Caution(provider)}".TrimEnd();
             Say(said);
             _ = OpenAsync(row, said);
         }
-        else Say(() => $"Added “{HiddenNames.Name(account)}”. {Providers.Label(provider)} for Windows isn’t installed, so for now only a terminal can use it.");
+        else Say(() => Phrase.Of($"Added “{HiddenNames.Name(account)}”. {Providers.Label(provider)} for Windows isn’t installed, so for now only a terminal can use it."));
         return null;
     }
 
@@ -1733,7 +1743,7 @@ internal sealed partial class MainModel : Observable
     {
         Account account;
         try { account = await Task.Run(() => backend.Add(provider, name)); }
-        catch (Exception e) { return (null, Problem.Describe(e, "The account couldn’t be added.")); }
+        catch (Exception e) { return (null, Problem.Describe(e, Phrase.Of("The account couldn’t be added."))); }
         Log(new(LogEvent.Added, account));
         // It would seem lost in a hidden app.
         Show(provider, true);
@@ -1754,24 +1764,25 @@ internal sealed partial class MainModel : Observable
         {
             saved = await Task.Run(() => backend.ExportAccounts(file, rows.Select(r => r.Account).ToList(), password));
         }
-        catch (Exception e) { return () => Problem.Describe(e, "The accounts couldn’t be exported."); }
+        catch (Exception e) { return () => Problem.Describe(e, Phrase.Of("The accounts couldn’t be exported.")); }
         await LoadAsync();
         // Says beside each that its checks are off now.
         foreach (var row in rows.Where(r => r.Account.Paused)) _ = ReadUsageAsync(row);
-        return () => $"Saved {(saved.Count == 1 ? "1 account" : $"{saved.Count} accounts")} in {HiddenNames.Folder(Path.GetFileName(file))}."
-            + string.Concat(saved.Without.Select(w => $" “{HiddenNames.Name(w.Account)}” went without its login{HiddenNames.Said($": {w.Why}", ".")}"))
-            + (password is null ? "" : saved.Logins.Count == 0 ? saved.Without.Count > 0 ? "" : " None of them has a login of ChatGPT to take along."
-                : $" The login of {Listed(saved.Logins.Select(HiddenNames.Name).ToList())} is in it. Import it on the other PC, and don’t use {(saved.Logins.Count == 1 ? "that account" : "those accounts")} here any more.");
+        return () => Phrase.Count(saved.Count, $"Saved 1 account in {HiddenNames.Folder(Path.GetFileName(file))}.", $"Saved {Wording.Plain(saved.Count):count} accounts in {HiddenNames.Folder(Path.GetFileName(file))}.")
+            + string.Concat(saved.Without.Select(w => " " + WentWithout(HiddenNames.Name(w.Account), HiddenNames.Said(w.Why, ""))))
+            + (password is null ? "" : saved.Logins.Count == 0 ? saved.Without.Count > 0 ? "" : " " + Phrase.Of("None of them has a login of ChatGPT to take along.")
+                : " " + Phrase.Of($"The login of {Listed(saved.Logins.Select(HiddenNames.Name).ToList())} is in it.") + " " + (saved.Logins.Count == 1 ? Phrase.Of("Import it on the other PC, and don’t use that account here any more.") : Phrase.Of("Import it on the other PC, and don’t use those accounts here any more.")));
     }
+    private static string WentWithout(string name, string why) => why.Length == 0 ? Phrase.Of($"“{name}” went without its login.") : $"{Phrase.Of($"“{name}” went without its login:")} {why}";
 
-    internal static string Listed(IReadOnlyList<string> names) => string.Join(" and ", new[] { string.Join(", ", names.SkipLast(1).Select(n => $"“{n}”")), $"“{names[^1]}”" }.Where(t => t.Length > 0));
+    internal static string Listed(IReadOnlyList<string> names) => names.Count == 1 ? $"“{names[0]}”" : Phrase.Of($"{string.Join(Phrase.Comma, names.SkipLast(1).Select(n => $"“{n}”"))} and “{names[^1]}”");
 
     /// What is in a file with accounts, or why it can't be read.
     public async Task<(IReadOnlyList<AccountOffer> Offers, string Problem, bool NeedsPassword)> LookAtAccountsAsync(string file, string? password)
     {
         try { return (await Task.Run(() => backend.LookAtAccounts(file, password)), "", false); }
         catch (PasswordNeeded) { return ([], "", true); }
-        catch (Exception e) { return ([], Problem.Describe(e, "The file couldn’t be read."), false); }
+        catch (Exception e) { return ([], Problem.Describe(e, Phrase.Of("The file couldn’t be read.")), false); }
     }
 
     /// Imports accounts of a file, all or none. Says what came of it, with the names as they are when it is asked. Left are those not chosen whose login is in the file too.
@@ -1779,7 +1790,7 @@ internal sealed partial class MainModel : Observable
     {
         IReadOnlyList<Account> added;
         try { added = await Task.Run(() => backend.ImportAccounts(offers, onlyHere)); }
-        catch (Exception e) { return (false, () => Problem.Describe(e, "The accounts couldn’t be imported.")); }
+        catch (Exception e) { return (false, () => Problem.Describe(e, Phrase.Of("The accounts couldn’t be imported."))); }
         // They would seem lost in a hidden app.
         foreach (var app in added.Select(a => a.Provider).Distinct()) Show(app, true);
         await LoadAsync();
@@ -1787,11 +1798,12 @@ internal sealed partial class MainModel : Observable
         // They come back in the order of the offers.
         var toSignIn = added.Where((_, i) => !offers[i].HasLogin).ToList();
         static string Names(IEnumerable<Account> its) => Listed(its.Select(HiddenNames.Name).ToList());
-        return (true, () => $"Imported {Names(added)}."
-            + (toSignIn.Count == 0 ? "" : $" Open {Names(toSignIn)} and sign in once.")
+        return (true, () => Phrase.Of($"Imported {Names(added)}.")
+            + (toSignIn.Count == 0 ? "" : " " + Phrase.Of($"Open {Names(toSignIn)} and sign in once."))
             // Those have no other name than the one in the file.
-            + (left is { Count: > 0 } ? $" Keep the file: it still has the login of {(!HiddenNames.Hides ? Listed(left) : left.Count == 1 ? "1 account" : $"{left.Count} accounts")}, which you didn’t import."
-                : offers.All(o => !o.HasLogin) ? "" : " Now delete the file: it still holds the login, also in the Recycle Bin and in backups."));
+            + (left is { Count: > 0 } ? " " + (HiddenNames.Hides ? Phrase.Count(left.Count, $"Keep the file: it still has the login of 1 account, which you didn’t import.", $"Keep the file: it still has the login of {Wording.Plain(left.Count):count} accounts, which you didn’t import.")
+                    : Phrase.Of($"Keep the file: it still has the login of {Listed(left)}, which you didn’t import."))
+                : offers.All(o => !o.HasLogin) ? "" : " " + Phrase.Of("Now delete the file: it still holds the login, also in the Recycle Bin and in backups.")));
     }
 
     public Task<IReadOnlyList<CommandCopy>> FindCommandsAsync(Provider app) => Task.Run(() => backend.FindCommands(app));
@@ -1810,7 +1822,7 @@ internal sealed partial class MainModel : Observable
     private async Task<string> RunCommandUpdateAsync(CommandCopy copy)
     {
         try { await Task.Run(() => backend.UpdateCommandAsync(copy)); return ""; }
-        catch (Exception e) { return Problem.Describe(e, "The terminal couldn’t be opened."); }
+        catch (Exception e) { return Problem.Describe(e, Phrase.Of("The terminal couldn’t be opened.")); }
     }
 
     public Task<IReadOnlyList<string>> FindSignInsAsync() => Task.Run(backend.FindSignIns);
@@ -1820,7 +1832,7 @@ internal sealed partial class MainModel : Observable
     {
         Account account;
         try { account = await Task.Run(() => backend.Watch(folder)); }
-        catch (Exception e) { return (null, Problem.Describe(e, "The folder couldn’t be added.")); }
+        catch (Exception e) { return (null, Problem.Describe(e, Phrase.Of("The folder couldn’t be added."))); }
         Show(account.Provider, true);
         await LoadAsync();
         if (Rows.FirstOrDefault(r => r.Account.DataDir == account.DataDir) is { } row) _ = ReadUsageAsync(row);
@@ -1830,12 +1842,12 @@ internal sealed partial class MainModel : Observable
     public async Task<string?> RenameAsync(AccountRow row, string name)
     {
         try { row.Account = await Task.Run(() => backend.Rename(row.Account, name)); }
-        catch (Exception e) { return Problem.Describe(e, "The account couldn’t be renamed."); }
+        catch (Exception e) { return Problem.Describe(e, Phrase.Of("The account couldn’t be renamed.")); }
         Log(new(LogEvent.Renamed, row.Account));
         edits++;
         // Other entries may name it.
         ShowUsage();
-        Say(() => $"Renamed to “{row.Name}”.{(row.CanOpen ? " Desktop shortcuts made before this still use the old name." : "")}");
+        Say(() => Phrase.Of($"Renamed to “{row.Name}”.") + (row.CanOpen ? " " + Phrase.Of("Desktop shortcuts made before this still use the old name.") : ""));
         return null;
     }
 
@@ -1847,7 +1859,7 @@ internal sealed partial class MainModel : Observable
     {
         if (initials is null && colour is null) return null;
         try { row.Account = await Task.Run(() => backend.Mark(row.Account, initials, colour)); }
-        catch (Exception e) { return () => Problem.Describe(e, "The initials and the colour couldn’t be saved."); }
+        catch (Exception e) { return () => Problem.Describe(e, Phrase.Of("The initials and the colour couldn’t be saved.")); }
         edits++;
         // The small window and the icons by the clock have it too.
         ShowUsage();
@@ -1863,7 +1875,7 @@ internal sealed partial class MainModel : Observable
         var (wasPaused, wasFrom) = (row.Account.Paused, row.Account.ReadFrom);
         try { row.Account = await Task.Run(() => backend.Describe(shown is null ? row.Account : shown with { Name = row.Account.Name }, group, note, paused, readFrom, more)); }
         catch (ChangedMeanwhileException e) { row.Account = e.Now; edits++; told?.Invoke(e.Now); return () => e.Message; }
-        catch (Exception e) { return () => Problem.Describe(e, "The details couldn’t be saved."); }
+        catch (Exception e) { return () => Problem.Describe(e, Phrase.Of("The details couldn’t be saved.")); }
         edits++;
         Arrange();
         var choseAnother = LimitSource.Known(row.Account.ReadFrom) != LimitSource.Known(wasFrom);
@@ -1888,7 +1900,7 @@ internal sealed partial class MainModel : Observable
 
     private async Task<Func<string>?> TryRemoveAsync(AccountRow row, bool deleteFiles, bool says)
     {
-        if (row.Busy) return () => $"“{row.Name}” is being opened or closed. Try again in a moment.";
+        if (row.Busy) return () => Phrase.Of($"“{row.Name}” is being opened or closed. Try again in a moment.");
         // Until it is gone from the list, or an account that comes back after an update could open while its files are deleted.
         row.Busy = true;
         try { return await RemoveNowAsync(row, deleteFiles, says); }
@@ -1898,14 +1910,14 @@ internal sealed partial class MainModel : Observable
     private async Task<Func<string>?> RemoveNowAsync(AccountRow row, bool deleteFiles, bool says)
     {
         try { await Task.Run(() => backend.Remove(row.Account, deleteFiles)); }
-        catch (Exception e) { return () => Problem.Describe(e, "The account couldn’t be removed."); }
+        catch (Exception e) { return () => Problem.Describe(e, Phrase.Of("The account couldn’t be removed.")); }
         Log(new(LogEvent.Removed, row.Account));
         // The plan may still be paid, so what the person typed stays. A link left behind fits no account, so nothing is said when this fails.
         if (Subscriptions.Any(s => s.Account == LinkTo(row)))
             await WithSubscriptionsAsync(list => list.Select(s => s.Account == LinkTo(row) ? s with { Account = null } : s).ToList());
         await LoadAsync();
         SaveFigures();
-        if (says) Say(() => row.Account.LimitsOnly || row.Account.IsPersonsFolder ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles ? $"Removed “{row.Name}” and deleted {(row.Account.Imported ? "what OmniGraft made for it. The files of Claude Graft are still there." : "its files.")}" : $"Removed “{row.Name}” from the list. Its files are still there.");
+        if (says) Say(() => row.Account.LimitsOnly || row.Account.IsPersonsFolder ? Phrase.Of($"Removed “{row.Name}” from the list. Its folder stays as it is.") : deleteFiles && row.Account.Imported ? Phrase.Of($"Removed “{row.Name}” and deleted what OmniGraft made for it. The files of Claude Graft are still there.") : deleteFiles ? Phrase.Of($"Removed “{row.Name}” and deleted its files.") : Phrase.Of($"Removed “{row.Name}” from the list. Its files are still there."));
         return null;
     }
 
@@ -1932,15 +1944,15 @@ internal sealed partial class MainModel : Observable
                 if (withLogins && offer.Login is not null)
                 {
                     try { await Task.Run(() => backend.BringLogin(account, offer)); continue; }
-                    catch (Exception e) { problems.Add(() => Problem.Describe(e, $"The login for “{HiddenNames.Name(account)}” couldn’t be brought.")); }
+                    catch (Exception e) { problems.Add(() => Problem.Describe(e, Phrase.Of($"The login for “{HiddenNames.Name(account)}” couldn’t be brought."))); }
                 }
                 signIn.Add(account);
             }
-            Say(() => $"Imported {string.Join(", ", shown.Select(HiddenNames.Name))}. The other tools keep their own accounts."
-                + (signIn.Count == 0 ? "" : $" Open {string.Join(" and ", signIn.Select(HiddenNames.Name))} and sign in once.")
+            Say(() => Phrase.Of($"Imported {string.Join(Phrase.Comma, shown.Select(HiddenNames.Name))}. The other tools keep their own accounts.")
+                + (signIn.Count == 0 ? "" : " " + Phrase.Of($"Open {Wording.And(signIn.Select(HiddenNames.Name))} and sign in once."))
                 + string.Concat(problems.Select(p => p()).Distinct().Select(p => " " + p)), problems.Count > 0);
         }
-        catch (Exception e) { Say(Problem.Describe(e, "The accounts couldn’t be imported."), true); }
+        catch (Exception e) { Say(Problem.Describe(e, Phrase.Of("The accounts couldn’t be imported.")), true); }
         await LoadAsync();
         // Not a refresh, which does nothing while another is running.
         await Task.WhenAll([PollAsync(), .. Rows.Where(r => folders.Contains(r.Account.DataDir)).ToList().Select(r => ReadUsageAsync(r))]);
@@ -1957,10 +1969,14 @@ internal sealed partial class MainModel : Observable
         {
             RefuseWhileErasing(row.Account);
             var browser = await Task.Run(() => backend.OpenBrowser(row.Account));
-            if (row.Asked != "Refreshing…") (row.Opened, row.OpenedAt) = ($"Opened {OwnBrowser.Site(row.Account.Provider).Name} in {browser}.", now());
+            if (row.Asked != Asking)
+            {
+                row.SayOpened(() => Phrase.Of($"Opened {OwnBrowser.Site(row.Account.Provider).Name} in {browser}."));
+                row.OpenedAt = now();
+            }
             return null;
         }
-        catch (Exception e) { return Problem.Describe(e, "The browser couldn’t be opened."); }
+        catch (Exception e) { return Problem.Describe(e, Phrase.Of("The browser couldn’t be opened.")); }
     }
 
     public async Task DoAsync(Action<IBackend> action, Func<string>? done, string fallback)

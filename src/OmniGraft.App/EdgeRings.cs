@@ -31,7 +31,7 @@ internal sealed record EdgeRing(string Key, Provider? Provider, string Letter, s
     public bool HasApp => Provider is not null;
     /// Of a made-up account.
     public bool IsDemo { get; init; }
-    public string Spoken => string.Join(". ", new[] { IsDemo ? DemoMark.Spoken : "", Name, State is RingState.UsedUp ? "Used up" : "", Note.TrimEnd('.') }.Concat(Limits.Select(l => l.Spoken)).Append(Shared.TrimEnd('.')).Where(t => t.Length > 0));
+    public string Spoken => string.Join(". ", new[] { IsDemo ? DemoMark.Spoken : "", Name, State is RingState.UsedUp ? Phrase.Of("Used up") : "", Note.TrimEnd('.') }.Concat(Limits.Select(l => l.Spoken)).Append(Shared.TrimEnd('.')).Where(t => t.Length > 0));
     public override string ToString() => Spoken;
 }
 
@@ -49,7 +49,7 @@ internal static class EdgeRings
     {
         var all = new List<EdgeRing>();
         foreach (var (row, shown) in MiniLimits.Rows(model)) all.Add(Of(row, shown, all.Count > 0 && all[^1].Provider != shown.Provider));
-        if (all.Count == 0) all.Add(new("", null, "", null, "Nothing to show", RingState.Unknown, 0, "?", [], MiniLimits.WhyNone(model), "", false));
+        if (all.Count == 0) all.Add(new("", null, "", null, Phrase.Of("Nothing to show"), RingState.Unknown, 0, "?", [], MiniLimits.WhyNone(model), "", false));
         return model.Scene is null ? all : [.. all.Select(r => r with { IsDemo = true })];
     }
 
@@ -64,7 +64,7 @@ internal static class EdgeRings
             : isStopped || limit.Remaining <= 0 ? RingState.UsedUp
             : limit.IsLow ? RingState.Low : limit.IsAmber ? RingState.Amber : RingState.Fine;
         var bar = isStopped && state == RingState.UsedUp ? limit!.ShowsUsed ? 100 : 0 : limit?.Bar ?? 0;
-        return new(MainModel.Key(row.Account), row.Account.Provider, row.Letter, row.Colour, shown.Name, state, bar, state switch { RingState.Unknown => "?", RingState.UsedUp => "Used up", _ => limit!.Short },
+        return new(MainModel.Key(row.Account), row.Account.Provider, row.Letter, row.Colour, shown.Name, state, bar, state switch { RingState.Unknown => "?", RingState.UsedUp => Phrase.Of("Used up"), _ => limit!.Short },
             // Without the mark for even use, whose explanation would take more room than the limits.
             limit is null ? [] : [.. row.AllLimits.OrderBy(l => !ReferenceEquals(l, limit)).Select(l => l with { Pace = null })], string.Join("\n", new[] { shown.Note, shown.Details, row.PanelAge }.Where(t => t.Length > 0).Distinct()), row.PanelShared, startsApp);
     }

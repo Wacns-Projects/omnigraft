@@ -92,7 +92,7 @@ internal static class OpenDialogs
         public double MostHeight, LeastWidth, LeastHeight, Width, Height;
         public Size Made = Size.Empty;
     }
-    private static readonly DependencyProperty OwnProperty = DependencyProperty.RegisterAttached("Own", typeof(object), typeof(OpenDialogs));
+    private static readonly DependencyProperty OwnProperty = DependencyProperty.RegisterAttached(nameof(Own), typeof(object), typeof(OpenDialogs));
 
     /// Makes a dialog as large as it should be at this text size. Its own size is kept, because the screen can have cut it here.
     public static void Fit(Window window, double width, double height = 0, double mostHeight = double.PositiveInfinity, double leastWidth = 0, double leastHeight = 0)

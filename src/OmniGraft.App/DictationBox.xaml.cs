@@ -13,6 +13,7 @@ internal partial class DictationBox : UserControl
     public DictationBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         // The key may be free by now.
         IsVisibleChanged += (_, _) => { if (!IsVisible) return; said = StateText.Text; (DataContext as Dictation)?.Renew(); };
         // It goes with the words, and would take the keyboard along.

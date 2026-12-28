@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace OmniGraft.Core;
@@ -12,7 +11,19 @@ namespace OmniGraft.Core;
 public static class Phrase
 {
     /// The language that was chosen. Null is English, which costs nothing. It is set once, before the first window.
-    public static PhraseBook? Book { get; set; }
+    public static PhraseBook? Book { get => book is null || isEnglish.Value ? null : book; set => book = value; }
+    private static PhraseBook? book;
+    private static readonly AsyncLocal<bool> isEnglish = new();
+
+    /// What is made here has the English texts, whatever the language is. For a file that stays English although its words are those of the window.
+    public static T InEnglish<T>(Func<T> make)
+    {
+        if (Book is null) return make();
+        isEnglish.Value = true;
+        try { return make(); }
+        finally { isEnglish.Value = false; }
+    }
+    public static bool IsInEnglish => isEnglish.Value;
 
     /// <param name="about">Tells two meanings of one English text apart, such as "a state" for “Open”. The file then has “Open [a state]”.</param>
     public static string Of(string text, string about = "") => Book is { } book ? book.Find(about.Length > 0 ? $"{text} [{about}]" : text, null, "", []) ?? text : text;
@@ -84,13 +95,11 @@ public ref struct PhraseText
     internal readonly string? Find(long? count, string about) => key is null ? null : Phrase.Book?.Find(about.Length > 0 ? $"{key} [{about}]" : $"{key}", count, counted, parts!);
 }
 
-/// <summary>The kinds of numbers that languages tell apart, by the names that Unicode has for them.</summary>
-public enum Plural { Other, Zero, One, Two, Few, Many }
-
 /// <summary>One language: a file of texts and nothing else. It can’t run anything, and what is wrong in it is left out, so that English stands there.</summary>
 public sealed partial class PhraseBook
 {
-    private readonly Dictionary<string, Dictionary<Plural, string>> texts = [];
+    private readonly Dictionary<string, string?[]> texts = [];
+    private PluralRule? plurals;
     private Func<string, string>? change;
     /// The part that is the number of things.
     internal const string Counted = "{count}";
@@ -100,73 +109,75 @@ public sealed partial class PhraseBook
     /// Such as "ar" or "pt-BR".
     public string Code { get; private init; } = "";
     public bool IsRightToLeft { get; private init; }
-    /// Somebody who grew up with the language has read all of it.
-    public bool IsReadByNative { get; private init; }
     public IReadOnlyCollection<string> Texts => texts.Keys;
-    /// Those that came after the last look of such a person, by their English.
-    public IReadOnlyCollection<string> Unread { get; private init; } = [];
-    /// Whether a text has a form of its own for this kind of number.
-    public bool Has(string text, Plural form) => texts.TryGetValue(text, out var forms) && forms.ContainsKey(form);
+    /// How much of the file is translated, from 0 to 1. Texts that nobody has translated yet stand in it too, without a word.
+    public double Share { get; private set; }
+    /// How many forms a text for a number of things has, and which of them a number takes. None without the line Plural-Forms.
+    public int Forms => plurals?.Count ?? 0;
+    public int FormOf(long count) => plurals?.Of(count) ?? 0;
+    /// Whether a text has this form itself.
+    public bool Has(string text, int form) => texts.TryGetValue(text, out var forms) && form < forms.Length && forms[form] is not null;
     /// What was left out of the file, and why.
     public IReadOnlyList<string> Problems { get; private set; } = [];
 
     /// For tests and pictures: a language that changes every text by a rule.
     public static PhraseBook Made(string code, bool isRightToLeft, Func<string, string> change) => new() { Name = code, Code = code, IsRightToLeft = isRightToLeft, change = change };
 
-    public static PhraseBook Read(string json)
+    /// <param name="code">The language, where the name of the file says it. Else the file's own line Language does.</param>
+    public static PhraseBook Read(string po, string? code = null)
     {
-        try
+        var entries = LanguageFile.Read(po);
+        var lines = (entries.FirstOrDefault(e => e is { Id: "", Context: null })?.Said.GetValueOrDefault(0) ?? "").Split('\n');
+        string? Line(string name) => lines.FirstOrDefault(l => l.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase))?[(name.Length + 1)..].Trim() is { Length: > 0 } its ? its : null;
+        code ??= Line("Language")?.Replace('_', '-') ?? throw new GraftException("It is no language file of OmniGraft. It needs a line Language, as every .po file has.");
+        CultureInfo? its = null;
+        try { its = CultureInfo.GetCultureInfo(code, predefinedOnly: true); }
+        // Its name is the short one then.
+        catch (CultureNotFoundException) { }
+        var book = new PhraseBook { Name = its?.NativeName ?? code, Code = code, IsRightToLeft = its?.TextInfo.IsRightToLeft ?? false, plurals = Line("Plural-Forms") is { } rule ? new(rule) : null };
+        var (problems, all) = (new List<string>(), 0);
+        foreach (var entry in entries.Where(e => e.Id.Length > 0))
         {
-            using var file = JsonDocument.Parse(json);
-            var its = file.RootElement;
-            string Text(string name) => its.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
-            bool Is(string name) => its.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
-            if (its.ValueKind != JsonValueKind.Object || Text("language").Length == 0 || Text("code").Length == 0 || !its.TryGetProperty("texts", out var all) || all.ValueKind != JsonValueKind.Object)
-                throw new GraftException("It is no language file of OmniGraft. It needs language, code and texts.");
-            var book = new PhraseBook { Name = Text("language"), Code = Text("code"), IsRightToLeft = Is("rightToLeft"), IsReadByNative = Is("readByNative"),
-                Unread = its.TryGetProperty("unread", out var unread) && unread.ValueKind == JsonValueKind.Array ? [.. unread.EnumerateArray().Select(u => Plain(u.GetString() ?? ""))] : [] };
-            var problems = new List<string>();
-            foreach (var text in all.EnumerateObject())
-            {
-                if (Wrong(text, book.Code) is { } why) { problems.Add($"{text.Name}: {why}"); continue; }
-                if (!book.texts.TryAdd(Plain(text.Name), Forms(text.Value).ToDictionary(f => f.Kind!.Value, f => f.Text!))) problems.Add($"{text.Name}: it is there twice");
-            }
-            book.Problems = problems;
-            return book;
+            all++;
+            var name = (entry.Plural ?? entry.Id) + (entry.Context is { Length: > 0 } about ? $" [{about}]" : "");
+            // English is shown until somebody has translated it, or looked at the guess.
+            if (entry.IsUnsure || entry.Said.Values.All(t => t.Length == 0)) continue;
+            if (book.Wrong(name, entry) is { } why) { problems.Add($"{name}: {why}"); continue; }
+            if (!book.texts.TryAdd(Plain(name), [.. Enumerable.Range(0, entry.Said.Keys.Max() + 1).Select(f => entry.Said.GetValueOrDefault(f) is { Length: > 0 } text ? text : null)])) problems.Add($"{name}: it is there twice");
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException) { throw new GraftException("The language file is damaged. It is no JSON."); }
+        (book.Problems, book.Share) = (problems, all == 0 ? 0 : (double)book.texts.Count / all);
+        return book;
     }
 
-    private static IEnumerable<(Plural? Kind, string? Text)> Forms(JsonElement its) => its.ValueKind == JsonValueKind.String ? [(Plural.Other, its.GetString())]
-        : its.ValueKind != JsonValueKind.Object ? [(null, null)]
-        : its.EnumerateObject().Select(f => (Enum.GetNames<Plural>().FirstOrDefault(n => n.ToLowerInvariant() == f.Name) is { } name ? Enum.Parse<Plural>(name) : (Plural?)null, f.Value.ValueKind == JsonValueKind.String ? f.Value.GetString() : null));
-
-    private static string? Wrong(JsonProperty text, string code)
+    private string? Wrong(string name, LanguageFile.Entry entry)
     {
-        var forms = Forms(text.Value).ToList();
-        if (forms.Any(f => f.Kind is null || f.Text is null)) return "it is neither a text nor forms named zero, one, two, few, many and other";
-        if (forms.DistinctBy(f => f.Kind).Count() < forms.Count) return "a form is there twice";
-        if (forms.All(f => f.Kind != Plural.Other)) return "the form named other is missing";
-        if (forms.Any(f => f.Text!.Trim().Length == 0 && text.Name.Trim().Length > 0)) return "it is empty";
-        var parts = Holes(text.Name);
-        foreach (var (kind, its) in forms)
+        if (entry.Plural is not null)
         {
-            var own = Holes(its!);
+            if (plurals is null) return "it has forms for numbers, and the file has no line Plural-Forms";
+            if (entry.Said.Keys.Any(f => f >= plurals.Count)) return "it has more forms than the line Plural-Forms says";
+            if (entry.Said.GetValueOrDefault(plurals.Count - 1) is not { Length: > 0 }) return $"the last form, msgstr[{plurals.Count - 1}], is missing";
+            // In some languages it is only for none or for one, so it can’t stand for another.
+            if (plurals.IsOfOneNumber(plurals.Count - 1) && Enumerable.Range(0, plurals.Count).Where(f => entry.Said.GetValueOrDefault(f) is not { Length: > 0 }).ToList() is [var open, ..]) return $"msgstr[{open}] is missing";
+        }
+        var parts = Holes(entry.Plural ?? entry.Id);
+        foreach (var (form, text) in entry.Said.Where(t => t.Value.Length > 0))
+        {
+            if (text.Trim().Length == 0 && name.Trim().Length > 0) return "it is empty";
+            var own = Holes(text);
             if (own.Except(parts).Any()) return "it has a part in braces that the English text doesn’t have";
             // “One setting” can be said without the number, but only where nobody says it of 21 settings too. A name is always needed.
             var missing = parts.Except(own).ToList();
-            if (missing.Count > 0 && !(missing is [Counted] && IsOfOneNumber(code, kind!.Value))) return $"{missing[0]} is missing{(forms.Count > 1 ? $" in the form “{kind.ToString()!.ToLowerInvariant()}”" : "")}";
+            if (missing.Count > 0 && !(missing is [Counted] && entry.Plural is not null && plurals!.IsOfOneNumber(form))) return $"{missing[0]} is missing{(entry.Said.Count > 1 ? $" in msgstr[{form}]" : "")}";
         }
         return null;
     }
 
-    /// The forms come again within the first hundreds, or never.
-    private static bool IsOfOneNumber(string code, Plural form) => Enumerable.Range(0, 1000).Count(n => PluralOf(code, n) == form) == 1;
-
     private static HashSet<string> Holes(string text)
     {
         var found = new HashSet<string>();
-        for (var at = text.IndexOf('{'); at >= 0 && text.IndexOf('}', at) is > 0 and var end; at = text.IndexOf('{', end)) found.Add(text[at..(end + 1)]);
+        // Between other braces stands a piece of the sentence, as in “between the first { and the last }”.
+        for (var at = text.IndexOf('{'); at >= 0 && text.IndexOf('}', at) is > 0 and var end; at = text.IndexOf('{', at + 1))
+            if (end > at + 1 && text[(at + 1)..end].All(char.IsLetterOrDigit)) found.Add(text[at..(end + 1)]);
         return found;
     }
 
@@ -180,7 +191,9 @@ public sealed partial class PhraseBook
         else
         {
             if (!texts.TryGetValue(Plain(key), out var forms)) return null;
-            if (!forms.TryGetValue(count is { } n ? PluralOf(Code, n) : Plural.Other, out said)) said = forms[Plural.Other];
+            // The last form stands for one that is missing.
+            var form = count is { } n ? FormOf(n) : 0;
+            said = (form < forms.Length ? forms[form] : null) ?? forms[^1]!;
         }
         // A name for a screen reader has no letter for Alt, also where the button has the same text.
         if (!key.Contains('_')) said = Plain(said);
@@ -235,29 +248,4 @@ public sealed partial class PhraseBook
     [GeneratedRegex(@"[\\/]")] private static partial Regex Separator();
     /// A word or a figure among Arabic ones, with the signs that belong to it, but not with the full stop or the bracket behind it.
     [GeneratedRegex($@"[-+<>#@~$€£.\\/]*[\p{{L}}\p{{N}}-[{RightLetters}]](?:[^\s{RightLetters}]*[\p{{L}}\p{{N}}%€$£\\/-[{RightLetters}]])?")] private static partial Regex LeftWord();
-
-    /// As Unicode's tables have it, for whole numbers. A language that isn’t named here tells one from all others.
-    public static Plural PluralOf(string code, long count)
-    {
-        var n = Math.Abs(count);
-        var (last, two) = (n % 10, n % 100);
-        switch (code.Split('-')[0])
-        {
-            case "ar": return n switch { 0 => Plural.Zero, 1 => Plural.One, 2 => Plural.Two, _ => two is >= 3 and <= 10 ? Plural.Few : two >= 11 ? Plural.Many : Plural.Other };
-            case "he": return n switch { 1 => Plural.One, 2 => Plural.Two, _ => Plural.Other };
-            case "ja" or "ko" or "zh" or "vi" or "th" or "id" or "ms": return Plural.Other;
-            case "fr" or "fa" or "hi" or "bn": return n <= 1 ? Plural.One : Plural.Other;
-            // In Portugal only one is one.
-            case "pt": return n == 1 || n == 0 && code != "pt-PT" ? Plural.One : Plural.Other;
-            case "ru" or "uk" or "be": return last == 1 && two != 11 ? Plural.One : last is >= 2 and <= 4 && two is not (>= 12 and <= 14) ? Plural.Few : Plural.Many;
-            case "sr" or "hr" or "bs": return last == 1 && two != 11 ? Plural.One : last is >= 2 and <= 4 && two is not (>= 12 and <= 14) ? Plural.Few : Plural.Other;
-            case "pl": return n == 1 ? Plural.One : last is >= 2 and <= 4 && two is not (>= 12 and <= 14) ? Plural.Few : Plural.Many;
-            case "cs" or "sk": return n == 1 ? Plural.One : n is >= 2 and <= 4 ? Plural.Few : Plural.Other;
-            case "ro": return n == 1 ? Plural.One : n == 0 || two is >= 1 and <= 19 ? Plural.Few : Plural.Other;
-            case "lt": return two is >= 11 and <= 19 || last == 0 ? Plural.Other : last == 1 ? Plural.One : Plural.Few;
-            case "lv": return last == 0 || two is >= 11 and <= 19 ? Plural.Zero : last == 1 ? Plural.One : Plural.Other;
-            case "sl": return two switch { 1 => Plural.One, 2 => Plural.Two, 3 or 4 => Plural.Few, _ => Plural.Other };
-            default: return n == 1 ? Plural.One : Plural.Other;
-        }
-    }
 }

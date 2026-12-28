@@ -1,3 +1,5 @@
+using Numbers = OmniGraft.Core.MessageNumbers;
+
 namespace OmniGraft.Core;
 
 /// <summary>Claude apps of two accounts can list the same conversations of Claude Code. Two that write to one conversation at once lose parts of it.</summary>
@@ -25,9 +27,9 @@ public static class SameChats
         same.RemoveAll(a => !isOpen(a.Account));
         if (same.Count == 0) return null;
         var most = same.MaxBy(a => a.Count);
-        var names = string.Join(" and ", same.Select(a => $"“{(a.Account.IsDefault ? "Default" : a.Account.Name)}”"));
-        return $"The Claude app of {names} is open and lists {(most.Count == 1 ? "a conversation" : $"{MessageNumbers.Count(most.Count)} conversations")} that this one lists too. "
-            + "Don’t continue the same conversation in both: parts of it can be lost.";
+        var names = same.Select(a => $"“{(a.Account.IsDefault ? Phrase.Of("Default", "an account") : a.Account.Name)}”").Aggregate((some, one) => Phrase.Of($"{some} and {one}"));
+        return Phrase.Count(most.Count, $"The Claude app of {names} is open and lists a conversation that this one lists too.", $"The Claude app of {names} is open and lists {Numbers.Count(most.Count):count} conversations that this one lists too.")
+            + " " + Phrase.Of("Don’t continue the same conversation in both: parts of it can be lost.");
     }
 
     private static bool IsApp(Account account) => account is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false, IsExport: false };

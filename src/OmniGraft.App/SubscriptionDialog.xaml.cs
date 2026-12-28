@@ -22,14 +22,15 @@ internal partial class SubscriptionDialog : Window
     {
         (this.model, this.before) = (model, before);
         InitializeComponent();
+        Languages.Dress(this);
         Owner = owner;
-        Title = before is null ? "Add subscription" : $"Edit {before.Name}";
+        Title = before is null ? Phrase.Of("Add subscription") : Phrase.Of($"Edit {before.Name}");
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
-        List<KeyValuePair<AccountLink?, string>> accounts = [new(null, "None of those listed"), .. model.Payable.Select(a => new KeyValuePair<AccountLink?, string>(a.Link, a.Name))];
+        List<KeyValuePair<AccountLink?, string>> accounts = [new(null, Phrase.Of("None of those listed")), .. model.Payable.Select(a => new KeyValuePair<AccountLink?, string>(a.Link, a.Name))];
         // Its app may not be installed just now, and saving must not lose the link.
-        if (before?.Account is { } link && accounts.All(a => a.Key != link)) accounts.Add(new(link, "An account that isn’t listed"));
+        if (before?.Account is { } link && accounts.All(a => a.Key != link)) accounts.Add(new(link, Phrase.Of("An account that isn’t listed")));
         AccountBox.ItemsSource = accounts;
         AccountBox.SelectedIndex = accounts.FindIndex(a => a.Key == before?.Account);
         NameBox.Text = before?.Name ?? filledIn;
@@ -39,7 +40,7 @@ internal partial class SubscriptionDialog : Window
         RenewsBox.IsChecked = before?.Renews ?? true;
         RenewsChanged(this, new());
         DateBox.Text = before is null ? "" : Written(before.NextFrom(model.Today));
-        DateHelp.Text = $"For example {Written(model.Today.AddMonths(1))}";
+        DateHelp.Text = Phrase.Of($"For example {Written(model.Today.AddMonths(1))}");
         NoteBox.Text = before?.Note ?? "";
         var begun = Boxes;
         // What was typed stays under a cover.
@@ -60,7 +61,7 @@ internal partial class SubscriptionDialog : Window
 
     private void RenewsChanged(object sender, RoutedEventArgs e)
     {
-        var (label, name) = RenewsBox.IsChecked == true ? ("Next renewal _date", "Next renewal date") : ("_Date it ends", "Date it ends");
+        var (label, name) = RenewsBox.IsChecked == true ? (Phrase.Of("Next renewal _date"), Phrase.Of("Next renewal date")) : (Phrase.Of("_Date it ends"), Phrase.Of("Date it ends"));
         DateLabel.Content = label;
         AutomationProperties.SetName(DateBox, name);
     }
@@ -79,20 +80,20 @@ internal partial class SubscriptionDialog : Window
     private Subscription? Read()
     {
         var name = NameBox.Text.Trim();
-        if (name.Length == 0) return Refuse("Give the subscription a name.", NameBox);
+        if (name.Length == 0) return Refuse(Phrase.Of("Give the subscription a name."), NameBox);
         Money? price = null;
         if (PriceBox.Text.Trim().Length > 0)
         {
             if (!SubscriptionText.TryPrice(PriceBox.Text, out var amount))
-                return Refuse(Numbers.Read(PriceBox.Text).Unclear is { Length: > 0 } unclear ? unclear : $"“{PriceBox.Text.Trim()}” isn’t a price. Type only the number, like {Numbers.Example(19.99)}.", PriceBox);
+                return Refuse(Numbers.Read(PriceBox.Text).Unclear is { Length: > 0 } unclear ? unclear : Phrase.Of($"“{PriceBox.Text.Trim()}” isn’t a price. Type only the number, like {Numbers.Example(19.99)}."), PriceBox);
             var currency = CurrencyBox.Text.Trim().ToUpperInvariant();
-            if (currency.Length != 3 || !currency.All(char.IsAsciiLetter)) return Refuse("Type the currency as three letters, like USD or EUR.", CurrencyBox);
+            if (currency.Length != 3 || !currency.All(char.IsAsciiLetter)) return Refuse(Phrase.Of("Type the currency as three letters, like USD or EUR."), CurrencyBox);
             price = new(Math.Round(amount, 2, MidpointRounding.AwayFromZero), currency);
         }
         var (every, renews) = ((Every)EveryBox.SelectedValue, RenewsBox.IsChecked == true);
         if (!SubscriptionText.TryDay(DateBox.Text, out var day))
-            return Refuse(DateBox.Text.Trim().Length == 0 ? $"Type a date, like {Written(model.Today.AddMonths(1))}." : $"“{DateBox.Text.Trim()}” isn’t a date. Type one like {Written(model.Today.AddMonths(1))}.", DateBox);
-        if (day.Year < 2000 || day > model.Today.AddYears(10)) return Refuse("That date is too far away. Check the year.", DateBox);
+            return Refuse(DateBox.Text.Trim().Length == 0 ? Phrase.Of($"Type a date, like {Written(model.Today.AddMonths(1))}.") : Phrase.Of($"“{DateBox.Text.Trim()}” isn’t a date. Type one like {Written(model.Today.AddMonths(1))}."), DateBox);
+        if (day.Year < 2000 || day > model.Today.AddYears(10)) return Refuse(Phrase.Of("That date is too far away. Check the year."), DateBox);
         // The day shown can be a short month's stand-in for the 31st, which must not be lost by saving.
         if (before is { Renews: true } && renews && every == before.Every && day == before.NextFrom(model.Today)) day = before.Next;
         return new(before?.Id ?? Guid.NewGuid(), name, price, every, day, renews)

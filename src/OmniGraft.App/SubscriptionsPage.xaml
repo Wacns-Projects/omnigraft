@@ -144,10 +144,10 @@
                           <TextBlock x:Name="PerText" Text="{Binding Per}" Style="{StaticResource Quiet}" TextAlignment="Right" Visibility="{Binding Per, Converter={StaticResource HasText}}" />
                         </StackPanel>
                         <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                          <Button x:Name="EditButton" Click="Edit" Style="{StaticResource RowButton}" ToolTip="Edit…" AutomationProperties.Name="{Binding EditSpoken}">
+                          <Button x:Name="EditButton" Click="Edit" Style="{StaticResource RowButton}" ToolTip="{local:Said Edit…}" AutomationProperties.Name="{Binding EditSpoken}">
                             <TextBlock Text="&#xE70F;" Style="{StaticResource Glyph}" FontSize="14" />
                           </Button>
-                          <Button x:Name="RemoveButton" Click="Remove" Style="{StaticResource RowButton}" ToolTip="Remove…" AutomationProperties.Name="{Binding RemoveSpoken}">
+                          <Button x:Name="RemoveButton" Click="Remove" Style="{StaticResource RowButton}" ToolTip="{local:Said Remove…}" AutomationProperties.Name="{Binding RemoveSpoken}">
                             <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" FontSize="14" />
                           </Button>
                         </StackPanel>

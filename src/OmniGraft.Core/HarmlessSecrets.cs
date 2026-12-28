@@ -24,13 +24,13 @@ public sealed class HarmlessSecrets(string root)
         {
             var now = Read();
             // The first one brings the key of its search with it. Another key can only come from another window or command, whose marks mean nothing here.
-            if (now.Harmless.Count > 0 && !now.Key.AsSpan().SequenceEqual(from.Key)) throw new GraftException("Harmless marks were changed elsewhere meanwhile. Look again, then mark it.");
+            if (now.Harmless.Count > 0 && !now.Key.AsSpan().SequenceEqual(from.Key)) throw new GraftException(Phrase.Of("Harmless marks were changed elsewhere meanwhile. Look again, then mark it."));
             var next = new SecretMarks(from.Key, now.Harmless).With(mark, harmless);
             try
             {
                 Files.WriteAtomic(Place, JsonSerializer.Serialize(new Saved(Convert.ToBase64String(ProtectedData.Protect(from.Key, null, DataProtectionScope.CurrentUser)), [.. next.Harmless.Order(StringComparer.Ordinal)]), Json));
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The mark couldn't be saved. {e.Message}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{Phrase.Of("The mark couldn't be saved.")} {e.Message}"); }
             return next;
         }
     }
@@ -46,7 +46,7 @@ public sealed class HarmlessSecrets(string root)
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return SecretMarks.New(); }
         catch (Exception e) when (e is JsonException or DecoderFallbackException or FormatException or CryptographicException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{Place} can't be read on this PC, so what you marked as harmless isn't known. Move it aside to begin anew.");
+            throw new GraftException(Phrase.Of($"{Place} can't be read on this PC, so what you marked as harmless isn't known. Move it aside to begin anew."));
         }
     }
 }

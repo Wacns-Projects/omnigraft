@@ -40,9 +40,9 @@ internal sealed class ChatRow(Chat chat) : TalkRow
     public string More => look.More;
     /// The helper agents of this conversation that have the words, oldest first.
     public IReadOnlyList<ChatMatch> Helpers { get; private set; } = [];
-    public string HelperText => Helpers.Count switch { 0 => "", 1 => "Also in 1 helper agent…", var many => $"Also in {Numbers.Count(many)} helper agents…" };
+    public string HelperText => Helpers.Count == 0 ? "" : Phrase.Count(Helpers.Count, $"Also in 1 helper agent…", $"Also in {Numbers.Count(Helpers.Count):count} helper agents…");
     public ChatNote Note { get; private set; } = new();
-    public string HelperHelp => Helpers.Count > 0 ? "Ctrl+Enter shows its helper agents" : "";
+    public string HelperHelp => Helpers.Count > 0 ? Phrase.Of("Ctrl+Enter shows its helper agents") : "";
     public override string ToString() => Spoken;
 
     public void Show(Chat chat, ChatNote note, ChatMatch? match, IReadOnlyList<ChatMatch> helpers, IReadOnlyList<string> words, string heading, bool isLast, bool namesProject, bool namesDay, DateTimeOffset now)
@@ -52,23 +52,30 @@ internal sealed class ChatRow(Chat chat) : TalkRow
         (Chat, Note) = (chat, note);
         var shownTags = note.Tags.Select(HiddenNames.Own).ToList();
         var tags = string.Join(" ", shownTags.Select(t => "#" + t));
-        var title = chat.Title.Length > 0 ? HiddenNames.Own(chat.Title) : "Without a title";
+        var title = chat.Title.Length > 0 ? HiddenNames.Own(chat.Title) : Phrase.Of("Without a title");
         chat = chat with { Branch = HiddenNames.Own(chat.Branch) };
         var time = ChatsModel.TimeOf(chat.Last, now);
         var project = ChatsModel.NameOf(chat.Project);
-        var listedBy = chat.ListedBy is { } other ? $"listed by {ChatsModel.TitleOf(other)}" : "";
-        var archived = chat.Archived ? "archived" : chat.IsUnlisted && chat.Deleted is null ? "not in ChatGPT’s list" : "";
+        static string Plain(Account its) => ChatsModel.TitleOf(its).Replace(":", "");
+        var listedBy = chat.ListedBy is { } other ? Phrase.Of($"listed by {ChatsModel.TitleOf(other)}") : "";
+        var spokenListedBy = chat.ListedBy is { } lister ? Phrase.Of($"listed by {Plain(lister)}") : "";
+        var archived = chat.Archived ? Phrase.Of("archived") : chat.IsUnlisted && chat.Deleted is null ? Phrase.Of("not in ChatGPT’s list") : "";
         var warns = chat.Deleted is { IsWhole: false } || chat is { Deleted: null, IsKeptCopy: false, HasCopy: false } && KeptChats.IsEnding(chat, now, ChatsModel.EndsSoon);
-        var kept = chat.Deleted is { } deleted ? deleted.Older.Length > 0 ? "restored, earlier versions of files left" : deleted.IsWhole ? "deleted " + ChatsModel.LowerTimeOf(deleted.At, now) : "deleting it was interrupted" : chat.IsKeptCopy ? "only a copy is left" : chat.HasCopy ? "copy kept" : KeptChats.IsEnding(chat, now, ChatsModel.EndsSoon) ? ChatsModel.EndOf(chat.EndsOn!.Value - now, chat.Home.Provider) : "";
+        // Between others, or alone as the warning.
+        string Kept(bool alone) => chat.Deleted is { } deleted ? deleted.Older.Length > 0 ? Phrase.Of(alone ? "Restored, earlier versions of files left" : "restored, earlier versions of files left")
+            : deleted.IsWhole ? ChatsModel.DeletedAt(deleted.At, now) : Phrase.Of(alone ? "Deleting it was interrupted" : "deleting it was interrupted")
+            : chat.IsKeptCopy ? Phrase.Of("only a copy is left") : chat.HasCopy ? Phrase.Of("copy kept") : KeptChats.IsEnding(chat, now, ChatsModel.EndsSoon) ? ChatsModel.EndOf(chat.EndsOn!.Value - now, chat.Home.Provider) : "";
+        var kept = Kept(alone: false);
+        var hidden = note.Hidden ? Phrase.Of("hidden", "a conversation") : "";
         var places = match is null ? 0 : match.Hits.Count + match.More;
         static string Join(string between, params string[] parts) => string.Join(between, parts.Where(p => p.Length > 0));
         var next = new Look(title, time,
-            Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, namesProject ? project : "", chat.Branch, archived, kept, note.Hidden ? "hidden" : "", tags), heading, isLast,
-            Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, kept, note.Pinned ? "pinned" : "", note.Hidden ? "hidden" : "", note.Tags.Count > 0 ? $"tags: {string.Join(", ", shownTags)}" : "", places switch { 0 => "", 1 => "1 match", _ => $"{Numbers.Count(places)} matches" },
-                helpers.Count switch { 0 => "", 1 => "found in 1 helper agent", _ => $"found in {Numbers.Count(helpers.Count)} helper agents" }),
-            match is { More: > 0 } ? $"and {Numbers.Count(match.More)} more" : "",
-            namesDay ? time : ClockTime.Text(Wording.Here(chat.Last, now)), Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, chat.Branch, archived, warns ? "" : kept, note.Hidden ? "hidden" : "", tags),
-            namesProject ? project : "", warns ? char.ToUpper(kept[0]) + kept[1..] : "", match, LetterOf(chat.Home), chat.Home.Colour);
+            Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, namesProject ? project : "", chat.Branch, archived, kept, hidden, tags), heading, isLast,
+            Join(Phrase.Comma, title, Plain(chat.Home), spokenListedBy, project, ChatsModel.LowerTimeOf(chat.Last, now), archived, kept, note.Pinned ? Phrase.Of("pinned") : "", hidden, note.Tags.Count > 0 ? Phrase.Of($"tags: {string.Join(Phrase.Comma, shownTags)}") : "", places == 0 ? "" : Phrase.Count(places, $"1 match", $"{Numbers.Count(places):count} matches"),
+                helpers.Count == 0 ? "" : Phrase.Count(helpers.Count, $"found in 1 helper agent", $"found in {Numbers.Count(helpers.Count):count} helper agents")),
+            match is { More: > 0 } ? Phrase.Count(match.More, $"and 1 more", $"and {Numbers.Count(match.More):count} more") : "",
+            namesDay ? time : ClockTime.Text(Wording.Here(chat.Last, now)), Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, chat.Branch, archived, warns ? "" : kept, hidden, tags),
+            namesProject ? project : "", warns ? Kept(alone: true) : "", match, LetterOf(chat.Home), chat.Home.Colour);
         // Others can be as many as before.
         var its = helpers.OrderBy(m => m.Chat.Last).ThenBy(m => m.Chat.Key, StringComparer.Ordinal).ToList();
         if (next == look && its.SequenceEqual(Helpers)) return;
@@ -182,7 +189,7 @@ internal sealed partial class ChatsModel : Observable
         }
     }
 
-    public IReadOnlyList<KeyValuePair<string, string>> ViewChoices { get; private set; } = [new(Current, "All")];
+    public IReadOnlyList<KeyValuePair<string, string>> ViewChoices { get; private set; } = [new(Current, Phrase.Of("All", "conversations"))];
     /// Which conversations show. A list that is being filled hands back null.
     public string? View
     {
@@ -201,19 +208,19 @@ internal sealed partial class ChatsModel : Observable
     private void LookAtNotes(Func<IReadOnlyDictionary<string, ChatNote>> read)
     {
         try { (notes, unsorted) = (read(), ""); }
-        catch (Exception e) when (e is GraftException or System.IO.IOException or UnauthorizedAccessException) { unsorted = App.Problem.Describe(e, "Names and tags couldn’t be read."); }
+        catch (Exception e) when (e is GraftException or System.IO.IOException or UnauthorizedAccessException) { unsorted = App.Problem.Describe(e, Phrase.Of("Names and tags couldn’t be read.")); }
         LookAtViews();
         Changed(nameof(Problem));
     }
 
     private void LookAtViews()
     {
-        List<KeyValuePair<string, string>> choices = [new(Current, "All")];
-        if (notes.Values.Any(n => n.Pinned)) choices.Add(new(Pinned, "Pinned"));
+        List<KeyValuePair<string, string>> choices = [new(Current, Phrase.Of("All", "conversations"))];
+        if (notes.Values.Any(n => n.Pinned)) choices.Add(new(Pinned, Phrase.Of("Pinned", "conversations")));
         choices.AddRange(AllTags.Select(t => new KeyValuePair<string, string>("#" + t, "#" + HiddenNames.Own(t))));
-        if (notes.Values.Any(n => n.Hidden)) choices.Add(new(Hidden, "Hidden"));
-        if (lists.Values.Any(l => l.Chats.Any(IsCopy))) choices.Add(new(Copies, "Copies"));
-        if (deleted.Count > 0) choices.Add(new(Deleted, "Deleted"));
+        if (notes.Values.Any(n => n.Hidden)) choices.Add(new(Hidden, Phrase.Of("Hidden", "conversations")));
+        if (lists.Values.Any(l => l.Chats.Any(IsCopy))) choices.Add(new(Copies, Phrase.Of("Copies", "conversations")));
+        if (deleted.Count > 0) choices.Add(new(Deleted, Phrase.Of("Deleted", "conversations")));
         // The last one of its kind can be gone.
         if (choices.All(c => c.Key != view)) view = Current;
         if (!choices.SequenceEqual(ViewChoices))
@@ -230,23 +237,27 @@ internal sealed partial class ChatsModel : Observable
     /// Null when the last change was saved.
     public string? SortProblem => unsorted.Length > 0 ? unsorted : null;
     internal static readonly TimeSpan EndsSoon = TimeSpan.FromDays(7);
-    internal static string EndOf(TimeSpan left, Provider provider) =>
-        $"{(provider == Provider.Claude ? "Claude Code" : Providers.Label(provider))} deletes it {(left <= TimeSpan.Zero ? "when it next starts" : left < TimeSpan.FromDays(1) ? "within a day" : left < TimeSpan.FromDays(2) ? "tomorrow" : $"in {(int)left.TotalDays} days")}";
+    internal static string EndOf(TimeSpan left, Provider provider)
+    {
+        var (app, days) = (provider == Provider.Claude ? "Claude Code" : Providers.Label(provider), (int)left.TotalDays);
+        return left <= TimeSpan.Zero ? Phrase.Of($"{app} deletes it when it next starts") : left < TimeSpan.FromDays(1) ? Phrase.Of($"{app} deletes it within a day")
+            : left < TimeSpan.FromDays(2) ? Phrase.Of($"{app} deletes it tomorrow") : Phrase.Count(days, $"{app} deletes it in 1 day", $"{app} deletes it in {Numbers.Count(days):count} days");
+    }
 
     private IReadOnlyList<Chat> Ending => Listed().SelectMany(l => l.Chats).Where(c => !IsCopy(c) && KeptChats.IsEnding(c, now(), EndsSoon)).DistinctBy(c => c.Key).ToList();
     /// The button beside the state, for those that are deleted soon.
-    public string KeepText => keeping || Ending.Count is not (> 0 and var count) ? "" : count == 1 ? "_Keep a copy of 1 that is deleted soon" : $"_Keep copies of {Numbers.Count(count)} that are deleted soon";
+    public string KeepText => keeping || Ending.Count is not (> 0 and var count) ? "" : Phrase.Count(count, $"_Keep a copy of 1 that is deleted soon", $"_Keep copies of {Numbers.Count(count):count} that are deleted soon");
     /// How the keeping went.
     public string Kept { get; private set => Set(ref field, value); } = "";
     private bool keeping;
 
     public Task KeepEndingAsync() => KeepAsync(Ending);
-    public Task KeepAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(KeptChats.CanKeep).ToList(), "Keeping copies…", its =>
-        backend.KeepChats(its, closed.Token) is var count && count == 1 ? "1 copy is kept." : $"{Numbers.Count(count)} copies are kept.");
-    public Task ForgetKeptAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.HasCopy).ToList(), "Deleting…", its =>
+    public Task KeepAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(KeptChats.CanKeep).ToList(), Phrase.Of("Keeping copies…"), its =>
+        backend.KeepChats(its, closed.Token) is var count ? Phrase.Count(count, $"1 copy is kept.", $"{Numbers.Count(count):count} copies are kept.") : "");
+    public Task ForgetKeptAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.HasCopy).ToList(), Phrase.Of("Deleting…"), its =>
     {
         backend.ForgetKept(its);
-        return its.Count == 1 ? "The copy is in the Recycle Bin." : $"{Numbers.Count(its.Count)} copies are in the Recycle Bin.";
+        return Phrase.Count(its.Count, $"The copy is in the Recycle Bin.", $"{Numbers.Count(its.Count):count} copies are in the Recycle Bin.");
     });
 
     /// What to know before these are deleted, or null when that can't be found out or they can't be deleted now.
@@ -255,17 +266,21 @@ internal sealed partial class ChatsModel : Observable
         if (keeping) return null;
         try { return await Task.Run(() => backend.NotesOnDeleting(chats, closed.Token), closed.Token); }
         catch (OperationCanceledException) { return null; }
-        catch (Exception e) { Kept = App.Problem.Describe(e, "That didn’t work."); return null; }
+        catch (Exception e) { Kept = App.Problem.Describe(e, Phrase.Of("That didn’t work.")); return null; }
     }
 
-    public Task DeleteAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(DeletedChats.CanDelete).ToList(), "Deleting…", its =>
-        backend.DeleteChats(its, accounts, closed.Token) is var count && count == 1 ? "1 conversation is deleted. Show > Deleted can bring it back." : $"{Numbers.Count(count)} conversations are deleted. Show > Deleted can bring them back.");
+    public Task DeleteAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(DeletedChats.CanDelete).ToList(), Phrase.Of("Deleting…"), its =>
+        backend.DeleteChats(its, accounts, closed.Token) is var count ? Phrase.Count(count, $"1 conversation is deleted. Show > Deleted can bring it back.", $"{Numbers.Count(count):count} conversations are deleted. Show > Deleted can bring them back.") : "");
     /// The accounts that all of these can be copied to.
     public IReadOnlyList<Account> TargetsFor(IReadOnlyList<Chat> chats) => chats.Count == 0 || !chats.All(ChatCopies.CanCopy) ? [] : accounts.Where(a => chats.All(c => ChatCopies.CanTake(a, c))).ToList();
-    public Task CopyAsync(IReadOnlyList<Chat> chats, Account target) => ChangeKeptAsync(chats, "Copying…", its =>
-        (backend.CopyChats(its, target, closed.Token) is var count && count == 1 ? "1 conversation is copied." : $"{Numbers.Count(count)} conversations are copied.") + (target.Provider == Provider.ChatGpt ? " If ChatGPT is open, it may show this only after its next start." : ""));
-    public Task SaveForAnotherPcAsync(IReadOnlyList<Chat> chats, string file) => ChangeKeptAsync(chats.Where(ChatPackages.CanPack).ToList(), "Packing…", its =>
-        (backend.SaveChats(its, file, closed.Token) is var count && count == 1 ? "1 conversation is" : $"{Numbers.Count(count)} conversations are"), () => $" in {HiddenNames.Folder(System.IO.Path.GetFileName(file))}. On the other PC, use Import under Conversations.");
+    public Task CopyAsync(IReadOnlyList<Chat> chats, Account target) => ChangeKeptAsync(chats, Phrase.Of("Copying…"), its =>
+        (backend.CopyChats(its, target, closed.Token) is var count ? Phrase.Count(count, $"1 conversation is copied.", $"{Numbers.Count(count):count} conversations are copied.") : "") + (target.Provider == Provider.ChatGpt ? " " + AfterNextStart : ""));
+    private static string AfterNextStart => Phrase.Of("If ChatGPT is open, it may show this only after its next start.");
+    public Task SaveForAnotherPcAsync(IReadOnlyList<Chat> chats, string file) => ChangeKeptAsync(chats.Where(ChatPackages.CanPack).ToList(), Phrase.Of("Packing…"), its =>
+    {
+        var count = backend.SaveChats(its, file, closed.Token);
+        return () => HiddenNames.Folder(System.IO.Path.GetFileName(file)) is var name ? $"{Phrase.Count(count, $"1 conversation is in {name}.", $"{Numbers.Count(count):count} conversations are in {name}.")} {Phrase.Of("On the other PC, use Import under Conversations.")}" : "";
+    });
 
     /// The accounts that can get conversations from another PC.
     public IReadOnlyList<Account> Receivers => accounts.Where(a => a is { Provider: Provider.Claude or Provider.ChatGpt, IsPlace: false, LimitsOnly: false, IsExport: false }).ToList();
@@ -275,37 +290,40 @@ internal sealed partial class ChatsModel : Observable
         if (exporting) return null;
         try { return await Task.Run(() => backend.LookAtChats(file), closed.Token); }
         catch (OperationCanceledException) { return null; }
-        catch (Exception e) { ExportAnswer = App.Problem.Describe(e, "That didn’t work."); return null; }
+        catch (Exception e) { ExportAnswer = App.Problem.Describe(e, Phrase.Of("That didn’t work.")); return null; }
     }
-    public Task AddFromAnotherPcAsync(string file, Account target) => ChangeExportsAsync("Adding conversations…", () =>
+    public Task AddFromAnotherPcAsync(string file, Account target) => ChangeExportsAsync(Phrase.Of("Adding conversations…"), () =>
     {
         var (added, known) = backend.AddChats(file, target, closed.Token);
-        return (added > 0 ? target : null, (added == 0 ? "Nothing was added." : $"Added {Many(added)}.") + (known > 0 ? $" {Many(known)} {(known == 1 ? "was" : "were")} there already." : "") + (added > 0 && target.Provider == Provider.ChatGpt ? " If ChatGPT is open, it may show this only after its next start." : ""));
+        return (added > 0 ? target : null, (added == 0 ? Phrase.Of("Nothing was added.") : Phrase.Count(added, $"Added 1 conversation.", $"Added {Numbers.Count(added):count} conversations."))
+            + (known > 0 ? " " + Phrase.Count(known, $"1 conversation was there already.", $"{Numbers.Count(known):count} conversations were there already.") : "") + (added > 0 && target.Provider == Provider.ChatGpt ? " " + AfterNextStart : ""));
     });
     internal void TellOfImport(string text) => ExportAnswer = text;
-    public Task ShowInAppAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(ChatCopies.CanShow).ToList(), "Asking Codex…", its =>
-        (backend.ShowChats(its) is var count && count == 1 ? "1 conversation is" : $"{Numbers.Count(count)} conversations are") + " in ChatGPT’s list again. If ChatGPT is open, it may show this only after its next start.");
+    public Task ShowInAppAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(ChatCopies.CanShow).ToList(), Phrase.Of("Asking Codex…"), its =>
+        (backend.ShowChats(its) is var count ? Phrase.Count(count, $"1 conversation is in ChatGPT’s list again.", $"{Numbers.Count(count):count} conversations are in ChatGPT’s list again.") : "") + " " + AfterNextStart);
     /// Not one that is back, of which only earlier versions of some files are left.
     public static bool CanRestore(Chat chat) => chat.Deleted is { Older: "" };
-    public Task ShowOlderAsync(Chat chat) => ChangeKeptAsync([chat], "Opening the folder…", its => { backend.ShowLeftFolder(its[0].Deleted!.Older); return ""; });
-    public Task RestoreAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(CanRestore).ToList(), "Restoring…", its =>
-        backend.RestoreChats(its, closed.Token) is var count && count == 1 ? "1 conversation is back." : $"{Numbers.Count(count)} conversations are back.");
-    public Task FinishDeletingAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is { IsWhole: false }).ToList(), "Deleting…", its => { backend.FinishDeleting(its); return "Done."; });
-    public Task ForgetDeletedAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is { IsWhole: true }).ToList(), "Deleting…", its =>
+    public Task ShowOlderAsync(Chat chat) => ChangeKeptAsync([chat], Phrase.Of("Opening the folder…"), its => { backend.ShowLeftFolder(its[0].Deleted!.Older); return ""; });
+    public Task RestoreAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(CanRestore).ToList(), Phrase.Of("Restoring…"), its =>
+        backend.RestoreChats(its, closed.Token) is var count ? Phrase.Count(count, $"1 conversation is back.", $"{Numbers.Count(count):count} conversations are back.") : "");
+    public Task FinishDeletingAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is { IsWhole: false }).ToList(), Phrase.Of("Deleting…"), its => { backend.FinishDeleting(its); return Phrase.Of("Done."); });
+    public Task ForgetDeletedAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is { IsWhole: true }).ToList(), Phrase.Of("Deleting…"), its =>
     {
         backend.ForgetDeleted(its);
-        return its.Count == 1 ? "1 conversation is in the Recycle Bin." : $"{Numbers.Count(its.Count)} conversations are in the Recycle Bin.";
+        return Phrase.Count(its.Count, $"1 conversation is in the Recycle Bin.", $"{Numbers.Count(its.Count):count} conversations are in the Recycle Bin.");
     });
 
-    private async Task ChangeKeptAsync(IReadOnlyList<Chat> its, string during, Func<IReadOnlyList<Chat>, string> change, Func<string>? where = null)
+    private Task ChangeKeptAsync(IReadOnlyList<Chat> its, string during, Func<IReadOnlyList<Chat>, string> change) => ChangeKeptAsync(its, during, chosen => { var answer = change(chosen); return () => answer; });
+    /// The answer is made on the thread of the window, as the names in it can be hidden.
+    private async Task ChangeKeptAsync(IReadOnlyList<Chat> its, string during, Func<IReadOnlyList<Chat>, Func<string>> change)
     {
         if (keeping || its.Count == 0) return;
         (keeping, Kept) = (true, during);
         Changed(nameof(KeepText));
         string answer;
-        try { answer = await Task.Run(() => change(its), closed.Token) + where?.Invoke(); }
+        try { answer = (await Task.Run(() => change(its), closed.Token))(); }
         catch (OperationCanceledException) { return; }
-        catch (Exception e) { answer = App.Problem.Describe(e, "That didn’t work."); }
+        catch (Exception e) { answer = App.Problem.Describe(e, Phrase.Of("That didn’t work.")); }
         finally { keeping = false; }
         if (closed.IsCancellationRequested) return;
         Kept = answer;
@@ -324,13 +342,14 @@ internal sealed partial class ChatsModel : Observable
     public bool CanChangeExports => !exporting;
 
     /// Shows the conversations of the export afterwards.
-    public Task OpenExportAsync(IReadOnlyList<string> files) => ChangeExportsAsync("Looking for conversations…", () =>
+    public Task OpenExportAsync(IReadOnlyList<string> files) => ChangeExportsAsync(Phrase.Of("Looking for conversations…"), () =>
     {
         var (export, count, unread) = backend.OpenExport(files, closed.Token);
-        return (export, $"Opened {Many(count)}.{(unread > 0 ? $" {Many(unread)} in the file couldn’t be read." : "")} OmniGraft has its own copy now, so you can move or delete the file.");
+        return (export, Phrase.Count(count, $"Opened 1 conversation.", $"Opened {Numbers.Count(count):count} conversations.")
+            + (unread > 0 ? " " + Phrase.Count(unread, $"1 conversation in the file couldn’t be read.", $"{Numbers.Count(unread):count} conversations in the file couldn’t be read.") : "") + " " + Phrase.Of("OmniGraft has its own copy now, so you can move or delete the file."));
     });
 
-    public Task CloseExportAsync(Account export) => ChangeExportsAsync("Removing…", () => { backend.CloseExport(export); return (null, "Removed. OmniGraft’s copy is in the Recycle Bin."); });
+    public Task CloseExportAsync(Account export) => ChangeExportsAsync(Phrase.Of("Removing…"), () => { backend.CloseExport(export); return (null, Phrase.Of("Removed. OmniGraft’s copy is in the Recycle Bin.")); });
 
     private async Task ChangeExportsAsync(string during, Func<(Account? Shown, string Answer)> change)
     {
@@ -340,7 +359,7 @@ internal sealed partial class ChatsModel : Observable
         var (shown, answer) = ((Account?)null, "");
         try { (shown, answer) = await Task.Run(change, closed.Token); }
         catch (OperationCanceledException) { return; }
-        catch (Exception e) { answer = App.Problem.Describe(e, "That didn’t work."); }
+        catch (Exception e) { answer = App.Problem.Describe(e, Phrase.Of("That didn’t work.")); }
         finally { exporting = false; }
         if (closed.IsCancellationRequested) return;
         ExportAnswer = answer;
@@ -420,46 +439,52 @@ internal sealed partial class ChatsModel : Observable
         get
         {
             var count = Rows.Count;
-            if (loading) return "Looking for conversations…";
-            if (searching) return $"Searching{(amongHelpers ? " helper agents" : "")}{(part is { } done ? $": {Percent(done)}." : "…")} {Many(count, "No")} so far.";
-            if (stopped) return $"Stopped{(part is { } at ? $" at {Percent(at)}" : "")}. {Many(count, "No")} so far.";
-            if (words.Count > 0) return count > 0 ? $"{(Missed.Length > 0 ? Missed.Trim() + " " : "")}{Many(count)} found.{(view != Hidden && hidden > 0 ? $" {Numbers.Count(hidden)} more hidden." : "")}" : "";
-            if (view == Deleted) return count == 0 ? "" : $"{Many(count)}. {(count == 1 ? "It takes" : "They take")} up room until you delete {(count == 1 ? "it" : "them")} for good.";
+            if (loading) return Phrase.Of("Looking for conversations…");
+            if (searching) return $"{(part is not { } done ? Phrase.Of(amongHelpers ? "Searching helper agents…" : "Searching…") : amongHelpers ? Phrase.Of($"Searching helper agents: {Percent(done)}.") : Phrase.Of($"Searching: {Percent(done)}."))} {SoFar(count)}";
+            if (stopped) return $"{(part is { } at ? Phrase.Of($"Stopped at {Percent(at)}.") : Phrase.Of("Stopped."))} {SoFar(count)}";
+            if (words.Count > 0) return count > 0 ? string.Join(" ", new[]
+            {
+                Missed, Phrase.Count(count, $"1 conversation found.", $"{Numbers.Count(count):count} conversations found."), view != Hidden && hidden > 0 ? Phrase.Count(hidden, $"1 more hidden.", $"{Numbers.Count(hidden):count} more hidden.") : "",
+            }.Where(t => t.Length > 0)) : "";
+            if (view == Deleted) return count == 0 ? "" : Phrase.Count(count, $"1 conversation. It takes up room until you delete it for good.", $"{Numbers.Count(count):count} conversations. They take up room until you delete them for good.");
             var shown = Listed().ToList();
             var (copies, broken) = (shown.Sum(l => l.Copies), shown.Sum(l => l.Unreadable));
             return string.Join(" ", new[]
             {
                 // First, because a low window shows only the beginning of this.
-                broken > 0 ? $"{Many(broken)} couldn’t be read." : "",
-                count > 0 ? Many(count) + "." : "",
-                copies switch { 0 => "", 1 => "1 copy of a Claude chat in ChatGPT is left out.", _ => $"{Numbers.Count(copies)} copies of Claude chats in ChatGPT are left out." },
-                view != Hidden && hidden > 0 ? $"{Many(hidden)} hidden." : "",
-                view != Copies && copied > 0 ? copied == 1 ? "1 copy is left out." : $"{Numbers.Count(copied)} copies are left out." : "",
+                broken > 0 ? Phrase.Count(broken, $"1 conversation couldn’t be read.", $"{Numbers.Count(broken):count} conversations couldn’t be read.") : "",
+                count > 0 ? Phrase.Count(count, $"1 conversation.", $"{Numbers.Count(count):count} conversations.") : "",
+                copies == 0 ? "" : Phrase.Count(copies, $"1 copy of a Claude chat in ChatGPT is left out.", $"{Numbers.Count(copies):count} copies of Claude chats in ChatGPT are left out."),
+                view != Hidden && hidden > 0 ? Phrase.Count(hidden, $"1 conversation hidden.", $"{Numbers.Count(hidden):count} conversations hidden.") : "",
+                view != Copies && copied > 0 ? Phrase.Count(copied, $"1 copy is left out.", $"{Numbers.Count(copied):count} copies are left out.") : "",
             }.Where(t => t.Length > 0));
         }
     }
 
     /// In place of the list, when there is nothing in it.
     public string EmptyText => Rows.Count > 0 || loading || searching || stopped || !loaded ? ""
-        : view != Hidden && hidden > 0 ? $"Only hidden conversations {(words.Count > 0 ? "have these words" : "are here")}. Choose Hidden under Show to see them."
-        : view != Current && words.Count == 0 ? "None of the conversations shown under this choice are in this account."
-        : words.Count > 0 ? LooksInside ? $"Nothing found for “{search.Trim()}”.{(amongHelpers ? " Claude’s helper agents don’t have it either." : " Helper agents aren’t searched.")}{Missed}"
-            : $"No title, folder or ID contains “{search.Trim()}”. Type at least {ShortestSearch} characters to search the text too."
+        : view != Hidden && hidden > 0 ? Phrase.Of(words.Count > 0 ? "Only hidden conversations have these words. Choose Hidden under Show to see them." : "Only hidden conversations are here. Choose Hidden under Show to see them.")
+        : view != Current && words.Count == 0 ? Phrase.Of("None of the conversations shown under this choice are in this account.")
+        : words.Count > 0 ? LooksInside ? $"{Phrase.Of($"Nothing found for “{search.Trim()}”.")} {Phrase.Of(amongHelpers ? "Claude’s helper agents don’t have it either." : "Helper agents aren’t searched.")} {Missed}".TrimEnd()
+            : $"{Phrase.Of($"No title, folder or ID contains “{search.Trim()}”.")} {Phrase.Count(ShortestSearch, $"Type at least 1 character to search the text too.", $"Type at least {Numbers.Count(ShortestSearch):count} characters to search the text too.")}"
         // They may be in what couldn't be read.
         : unread.Length > 0 || failed.Count + gone.Count > 0 || Listed().Any(l => l.Unreadable > 0) ? ""
-        : account != Every && lists.Values.Any(l => l.Chats.Count > 0) ? $"No conversations of {AccountChoices.First(a => a.Key == account).Value} were found on this PC."
-        : $"No conversations of {AppsHere} were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here, but Import above opens the file they send when you ask for your data.";
+        : account != Every && lists.Values.Any(l => l.Chats.Count > 0) ? Phrase.Of($"No conversations of {AccountChoices.First(a => a.Key == account).Value} were found on this PC.")
+        : Phrase.Of($"No conversations of {AppsHere} were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here, but Import above opens the file they send when you ask for your data.");
     /// The newer ones only for somebody who has them.
     private string AppsHere
     {
         get
         {
             string[] apps = ["Claude Code", "Codex", "Antigravity", .. accounts.Select(a => a.Provider).Where(p => !AppParts.HasDesktop(p)).Distinct().Order().Select(Providers.Label)];
-            return $"{string.Join(", ", apps[..^1])} or {apps[^1]}";
+            return Phrase.Of($"{string.Join(Phrase.Comma, apps[..^1])} or {apps[^1]}");
         }
     }
-    private string Missed => (missed > 0 ? $" {Many(missed)} couldn’t be searched to the end." : "")
-        + (missedHelpers switch { 0 => "", 1 => " 1 helper agent couldn’t be searched to the end.", _ => $" {Numbers.Count(missedHelpers)} helper agents couldn’t be searched to the end." });
+    private string Missed => string.Join(" ", new[]
+    {
+        missed == 0 ? "" : Phrase.Count(missed, $"1 conversation couldn’t be searched to the end.", $"{Numbers.Count(missed):count} conversations couldn’t be searched to the end."),
+        missedHelpers == 0 ? "" : Phrase.Count(missedHelpers, $"1 helper agent couldn’t be searched to the end.", $"{Numbers.Count(missedHelpers):count} helper agents couldn’t be searched to the end."),
+    }.Where(t => t.Length > 0));
     public bool CanClear => EmptyText.Length > 0 && words.Count > 0;
 
     private IReadOnlyList<Account> AccountsNow()
@@ -499,8 +524,8 @@ internal sealed partial class ChatsModel : Observable
     {
         LookAtAccounts();
         LookAtViews();
-        (unread, unsearched, unfound, unsorted) = (HiddenNames.Said(unread, "Some conversations couldn’t be read. Refresh to try again."), HiddenNames.Said(unsearched, "The search couldn’t be finished."),
-            HiddenNames.Said(unfound, "The conversation wasn’t found."), HiddenNames.Said(unsorted, "Names and tags couldn’t be read."));
+        (unread, unsearched, unfound, unsorted) = (HiddenNames.Said(unread, Phrase.Of("Some conversations couldn’t be read. Refresh to try again.")), HiddenNames.Said(unsearched, Phrase.Of("The search couldn’t be finished.")),
+            HiddenNames.Said(unfound, Phrase.Of("The conversation wasn’t found.")), HiddenNames.Said(unsorted, Phrase.Of("Names and tags couldn’t be read.")));
         (Kept, ExportAnswer) = (HiddenNames.Said(Kept, ""), HiddenNames.Said(ExportAnswer, ""));
         Changed(nameof(Problem));
         // Dropped by a search that is typed meanwhile.
@@ -523,7 +548,7 @@ internal sealed partial class ChatsModel : Observable
         accounts = AccountsNow();
         foreach (var gone in lists.Keys.Except(accounts.Select(Key)).ToList()) lists.Remove(gone);
         if (account != Every && accounts.All(a => Key(a) != account)) account = Every;
-        List<KeyValuePair<string, string>> choices = [new(Every, "All accounts"), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), TitleOf(a)))];
+        List<KeyValuePair<string, string>> choices = [new(Every, Phrase.Of("All accounts")), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), TitleOf(a)))];
         if (choices.SequenceEqual(AccountChoices)) return;
         // The box would show nothing if its list changed under a choice, so it has none meanwhile.
         relisting = true;
@@ -545,15 +570,15 @@ internal sealed partial class ChatsModel : Observable
     private TokenChoices Choices()
     {
         try { (var choices, unread) = (backend.LoadTokenChoices(), ""); return choices; }
-        catch (Exception e) when (TokenCounting.IsUnreadable(e)) { unread = App.Problem.Describe(e, "The list of added folders couldn’t be read.") + " Conversations in folders you added may be missing."; return new(); }
+        catch (Exception e) when (TokenCounting.IsUnreadable(e)) { unread = App.Problem.Describe(e, Phrase.Of("The list of added folders couldn’t be read.")) + " " + Phrase.Of("Conversations in folders you added may be missing."); return new(); }
     }
 
     /// Those whose conversations couldn't be read, and those whose folder can't be found. Named only when it is shown.
     private IReadOnlyList<Account> failed = [], gone = [];
     private string Unlisted => string.Join(" ", new[]
     {
-        failed.Count > 0 ? $"The conversations of {string.Join(" and ", failed.Select(TitleOf))} couldn’t be read. Try again in a moment." : "",
-        gone.Count > 0 ? $"{(gone.Count == 1 ? "The folder" : "The folders")} of {string.Join(" and ", gone.Select(TitleOf))} can’t be found now." : "",
+        failed.Count > 0 ? Phrase.Of($"The conversations of {And(failed.Select(TitleOf).ToList())} couldn’t be read. Try again in a moment.") : "",
+        gone.Count > 0 ? gone.Count == 1 ? Phrase.Of($"The folder of {TitleOf(gone[0])} can’t be found now.") : Phrase.Of($"The folders of {And(gone.Select(TitleOf).ToList())} can’t be found now.") : "",
     }.Where(t => t.Length > 0));
 
     /// Looks at every account anew. What was read before stays until then, and for good when an account can't be read now.
@@ -606,7 +631,7 @@ internal sealed partial class ChatsModel : Observable
         {
             if (cancel.IsCancellationRequested) return;
             // Nothing is closing: erasing sent whoever reads in the folders away.
-            (loading, away) = (false, "OmniGraft is erasing its data, so the conversations weren’t read. Refresh when that is over.");
+            (loading, away) = (false, Phrase.Of("OmniGraft is erasing its data, so the conversations weren’t read. Refresh when that is over."));
             Show();
             Changed(nameof(Problem));
             return;
@@ -635,7 +660,7 @@ internal sealed partial class ChatsModel : Observable
         await listing.Task;
         if (closed.IsCancellationRequested) return null;
         if (Look() is { } found) return found;
-        unfound = "The conversation in this link wasn’t found. It may be deleted, or belong to an account or folder that isn’t in OmniGraft.";
+        unfound = Phrase.Of("The conversation in this link wasn’t found. It may be deleted, or belong to an account or folder that isn’t in OmniGraft.");
         Changed(nameof(Problem));
         return null;
     }
@@ -651,7 +676,7 @@ internal sealed partial class ChatsModel : Observable
     {
         var found = row.Helpers.ToDictionary(m => m.Chat.Key, m => m.Hits[0].Place);
         var its = row.Helpers.Select(m => m.Chat).ToList();
-        return (new(backend, $"“{search.Trim()}” in: {row.Title}", its, its, now), helper => found.TryGetValue(helper.Key, out var place) ? place : null);
+        return (new(backend, Phrase.Of($"“{search.Trim()}” in: {row.Title}"), its, its, now), helper => found.TryGetValue(helper.Key, out var place) ? place : null);
     }
 
     public void Stop()
@@ -726,7 +751,7 @@ internal sealed partial class ChatsModel : Observable
         catch (Exception) when (cancel.IsCancellationRequested) { return; }
         catch (Exception e)
         {
-            (searching, stopped, unsearched) = (false, true, App.Problem.Describe(e, "The search couldn’t be finished."));
+            (searching, stopped, unsearched) = (false, true, App.Problem.Describe(e, Phrase.Of("The search couldn’t be finished.")));
             Show();
             Changed(nameof(Problem));
         }
@@ -763,7 +788,7 @@ internal sealed partial class ChatsModel : Observable
             {
                 var chat = members[i];
                 if (!rows.TryGetValue(chat.Key, out var row)) rows[chat.Key] = row = new(chat);
-                row.Show(chat, NoteOf(chat), words.Count > 0 ? matches.GetValueOrDefault(chat.Key) : null, words.Count > 0 && helping.TryGetValue(chat.Key, out var helpers) ? helpers : [], words, i == 0 ? $"{name} ({Numbers.Count(members.Count)})" : "", i == members.Count - 1, group != GroupBy.Project || IsApart(chat), group != GroupBy.Date || IsApart(chat) || name is not ("Today" or "Yesterday"), time);
+                row.Show(chat, NoteOf(chat), words.Count > 0 ? matches.GetValueOrDefault(chat.Key) : null, words.Count > 0 && helping.TryGetValue(chat.Key, out var helpers) ? helpers : [], words, i == 0 ? $"{name} ({Numbers.Count(members.Count)})" : "", i == members.Count - 1, group != GroupBy.Project || IsApart(chat), group != GroupBy.Date || IsApart(chat) || (time.Date - Wording.Here(chat.Last, time).Date).Days > 1, time);
                 wanted.Add(row);
             }
         showing = true;
@@ -780,7 +805,7 @@ internal sealed partial class ChatsModel : Observable
 
     /// Pinned ones stand above the groups, but among themselves they need no heading of that name.
     private bool IsApart(Chat chat) => view != Pinned && NoteOf(chat).Pinned;
-    private IEnumerable<(string Name, List<Chat> Chats)> Pins(List<Chat> chats) => chats.Where(IsApart).ToList() is { Count: > 0 } pins ? [("Pinned", pins)] : [];
+    private IEnumerable<(string Name, List<Chat> Chats)> Pins(List<Chat> chats) => chats.Where(IsApart).ToList() is { Count: > 0 } pins ? [(Phrase.Of("Pinned", "conversations"), pins)] : [];
     private int hidden, copied;
 
     private IEnumerable<(string Name, List<Chat> Chats)> Groups(List<Chat> chats, DateTimeOffset time)
@@ -790,7 +815,7 @@ internal sealed partial class ChatsModel : Observable
         var projects = chats.GroupBy(c => c.Project, StringComparer.OrdinalIgnoreCase).ToList();
         // By the whole path when two have the same name.
         var twice = projects.GroupBy(p => NameOf(p.Key), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return projects.Select(p => (NameOf(p.Key) is { Length: > 0 } name ? twice.Contains(name) ? HiddenNames.Folder(p.Key) : name : "Folder not recorded", p.ToList()));
+        return projects.Select(p => (NameOf(p.Key) is { Length: > 0 } name ? twice.Contains(name) ? HiddenNames.Folder(p.Key) : name : Phrase.Of("Folder not recorded"), p.ToList()));
     }
 
     private bool Fits(Chat chat) => words.All(w => ((string[])[chat.Title, chat.Folder, chat.Branch, IdFor(chat, w), NoteOf(chat).Name, .. NoteOf(chat).Tags.Select(t => "#" + t)]).Any(t => t.Contains(w, StringComparison.OrdinalIgnoreCase)));
@@ -800,19 +825,27 @@ internal sealed partial class ChatsModel : Observable
     private const string OfKimi = "session_";
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
-    internal static string TitleOf(Account a) => HiddenNames.WithApp(a, ": ") + (a is { IsPlace: true, IsExport: false } ? " (added folder)" : "");
-    internal static string RealTitleOf(Account a) => $"{Providers.Label(a.Provider)}: {(a is { IsDefault: true, IsExport: false } ? "Default" : a.Name)}{(a is { IsPlace: true, IsExport: false } ? " (added folder)" : "")}";
+    internal static string TitleOf(Account a) => a is { IsPlace: true, IsExport: false } ? Phrase.Of($"{HiddenNames.WithApp(a, ": ")} (added folder)") : HiddenNames.WithApp(a, ": ");
     internal static string NameOf(string path) => LastOf(HiddenNames.Folder(path));
     private static string LastOf(string path) => path.LastIndexOf('\\') is var at && at >= 0 && at < path.Length - 1 ? path[(at + 1)..] : path;
-    private static string Many(int count, string? none = null) => count == 1 ? "1 conversation" : $"{(count == 0 ? none ?? "0" : Numbers.Count(count))} conversations";
+    private static string SoFar(int count) => count == 0 ? Phrase.Of("No conversations so far.") : Phrase.Count(count, $"1 conversation so far.", $"{Numbers.Count(count):count} conversations so far.");
+    private static string And(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : names.Skip(1).Aggregate(names[0], (all, name) => Phrase.Of($"{all} and {name}"));
     /// Never 100% before the end.
     private static string Percent(double part) => $"{Math.Floor(Math.Clamp(part, 0, 0.99) * 100):0}%";
 
-    internal static string LowerTimeOf(DateTimeOffset at, DateTimeOffset now) => TimeOf(at, now) is var time && (time.StartsWith("Today") || time.StartsWith("Yesterday")) ? char.ToLower(time[0]) + time[1..] : time;
+    /// After something else.
+    internal static string LowerTimeOf(DateTimeOffset at, DateTimeOffset now) => DaysSince(at, now) switch { 0 => Phrase.Of($"today {Clock(at, now)}"), 1 => Phrase.Of($"yesterday {Clock(at, now)}"), _ => TimeOf(at, now) };
+    internal static string DeletedAt(DateTimeOffset at, DateTimeOffset now) => DaysSince(at, now) switch { 0 => Phrase.Of($"deleted today {Clock(at, now)}"), 1 => Phrase.Of($"deleted yesterday {Clock(at, now)}"), _ => Phrase.Of($"deleted {TimeOf(at, now)}") };
+    private static string Clock(DateTimeOffset at, DateTimeOffset now) => ClockTime.Text(Wording.Here(at, now));
+    private static int DaysSince(DateTimeOffset at, DateTimeOffset now) => (now.Date - Wording.Here(at, now).Date).Days;
     internal static string TimeOf(DateTimeOffset at, DateTimeOffset now)
     {
         var here = Wording.Here(at, now);
-        return here.Date == now.Date ? $"Today {ClockTime.Text(here)}" : here.Year == now.Year || here.Date == now.Date.AddDays(-1) ? Wording.Capital(Wording.At(at, now)) : Wording.Day(at, now);
+        return DaysSince(at, now) switch
+        {
+            0 => Phrase.Of($"Today {ClockTime.Text(here)}"), 1 => Phrase.Of($"Yesterday {ClockTime.Text(here)}"),
+            _ => here.Year == now.Year ? Wording.Capital(Wording.At(at, now)) : Wording.Day(at, now),
+        };
     }
 
     private static string DayOf(DateTimeOffset at, DateTimeOffset now)
@@ -820,19 +853,19 @@ internal sealed partial class ChatsModel : Observable
         var here = Wording.Here(at, now);
         return (now.Date - here.Date).Days switch
         {
-            <= 0 => "Today", 1 => "Yesterday", < 7 => "Last 7 days", < 30 => "Last 30 days", _ => here.DateTime.ToString("MMMM yyyy", Wording.Dates),
+            <= 0 => Phrase.Of("Today"), 1 => Phrase.Of("Yesterday"), < 7 => Phrase.Of("Last 7 days"), < 30 => Phrase.Of("Last 30 days"), _ => here.DateTime.ToString("MMMM yyyy", Wording.Dates),
         };
     }
 
     internal static string LabelOf(ChatHit hit, Chat chat) => hit.Kind switch
     {
-        StepKind.Prompt => "You",
+        StepKind.Prompt => Phrase.Of("You", "who wrote it"),
         StepKind.Reply => Providers.Label(chat.Home.Provider),
-        StepKind.Thinking => "Thinking",
-        StepKind.Command => "Command",
-        StepKind.Result => "Output",
-        StepKind.Change => hit.Name.Length > 0 ? $"File change in {NameOf(hit.Name.Replace('/', '\\'))}" : "File change",
-        StepKind.Picture => "Picture",
-        _ => "Note",
+        StepKind.Thinking => Phrase.Of("Thinking", "a step"),
+        StepKind.Command => Phrase.Of("Command", "a step"),
+        StepKind.Result => Phrase.Of("Output", "a step"),
+        StepKind.Change => hit.Name.Length > 0 ? Phrase.Of($"File change in {NameOf(hit.Name.Replace('/', '\\'))}") : Phrase.Of("File change", "a step"),
+        StepKind.Picture => Phrase.Of("Picture", "a step"),
+        _ => Phrase.Of("Note", "a step"),
     };
 }

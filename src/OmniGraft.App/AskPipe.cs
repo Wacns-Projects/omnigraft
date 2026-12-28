@@ -109,7 +109,7 @@ internal sealed class AskPipe : IDisposable
                 await ended.WaitAsync(last.Token);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or ObjectDisposedException or InvalidOperationException or TimeoutException) { }
-            finally { outcome.TrySetResult("Codex had already gone on, so this answer wasn’t used."); }
+            finally { outcome.TrySetResult(Phrase.Of("Codex had already gone on, so this answer wasn’t used.")); }
         }
     }
 
@@ -124,12 +124,12 @@ internal sealed class AskPipe : IDisposable
     {
         HookAnswer Back(string why) { Arrived?.Invoke(request, why); return HookAnswer.None; }
         if (await homeOf(request) is not { } home) return HookAnswer.None;
-        if (HookCall.CallerOf(pipe, helper) is not var (process, started)) return Back("It didn’t come from Claude Code itself.");
+        if (HookCall.CallerOf(pipe, helper) is not var (process, started)) return Back(Phrase.Of("It didn’t come from Claude Code itself."));
         ClaudeSession? Now() => ClaudeSession.Of(home, process, started) is { } its && its.Id == request.Session && its.Waits ? its : null;
         // It is written a moment before the hook is called. One that never waits, as in a script, would only be held up.
         var session = Now();
         for (var until = DateTime.UtcNow + ToWait; session is null && DateTime.UtcNow < until; session = Now()) await Task.Delay(Between, gone.Token);
-        if (session is null) return Back("Claude Code wasn’t waiting for an answer.");
+        if (session is null) return Back(Phrase.Of("Claude Code wasn’t waiting for an answer."));
 
         _ = WatchAsync(() => Now() == session, gone);
         var answer = await ask(new(request, process, session.Value.IsOfApp), gone.Token);
@@ -141,15 +141,15 @@ internal sealed class AskPipe : IDisposable
     {
         HookAnswer Back(string why) { Arrived?.Invoke(request, why); return HookAnswer.None; }
         if (await homeOf(request) is not { } home) return HookAnswer.None;
-        if (!isCodex(pipe, home, request.Session)) return Back("It didn’t come from the Codex that runs this session.");
+        if (!isCodex(pipe, home, request.Session)) return Back(Phrase.Of("It didn’t come from the Codex that runs this session."));
         // A command that was allowed can ask for its own text again, and Codex asks again when it wants more rights, which it doesn't say.
-        if (!IsNew(request)) return Back("Codex asked for the same again, perhaps with more rights.");
+        if (!IsNew(request)) return Back(Phrase.Of("Codex asked for the same again, perhaps with more rights."));
         if (await CodexTurn.WhyNotAsync(home, request, gone.Token) is { } why) return Back(why);
         var answer = await ask(new(request, 0, false) { Until = until, Outcome = outcome.Task }, gone.Token);
         if (gone.IsCancellationRequested || answer.Do == HookDecision.None) return HookAnswer.None;
         // A reviewer can have been turned on meanwhile, and this answer would skip it.
         if (CodexTurn.IsForPerson(home, request)) return answer;
-        outcome.TrySetResult("An automatic reviewer decides in this session now, so this answer wasn’t used.");
+        outcome.TrySetResult(Phrase.Of("An automatic reviewer decides in this session now, so this answer wasn’t used."));
         // It was shown, and its window says this.
         return HookAnswer.None;
     }

@@ -33,11 +33,11 @@
                 <ColumnDefinition />
               </Grid.ColumnDefinitions>
               <StackPanel>
-                <TextBlock Text="5-hour limit" Style="{StaticResource Quiet}" Margin="0,0,0,4" />
+                <TextBlock Text="{local:Said '5-hour limit'}" Style="{StaticResource Quiet}" Margin="0,0,0,4" />
                 <ComboBox ItemsSource="{Binding Short.Choices}" DisplayMemberPath="Text" SelectedValuePath="Key" SelectedValue="{Binding Short.Below}" AutomationProperties.Name="{Binding Short.Spoken}" />
               </StackPanel>
               <StackPanel Grid.Column="2">
-                <TextBlock Text="Weekly and longer limits" Style="{StaticResource Quiet}" Margin="0,0,0,4" />
+                <TextBlock Text="{local:Said 'Weekly and longer limits'}" Style="{StaticResource Quiet}" Margin="0,0,0,4" />
                 <ComboBox ItemsSource="{Binding Long.Choices}" DisplayMemberPath="Text" SelectedValuePath="Key" SelectedValue="{Binding Long.Below}" AutomationProperties.Name="{Binding Long.Spoken}" />
               </StackPanel>
             </Grid>

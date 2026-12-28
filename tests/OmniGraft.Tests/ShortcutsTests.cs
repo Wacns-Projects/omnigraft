@@ -3,6 +3,7 @@ using Xunit;
 
 namespace OmniGraft.Tests;
 
+[Collection("Language")]
 public sealed class ShortcutsTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("omnigraft-links-").FullName;
@@ -20,6 +21,19 @@ public sealed class ShortcutsTests : IDisposable
         Assert.Equal(Launcher, link.Target, ignoreCase: true);
         Assert.Equal("--open chatgpt work", link.Arguments);
         Assert.NotEmpty(link.Icon);
+    }
+
+    [Fact]
+    public void What_the_file_says_of_itself_has_no_hidden_marks()
+    {
+        Phrase.Book = PhraseBook.Made("he", true, t => t);
+        try
+        {
+            var name = Work.Name;
+            Assert.Contains('\u200E', Phrase.Of($"Opens it as {name}"));
+            Assert.Contains("Opens ChatGPT as work", System.Text.Encoding.Unicode.GetString(File.ReadAllBytes(Shortcuts.Create(Work, Launcher, _folder))) + System.Text.Encoding.Unicode.GetString(File.ReadAllBytes(Shortcuts.Create(Work, Launcher, _folder))[1..]), StringComparison.Ordinal);
+        }
+        finally { Phrase.Book = null; }
     }
 
     [Fact]

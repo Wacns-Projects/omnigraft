@@ -15,6 +15,7 @@ internal partial class BrowserSignInDialog : Window, IWritesNames
     {
         DataContext = this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         Owner = owner;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(500 * TextSize.Scale, SystemParameters.WorkArea.Width);

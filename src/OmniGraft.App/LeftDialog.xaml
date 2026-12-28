@@ -14,7 +14,7 @@
           <Border Style="{StaticResource CardRowLine}">
             <StackPanel>
               <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Stop…" Click="Stop" MinWidth="80" Margin="16,0,0,0" VerticalAlignment="Top" IsEnabled="{Binding IsReady}" AutomationProperties.Name="{Binding Spoken}" Visibility="{Binding CanStop, Converter={StaticResource Shown}}" />
+                <Button DockPanel.Dock="Right" Content="{local:Said Stop…}" Click="Stop" MinWidth="80" Margin="16,0,0,0" VerticalAlignment="Top" IsEnabled="{Binding IsReady}" AutomationProperties.Name="{Binding Spoken}" Visibility="{Binding CanStop, Converter={StaticResource Shown}}" />
                 <StackPanel>
                   <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                   <TextBlock Text="{Binding Place}" Style="{StaticResource Quiet}" Margin="0,2,0,0" />

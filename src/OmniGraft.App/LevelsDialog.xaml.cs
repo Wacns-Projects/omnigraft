@@ -19,7 +19,7 @@ internal sealed class LevelChoice(MainModel model, AccountLink? account, string 
 {
     public IReadOnlyList<LevelText> Choices { get; } =
     [
-        new(Levels.Usual, () => "Usual: " + Levels.Text(Usual(model, account, isLong)).ToLowerInvariant()),
+        new(Levels.Usual, () => Levels.UsualText(Usual(model, account, isLong))),
         .. Levels.Choices.Select(k => new LevelText(k, () => Levels.Text(k))),
     ];
     public string? Below
@@ -32,7 +32,7 @@ internal sealed class LevelChoice(MainModel model, AccountLink? account, string 
             changed();
         }
     }
-    public string Spoken => $"{name}, {(isLong ? "weekly and longer limits" : "5-hour limit")}";
+    public string Spoken => isLong ? Phrase.Of($"{name}, weekly and longer limits") : Phrase.Of($"{name}, 5-hour limit");
     public void Again() => Choices[0].Again();
 
     private static string Usual(MainModel model, AccountLink? account, bool isLong) => account is not null ? Levels.Holds(model.Settings, null, isLong)
@@ -48,6 +48,7 @@ internal partial class LevelsDialog : Window
     public LevelsDialog(MainModel model)
     {
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -55,8 +56,8 @@ internal partial class LevelsDialog : Window
         List<LevelLine> lines = [];
         void Again() { foreach (var line in lines) { line.Short.Again(); line.Long.Again(); } }
         // The card of every account has that as its heading already.
-        lines.Add(new("", null, new(model, null, "Every account", false, Again), new(model, null, "Every account", true, Again), ""));
-        lines.AddRange(model.AllRows.Where(r => r.HasReadableLimits).Select(r => new LevelLine(r.FullName, r.Account.Provider, new(model, MainModel.LinkTo(r), r.FullName, false, Again), new(model, MainModel.LinkTo(r), r.FullName, true, Again), r.LevelsAt is { } at ? $"Same account as “{at.Name}”, so the levels of “{at.Name}” count." : "")));
+        lines.Add(new("", null, new(model, null, Phrase.Of("Every account"), false, Again), new(model, null, Phrase.Of("Every account"), true, Again), ""));
+        lines.AddRange(model.AllRows.Where(r => r.HasReadableLimits).Select(r => new LevelLine(r.FullName, r.Account.Provider, new(model, MainModel.LinkTo(r), r.FullName, false, Again), new(model, MainModel.LinkTo(r), r.FullName, true, Again), r.LevelsAt is { } at ? Phrase.Of($"Same account as “{at.Name}”, so the levels of “{at.Name}” count.") : "")));
         Every.ItemsSource = lines[..1];
         Each.ItemsSource = lines[1..];
     }

@@ -9,7 +9,7 @@ internal enum DictationStage { Idle, Starting, Listening, Writing, Told }
 /// a file or a log, and no message of an error has them in it.</summary>
 internal sealed class Dictation(DictationSettings settings, Action save) : Observable, IDisposable
 {
-    public const string WrongProcessor = "This PC’s processor isn’t supported. Recognising speech needs one with AVX2.";
+    public static string WrongProcessor => Phrase.Of("This PC’s processor isn’t supported. Recognising speech needs one with AVX2.");
     internal static readonly TimeSpan Longest = TimeSpan.FromMinutes(2), Shortest = TimeSpan.FromSeconds(0.3), Look = TimeSpan.FromMilliseconds(30),
         StaysLoaded = TimeSpan.FromMinutes(5), StaysTold = TimeSpan.FromSeconds(8), KeysMayStay = TimeSpan.FromSeconds(10), MayBeMissing = TimeSpan.FromSeconds(1);
     /// Few enough that little lands in the wrong place when the person changes windows meanwhile.
@@ -72,25 +72,26 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     private bool HasModel => models?.IsThere(Model) == true;
     public bool IsDownloading => downloading is not null;
     public bool CanChooseModel => !IsDownloading;
-    public string ModelButton => IsDownloading ? "Cancel" : HasModel ? "Remove" : askedMetered ? "Download anyway" : "Download";
-    public string ModelButtonSpoken => IsDownloading ? "Cancel the download" : HasModel ? "Remove the speech model from this PC" : $"{ModelButton} the speech model, {Model.Size}";
+    public string ModelButton => IsDownloading ? Phrase.Of("Cancel") : HasModel ? Phrase.Of("Remove") : askedMetered ? Phrase.Of("Download anyway") : Phrase.Of("Download", "a button");
+    public string ModelButtonSpoken => IsDownloading ? Phrase.Of("Cancel the download") : HasModel ? Phrase.Of("Remove the speech model from this PC") : askedMetered ? Phrase.Of($"Download anyway the speech model, {Model.Size}") : Phrase.Of($"Download the speech model, {Model.Size}");
     public int Percent => percent;
     /// Whether it is here, in the words that stand beside the button.
-    public string ModelTitle => IsDownloading ? "Downloading" : HasModel ? "On this PC" : "Not on this PC";
-    public string ModelState => IsDownloading ? $"{percent}% of {Model.Size} from huggingface.co" : modelNote.Length > 0 ? modelNote
-        : HasModel ? $"It takes {Model.Size}." : WhyOffline() is { Length: > 0 } why ? "It can’t be downloaded now. " + why : $"Download gets {Model.Size} from huggingface.co.";
+    public string ModelTitle => IsDownloading ? Phrase.Of("Downloading", "a state") : HasModel ? Phrase.Of("On this PC") : Phrase.Of("Not on this PC");
+    public string ModelState => IsDownloading ? Phrase.Of($"{percent}% of {Model.Size} from huggingface.co") : modelNote.Length > 0 ? modelNote
+        : HasModel ? Phrase.Of($"It takes {Model.Size}.") : WhyOffline() is { Length: > 0 } why ? Phrase.Of("It can’t be downloaded now.") + " " + why : Phrase.Of($"Download gets {Model.Size} from huggingface.co.");
     public bool ModelSaysAgain => IsDownloading || modelNote.Length == 0;
     /// The key was given to it, so everything is there.
     public bool Works => keyWorks;
+    private bool IsReady => CanTurnOn && settings.On && !IsDownloading && desk is not null && HasModel && !IsKeyUsed && keyWorks;
     /// Beside the switch: whether it works now, and if not, why.
-    public string State => !CanTurnOn ? WrongProcessor : !settings.On ? "" : IsDownloading ? "Not ready yet. The speech model is being downloaded."
-        : desk is null ? "Dictation doesn’t work in the demo."
-        : !HasModel ? "Not ready yet. Download the speech model first."
-        : IsKeyUsed ? $"Not ready yet. {KeyProblem}"
-        : !keyWorks ? $"{settings.Key} is already in use by another program. Choose another key."
-        : $"Ready. Hold {settings.Key}, speak, then let go.";
+    public string State => !CanTurnOn ? WrongProcessor : !settings.On ? "" : IsDownloading ? Phrase.Of("Not ready yet. The speech model is being downloaded.")
+        : desk is null ? Phrase.Of("Dictation doesn’t work in the demo.")
+        : !HasModel ? Phrase.Of("Not ready yet. Download the speech model first.")
+        : IsKeyUsed ? $"{Phrase.Of("Not ready yet.")} {KeyProblem}"
+        : !keyWorks ? Phrase.Of($"{settings.Key} is already in use by another program. Choose another key.")
+        : Phrase.Of($"Ready. Hold {settings.Key}, speak, then let go.");
     /// A check mark when it is ready, and a sign for a notice when something is missing.
-    public string StateSign => State.StartsWith("Ready", StringComparison.Ordinal) ? "\uE73E" : "\uE946";
+    public string StateSign => IsReady ? "\uE73E" : "\uE946";
 
     /// Says what in OmniGraft's windows has a key, or null, and takes it from there.
     public Func<string, string?> UsedFor { get; set; } = _ => null;
@@ -102,14 +103,14 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     /// Why dictation doesn't have its key, beside the choice, or "". It never takes one by itself that the person gave to something else.
     public string KeyProblem { get; private set; } = "";
     public bool IsKeyUsed => KeyProblem.Length > 0;
-    public string KeyWays => isTakenTwice ? $"{KeyProblem} Choose another key above." : $"{KeyProblem} Choose another key above, or use {settings.Key} for dictation. {AfterGivingUp(settings.Key)}";
-    public string TakeKeyText => $"Use {settings.Key} for dictation";
+    public string KeyWays => isTakenTwice ? $"{KeyProblem} {Phrase.Of("Choose another key above.")}" : $"{KeyProblem} {Phrase.Of($"Choose another key above, or use {settings.Key} for dictation.")} {AfterGivingUp(settings.Key)}";
+    public string TakeKeyText => Phrase.Of($"Use {settings.Key} for dictation");
     /// Windows is asked first, so that the action keeps its key when dictation can't have it either. False then.
     public bool TakeKey()
     {
         if (desk?.TakeKey(Number) != true)
         {
-            KeyProblem = $"{UsedFor(settings.Key)} Another program uses {settings.Key} too, so dictation can’t have it.";
+            KeyProblem = $"{UsedFor(settings.Key)} {Phrase.Of($"Another program uses {settings.Key} too, so dictation can’t have it.")}";
             isTakenTwice = true;
             Changed("");
             return false;
@@ -154,21 +155,21 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     public async Task ChangeModelAsync()
     {
         if (downloading is not null) { downloading.Cancel(); return; }
-        if (!HasModel && WhyOffline() is { Length: > 0 } why) { modelNote = "It can’t be downloaded now. " + why; Changed(""); return; }
-        if (models is null) { modelNote = "Nothing is downloaded in the demo."; Changed(""); return; }
+        if (!HasModel && WhyOffline() is { Length: > 0 } why) { modelNote = Phrase.Of("It can’t be downloaded now.") + " " + why; Changed(""); return; }
+        if (models is null) { modelNote = Phrase.Of("Nothing is downloaded in the demo."); Changed(""); return; }
         var model = Model;
         if (HasModel)
         {
             Cancel();
             if (recogniser is not null) await recogniser.UnloadAsync();
-            try { models.Remove(model); modelNote = "It was removed from this PC."; }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { modelNote = Problem.Describe(e, "It couldn’t be removed."); }
+            try { models.Remove(model); modelNote = Phrase.Of("It was removed from this PC."); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { modelNote = Problem.Describe(e, Phrase.Of("It couldn’t be removed.")); }
             Renew();
             return;
         }
         if (!askedMetered && models.Metered())
         {
-            (askedMetered, modelNote) = (true, $"Your connection is metered, so {model.Size} may cost money.");
+            (askedMetered, modelNote) = (true, Phrase.Of($"Your connection is metered, so {model.Size} may cost money."));
             Changed("");
             return;
         }
@@ -179,8 +180,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         {
             await models.DownloadAsync(model, new Progress<int>(p => { if (p == percent) return; percent = p; Changed(nameof(ModelState)); Changed(nameof(Percent)); }), stop.Token);
         }
-        catch (OperationCanceledException) { modelNote = "The download was cancelled."; }
-        catch (Exception e) when (e is not OutOfMemoryException) { modelNote = Problem.Describe(e, "The download didn’t work."); }
+        catch (OperationCanceledException) { modelNote = Phrase.Of("The download was cancelled."); }
+        catch (Exception e) when (e is not OutOfMemoryException) { modelNote = Problem.Describe(e, Phrase.Of("The download didn’t work.")); }
         downloading = null;
         Renew();
     }
@@ -198,28 +199,30 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
 
     public DictationStage Stage { get; private set; }
     /// While it listens.
-    public string LetGo => $"Let go of {settings.Key} when you have finished";
+    public string LetGo => Phrase.Of($"Let go of {settings.Key} when you have finished");
     /// Above the words, if there are any left.
     public string Message { get; private set; } = "";
     /// What couldn't be typed.
     public string Words { get; private set; } = "";
     public bool CanCancel => Stage is DictationStage.Starting or DictationStage.Listening or DictationStage.Writing;
     /// Escape belongs to the other programs again when it takes long.
-    public string CancelText => isLate ? "Cancel" : "Cancel (Esc)";
+    public string CancelText => isLate ? Phrase.Of("Cancel") : Phrase.Of("Cancel (Esc)");
     public bool HasWords => Words.Length > 0;
     /// All of it for a screen reader, with a way to copy that needs no mouse.
-    public string Spoken => $"{Message} {Words}" + (HasWords && !areCopied ? HasIcon() ? " To copy them, open the menu of OmniGraft’s icon by the clock." : " To copy them, open OmniGraft and choose Copy dictated words in its settings, under Dictation." : "");
+    public string Spoken => $"{Message} {Words}" + (HasWords && !areCopied ? " " + Phrase.Of(HasIcon() ? "To copy them, open the menu of OmniGraft’s icon by the clock." : "To copy them, open OmniGraft and choose Copy dictated words in its settings, under Dictation.") : "");
     /// What came of copying them, for the line in the settings.
     public string CopyState { get; private set; } = "";
     /// Raised when there is something to read out. Not while it listens, or the microphone would hear it.
     public event Action? Told;
+
+    private static string Joined(params string[] sentences) => string.Join(" ", sentences.Where(s => s.Length > 0));
 
     private void Show(DictationStage stage, string message = "", string words = "", bool copied = false)
     {
         hiding.Cancel();
         if (left.Length > 0 && (stage is DictationStage.Told or DictationStage.Idle))
         {
-            message = words.Length > 0 ? message : $"{message} These words from before aren’t copied yet:".TrimStart();
+            message = words.Length > 0 ? message : Joined(message, Phrase.Of("These words from before aren’t copied yet:"));
             (stage, words, copied, left) = (DictationStage.Told, $"{left} {words}".TrimEnd(), false, "");
         }
         (Stage, Message, Words, areCopied, CopyState) = (stage, message, words, copied, "");
@@ -245,7 +248,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         if (!HasWords) return;
         var words = Words;
         var copied = TryCopy(words);
-        Show(DictationStage.Told, copied ? "The words are on the clipboard." : "Another program is using the clipboard. Try again.", words, copied);
+        Show(DictationStage.Told, copied ? Phrase.Of("The words are on the clipboard.") : Phrase.Of("Another program is using the clipboard. Try again."), words, copied);
         CopyState = Message;
         Changed(nameof(CopyState));
     }
@@ -267,7 +270,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         if (current is not null)
         {
             if (Stage != DictationStage.Writing) return;
-            Show(DictationStage.Writing, isLate ? Late : $"Still writing the last words. Let go of {settings.Key}, and hold it again when they are there.");
+            Show(DictationStage.Writing, isLate ? Late : Phrase.Of($"Still writing the last words. Let go of {settings.Key}, and hold it again when they are there."));
             Told?.Invoke();
             return;
         }
@@ -277,7 +280,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         try { await HoldAsync(desk, cancel.Token); }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
         // What the error says could come from anywhere, so only our own words are shown.
-        catch (Exception e) when (e is not OutOfMemoryException) { Show(DictationStage.Told, e is GraftException ? e.Message : "Something went wrong, so nothing was typed. Try again."); }
+        catch (Exception e) when (e is not OutOfMemoryException) { Show(DictationStage.Told, e is GraftException ? e.Message : Phrase.Of("Something went wrong, so nothing was typed. Try again.")); }
         finally
         {
             current = null;
@@ -295,19 +298,19 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         if (!stop.IsCancellationRequested) await recogniser!.UnloadAsync();
     }
 
-    private const string AsAdministrator = "This program has more rights than OmniGraft, for example because it runs as administrator. Windows doesn’t let OmniGraft type into it.";
-    private const string InPassword = "This is a box for a password, so nothing is typed into it.";
-    private const string NoText = "The cursor isn’t in a box for text. Click into one first.";
-    private const string NoAnswer = "This program didn’t say in time whether this is a box for a password, so OmniGraft stopped typing.";
-    private const string Late = "This takes longer than usual. The PC may be busy. You can go on with something else: the words will be shown here, and not typed.";
-    private const string TookLong = "This took so long that you may have gone to another place, so nothing was typed.";
+    private static string AsAdministrator => Phrase.Of("This program has more rights than OmniGraft, for example because it runs as administrator. Windows doesn’t let OmniGraft type into it.");
+    private static string InPassword => Phrase.Of("This is a box for a password, so nothing is typed into it.");
+    private static string NoText => Phrase.Of("The cursor isn’t in a box for text. Click into one first.");
+    private static string NoAnswer => Phrase.Of("This program didn’t say in time whether this is a box for a password, so OmniGraft stopped typing.");
+    private static string Late => Phrase.Of("This takes longer than usual. The PC may be busy. You can go on with something else: the words will be shown here, and not typed.");
+    private static string TookLong => Phrase.Of("This took so long that you may have gone to another place, so nothing was typed.");
     /// Also true for a headset that takes a while to start.
-    private const string Missing = " The microphone wasn’t on the whole time, so some words may be missing.";
+    private static string Missing => Phrase.Of("The microphone wasn’t on the whole time, so some words may be missing.");
 
     private async Task HoldAsync(IDictationDesk desk, CancellationToken cancel)
     {
         var place = desk.Front();
-        if (place.Window == 0) throw new GraftException("There is no window to type into.");
+        if (place.Window == 0) throw new GraftException(Phrase.Of("There is no window to type into."));
         if (!desk.MayTypeInto(place.Window)) throw new GraftException(AsAdministrator);
         desk.TakeEscape(true);
         Show(DictationStage.Starting);
@@ -321,12 +324,12 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
             cancel.ThrowIfCancellationRequested();
             var spoken = TimeSpan.FromSeconds((double)samples.Length / SpeechText.Rate);
             var isMissing = held - spoken > MayBeMissing;
-            if (spoken < Shortest && isMissing) throw new GraftException("The microphone stopped before it heard anything. Check that it is connected, then try again.");
-            if (spoken < Shortest) throw new GraftException($"Hold {settings.Key} while you speak, and let go when you have finished.");
-            if (SpeechText.IsSilent(samples)) throw new GraftException("Nothing was heard. Check in Windows’ settings that the right microphone is chosen, that it isn’t muted, and that desktop apps may use it.");
-            Show(DictationStage.Writing, isFull ? $"2 minutes are over. Let go of {settings.Key}. Writing…" : "Writing…");
+            if (spoken < Shortest && isMissing) throw new GraftException(Phrase.Of("The microphone stopped before it heard anything. Check that it is connected, then try again."));
+            if (spoken < Shortest) throw new GraftException(Phrase.Of($"Hold {settings.Key} while you speak, and let go when you have finished."));
+            if (SpeechText.IsSilent(samples)) throw new GraftException(Phrase.Of("Nothing was heard. Check in Windows’ settings that the right microphone is chosen, that it isn’t muted, and that desktop apps may use it."));
+            Show(DictationStage.Writing, isFull ? Phrase.Of($"2 minutes are over. Let go of {settings.Key}. Writing…") : Phrase.Of("Writing…"));
             var text = SpeechText.Clean(await ReadAsync(desk, model, samples, spoken, cancel));
-            if (text.Length == 0) throw new GraftException("No words were recognised.");
+            if (text.Length == 0) throw new GraftException(Phrase.Of("No words were recognised."));
             await WriteAsync(desk, place, await asked, text, isMissing, cancel);
         }
         finally { Array.Clear(samples); }
@@ -368,7 +371,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         {
             _ = opening.ContinueWith(o => Array.Clear(o.Result.Stop()), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
             if (e is OperationCanceledException) throw;
-            throw new GraftException("The microphone didn’t start in time. Check that it is connected, then try again.");
+            throw new GraftException(Phrase.Of("The microphone didn’t start in time. Check that it is connected, then try again."));
         }
     }
 
@@ -381,7 +384,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         {
             _ = closing.ContinueWith(c => Array.Clear(c.Result), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
             cancel.ThrowIfCancellationRequested();
-            throw new GraftException("The microphone didn’t stop in time, so what you said was lost. Check that it is connected, then try again.");
+            throw new GraftException(Phrase.Of("The microphone didn’t stop in time, so what you said was lost. Check that it is connected, then try again."));
         }
     }
 
@@ -407,21 +410,21 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     private async Task WriteAsync(IDictationDesk desk, TypingPlace place, TypingBox? box, string text, bool isMissing, CancellationToken cancel)
     {
         var whole = text + SpeechText.After(settings.Language);
-        var (done, problem) = isLate ? (0, TookLong + (Model == SpeechModel.All[0] ? "" : " The fast speech model in Settings needs less time.")) : await TypeAsync(desk, place, box, whole, cancel);
+        var (done, problem) = isLate ? (0, Joined(TookLong, Model == SpeechModel.All[0] ? "" : Phrase.Of("The fast speech model in Settings needs less time."))) : await TypeAsync(desk, place, box, whole, cancel);
         var copied = settings.AlsoCopy ? TryCopy(text) : (bool?)null;
         var missing = isMissing ? Missing : "";
         if (problem.Length > 0)
         {
-            var some = done > 0 ? " These words are missing there:" : " These are the words:";
-            Show(DictationStage.Told, problem + missing + some, whole[done..].Trim());
+            var some = Phrase.Of(done > 0 ? "These words are missing there:" : "These are the words:");
+            Show(DictationStage.Told, Joined(problem, missing, some), whole[done..].Trim());
         }
-        else if (copied == false || isMissing) Show(DictationStage.Told, "The words were typed." + (copied == false ? " They aren’t on the clipboard, because another program is using it." : "") + missing);
+        else if (copied == false || isMissing) Show(DictationStage.Told, Joined(Phrase.Of("The words were typed."), copied == false ? Phrase.Of("They aren’t on the clipboard, because another program is using it.") : "", missing));
     }
 
     /// Hands back how much was typed, and why no more.
     private async Task<(int Done, string Problem)> TypeAsync(IDictationDesk desk, TypingPlace place, TypingBox? box, string text, CancellationToken cancel)
     {
-        const string moved = "You went to another place, so OmniGraft stopped typing.";
+        var moved = Phrase.Of("You went to another place, so OmniGraft stopped typing.");
         if (desk.Front() != place) return (0, moved);
         var key = DictationSettings.Keys.First(k => k.Name == settings.Key).Key;
         var done = 0;
@@ -430,7 +433,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         {
             for (var since = Clock(); desk.IsDown(key) || modifiers.Any(desk.IsDown); await Wait(Look, cancel))
             {
-                if (Clock() - since >= KeysMayStay) return (done, "A key was still held down, so OmniGraft stopped typing.");
+                if (Clock() - since >= KeysMayStay) return (done, Phrase.Of("A key was still held down, so OmniGraft stopped typing."));
                 looked = false;
             }
             cancel.ThrowIfCancellationRequested();
@@ -451,7 +454,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
             var piece = SpeechText.Piece(text, done, PieceLength);
             var sent = desk.Send(piece);
             done += sent;
-            if (sent < piece.Length) return (done, "Windows didn’t let OmniGraft type here.");
+            if (sent < piece.Length) return (done, Phrase.Of("Windows didn’t let OmniGraft type here."));
             await Wait(TimeSpan.FromMilliseconds(10), cancel);
             // Meanwhile a click can have gone to another box of the same window, also to one for a password.
             looked = false;
@@ -478,7 +481,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     /// For a picture: listening, or with words that couldn't be typed.
     internal Dictation Example(string words)
     {
-        (Stage, Message, Words) = words.Length == 0 ? (DictationStage.Listening, "", "") : (DictationStage.Told, AsAdministrator + " These are the words:", words);
+        (Stage, Message, Words) = words.Length == 0 ? (DictationStage.Listening, "", "") : (DictationStage.Told, Joined(AsAdministrator, Phrase.Of("These are the words:")), words);
         Changed("");
         return this;
     }

@@ -20,7 +20,7 @@
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="24,16,24,0">
         <TextBlock TextWrapping="Wrap" Text="Saves accounts in a file, for OmniGraft on another PC. Your usual account of each app isn’t in it: sign in to that app there." />
-        <TextBlock Text="Accounts" Style="{StaticResource GroupHeading}" Margin="0,20,0,4" />
+        <TextBlock Text="Accounts" local:Languages.About="a heading" Style="{StaticResource GroupHeading}" Margin="0,20,0,4" />
         <ItemsControl x:Name="List" Focusable="False" AutomationProperties.Name="Accounts to export">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type local:ExportLine}">

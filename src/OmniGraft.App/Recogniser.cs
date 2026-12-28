@@ -78,9 +78,9 @@ internal sealed class Recogniser : IRecogniser
             // Only this tells that the model couldn't be loaded.
             factory.CreateBuilder();
         }
-        catch (Exception e) when (e is WhisperModelLoadException) { throw new GraftException("The speech model couldn’t be loaded. Try again. If that doesn’t help, remove it in Settings, then download it again."); }
+        catch (Exception e) when (e is WhisperModelLoadException) { throw new GraftException(Phrase.Of("The speech model couldn’t be loaded. Try again. If that doesn’t help, remove it in Settings, then download it again.")); }
         // The loader says little more than that it failed.
-        catch (Exception e) when (e is not (OutOfMemoryException or GraftException)) { throw new GraftException("The part of OmniGraft that recognises speech couldn’t start. Install OmniGraft again."); }
+        catch (Exception e) when (e is not (OutOfMemoryException or GraftException)) { throw new GraftException(Phrase.Of("The part of OmniGraft that recognises speech couldn’t start. Install OmniGraft again.")); }
         loaded = model;
     }
 

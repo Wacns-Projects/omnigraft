@@ -1,0 +1,54 @@
+# Usage: tokens and prices, plans, resets, the status line, what assistants may ask, exports of conversations.
+TokensModel
+TokensModel.Look
+TokensPage
+TokenColumn
+Budget
+PlanValue
+PlanBar
+ActivityYear
+PricesDialog
+SharePictureDialog
+ShareCard
+SubscriptionText
+SubscriptionDialog
+SubscriptionsPage
+ResetsBox
+ResetCalendar
+ResetTrack
+AnswersDialog
+StatusLineDialog
+AskUsageDialog
+McpSetup
+StatusLineSetup
+Exports
+TokenPlaces
+TokenLog
+Tokens.Grok
+Subscriptions
+TokenChoices
+# Names of products, forms of dates, folders and properties.
+no: Claude Code
+no: Codex
+no: Antigravity
+no: Kimi Code
+no: Grok Build
+no: d MMMM yyyy
+no: ddd d MMM
+no: ddd d MMM yyyy
+no: Git
+no: Programs
+no: Fill
+no: Ink
+no: Plain
+no: Cascadia Mono, Consolas
+# Commands, and the name that is saved with an export.
+no: '--' {0} mcp
+no: claude mcp add {0}--transport stdio --scope user omnigraft {1}
+no: --env {0} 
+no: codex mcp add omnigraft {0}{1}
+no: claude mcp remove omnigraft --scope user
+no: codex mcp remove omnigraft
+no: {0} export of {1}
+no: & {0} statusline
+no: cd /d {0}&& .\{1} statusline

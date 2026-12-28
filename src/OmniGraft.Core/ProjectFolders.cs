@@ -31,7 +31,7 @@ public sealed class ProjectFolders(AccountStore store)
         // Never as if there were none, or the work of one account could go to another.
         catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{place} can’t be read. It says which account belongs to which folder, so fix it or move it aside.");
+            throw new GraftException(Phrase.Of($"{place} can’t be read. It says which account belongs to which folder, so fix it or move it aside."));
         }
     }
 
@@ -95,10 +95,12 @@ public sealed class ProjectFolders(AccountStore store)
     public (string Folder, IReadOnlyList<string> From) Tie(Account account, string folder) => store.Alone(() =>
     {
         account.RefuseIfOnlyRead();
-        if (!store.IsListed(account)) throw new GraftException("This account was removed meanwhile, so nothing was changed.");
+        if (!store.IsListed(account)) throw new GraftException(Phrase.Of("This account was removed meanwhile, so nothing was changed."));
+        // One part, so that it stays in its order.
+        var command = $"omnigraft run {Providers.Key(account.Provider)} {account.Name}";
         if (Path.IsPathFullyQualified(folder) && !StartFolder.IsOnDrive(folder))
-            throw new GraftException($"A project folder has to be on a drive of this PC. Name the account instead: omnigraft run {Providers.Key(account.Provider)} {account.Name}. Nothing was changed.");
-        if (StartFolder.Problem(folder) is { } problem) throw new GraftException(problem + " Nothing was changed.");
+            throw new GraftException(Phrase.Of($"A project folder has to be on a drive of this PC. Name the account instead: {command}. Nothing was changed."));
+        if (StartFolder.Problem(folder) is { } problem) throw new GraftException($"{problem} {Phrase.Of("Nothing was changed.")}");
         folder = Files.Full(folder);
         var (all, real) = (Read(), Real(folder));
         var lost = Release(all, account.Provider, folder, real, _ => true).Lost.Where(e => !e.Is(account)).ToList();
@@ -114,7 +116,7 @@ public sealed class ProjectFolders(AccountStore store)
     {
         var all = Read();
         if (!Release(all, app, folder, Real(folder), e => shown is null || e.Is(shown) ? true
-            : throw new GraftException($"{folder} is tied to “{Of(e, store.All()).Name}” by now, so nothing was changed.")).Found) return false;
+            : throw new GraftException(Phrase.Of($"{folder} is tied to “{Of(e, store.All()).Name}” by now, so nothing was changed."))).Found) return false;
         Write(all, app);
         return true;
     });

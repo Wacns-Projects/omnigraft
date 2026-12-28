@@ -17,8 +17,8 @@
           <ComboBox.ItemTemplate>
             <DataTemplate>
               <StackPanel Orientation="Horizontal">
-                <local:ColourStripe Colour="{Binding}" />
-                <TextBlock Text="{Binding}" />
+                <local:ColourStripe Colour="{Binding Key}" />
+                <TextBlock Text="{Binding Value}" />
               </StackPanel>
             </DataTemplate>
           </ComboBox.ItemTemplate>
@@ -30,8 +30,8 @@
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <Button Click="AddKnown" Margin="0,0,6,6" Padding="8,3" MaxWidth="240" ToolTip="{Binding}" AutomationProperties.Name="{Binding StringFormat=Add the tag {0}}">
-                <TextBlock FontSize="12" TextTrimming="CharacterEllipsis"><Run Text="+ " /><Run Text="{Binding Mode=OneWay}" /></TextBlock>
+              <Button Click="AddKnown" Margin="0,0,6,6" Padding="8,3" MaxWidth="240" ToolTip="{Binding Tag}" AutomationProperties.Name="{Binding Spoken}">
+                <TextBlock FontSize="12" TextTrimming="CharacterEllipsis"><Run Text="+ " /><Run Text="{Binding Tag, Mode=OneWay}" /></TextBlock>
               </Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

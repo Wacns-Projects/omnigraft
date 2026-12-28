@@ -110,7 +110,7 @@ public sealed partial class AccountStore
                 }
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The folders of the accounts can’t be listed, so nothing was changed. {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The folders of the accounts can’t be listed, so nothing was changed. {e.Message}")); }
         return found;
     }
 

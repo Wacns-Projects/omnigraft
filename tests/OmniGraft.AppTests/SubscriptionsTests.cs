@@ -145,6 +145,9 @@ public sealed class SubscriptionsTests
         Assert.Equal(("None", "No plan renews by itself."), SubscriptionText.Next(ending, Today));
         var many = Enumerable.Range(1, 5).Select(i => Made($"Plan {i}", 1)).ToList();
         Assert.Equal("Tomorrow: Plan 1\nPlan 2\nand 3 more", SubscriptionText.Next(many, Today).For);
+        // Days have no mark between thousands.
+        Subscription[] far = [Made("Far", 1200)];
+        Assert.Equal(("In 1200 days: Far", "in 1200 days"), (SubscriptionText.Next(far, Today).For, SubscriptionText.Grouped(far, Today, [], s => "", s => (null, ""), s => "").Single().Soon));
         var month = SubscriptionText.Columns(Enumerable.Range(1, 10).Select(i => Made($"Plan {i}", 1)).ToList(), Today, 12)[0];
         Assert.EndsWith("\nand 2 more", month.Tip);
     }

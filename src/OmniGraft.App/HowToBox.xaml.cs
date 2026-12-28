@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -14,6 +15,7 @@ internal partial class HowToBox : UserControl
     public HowToBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         SceneChoice.ItemsSource = DemoScenes.All;
         SceneChoice.SelectedIndex = 0;
         foreach (var group in HowTos.All.GroupBy(h => h.Group))
@@ -35,7 +37,7 @@ internal partial class HowToBox : UserControl
         if (Model is not { } model) return;
         if (model.Scene is null) return;
         DemoLine.IsEnabled = false;
-        DemoLine.Note = "This is the demo. To see another situation, choose it in your own OmniGraft.";
+        DemoLine.Note = Phrase.Of("This is the demo. To see another situation, choose it in your own OmniGraft.");
         SceneNote.Visibility = Visibility.Collapsed;
     }
 

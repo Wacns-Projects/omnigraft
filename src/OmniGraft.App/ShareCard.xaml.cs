@@ -9,6 +9,7 @@ internal partial class ShareCard : UserControl
     public ShareCard()
     {
         InitializeComponent();
+        Languages.Dress(this);
         AppFont.KeepUsual(this);
     }
 

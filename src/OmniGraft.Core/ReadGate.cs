@@ -71,7 +71,7 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
         // Without a record of it, the next reading could come too soon.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"Usage wasn't read, because the time of the check couldn't be saved in {Path.Combine(root, "checks")}.");
+            throw new GraftException(Phrase.Of($"Usage wasn't read, because the time of the check couldn't be saved in {Path.Combine(root, "checks")}."));
         }
         finally { foreach (var file in files) file.Dispose(); }
     }
@@ -174,8 +174,9 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
     private TooSoonException TooSoon(Account account, Mark mark)
     {
         var left = mark.Until - now();
-        return new((mark.ServiceAsked ? $"{Providers.Label(account.Provider)} asked OmniGraft to wait." : "An account's usage is read at most once a minute.")
-            + (left > AtMostEvery ? $" Try again after {mark.Until.ToLocalTime().ToString("ddd d MMM HH:mm", CultureInfo.InvariantCulture)}."
-                : $" Try again in {Math.Max(1, Math.Ceiling(left.TotalSeconds)):0} seconds."), mark.Until, mark.ServiceAsked);
+        var seconds = (long)Math.Max(1, Math.Ceiling(left.TotalSeconds));
+        return new((mark.ServiceAsked ? Phrase.Of($"{Providers.Label(account.Provider)} asked OmniGraft to wait.") : Phrase.Of("An account's usage is read at most once a minute.")) + " "
+            + (left > AtMostEvery ? Phrase.Of($"Try again after {mark.Until.ToLocalTime().ToString("ddd d MMM HH:mm", CultureInfo.InvariantCulture)}.")
+                : Phrase.Count(seconds, $"Try again in 1 seconds.", $"Try again in {$"{seconds}":count} seconds.")), mark.Until, mark.ServiceAsked);
     }
 }

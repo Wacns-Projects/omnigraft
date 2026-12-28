@@ -23,7 +23,7 @@ public static partial class SentNames
 
     /// For a person to read, a line for each app.
     public static string Lines(IEnumerable<SentName> names) => string.Join("\n", names.GroupBy(n => n.App)
-        .Select(g => $"{Providers.Label(g.Key)}: {string.Join(", ", g.Select(n => n.Name == n.Here ? n.Name : $"{n.Name} (here “{n.Here}”)"))}"));
+        .Select(g => $"{Providers.Label(g.Key)}: {string.Join(Phrase.Comma, g.Select(n => n.Name == n.Here ? n.Name : Phrase.Of($"{n.Name} (here “{n.Here}”)")))}"));
 
     internal static string Of(Account account, IReadOnlyList<Account> all)
     {

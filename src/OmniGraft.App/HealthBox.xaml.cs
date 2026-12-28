@@ -13,6 +13,7 @@ internal partial class HealthBox : UserControl
     public HealthBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         DataContextChanged += (_, e) =>
         {
             if (e.OldValue is HealthModel old) old.Ended -= Say;

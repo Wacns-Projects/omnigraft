@@ -22,10 +22,11 @@ internal partial class ChatWindow : Window
         (this.model, this.copy) = (model, copy ?? Clipboard.SetText);
         DataContext = model;
         InitializeComponent();
-        Confirm = text => QuestionBox.Asks(this, $"{text}{(this.model.IsCopySafe ? " “Resume as a copy” is safe." : "")}\n\nResume it anyway?", "Resume in a terminal");
+        Languages.Dress(this);
+        Confirm = text => QuestionBox.Asks(this, $"{text}{(this.model.IsCopySafe ? " " + Phrase.Of("“Resume as a copy” is safe.") : "")}\n\n{Phrase.Of("Resume it anyway?")}", Phrase.Of("Resume in a terminal"));
         ChooseFolder = () =>
         {
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder in which it goes on" };
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose the folder in which it goes on") };
             return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
         };
         ChooseFile = () =>
@@ -33,7 +34,7 @@ internal partial class ChatWindow : Window
             var dialog = new Microsoft.Win32.SaveFileDialog
             {
                 FileName = ChatExport.NameFor(model.Title), DefaultExt = ".html",
-                Filter = "Web page of the conversation (*.html)|*.html|Text of the conversation, without pictures (*.txt)|*.txt|Picture of the selected steps (*.png)|*.png",
+                Filter = $"{Phrase.Of("Web page of the conversation (*.html)")}|*.html|{Phrase.Of("Text of the conversation, without pictures (*.txt)")}|*.txt|{Phrase.Of("Picture of the selected steps (*.png)")}|*.png",
             };
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         };
@@ -328,16 +329,16 @@ internal partial class ChatWindow : Window
     private async void CopySteps(object sender, RoutedEventArgs e)
     {
         var rows = List.SelectedItems.Cast<StepRow>().ToList();
-        if (rows.Count == 0) { Say("Select a step first."); return; }
+        if (rows.Count == 0) { Say(Phrase.Of("Select a step first.")); return; }
         try
         {
             copy(await model.CopyAsync(rows));
-            Say(rows.Count == 1 ? "Copied." : $"Copied {Numbers.Count(rows.Count)} steps.");
+            Say(rows.Count == 1 ? Phrase.Of("Copied.") : Phrase.Count(rows.Count, $"Copied 1 step.", $"Copied {Numbers.Count(rows.Count):count} steps."));
         }
         // The clipboard can be in use, and a record can be gone or damaged.
         catch (Exception problem)
         {
-            Say(Problem.Describe(problem, "The text couldn’t be copied. Another app may be using the clipboard."));
+            Say(Problem.Describe(problem, Phrase.Of("The text couldn’t be copied. Another app may be using the clipboard.")));
         }
     }
 
@@ -351,16 +352,16 @@ internal partial class ChatWindow : Window
     // Popups don't inherit the scale of the window they belong to.
     private void ScaleMenu(object sender, RoutedEventArgs e) => ((ContextMenu)sender).LayoutTransform = Root.LayoutTransform;
 
-    private async void CopyLink(object sender, RoutedEventArgs e) => CopyText(await model.LinkAsync(toStep: false), "Copied the link.");
-    private async void CopyStepLink(object sender, RoutedEventArgs e) => CopyText(await model.LinkAsync(toStep: true), "Copied the link to the step.");
-    private void CopyId(object sender, RoutedEventArgs e) => CopyText(Chat.Id, "Copied the ID.");
-    private void CopyPath(object sender, RoutedEventArgs e) => CopyText(Chat.File, "Copied the file path.");
+    private async void CopyLink(object sender, RoutedEventArgs e) => CopyText(await model.LinkAsync(toStep: false), Phrase.Of("Copied the link."));
+    private async void CopyStepLink(object sender, RoutedEventArgs e) => CopyText(await model.LinkAsync(toStep: true), Phrase.Of("Copied the link to the step."));
+    private void CopyId(object sender, RoutedEventArgs e) => CopyText(Chat.Id, Phrase.Of("Copied the ID."));
+    private void CopyPath(object sender, RoutedEventArgs e) => CopyText(Chat.File, Phrase.Of("Copied the file path."));
 
     private void CopyText(string? text, string done)
     {
-        if (text is null) { Say("There can’t be a link to this step, because its part of the conversation isn’t there any more."); return; }
+        if (text is null) { Say(Phrase.Of("There can’t be a link to this step, because its part of the conversation isn’t there any more.")); return; }
         try { copy(text); Say(done); }
-        catch (Exception problem) { Say(Problem.Describe(problem, "It couldn’t be copied. Another app may be using the clipboard.")); }
+        catch (Exception problem) { Say(Problem.Describe(problem, Phrase.Of("It couldn’t be copied. Another app may be using the clipboard."))); }
     }
 
     internal Func<string?> ChooseFile { get; set; }
@@ -377,7 +378,7 @@ internal partial class ChatWindow : Window
     {
         if (ChatExport.IsPicture(path)) { await SavePictureAsync(path); return; }
         var saved = false;
-        var progress = new Progress<double>(part => { if (!saved) (aboutSteps, Status.Text) = (false, $"Saving: {Math.Floor(part * 100):0}%"); });
+        var progress = new Progress<double>(part => { if (!saved) (aboutSteps, Status.Text) = (false, Phrase.Of($"Saving: {$"{Math.Floor(part * 100):0}%"}")); });
         isSaving = true;
         var answer = await model.SaveAsync(path, progress);
         (saved, isSaving) = (true, false);
@@ -387,15 +388,15 @@ internal partial class ChatWindow : Window
     private async Task SavePictureAsync(string path)
     {
         var rows = List.SelectedItems.Cast<StepRow>().ToList();
-        if (rows.Count == 0) { Say("Select the steps for the picture first."); return; }
+        if (rows.Count == 0) { Say(Phrase.Of("Select the steps for the picture first.")); return; }
         // Far more than fits, and each could have a picture to load.
-        if (rows.Count > 200 || ChatExport.Draw(this, await model.WithPicturesAsync(rows)) is not { } picture) { Say("That is too much for one picture. Select fewer steps, or save a web page."); return; }
+        if (rows.Count > 200 || ChatExport.Draw(this, await model.WithPicturesAsync(rows)) is not { } picture) { Say(Phrase.Of("That is too much for one picture. Select fewer steps, or save a web page.")); return; }
         try
         {
             Picture.Save(picture, path);
-            Say($"Saved. {ChatModel.Secrets}");
+            Say($"{Phrase.Of("Saved.")} {ChatModel.Secrets}");
         }
-        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { Say(Problem.Describe(problem, "The picture couldn’t be saved.")); }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { Say(Problem.Describe(problem, Phrase.Of("The picture couldn’t be saved."))); }
     }
 
     /// Whether to go on although there is something to know first.

@@ -25,7 +25,9 @@ internal partial class ReportDialog : Window, IWritesNames
     {
         this.model = model;
         InitializeComponent();
-        AskForFile = () => new Microsoft.Win32.SaveFileDialog { Title = "Save the report", Filter = "Text file (*.txt)|*.txt", DefaultExt = ".txt", FileName = $"omnigraft-report-{DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.txt" } is var dialog && dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        Languages.Dress(this);
+        ReportText.Text = Phrase.Of("Looking at this PC…");
+        AskForFile = () => new Microsoft.Win32.SaveFileDialog { Title = Phrase.Of("Save the report"), Filter = Phrase.Of("Text file (*.txt)") + "|*.txt", DefaultExt = ".txt", FileName = $"omnigraft-report-{DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.txt" } is var dialog && dialog.ShowDialog(this) == true ? dialog.FileName : null;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         OpenDialogs.Fit(this, 520);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -42,7 +44,7 @@ internal partial class ReportDialog : Window, IWritesNames
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             ReportText.Text = "";
-            Say(() => Problem.Describe(e, "The report couldn’t be made."));
+            Say(() => Problem.Describe(e, Phrase.Of("The report couldn’t be made.")));
             return;
         }
         ReportText.Text = report.Text;
@@ -58,12 +60,12 @@ internal partial class ReportDialog : Window, IWritesNames
         if (LogBox.IsChecked != true) { ReportText.Text = report!.Text; return; }
         IReadOnlyList<string> lines;
         try { lines = await model.LastOfLogAsync(); }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { LogBox.IsChecked = false; Say(() => Problem.Describe(ex, "The log couldn’t be read.")); return; }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { LogBox.IsChecked = false; Say(() => Problem.Describe(ex, Phrase.Of("The log couldn’t be read."))); return; }
         // Taken back meanwhile.
         if (LogBox.IsChecked != true) return;
-        if (lines.Count == 0) { LogBox.IsChecked = false; Say(() => "The log is empty."); return; }
-        ReportText.Text = $"{report!.Text}\n\nLast lines of the log:\n{string.Join("\n", lines)}";
-        Say(() => $"Added {(lines.Count == 1 ? "1 line" : $"{lines.Count} lines")} at the end of the report.");
+        if (lines.Count == 0) { LogBox.IsChecked = false; Say(() => Phrase.Of("The log is empty.")); return; }
+        ReportText.Text = report!.WithLog(lines);
+        Say(() => Phrase.Count(lines.Count, $"Added 1 line at the end of the report.", $"Added {Numbers.Count(lines.Count):count} lines at the end of the report."));
     }
 
     private void NamesChanged() => (Status.Text, IssueStatus.Text) = (status(), issue());
@@ -91,16 +93,16 @@ internal partial class ReportDialog : Window, IWritesNames
 
     private void CopyReport(object sender, RoutedEventArgs e)
     {
-        try { Copy(Whole); Say(() => "Copied."); }
-        catch (ExternalException) { Say(() => "Another program is using the clipboard. Try again."); }
+        try { Copy(Whole); Say(() => Phrase.Of("Copied.")); }
+        catch (ExternalException) { Say(() => Phrase.Of("Another program is using the clipboard. Try again.")); }
     }
 
     private void SaveReport(object sender, RoutedEventArgs e)
     {
         Say(() => "");
         if (AskForFile() is not { } file) return;
-        try { File.WriteAllText(file, Whole.ReplaceLineEndings()); Say(() => $"Saved as “{HiddenNames.Folder(Path.GetFileName(file))}”."); }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { Say(() => Problem.Describe(ex, "The report couldn’t be saved.")); }
+        try { File.WriteAllText(file, Whole.ReplaceLineEndings()); Say(() => Phrase.Of($"Saved as “{HiddenNames.Folder(Path.GetFileName(file))}”.")); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Say(() => Problem.Describe(ex, Phrase.Of("The report couldn’t be saved."))); }
     }
 
     private async void OpenIssue(object sender, RoutedEventArgs e)
@@ -108,6 +110,7 @@ internal partial class ReportDialog : Window, IWritesNames
         SayIssue(() => "");
         var (address, isWhole) = report!.IssueAddress(Updates.Project, Whole);
         var problem = await model.OpenPageAsync(address);
-        SayIssue(() => problem.Length > 0 ? $"{HiddenNames.Said(problem, "The page couldn’t be opened.")} Copy the report instead, and paste it into a new issue at {HelpBox.ProjectName}." : isWhole ? "GitHub opens in your browser." : "GitHub opens in your browser. The report is too long to be filled in there, so copy it here and paste it into the form.");
+        SayIssue(() => problem.Length > 0 ? $"{HiddenNames.Said(problem, Phrase.Of("The page couldn’t be opened."))} {Phrase.Of($"Copy the report instead, and paste it into a new issue at {HelpBox.ProjectName}.")}"
+            : Phrase.Of(isWhole ? "GitHub opens in your browser." : "GitHub opens in your browser. The report is too long to be filled in there, so copy it here and paste it into the form."));
     }
 }

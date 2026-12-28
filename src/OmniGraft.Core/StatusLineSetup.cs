@@ -22,7 +22,14 @@ public enum StatusLineState
 
 /// <summary>A text to paste into the settings.</summary>
 /// <param name="When">Who it is for, when there are two.</param>
-public sealed record StatusLineText(string When, string Text);
+public sealed record StatusLineText(string When, string Text)
+{
+    /// The same for the code, as When is in the language of the window.
+    public StatusLineShell Shell { get; init; }
+}
+
+/// <summary>The shell that a text is for. Any when there is one text for all of them.</summary>
+public enum StatusLineShell { Any, GitBash, PowerShell }
 
 /// <summary>How one account of Claude Code or agy gets the status line. OmniGraft only reads the file. The person adds the lines.</summary>
 public sealed record StatusLineSetup(Provider App, string File, StatusLineState State, IReadOnlyList<StatusLineText> Texts, string Example)
@@ -59,8 +66,8 @@ public sealed record StatusLineSetup(Provider App, string File, StatusLineState 
         // Claude Code uses Git Bash when there is one and otherwise PowerShell.
         var forward = program.Replace('\\', '/');
         if (isPlain) return [new("", forward + " statusline")];
-        var bash = new StatusLineText("With Git for Windows installed", $"'{forward.Replace("'", "'\\''")}' statusline");
-        var shell = new StatusLineText("Without Git for Windows", $"& {Core.Commands.Quoted(program)} statusline");
+        var bash = new StatusLineText(Phrase.Of("With Git for Windows installed"), $"'{forward.Replace("'", "'\\''")}' statusline") { Shell = StatusLineShell.GitBash };
+        var shell = new StatusLineText(Phrase.Of("Without Git for Windows"), $"& {Core.Commands.Quoted(program)} statusline") { Shell = StatusLineShell.PowerShell };
         return hasGitBash ? [bash, shell] : [shell, bash];
     }
 
@@ -80,10 +87,11 @@ public sealed record StatusLineSetup(Provider App, string File, StatusLineState 
     /// The lines as they fit into the file.
     internal static string Lines(string command, StatusLineState state)
     {
+        var quoted = JsonSerializer.Serialize(command, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         var member = $$"""
             "statusLine": {
               "type": "command",
-              "command": {{JsonSerializer.Serialize(command, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })}}
+              "command": {{quoted}}
             }
             """.ReplaceLineEndings("\n");
         return (state switch
@@ -102,8 +110,8 @@ public sealed record StatusLineSetup(Provider App, string File, StatusLineState 
             if (new FileInfo(file).Length < 4096 && string.IsNullOrWhiteSpace(Files.Retry(() => System.IO.File.ReadAllText(file)))) return (StatusLineState.Blank, null);
             var all = StrictJson.Read(file, 1 << 22);
             if (all.ValueKind != JsonValueKind.Object) return (StatusLineState.Unreadable, null);
-            var blocked = app == Provider.Claude && all.Field("disableAllHooks") is { ValueKind: JsonValueKind.True } ? "“disableAllHooks” is true in this file. Claude Code shows no status line until you take that out."
-                : all.Field("statusLine").Field("enabled") is { ValueKind: JsonValueKind.False } && app == Provider.Antigravity ? "“enabled” is false in its lines. agy doesn’t show it until you take that out." : null;
+            var blocked = app == Provider.Claude && all.Field("disableAllHooks") is { ValueKind: JsonValueKind.True } ? Phrase.Of("“disableAllHooks” is true in this file. Claude Code shows no status line until you take that out.")
+                : all.Field("statusLine").Field("enabled") is { ValueKind: JsonValueKind.False } && app == Provider.Antigravity ? Phrase.Of("“enabled” is false in its lines. agy doesn’t show it until you take that out.") : null;
             if (!all.TryGetProperty("statusLine", out var line)) return (all.EnumerateObject().Any() ? StatusLineState.None : StatusLineState.Blank, blocked);
             if (line.Field("command").Text() is not { } command) return (StatusLineState.Other, blocked);
             return (ours.Contains(command) ? StatusLineState.Ours

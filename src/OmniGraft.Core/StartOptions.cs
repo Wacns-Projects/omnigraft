@@ -18,11 +18,11 @@ public sealed record StartOptions(IReadOnlyList<string> Arguments, string? Probl
     /// The levels that OmniGraft offers. None of them lets a tool do more without asking.
     public static IReadOnlyList<(string Key, string Name, IReadOnlyList<string> Arguments)> LevelsOf(Provider app) => app switch
     {
-        Provider.Claude => [("ask", "Ask before changes", ["--permission-mode", "default"]), ("plan", "Only read and plan", ["--permission-mode", "plan"])],
-        Provider.ChatGpt => [("read", "Only read, and ask for more", ["--sandbox", "read-only", "--ask-for-approval", "on-request"])],
+        Provider.Claude => [("ask", Phrase.Of("Ask before changes"), ["--permission-mode", "default"]), ("plan", Phrase.Of("Only read and plan"), ["--permission-mode", "plan"])],
+        Provider.ChatGpt => [("read", Phrase.Of("Only read, and ask for more"), ["--sandbox", "read-only", "--ask-for-approval", "on-request"])],
         // As on moonshotai.github.io/kimi-code/en/reference/kimi-command and in the options of grok, seen on 27 December 2026.
-        Provider.Kimi => [("plan", "Only read and plan", ["--plan"])],
-        Provider.Grok => [("ask", "Ask before changes", ["--permission-mode", "default"]), ("plan", "Only read and plan", ["--permission-mode", "plan"])],
+        Provider.Kimi => [("plan", Phrase.Of("Only read and plan"), ["--plan"])],
+        Provider.Grok => [("ask", Phrase.Of("Ask before changes"), ["--permission-mode", "default"]), ("plan", Phrase.Of("Only read and plan"), ["--permission-mode", "plan"])],
         // Its maker doesn't describe them.
         _ => [],
     };
@@ -37,28 +37,28 @@ public sealed record StartOptions(IReadOnlyList<string> Arguments, string? Probl
         IReadOnlyList<string> chosen = [];
         if (level.Length > 0)
         {
-            if (LevelsOf(app).FirstOrDefault(l => l.Key == level).Arguments is not { } its) return new([], "The permission level was set by a newer version of OmniGraft. Choose another one, or update OmniGraft.");
+            if (LevelsOf(app).FirstOrDefault(l => l.Key == level).Arguments is not { } its) return new([], Phrase.Of("The permission level was set by a newer version of OmniGraft. Choose another one, or update OmniGraft."));
             chosen = its;
         }
         if (text.Length == 0) return new(chosen);
-        if (text.Length > Longest) return new([], $"These options are too long. At most {Longest} letters fit.");
-        if (text.Any(char.IsControl)) return new([], "Write the options on one line.");
-        if (HasOpenQuote(text)) return new([], "A quotation mark isn’t closed.");
+        if (text.Length > Longest) return new([], Phrase.Count(Longest, $"These options are too long. At most 1 letter fits.", $"These options are too long. At most {Longest:count} letters fit."));
+        if (text.Any(char.IsControl)) return new([], Phrase.Of("Write the options on one line."));
+        if (HasOpenQuote(text)) return new([], Phrase.Of("A quotation mark isn’t closed."));
         // The first word would follow other rules, so one is put before it.
         var typed = CommandLine.Parse("x " + text)[1..];
-        if (typed.Contains("--")) return new([], "Leave out “--”. What comes after it would be a message and not an option.");
-        if (!typed[0].StartsWith('-') || typed[0] == "-") return new([], "Begin with an option, such as --model. A word before it would be a message or another command.");
+        if (typed.Contains("--")) return new([], Phrase.Of("Leave out “--”. What comes after it would be a message and not an option."));
+        if (!typed[0].StartsWith('-') || typed[0] == "-") return new([], Phrase.Of("Begin with an option, such as --model. A word before it would be a message or another command."));
         var all = typed.Select(w => Split(app, w)).ToList();
         if (all.FirstOrDefault(o => PicksConversation(app, o.Name)).Name is { } picks)
-            return new([], $"{picks} chooses a conversation. Continue one from the Conversations page instead.");
+            return new([], Phrase.Of($"{picks} chooses a conversation. Continue one from the Conversations page instead."));
         if (level.Length > 0 && all.Any(o => Levels.Contains(Long(app, o.Name)) || app == Provider.Kimi && Long(app, o.Name) == "--plan" || IsLoose(app, o, null)))
-            return new([], "These options set permissions too. Choose the first line under Permissions, or leave them out here.");
+            return new([], Phrase.Of("These options set permissions too. Choose the first line under Permissions, or leave them out here."));
         string? warning = null;
         for (var i = 0; i < all.Count && warning is null; i++)
             if (IsLoose(app, all[i], i + 1 < typed.Length ? typed[i + 1] : null))
-                warning = $"Careful: {all[i].Name} can let {Apps.CliName(app)} change files and run commands without asking you, each time it starts as this account.";
+                warning = Phrase.Of($"Careful: {all[i].Name} can let {Apps.CliName(app)} change files and run commands without asking you, each time it starts as this account.");
         if (warning is null && all.FirstOrDefault(o => Elsewhere.Contains(Long(app, o.Name))).Name is { } other)
-            warning = $"{other} can change which service is used, who pays, and what is done without asking. Check what it leads to.";
+            warning = Phrase.Of($"{other} can change which service is used, who pays, and what is done without asking. Check what it leads to.");
         return new([.. chosen, .. typed], null, warning);
     }
 

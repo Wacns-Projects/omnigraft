@@ -14,7 +14,7 @@ namespace OmniGraft.Core;
 /// So there is one Kimi for an account at a time. Its token and its program are only in memory, and what was started ends with OmniGraft.</summary>
 public sealed partial class KimiPages : IDisposable
 {
-    private const string Two = "Two at once can each renew the sign-in, and the account could then be signed out.";
+    private static string Two => Phrase.Of("Two at once can each renew the sign-in, and the account could then be signed out.");
 
     private readonly AccountStore store;
     private readonly Func<string> command;
@@ -55,31 +55,31 @@ public sealed partial class KimiPages : IDisposable
         var home = Files.Full(account.HomeDir!);
         bool isOn, isStarting;
         lock (gate) (isOn, isStarting) = (pages.ContainsKey(home), starting.Contains(home));
-        if (isOn) throw new GraftException($"Kimi's web page of this account is on. {instead ?? $"Stop it first. {Two}"}");
-        if (isStarting) throw new GraftException("Kimi's web page of this account is just starting. Wait until it is on, then stop it.");
+        if (isOn) throw new GraftException($"{Phrase.Of("Kimi's web page of this account is on.")} {instead ?? $"{Phrase.Of("Stop it first.")} {Two}"}");
+        if (isStarting) throw new GraftException(Phrase.Of("Kimi's web page of this account is just starting. Wait until it is on, then stop it."));
     }
 
     /// The web page takes no level: whoever opens it chooses there what Kimi may do. So an account that is held to less gets none, also with a level of a newer version.
     private static string? WhyNotAllowed(AccountStart chosen) =>
-        chosen.Level.Length > 0 ? "This account has a permission level under Terminal options, and Kimi's web page doesn't keep to it. Choose the first line under Permissions there"
+        chosen.Level.Length > 0 ? Phrase.Of("This account has a permission level under Terminal options, and Kimi's web page doesn't keep to it. Choose the first line under Permissions there, or open a terminal instead.")
         : CommandLine.Parse("x " + chosen.Options).Any(o => o.Split('=')[0].Equals("--plan", StringComparison.OrdinalIgnoreCase))
-            ? "This account has --plan under Terminal options, and Kimi's web page doesn't keep to it. Take it out there" : null;
+            ? Phrase.Of("This account has --plan under Terminal options, and Kimi's web page doesn't keep to it. Take it out there, or open a terminal instead.") : null;
 
     /// Starts it when it isn't on, and shows it.
     /// <param name="show">Opens an address in the person's browser.</param>
     public void Open(Account account, Action<string> show)
     {
         account.RefuseIfOnlyRead();
-        if (!Fits(account)) throw new GraftException("Kimi's web page can be opened here only for accounts that you added in OmniGraft. For any other, type: kimi web");
+        if (!Fits(account)) throw new GraftException(Phrase.Of("Kimi's web page can be opened here only for accounts that you added in OmniGraft. For any other, type: kimi web"));
         var home = Files.Full(account.HomeDir!);
         Page? its;
         lock (gate)
         {
             RefuseWhileClosing();
-            if (!pages.TryGetValue(home, out its) && !starting.Add(home)) throw new GraftException("Kimi's web page of this account is just starting.");
+            if (!pages.TryGetValue(home, out its) && !starting.Add(home)) throw new GraftException(Phrase.Of("Kimi's web page of this account is just starting."));
         }
         // It can have been chosen while the page is on.
-        if (its is not null && WhyNotAllowed(new AccountStarts(store.Root).Look(account)) is { } why) throw new GraftException($"{why}, or open a terminal instead. Stop this page first.");
+        if (its is not null && WhyNotAllowed(new AccountStarts(store.Root).Look(account)) is { } why) throw new GraftException($"{why} {Phrase.Of("Stop this page first.")}");
         if (its is null)
         {
             try
@@ -96,12 +96,12 @@ public sealed partial class KimiPages : IDisposable
         its.Show(show);
     }
 
-    private void RefuseWhileClosing() { if (closing.IsCancellationRequested) throw new GraftException("OmniGraft is ending, so nothing was started."); }
+    private void RefuseWhileClosing() { if (closing.IsCancellationRequested) throw new GraftException(Phrase.Of("OmniGraft is ending, so nothing was started.")); }
 
     private Page Start(Account account, string home)
     {
         var chosen = new AccountStarts(store.Root).Load(account);
-        if (WhyNotAllowed(chosen) is { } why) throw new GraftException($"{why}, or open a terminal instead.");
+        if (WhyNotAllowed(chosen) is { } why) throw new GraftException(why);
         if (whyBusy(home) is { } busy) throw new GraftException($"{busy} {Two}");
         Launcher.Prepare(account, store);
         store.RefuseToOpen(account);
@@ -148,7 +148,7 @@ public sealed partial class KimiPages : IDisposable
         if (!Fits(account) || Of(account) is not { } its) return;
         var left = its.End(ToEnd);
         Forget(Files.Full(account.HomeDir!), its);
-        if (left is not null) throw new GraftException($"Kimi's web page was stopped, but Windows didn't let OmniGraft end {left}, which Kimi had started. End it in Task Manager.");
+        if (left is not null) throw new GraftException(Phrase.Of($"Kimi's web page was stopped, but Windows didn't let OmniGraft end {left}, which Kimi had started. End it in Task Manager."));
     }
 
     /// Before OmniGraft ends. Nothing starts any more after this.
@@ -216,19 +216,19 @@ public sealed partial class KimiPages : IDisposable
             try { at = Task.Run(() => ReadyAsync(late.Token), CancellationToken.None).GetAwaiter().GetResult(); }
             catch (OperationCanceledException)
             {
-                throw new GraftException(cancel.IsCancellationRequested ? "OmniGraft is ending, so nothing was started." : "Kimi's web page took too long to start, so it was stopped. Try again.");
+                throw new GraftException(cancel.IsCancellationRequested ? Phrase.Of("OmniGraft is ending, so nothing was started.") : Phrase.Of("Kimi's web page took too long to start, so it was stopped. Try again."));
             }
             if (at is null)
             {
                 errors.Wait(TimeSpan.FromSeconds(2), CancellationToken.None);
-                throw new GraftException(isOld ? "This Kimi Code is too old for that. Its web page can be opened from version 2.7 on, so update the kimi command first."
-                    : "Kimi's web page didn't start. Open this account in a terminal to see what Kimi says.");
+                throw new GraftException(isOld ? Phrase.Of("This Kimi Code is too old for that. Its web page can be opened from version 2.7 on, so update the kimi command first.")
+                    : Phrase.Of("Kimi's web page didn't start. Open this account in a terminal to see what Kimi says."));
             }
             if (!IsOnlyHere(process.Id, at.Value.Port)) throw Unsure();
             _ = process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
         }
 
-        private static GraftException Unsure() => new("Kimi's web page didn't start as expected, so it was stopped. Try again in a moment.");
+        private static GraftException Unsure() => new(Phrase.Of("Kimi's web page didn't start as expected, so it was stopped. Try again in a moment."));
 
         private async Task<(int, string)?> ReadyAsync(CancellationToken cancel)
         {
@@ -250,7 +250,7 @@ public sealed partial class KimiPages : IDisposable
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException)
             {
                 next.Dispose();
-                throw new GraftException("Kimi's web page is on, but the browser couldn't be opened. Choose a default browser in Windows and try again.");
+                throw new GraftException(Phrase.Of("Kimi's web page is on, but the browser couldn't be opened. Choose a default browser in Windows and try again."));
             }
         }
 

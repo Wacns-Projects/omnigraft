@@ -30,7 +30,7 @@ public static class Apps
     };
 
     public static Desktop RequireDesktop(Provider provider) => FindDesktop(provider)
-        ?? throw new GraftException(AppParts.HasDesktop(provider) ? $"{Providers.Label(provider)} for Windows isn't installed." : $"Accounts of {Providers.Label(provider)} open in a terminal, not in an app.");
+        ?? throw new GraftException(AppParts.HasDesktop(provider) ? Phrase.Of($"{Providers.Label(provider)} for Windows isn't installed.") : Phrase.Of($"Accounts of {Providers.Label(provider)} open in a terminal, not in an app."));
 
     /// Whether the account that an app has by itself can be used here: its app, or for one that has only a command, that command or a sign-in of it.
     public static bool IsHere(Provider provider) => AppParts.HasDesktop(provider) ? FindDesktop(provider) is not null
@@ -129,14 +129,15 @@ public static class Apps
     public static string Cli(Provider provider) => FindCli(provider) ?? throw Missing(provider);
 
     internal static GraftException Missing(Provider provider) =>
-        new GraftException((AppParts.HasDesktop(provider) ? $"The '{CliName(provider)}' command isn't installed. "
-            : $"The command of {ProgramName(provider)}, '{CliName(provider)}', wasn't found. {(WindowsApp.Find(provider) is null ? "" : $"The {Providers.Label(provider)} app for Windows is another program. ")}") + provider switch
+        new GraftException((AppParts.HasDesktop(provider) ? Phrase.Of($"The '{CliName(provider)}' command isn't installed.")
+            : Phrase.Of($"The command of {ProgramName(provider)}, '{CliName(provider)}', wasn't found.")
+                + (WindowsApp.Find(provider) is null ? "" : " " + Phrase.Of($"The {Providers.Label(provider)} app for Windows is another program."))) + " " + provider switch
         {
-            Provider.Claude => "Get Claude Code at claude.com/claude-code.",
-            Provider.ChatGpt => "It comes with the ChatGPT app. Install or update the app.",
-            Provider.Antigravity => "It doesn't come with the Antigravity app. Get Antigravity CLI at antigravity.google/download.",
-            Provider.Kimi => "Get Kimi Code at moonshotai.github.io/kimi-code. The older kimi-cli has the same name and can't keep accounts apart.",
-            _ => "Get Grok Build at docs.x.ai/build/overview. Other programs called grok aren't used.",
+            Provider.Claude => Phrase.Of("Get Claude Code at claude.com/claude-code."),
+            Provider.ChatGpt => Phrase.Of("It comes with the ChatGPT app. Install or update the app."),
+            Provider.Antigravity => Phrase.Of("It doesn't come with the Antigravity app. Get Antigravity CLI at antigravity.google/download."),
+            Provider.Kimi => Phrase.Of("Get Kimi Code at moonshotai.github.io/kimi-code. The older kimi-cli has the same name and can't keep accounts apart."),
+            _ => Phrase.Of("Get Grok Build at docs.x.ai/build/overview. Other programs called grok aren't used."),
         });
 
     private static Desktop? Existing(string exe) => File.Exists(exe) ? new(exe, null) : null;
@@ -222,7 +223,7 @@ public static class Apps
     {
         var manager = (IApplicationActivationManager)new ApplicationActivationManager();
         var result = manager.ActivateApplication(appUserModelId, arguments, 2, out _);
-        if (result < 0) throw new GraftException($"Windows couldn't open the app (0x{result:X8}).");
+        if (result < 0) throw new GraftException(Phrase.Of($"Windows couldn't open the app (0x{result:X8})."));
     }
 
     [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")]

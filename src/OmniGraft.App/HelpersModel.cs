@@ -6,7 +6,7 @@ namespace OmniGraft.App;
 /// <summary>A helper agent in the list. What it used comes later.</summary>
 internal sealed class HelperRow(Chat chat, string heading, Func<string> time, bool isFirst, bool isLast) : TalkRow
 {
-    private string used = "Counting…";
+    private string used = Phrase.Of("Counting…");
 
     public Chat Chat => chat;
     public string Key { get; } = HelpersModel.KeyOf(chat);
@@ -16,12 +16,12 @@ internal sealed class HelperRow(Chat chat, string heading, Func<string> time, bo
     public override bool IsFirst => isFirst;
     public override bool IsLast => isLast;
     public string Detail => string.Join(" · ", new[] { ChatModel.OneLine(chat.Helper?.Kind ?? "", 100), time(), used }.Where(p => p.Length > 0));
-    public string Spoken => string.Join(", ", new[] { Title, heading, Detail.Replace(" · ", ", ") }.Where(p => p.Length > 0));
+    public string Spoken => string.Join(Phrase.Comma, new[] { Title, heading, Detail.Replace(" · ", Phrase.Comma) }.Where(p => p.Length > 0));
     public override string ToString() => Spoken;
 
     public void Show(HelperUse? use)
     {
-        used = use is null ? "tokens not recorded" : $"{TokensModel.ModelOf(use.Model)} · {Wording.Tokens(use.Tokens)}{(use.IsLow ? "+" : "")} tokens";
+        used = use is null ? Phrase.Of("tokens not recorded") : $"{TokensModel.ModelOf(use.Model)} · {Phrase.Of($"{Wording.Tokens(use.Tokens)}{(use.IsLow ? "+" : "")} tokens")}";
         Changed("");
     }
 
@@ -31,7 +31,7 @@ internal sealed class HelperRow(Chat chat, string heading, Func<string> time, bo
 /// <summary>The helper agents of one conversation. Their tokens are counted while the list is open, and nothing is saved. Used from the UI thread only.</summary>
 internal sealed class HelpersModel : Observable
 {
-    internal const string Untitled = "Helper agent without a description";
+    internal static string Untitled => Phrase.Of("Helper agent without a description");
 
     private readonly IBackend backend;
     private readonly IReadOnlyList<Chat> all;
@@ -54,21 +54,27 @@ internal sealed class HelpersModel : Observable
     public IReadOnlyList<HelperRow> Rows { get; private set; } = [];
     public HelperRow? Selected { get; set => Set(ref field, value); }
 
-    public string AllText => shown.Count < all.Count ? $"Show _all {Numbers.Count(all.Count)}" : "";
+    public string AllText => shown.Count < all.Count ? Phrase.Of($"Show _all {Numbers.Count(all.Count)}") : "";
     public string Status
     {
         get
         {
-            var (many, done) = (shown.Count == 1 ? "1 helper agent" : $"{Numbers.Count(shown.Count)} helper agents", Rows.Count(r => uses.ContainsKey(r.Key)));
-            if (done < shown.Count) return $"Counted {Numbers.Count(done)} of {many}.";
+            var (many, done) = (shown.Count, Rows.Count(r => uses.ContainsKey(r.Key)));
+            if (done < many) return Phrase.Count(many, $"Counted {Numbers.Count(done)} of 1 helper agent.", $"Counted {Numbers.Count(done)} of {Numbers.Count(many):count} helper agents.");
             var tokens = Rows.Sum(r => uses[r.Key]?.Tokens ?? 0);
-            return tokens > 0 ? $"{many}, {Wording.Tokens(tokens)}{(Rows.Any(r => uses[r.Key]?.IsLow == true) ? "+" : "")} tokens in all." : $"{many}.";
+            if (tokens <= 0) return Phrase.Count(many, $"1 helper agent.", $"{Numbers.Count(many):count} helper agents.");
+            var all = Wording.Tokens(tokens) + (Rows.Any(r => uses[r.Key]?.IsLow == true) ? "+" : "");
+            return Phrase.Count(many, $"1 helper agent, {all} tokens in all.", $"{Numbers.Count(many):count} helper agents, {all} tokens in all.");
         }
     }
 
-    public string Note => "All replies are added up, with what was read from the cache. "
-        + (all.Any(h => h.Home.Provider == Provider.Claude) ? "Claude Code itself shows only the size of the last reply, so its number is smaller. " : "") + "The conversation’s own tokens aren’t in this."
-        + (Rows.Any(r => uses.GetValueOrDefault(r.Key)?.IsLow == true) ? $" + means that {TokensModel.TooLow}." : "");
+    public string Note => string.Join(" ", new[]
+    {
+        Phrase.Of("All replies are added up, with what was read from the cache."),
+        all.Any(h => h.Home.Provider == Provider.Claude) ? Phrase.Of("Claude Code itself shows only the size of the last reply, so its number is smaller.") : "",
+        Phrase.Of("The conversation’s own tokens aren’t in this."),
+        Rows.Any(r => uses.GetValueOrDefault(r.Key)?.IsLow == true) ? Phrase.Of("+ means that Grok marked some of its counts as too low.") : "",
+    }.Where(s => s.Length > 0));
 
     public void ShowAll() { shown = all; MakeRows(); Changed(""); }
 
@@ -82,7 +88,7 @@ internal sealed class HelpersModel : Observable
         foreach (var group in shown.GroupBy(h => h.Helper!.Workflow.Length > 0 ? h.Helper.Call : "").OrderBy(g => g.Key.Length > 0))
             foreach (var (helper, i) in group.Select((h, i) => (h, i)))
             {
-                var row = new HelperRow(helper, i == 0 && group.Key.Length > 0 ? $"Workflow: {ChatModel.OneLine(helper.Helper!.Workflow, 200)} ({Numbers.Count(group.Count())})" : "", () => ChatsModel.TimeOf(helper.Last, now), i == 0, i == group.Count() - 1);
+                var row = new HelperRow(helper, i == 0 && group.Key.Length > 0 ? Phrase.Of($"Workflow: {ChatModel.OneLine(helper.Helper!.Workflow, 200)} ({Numbers.Count(group.Count())})") : "", () => ChatsModel.TimeOf(helper.Last, now), i == 0, i == group.Count() - 1);
                 if (uses.TryGetValue(row.Key, out var use)) row.Show(use);
                 rows.Add(row);
             }

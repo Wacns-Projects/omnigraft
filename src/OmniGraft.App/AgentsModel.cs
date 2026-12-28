@@ -26,27 +26,28 @@ internal sealed class AgentRow(Agent agent) : TalkRow
     /// Its account and project, without what it waits for.
     public string Place { get; private set; } = "";
     /// Only while it waits, because that is what the person came for.
-    public string WaitText => Agent.State != AgentState.Waiting ? "" : Agent.WaitingFor.Length > 0 ? $"Waiting for: {Agent.WaitingFor}" : StateText;
+    public string WaitText => Agent.State != AgentState.Waiting ? "" : Agent.WaitingFor.Length > 0 ? Phrase.Of($"Waiting for: {Agent.WaitingFor}") : StateText;
     /// The state in words, beside the actions.
     public string StateLine => WaitText.Length > 0 ? WaitText : StateText;
     /// How long its cached text is still kept, or "" when that isn't known.
     public string CacheText { get; private set; } = "";
-    public string TimeText => Time.Length == 0 || Time == "just now" ? Time : $"for {Time}";
+    public string TimeText => Time.Length == 0 || isJustNow ? Time : Phrase.Of($"for {Time}");
+    private bool isJustNow;
     /// Its last steps, the newest last.
     public IReadOnlyList<string> Steps { get; private set; } = [];
     public string Last => Steps.Count > 0 ? Steps[^1] : "";
-    public string Spoken => string.Join(", ", new[] { Title, StateText, Time, Detail.Replace(" · ", ", ").Replace(":", ""), WarningText, Last }.Where(p => p.Length > 0));
+    public string Spoken => string.Join(Phrase.Comma, new[] { Title, StateText, Time, Detail.Replace(" · ", Phrase.Comma).Replace(":", ""), WarningText, Last }.Where(p => p.Length > 0));
     public override string ToString() => Spoken;
 
     /// It isn't listed any more: closed, or long finished.
     public bool IsGone { get; private set; }
     /// Messages could be written to it since this window was opened.
     public bool HadBox { get; private set; }
-    private string StateText => IsGone ? "Not open any more, or long finished" : AgentsModel.NameOf(Agent.State);
+    private string StateText => IsGone ? Phrase.Of("Not open any more, or long finished") : AgentsModel.NameOf(Agent.State);
 
     /// What it did that the person wanted to be warned of.
     public string Warning { get; private set; } = "";
-    public string WarningText => Warning.Length > 0 ? $"Have a look: {Warning}." : "";
+    public string WarningText => Warning.Length > 0 ? Phrase.Of($"Have a look: {Warning}.") : "";
 
     public void Show(Agent agent, int first, bool isLast, DateTimeOffset now, string warning, bool isGone = false, bool takesMessages = false)
     {
@@ -55,10 +56,10 @@ internal sealed class AgentRow(Agent agent) : TalkRow
         (Agent, Warning, IsGone) = (agent, HiddenNames.Own(warning), isGone);
         this.isLast = isLast;
         HadBox |= takesMessages;
-        Title = agent.Chat?.Title is { Length: > 0 } title ? HiddenNames.Own(title) : "Without a title";
-        Time = agent.Since is { } since ? AgentsModel.LongOf(now - since) : "";
-        Detail = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent.WaitingFor.Length > 0 ? $"waiting for: {agent.WaitingFor}" : agent.IsBackground ? "only a command in the background" : "" }.Where(p => p.Length > 0));
-        Place = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent is { WaitingFor.Length: 0, IsBackground: true } ? "only a command in the background" : "" }.Where(p => p.Length > 0));
+        Title = agent.Chat?.Title is { Length: > 0 } title ? HiddenNames.Own(title) : Phrase.Of("Without a title");
+        (Time, isJustNow) = agent.Since is { } since ? (AgentsModel.LongOf(now - since), AgentsModel.IsJustNow(now - since)) : ("", false);
+        Detail = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent.WaitingFor.Length > 0 ? Phrase.Of($"waiting for: {agent.WaitingFor}") : agent.IsBackground ? Phrase.Of("only a command in the background") : "" }.Where(p => p.Length > 0));
+        Place = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent is { WaitingFor.Length: 0, IsBackground: true } ? Phrase.Of("only a command in the background") : "" }.Where(p => p.Length > 0));
         heading = first > 0 ? $"{StateText} ({Numbers.Count(first)})" : "";
         Steps = agent.Steps.Select(HiddenNames.Own).ToList();
         Letter = LetterOf(agent.Home);
@@ -93,9 +94,9 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public bool CanStop => Selected?.Agent is { Process: > 0, Started: not null };
     public bool CanOpen => Selected?.Agent.Chat is not null;
     /// How many are in each state. What went wrong stays until the next thing is tried.
-    public string Status { get; private set => Set(ref field, value); } = "Looking…";
+    public string Status { get; private set => Set(ref field, value); } = Phrase.Of("Looking…");
     public string Problem { get; private set => Set(ref field, value); } = "";
-    public string EmptyText => looked && Rows.Count == 0 ? "No session of Claude Code, Codex, Kimi or Grok is open. Those you start show here by themselves." : "";
+    public string EmptyText => looked && Rows.Count == 0 ? Phrase.Of("No session of Claude Code, Codex, Kimi or Grok is open. Those you start show here by themselves.") : "";
     /// Raised when the number in a state changed, but not for the first look.
     public event Action? Told;
     /// Before and after the rows change, which takes the keyboard away from one that moves.
@@ -136,7 +137,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         }
         catch (OperationCanceledException) { }
         // The next look can go well.
-        catch (Exception e) { Status = App.Problem.Describe(e, "The sessions couldn’t be read."); }
+        catch (Exception e) { Status = App.Problem.Describe(e, Phrase.Of("The sessions couldn’t be read.")); }
     }
 
     private IReadOnlyList<Agent> last = [];
@@ -180,12 +181,12 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         HasChanged?.Invoke();
 
         var before = counts;
-        counts = string.Join(", ", open.GroupBy(a => a.State).Select(g => (g.Key, g.Count()) switch
+        counts = string.Join(Phrase.Comma, open.GroupBy(a => a.State).Select(g => (g.Key, g.Count()) switch
         {
-            (AgentState.Waiting, 1) => "1 waits for you", (AgentState.Waiting, var many) => $"{many} wait for you",
-            (AgentState.Working, 1) => "1 is working", (AgentState.Working, var many) => $"{many} are working",
-            (AgentState.Idle, 1) => "1 has finished", (AgentState.Idle, var many) => $"{many} have finished",
-            (_, var many) => $"{many} unknown",
+            (AgentState.Waiting, var many) => Phrase.Count(many, $"1 waits for you", $"{Numbers.Count(many):count} wait for you"),
+            (AgentState.Working, var many) => Phrase.Count(many, $"1 is working", $"{Numbers.Count(many):count} are working"),
+            (AgentState.Idle, var many) => Phrase.Count(many, $"1 has finished", $"{Numbers.Count(many):count} have finished"),
+            (_, var many) => Phrase.Count(many, $"1 unknown", $"{Numbers.Count(many):count} unknown", "sessions whose state isn’t known"),
         }));
         Status = counts.Length > 0 ? counts + "." : "";
         var first = !looked;
@@ -198,12 +199,12 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     {
         if (Selected?.Agent is not { } agent) return;
         // Otherwise the window of another one could come forward.
-        if (!CanGo) { Problem = "This session isn’t open any more, or has finished long ago."; return; }
+        if (!CanGo) { Problem = Phrase.Of("This session isn’t open any more, or has finished long ago."); return; }
         Problem = "";
         var shown = false;
         try { shown = await Task.Run(() => backend.ShowSession(agent)); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
-        if (!shown) Problem = agent is { Process: 0, Home.Provider: Provider.ChatGpt } ? "It isn’t known which window this session of Codex is in, and more than one is open or none was found." : "Its window wasn’t found. It may run without one.";
+        if (!shown) Problem = agent is { Process: 0, Home.Provider: Provider.ChatGpt } ? Phrase.Of("It isn’t known which window this session of Codex is in, and more than one is open or none was found.") : Phrase.Of("Its window wasn’t found. It may run without one.");
     }
 
     public Func<string, bool> Confirm { get; set; } = _ => false;
@@ -211,15 +212,15 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     {
         if (Selected is not { Agent: { Process: > 0, Started: not null } agent } row) return;
         Problem = "";
-        if (!Confirm($"Stop “{ChatModel.OneLine(row.Title, 60)}”?\n\nIt ends at once, with the commands it runs. What it was doing can be left half done. The conversation is kept, and you can resume it.")) return;
+        if (!Confirm($"{Phrase.Of($"Stop “{ChatModel.OneLine(row.Title, 60)}”?")}\n\n{Phrase.Of("It ends at once, with the commands it runs. What it was doing can be left half done. The conversation is kept, and you can resume it.")}")) return;
         var stopped = StopResult.Failed;
         try { stopped = await Task.Run(() => backend.StopSession(agent)); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
         Problem = stopped switch
         {
-            StopResult.Stopped => "It was stopped.", StopResult.Gone => "It had ended already.",
-            StopResult.Around => "OmniGraft was started from this session, so stopping it would end OmniGraft too. Close it in its own window.",
-            _ => "It couldn’t be stopped. Close it in its own window.",
+            StopResult.Stopped => Phrase.Of("It was stopped."), StopResult.Gone => Phrase.Of("It had ended already."),
+            StopResult.Around => Phrase.Of("OmniGraft was started from this session, so stopping it would end OmniGraft too. Close it in its own window."),
+            _ => Phrase.Of("It couldn’t be stopped. Close it in its own window."),
         };
         await LookAsync();
     }
@@ -230,23 +231,23 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
 
     /// Why each session of Claude Code can be sent nothing now, or "", by its key, for the accounts that have it turned on. Asked on another thread.
     public Func<IReadOnlyList<Agent>, IReadOnlyDictionary<string, string>> WhyNotSay { get; init; } = _ => new Dictionary<string, string>();
-    public Func<Agent, string, Task<AgentMessage>> Say { get; init; } = (_, _) => throw new GraftException("Messages to Claude Code are turned off.");
+    public Func<Agent, string, Task<AgentMessage>> Say { get; init; } = (_, _) => throw new GraftException(Phrase.Of("Messages to Claude Code are turned off."));
     private IReadOnlyDictionary<string, string> reach = new Dictionary<string, string>();
 
     /// For Codex only the one on screen, because of others it isn't known where messages show.
     private bool TakesMessages(Agent agent) => agent.Home.Provider == Provider.Claude ? reach.ContainsKey(agent.Key) : agent is { Home.Provider: Provider.ChatGpt, IsOnScreen: true };
     private string? WhyNot(Agent agent) => agent.Home.Provider != Provider.Claude ? CodexMessage.WhyNot(agent)
-        : reach.TryGetValue(agent.Key, out var why) ? why.Length > 0 ? why : null : "OmniGraft can’t send anything to this session now.";
+        : reach.TryGetValue(agent.Key, out var why) ? why.Length > 0 ? why : null : Phrase.Of("OmniGraft can’t send anything to this session now.");
     private static bool IsClaude(Agent? agent) => agent?.Home.Provider == Provider.Claude;
     /// Said under the box.
     public string MessageNote => IsClaude(Selected?.Agent)
-        ? "Claude reads it as a message from another session, at the next step or when its turn is over, and may act on it with the rights this session has. It can’t answer a question or a permission. It uses this account."
-        : "Codex starts on it when its turn is over, with the rights this session has. It uses this account.";
+        ? Phrase.Of("Claude reads it as a message from another session, at the next step or when its turn is over, and may act on it with the rights this session has. It can’t answer a question or a permission. It uses this account.")
+        : Phrase.Of("Codex starts on it when its turn is over, with the rights this session has. It uses this account.");
     /// Said in place of the box, where the app has no official way in.
     public string NoMessages => Selected?.Agent.Home.Provider switch
     {
-        Provider.Kimi => "Kimi has no official way to send a message to an open session or to answer its questions from outside. Write or answer in its own window.",
-        Provider.Grok => "Grok has no official way to send a message to an open session or to answer its questions from outside. Write or answer in its own window.",
+        Provider.Kimi => Phrase.Of("Kimi has no official way to send a message to an open session or to answer its questions from outside. Write or answer in its own window."),
+        Provider.Grok => Phrase.Of("Grok has no official way to send a message to an open session or to answer its questions from outside. Write or answer in its own window."),
         _ => "",
     };
     public bool CanWrite => Selected?.Agent is { } agent && TakesMessages(agent);
@@ -279,7 +280,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         var talk = Messages.Of(row.Agent);
         var fits = text.Length + words.Length <= LongestMessage;
         if (fits) (talk.Problem, talk.Draft) = ("", text.Insert(place, words));
-        else talk.Problem = "That is too much for one message, so nothing was added.";
+        else talk.Problem = Phrase.Of("That is too much for one message, so nothing was added.");
         ShowMessage();
         return fits ? place + words.Length : place;
     }
@@ -297,9 +298,9 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             if (Selected?.Agent is not { } agent || !HasMessages) return "";
             var talk = Talk;
             if (talk?.Doing is { Length: > 0 } doing) return doing;
-            if (talk?.Problem is { Length: > 0 } problem) return HiddenNames.Said(problem, "That didn’t work.");
+            if (talk?.Problem is { Length: > 0 } problem) return HiddenNames.Said(problem, Phrase.Of("That didn’t work."));
             if (talk?.Waiting is { } waiting) return SaidOf(waiting, agent);
-            var why = CanWrite ? WhyNot(agent) ?? "" : Message.Trim().Length > 0 ? $"{(IsClaude(agent) ? "Claude Code" : "Codex")} can take no message for this session now. What you wrote is kept until OmniGraft closes." : "";
+            var why = CanWrite ? WhyNot(agent) ?? "" : Message.Trim().Length > 0 ? Phrase.Of($"{Apps.ProgramName(agent.Home.Provider)} can take no message for this session now. What you wrote is kept until OmniGraft closes.") : "";
             return string.Join(" ", new[] { talk?.Sent is [.., var last] ? SaidOf(last, agent) : "", why }.Where(t => t.Length > 0));
         }
     }
@@ -310,27 +311,27 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         var problem = sent.Message.Problem;
         if (sent.Message is ClaudeMessage claude) return claude.State switch
         {
-            MessageState.Waiting => agent.State == AgentState.Waiting ? "Claude Code has it. Claude reads it after you have answered in its window." : "Claude Code has it, and Claude reads it at the next step or when this turn is over.",
-            MessageState.Started => "Claude has read your message.",
-            MessageState.Held => "Claude Code holds your message back, because of crossSessionInbound in its settings. Claude hasn’t seen it.",
-            MessageState.Lost when claude.IsUnsure => "It isn’t known whether Claude read your message, because its record is gone, the terminal shows another conversation now, or a hook dropped a message. Look there before you send it again.",
-            MessageState.Lost when claude.IsDropped => "Claude Code dropped your message before Claude read it. It is in the box again.",
-            MessageState.Lost => "The session ended before Claude read your message. It is in the box again.",
-            _ => claude.IsSilent(now()) ? "It was handed over, but Claude Code’s record doesn’t show it. Look in its window before you send it again." : "Handed over to Claude Code…",
+            MessageState.Waiting => agent.State == AgentState.Waiting ? Phrase.Of("Claude Code has it. Claude reads it after you have answered in its window.") : Phrase.Of("Claude Code has it, and Claude reads it at the next step or when this turn is over."),
+            MessageState.Started => Phrase.Of("Claude has read your message."),
+            MessageState.Held => Phrase.Of("Claude Code holds your message back, because of crossSessionInbound in its settings. Claude hasn’t seen it."),
+            MessageState.Lost when claude.IsUnsure => Phrase.Of("It isn’t known whether Claude read your message, because its record is gone, the terminal shows another conversation now, or a hook dropped a message. Look there before you send it again."),
+            MessageState.Lost when claude.IsDropped => Phrase.Of("Claude Code dropped your message before Claude read it. It is in the box again."),
+            MessageState.Lost => Phrase.Of("The session ended before Claude read your message. It is in the box again."),
+            _ => claude.IsSilent(now()) ? Phrase.Of("It was handed over, but Claude Code’s record doesn’t show it. Look in its window before you send it again.") : Phrase.Of("Handed over to Claude Code…"),
         };
         return sent.Message.State switch
         {
-            MessageState.Waiting when sent.IsTaken => "Codex doesn’t have it waiting any more.",
+            MessageState.Waiting when sent.IsTaken => Phrase.Of("Codex doesn’t have it waiting any more."),
             MessageState.Waiting when !CanWrite => agent.Server > 0 && agent.State != AgentState.Idle
-                ? "It still waits. It isn’t known that a terminal shows this session, but Codex’s background server starts on it all the same when this turn is over."
-                : "It still waits. Codex takes it when this conversation goes on.",
+                ? Phrase.Of("It still waits. It isn’t known that a terminal shows this session, but Codex’s background server starts on it all the same when this turn is over.")
+                : Phrase.Of("It still waits. Codex takes it when this conversation goes on."),
             // After a turn that was stopped, it takes none by itself.
-            MessageState.Waiting => agent.State != AgentState.Idle ? "Left for Codex, which takes it when this turn is over." : since > TimeSpan.FromSeconds(30) ? "It still waits. Codex takes it after the next thing you write there." : "Left for Codex.",
-            MessageState.Started => "Codex has started on your message.", MessageState.Answered => "Codex has answered your message.",
-            MessageState.Failed => $"Codex couldn’t answer, and didn’t keep your message.{(problem.Length > 0 ? $" It says: {ChatModel.OneLine(problem, 160)}" : "")}",
-            MessageState.Stopped => "Codex was stopped while it worked on your message.", MessageState.TakenBack => "Taken back. Codex won’t get it.",
-            MessageState.Lost => "Your message can’t be found in Codex any more. Look in its terminal whether it came before you send it again.",
-            _ => "Left for Codex.",
+            MessageState.Waiting => agent.State != AgentState.Idle ? Phrase.Of("Left for Codex, which takes it when this turn is over.") : since > TimeSpan.FromSeconds(30) ? Phrase.Of("It still waits. Codex takes it after the next thing you write there.") : Phrase.Of("Left for Codex."),
+            MessageState.Started => Phrase.Of("Codex has started on your message."), MessageState.Answered => Phrase.Of("Codex has answered your message."),
+            MessageState.Failed => Phrase.Of("Codex couldn’t answer, and didn’t keep your message.") + (problem.Length > 0 ? " " + Phrase.Of($"It says: {ChatModel.OneLine(problem, 160)}") : ""),
+            MessageState.Stopped => Phrase.Of("Codex was stopped while it worked on your message."), MessageState.TakenBack => Phrase.Of("Taken back. Codex won’t get it."),
+            MessageState.Lost => Phrase.Of("Your message can’t be found in Codex any more. Look in its terminal whether it came before you send it again."),
+            _ => Phrase.Of("Left for Codex."),
         };
     }
 
@@ -373,13 +374,13 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         var talk = Messages.Of(agent);
         var text = talk.Draft;
         // Out of the box at once, so that what is typed meanwhile stays apart and nothing is sent twice.
-        (talk.Doing, talk.Problem, talk.Draft, Problem) = ("Sending…", "", "", "");
+        (talk.Doing, talk.Problem, talk.Draft, Problem) = (Phrase.Of("Sending…"), "", "", "");
         ShowMessage();
         try
         {
             if (!IsClaude(agent) && await Task.Run(() => backend.MayBeUnseen(agent)))
             {
-                if (closed.IsCancellationRequested || !Confirm("Codex has other conversations open here too, such as after /new, with helper agents or in its background server. If the terminal shows another one now, Codex starts on your message without you seeing it.\n\nSend it all the same?")) { talk.GiveBack(text); return; }
+                if (closed.IsCancellationRequested || !Confirm($"{Phrase.Of("Codex has other conversations open here too, such as after /new, with helper agents or in its background server. If the terminal shows another one now, Codex starts on your message without you seeing it.")}\n\n{Phrase.Of("Send it all the same?")}")) { talk.GiveBack(text); return; }
                 // It can have ended with a plan, or be closed, while that was asked. The reason shows by itself then.
                 agent = Rows.FirstOrDefault(r => r.Agent.Key == agent.Key)?.Agent ?? talk.Agent;
                 if (CodexMessage.WhyNot(agent) is not null) { talk.GiveBack(text); return; }
@@ -389,7 +390,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             talk.GiveBack(text);
-            talk.Problem = App.Problem.Describe(e, $"{(IsClaude(agent) ? "Claude Code" : "Codex")} didn’t take the message.");
+            talk.Problem = App.Problem.Describe(e, Phrase.Of($"{Apps.ProgramName(agent.Home.Provider)} didn’t take the message."));
         }
         finally
         {
@@ -401,7 +402,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public async Task TakeBackAsync()
     {
         if (!CanTakeBack || Talk is not { Waiting: { Message: CodexMessage sent } its } talk) return;
-        (talk.Doing, talk.Problem, Problem) = ("Taking it back…", "", "");
+        (talk.Doing, talk.Problem, Problem) = (Phrase.Of("Taking it back…"), "", "");
         ShowMessage();
         try
         {
@@ -410,7 +411,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             its.Message = sent with { State = MessageState.TakenBack };
             talk.GiveBack(sent.Text);
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { talk.Problem = App.Problem.Describe(e, "Codex didn’t give the message back."); }
+        catch (Exception e) when (e is not OutOfMemoryException) { talk.Problem = App.Problem.Describe(e, Phrase.Of("Codex didn’t give the message back.")); }
         finally
         {
             talk.Doing = "";
@@ -429,9 +430,10 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
 
     public void Close() => closed.Cancel();
 
-    internal static string NameOf(AgentState state) => state switch { AgentState.Waiting => "Waiting for you", AgentState.Working => "Working", AgentState.Idle => "Finished", _ => "State unknown" };
-    internal static string CacheOf(PromptCache? cache, DateTimeOffset now) => cache is null ? "" : !cache.IsKept(now) ? "Its cached text has run out, so the next message costs more."
-        : cache.EndsSoon(now) ? $"Its cached text runs out {Wording.In(cache.Until, now)}. After that, the next message costs more." : $"Its cached text runs out {Wording.In(cache.Until, now)}, if you write nothing.";
+    internal static string NameOf(AgentState state) => state switch { AgentState.Waiting => Phrase.Of("Waiting for you"), AgentState.Working => Phrase.Of("Working", "a state"), AgentState.Idle => Phrase.Of("Finished", "a state"), _ => Phrase.Of("State unknown") };
+    internal static string CacheOf(PromptCache? cache, DateTimeOffset now) => cache is null ? "" : !cache.IsKept(now) ? Phrase.Of("Its cached text has run out, so the next message costs more.")
+        : cache.EndsSoon(now) ? Phrase.Of($"Its cached text runs out {Wording.In(cache.Until, now)}. After that, the next message costs more.") : Phrase.Of($"Its cached text runs out {Wording.In(cache.Until, now)}, if you write nothing.");
 
-    internal static string LongOf(TimeSpan time) => time.TotalMinutes < 1 ? "just now" : time.TotalHours < 1 ? $"{time.Minutes} min" : time.TotalDays < 1 ? $"{time.Hours} h {time.Minutes} min" : $"{time.Days} d {time.Hours} h";
+    internal static bool IsJustNow(TimeSpan time) => time.TotalMinutes < 1;
+    internal static string LongOf(TimeSpan time) => IsJustNow(time) ? Phrase.Of("just now") : time.TotalHours < 1 ? Phrase.Of($"{time.Minutes} min") : time.TotalDays < 1 ? Phrase.Of($"{time.Hours} h {time.Minutes} min") : Phrase.Of($"{time.Days} d {time.Hours} h");
 }

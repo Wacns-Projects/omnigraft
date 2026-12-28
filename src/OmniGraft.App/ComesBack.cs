@@ -46,7 +46,7 @@ internal sealed class ComesBack(string file)
     {
         var its = Path.Combine(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)) ?? "", "Update.exe");
         var runs = false;
-        foreach (var process in Process.GetProcessesByName("Update"))
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(its)))
             using (process) runs |= ProcessFile.Of(process) is { Length: > 0 } where && Files.Same(where, its);
         return runs;
     }

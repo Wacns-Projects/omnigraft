@@ -72,7 +72,7 @@ public sealed record TokenChoices
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new(); }
         catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{PathIn(root)} can't be read. It holds the prices, currency, budget and folders you chose and whether tokens are counted, so fix it or move it aside.");
+            throw new GraftException(Phrase.Of($"{PathIn(root)} can't be read. It holds the prices, currency, budget and folders you chose and whether tokens are counted, so fix it or move it aside."));
         }
     }
 

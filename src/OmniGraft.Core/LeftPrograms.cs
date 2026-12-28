@@ -33,16 +33,16 @@ public sealed record LeftProgram(ProgramId Id, Provider App)
     /// What a question says first, or "".
     public string Doubt => MayBeUsedBy.Count switch
     {
-        0 => "", 1 => $"{MayBeUsedBy[0]} is open. OmniGraft can’t see whether it uses this.",
-        _ => $"{string.Join(", ", MayBeUsedBy.SkipLast(1))} and {MayBeUsedBy[^1]} are open. OmniGraft can’t see whether they use this.",
+        0 => "", 1 => Phrase.Of($"{MayBeUsedBy[0]} is open. OmniGraft can’t see whether it uses this."),
+        _ => Phrase.Of($"{string.Join(Phrase.Comma, MayBeUsedBy.SkipLast(1))} and {MayBeUsedBy[^1]} are open. OmniGraft can’t see whether they use this."),
     };
     /// What another question begins with, when this has come in place of the one that was agreed to.
-    public string News(LeftProgram before) => MayBeUsedBy.Except(before.MayBeUsedBy).Any() && Parts.All(p => before.Parts.Any(b => b.Id == p.Id)) ? "An app was opened since." : "More has come in since that would end too.";
+    public string News(LeftProgram before) => MayBeUsedBy.Except(before.MayBeUsedBy).Any() && Parts.All(p => before.Parts.Any(b => b.Id == p.Id)) ? Phrase.Of("An app was opened since.") : Phrase.Of("More has come in since that would end too.");
     /// Short, for a list. A question names all of them.
     public string Called => Short(p => p.Called);
-    public string Short(Func<LeftPart, string> called) => Parts.Select(called).Distinct().ToList() is { Count: > 3 } many ? $"{string.Join(", ", many.Take(3))} +{many.Count - 3}" : string.Join(", ", Parts.Select(called).Distinct());
+    public string Short(Func<LeftPart, string> called) => Parts.Select(called).Distinct().ToList() is { Count: > 3 } many ? $"{string.Join(Phrase.Comma, many.Take(3))} +{many.Count - 3}" : string.Join(Phrase.Comma, Parts.Select(called).Distinct());
     /// Every one that would end, those of the same name together.
-    public IReadOnlyList<string> Each(Func<LeftPart, string> called) => [.. Parts.GroupBy(called).Select(g => g.Count() > 1 ? $"{g.Key} ({g.Count()} times)" : g.Key)];
+    public IReadOnlyList<string> Each(Func<LeftPart, string> called) => [.. Parts.GroupBy(called).Select(g => g.Count() > 1 ? Phrase.Count(g.Count(), $"{g.Key} (1 time)", $"{g.Key} ({g.Count():count} times)") : g.Key)];
 }
 
 /// <summary>Changed: something has come in that the question didn't name, so nothing was ended.</summary>
@@ -328,19 +328,19 @@ public sealed partial class LeftWatch
         {
             if (!seen.Add(program.Id) || IsOfConsole(program.Name)) continue;
             var isTop = tops.Contains(program);
-            if (IsOurs(program)) { No("OmniGraft was started from it and would end too."); continue; }
-            if (IsAgent(program) || notes.GetValueOrDefault(program.Id)?.Itself is not null) { No("An agent runs below it and would end too."); continue; }
+            if (IsOurs(program)) { No(Phrase.Of("OmniGraft was started from it and would end too.")); continue; }
+            if (IsAgent(program) || notes.GetValueOrDefault(program.Id)?.Itself is not null) { No(Phrase.Of("An agent runs below it and would end too.")); continue; }
             if (table.About(program.Id) is not { } about) continue;
             var isBrowser = Browsers.Contains(program.Name) && !about.IsHeadless && !tree.Parts.Any(p => p.Id.Number == program.Parent && p.Name.Equals(program.Name, StringComparison.OrdinalIgnoreCase));
-            var why = isBrowser || Apps.Contains(program.Name) || windows.Contains(program.Id.Number) ? "It has a window. Close it there."
-                : about.WhyNot.Length > 0 ? about.WhyNot : IsOfWindows(program, about) ? "It is a part of Windows." : "";
+            var why = isBrowser || Apps.Contains(program.Name) || windows.Contains(program.Id.Number) ? Phrase.Of("It has a window. Close it there.")
+                : about.WhyNot.Length > 0 ? about.WhyNot : IsOfWindows(program, about) ? Phrase.Of("It is a part of Windows.") : "";
             if (why.Length > 0)
             {
                 // Many starters keep a job, and Windows ends all in it together with them. So nothing can be promised to stay.
-                No(isTop ? why : "A program below it would have to stay, and could end with it.");
+                No(isTop ? why : Phrase.Of("A program below it would have to stay, and could end with it."));
                 continue;
             }
-            if (about.IsTyped) No("Somebody may be typing in it. Close it in its own window.");
+            if (about.IsTyped) No(Phrase.Of("Somebody may be typing in it. Close it in its own window."));
             tree.Parts.Add(program);
             foreach (var child in below[program.Id.Number]) next.Enqueue(child);
         }
@@ -359,7 +359,7 @@ public sealed partial class LeftWatch
         {
             Note(agents);
             if (LookNow([]).FirstOrDefault(p => p.Id == chosen.Id) is not { } its)
-                return table.All().Any(p => p.Id == chosen.Id) ? new(LeftEnd.Refused, "It belongs to a session that is open now.") : new(LeftEnd.Gone);
+                return table.All().Any(p => p.Id == chosen.Id) ? new(LeftEnd.Refused, Phrase.Of("It belongs to a session that is open now.")) : new(LeftEnd.Gone);
             if (its.WhyNot.Length > 0) return new(LeftEnd.Refused, its.WhyNot);
             // Only what the question named ends, and only with every open app named.
             if (its.Parts.Any(p => chosen.Parts.All(c => c.Id != p.Id)) || its.MayBeUsedBy.Except(chosen.MayBeUsedBy).Any()) return new(LeftEnd.Changed, Now: its);

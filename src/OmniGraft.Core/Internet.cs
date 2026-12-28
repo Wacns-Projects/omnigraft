@@ -13,7 +13,18 @@ public enum ProxyUse { Windows, None, Own }
 public enum InternetUse { Limits, Faults, Updates, Speech, Check }
 
 /// <summary>One of them, as the person reads it. Hosts are those that are asked first; a download can lead on to another one.</summary>
-public sealed record InternetPlace(InternetUse Use, string What, IReadOnlyList<string> Hosts);
+public sealed record InternetPlace(InternetUse Use, IReadOnlyList<string> Hosts)
+{
+    /// In words, as a part of a sentence.
+    public string What => Use switch
+    {
+        InternetUse.Limits => Phrase.Of("limits and usage"),
+        InternetUse.Faults => Phrase.Of("faults of the services"),
+        InternetUse.Updates => Phrase.Of("updates of OmniGraft"),
+        InternetUse.Speech => Phrase.Of("the speech model"),
+        _ => Phrase.Of("the health check and the test of the connection"),
+    };
+}
 
 /// <summary>OmniGraft makes no connection now. The message says why, and where to change it.</summary>
 public sealed class OfflineException(string message) : GraftException(message);
@@ -30,13 +41,26 @@ public sealed record InternetChoice
     /// The settings can't be read, or couldn't and nobody has chosen since, so nobody knows whether anything may be asked.
     public bool IsUnknown { get; init; }
 
+    // Compared by the app, and so never in another language. Said has what is shown.
     public const string IsOffline = "OmniGraft is set to stay offline. You can change that in its settings, under Windows and updates.";
     public const string Unknown = "OmniGraft stays offline, because its settings couldn't be read. You can change that in its settings, under Windows and updates.";
 
+    private const string CantUseProxy = "Your own proxy can't be used as it is set. Correct it in the settings of OmniGraft, under Windows and updates.";
+
     /// Why nothing is connected to, or null. With an own proxy that can't be used, nothing goes past it.
     public string? Refusal => IsUnknown ? Unknown : Offline ? IsOffline : Proxy != ProxyUse.Own ? null
-        : OwnProxy.Read(Address).Problem is not null || OwnProxy.ProblemOfExceptions(Except) is not null ? "Your own proxy can't be used as it is set. Correct it in the settings of OmniGraft, under Windows and updates."
+        : OwnProxy.Read(Address).Problem is not null || OwnProxy.ProblemOfExceptions(Except) is not null ? CantUseProxy
         : Password.Length > 0 && ProxyPassword.Reveal(this) is null ? ProxyPassword.Unreadable : null;
+
+    /// A Refusal in the language of the app.
+    public static string Said(string refusal) => refusal switch
+    {
+        IsOffline => Phrase.Of("OmniGraft is set to stay offline. You can change that in its settings, under Windows and updates."),
+        Unknown => Phrase.Of("OmniGraft stays offline, because its settings couldn't be read. You can change that in its settings, under Windows and updates."),
+        CantUseProxy => Phrase.Of("Your own proxy can't be used as it is set. Correct it in the settings of OmniGraft, under Windows and updates."),
+        ProxyPassword.Unreadable => Phrase.Of("The password of your proxy can't be read on this PC. Type it again in the settings of OmniGraft, under Windows and updates."),
+        _ => refusal,
+    };
 
     /// No name and no password, also not an encrypted one.
     public override string ToString() => $"{(Offline || IsUnknown ? "offline" : "online")}, proxy: {Proxy}";
@@ -50,7 +74,7 @@ public sealed record InternetChoice
             var file = StrictJson.Read(Path.Combine(root, "settings.json"), 1 << 22, waits);
             if (file.ValueKind != JsonValueKind.Object) return new() { IsUnknown = true };
             string Text(string name) => file.TryGetProperty(name, out var its) && its.ValueKind == JsonValueKind.String ? its.GetString()! : "";
-            var known = file.TryGetProperty("Offline", out var offline);
+            var known = file.TryGetProperty(nameof(Offline), out var offline);
             return new()
             {
                 IsUnknown = known && offline.ValueKind == JsonValueKind.Null, Offline = known && offline.ValueKind == JsonValueKind.True, Proxy = Enum.TryParse<ProxyUse>(Text("ProxyUse"), out var use) && Enum.IsDefined(use) ? use : ProxyUse.Windows,
@@ -68,7 +92,7 @@ public static class ProxyPassword
     public const string Unreadable = "The password of your proxy can't be read on this PC. Type it again in the settings of OmniGraft, under Windows and updates.";
 
     // Somebody who changes only the address in the file doesn't get the password sent there.
-    private static byte[] For(string address, string user) => Encoding.UTF8.GetBytes($"OmniGraft proxy\n{OwnProxy.Read(address).Its?.AbsoluteUri}\n{user}");
+    private static byte[] For(string address, string user) => Encoding.UTF8.GetBytes(string.Join('\n', "OmniGraft proxy", OwnProxy.Read(address).Its?.AbsoluteUri, user));
 
     public static string Hide(string password, string address, string user) =>
         password.Length == 0 ? "" : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(password), For(address, user), DataProtectionScope.CurrentUser));
@@ -94,14 +118,14 @@ public sealed class OwnProxy(Uri its, IReadOnlyList<string> except, ICredentials
     public static (Uri? Its, string? Problem) Read(string typed)
     {
         var text = typed.Trim();
-        if (text.Length == 0) return (null, "Type the address of the proxy, such as proxy.example.com:8080.");
+        if (text.Length == 0) return (null, Phrase.Of("Type the address of the proxy, such as proxy.example.com:8080."));
         if (!text.Contains("://")) text = "http://" + text;
-        if (text.Contains('@')) return (null, "Leave the name and the password out of the address. They have boxes of their own.");
-        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Host.Length == 0) return (null, "This is no address of a proxy. It looks like proxy.example.com:8080.");
-        if (uri.Scheme is not ("http" or "socks5")) return (null, "Only http and socks5 proxies can be used.");
-        if (uri.PathAndQuery.Length > 1 || uri.Fragment.Length > 0) return (null, "Leave out what stands behind the port.");
+        if (text.Contains('@')) return (null, Phrase.Of("Leave the name and the password out of the address. They have boxes of their own."));
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || uri.Host.Length == 0) return (null, Phrase.Of("This is no address of a proxy. It looks like proxy.example.com:8080."));
+        if (uri.Scheme is not ("http" or "socks5")) return (null, Phrase.Of("Only http and socks5 proxies can be used."));
+        if (uri.PathAndQuery.Length > 1 || uri.Fragment.Length > 0) return (null, Phrase.Of("Leave out what stands behind the port."));
         var end = text.TrimEnd('/');
-        return !end.EndsWith($":{uri.Port}", StringComparison.Ordinal) || uri.Port <= 0 ? (null, "Add the port at the end, such as :8080.") : (uri, null);
+        return !end.EndsWith($":{uri.Port}", StringComparison.Ordinal) || uri.Port <= 0 ? (null, Phrase.Of("Add the port at the end, such as :8080.")) : (uri, null);
     }
 
     /// As it is shown and saved.
@@ -112,7 +136,7 @@ public sealed class OwnProxy(Uri its, IReadOnlyList<string> except, ICredentials
 
     public static string? ProblemOfExceptions(string typed) =>
         Exceptions(typed).Any(e => e.Any(c => !char.IsLetterOrDigit(c) && c is not ('.' or '-' or '*' or '_')) || e.Trim('*', '.').Length == 0 && e != "*")
-            ? "Write only the names of sites, such as example.com or *.example.com, with a comma between them." : null;
+            ? Phrase.Of("Write only the names of sites, such as example.com or *.example.com, with a comma between them.") : null;
 
     private static bool Fits(string pattern, string host)
     {
@@ -144,18 +168,18 @@ public static class Internet
 {
     public static IReadOnlyList<InternetPlace> Places { get; } =
     [
-        new(InternetUse.Limits, "limits and usage", ["api.anthropic.com"]),
-        new(InternetUse.Faults, "faults of the services", ["status.claude.com", "status.openai.com", "status.moonshot.cn", "status.x.ai"]),
-        new(InternetUse.Updates, "updates of OmniGraft", ["github.com", "api.github.com"]),
-        new(InternetUse.Speech, "the speech model", ["huggingface.co"]),
-        new(InternetUse.Check, "the health check and the test of the connection", ["status.claude.com", "status.openai.com", "github.com"]),
+        new(InternetUse.Limits, ["api.anthropic.com"]),
+        new(InternetUse.Faults, ["status.claude.com", "status.openai.com", "status.moonshot.cn", "status.x.ai"]),
+        new(InternetUse.Updates, ["github.com", "api.github.com"]),
+        new(InternetUse.Speech, ["huggingface.co"]),
+        new(InternetUse.Check, ["status.claude.com", "status.openai.com", "github.com"]),
     ];
 
     /// Asked before each connection. The app has its own settings in memory; everything else reads the file.
     public static Func<InternetChoice> Choice { get; set; } = () => InternetChoice.In(AccountStore.DefaultRoot);
 
     /// For what isn't a connection of its own, such as a command that connects.
-    public static void Require() { if (Choice().Refusal is { } why) throw new OfflineException(why); }
+    public static void Require() { if (Choice().Refusal is { } why) throw new OfflineException(InternetChoice.Said(why)); }
 
     /// Each request goes by what is chosen at that moment, also for a client that is kept.
     public static HttpMessageHandler Handler(InternetUse use, bool redirects = false, DecompressionMethods decompress = DecompressionMethods.None, TimeSpan? connect = null, Func<InternetChoice>? choice = null) =>
@@ -177,7 +201,7 @@ public static class Internet
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
             var now = choice();
-            if (now.Refusal is { } why) throw new OfflineException(why);
+            if (now.Refusal is { } why) throw new OfflineException(InternetChoice.Said(why));
             if (Places.All(p => p.Use != use)) throw new InvalidOperationException($"{use} is missing in the list of places.");
             HttpMessageInvoker to;
             lock (gate)

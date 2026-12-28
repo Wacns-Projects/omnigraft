@@ -20,38 +20,38 @@ internal sealed class CopyLine(CommandCopy copy, bool isOneOfSeveral) : Observab
     private string Name => Apps.CliName(copy.App);
     public string About => string.Join(" · ", new[]
     {
-        copy.Version is { } version ? $"Version {version}" : "Version not known",
+        copy.Version is { } version ? Phrase.Of($"Version {version}") : Phrase.Of("Version not known"),
         copy.Source switch
         {
-            CommandSource.Maker => $"Installed with {Commands.Maker(copy.App)}’s installer",
-            CommandSource.Npm => "Installed with npm",
-            CommandSource.WinGet => "Installed with WinGet",
-            CommandSource.App when copy.App == Provider.ChatGpt => "Part of the ChatGPT app, which updates it",
-            CommandSource.App => "Part of an app from the Microsoft Store, which updates it",
-            _ => "OmniGraft can’t tell how it was installed. Update it the same way",
+            CommandSource.Maker => Phrase.Of($"Installed with {Commands.Maker(copy.App)}’s installer"),
+            CommandSource.Npm => Phrase.Of("Installed with npm"),
+            CommandSource.WinGet => Phrase.Of("Installed with WinGet"),
+            CommandSource.App when copy.App == Provider.ChatGpt => Phrase.Of("Part of the ChatGPT app, which updates it"),
+            CommandSource.App => Phrase.Of("Part of an app from the Microsoft Store, which updates it"),
+            _ => Phrase.Of("OmniGraft can’t tell how it was installed. Update it the same way"),
         },
-        copy.WindowsUses ? "Windows uses this one" : copy.IsOnPath ? "Windows finds another one first" : "A terminal doesn’t find it by its name",
+        copy.WindowsUses ? Phrase.Of("Windows uses this one") : copy.IsOnPath ? Phrase.Of("Windows finds another one first") : Phrase.Of("A terminal doesn’t find it by its name"),
         // Only worth saying when it isn't the same one.
-        copy is { OmniGraftUses: true, WindowsUses: false } ? "OmniGraft uses this one" : "",
+        copy is { OmniGraftUses: true, WindowsUses: false } ? Phrase.Of("OmniGraft uses this one") : "",
     }.Where(t => t.Length > 0));
 
     public bool CanBeUpdated => copy.UpdateLine is not null;
     public bool IsFree { get => isFree; set => Set(ref isFree, value); }
-    public string UpdateSpoken => $"Update {Name} in {copy.File}";
+    public string UpdateSpoken => Phrase.Of($"Update {Name} in {copy.File}");
     /// What came of the button, beside it.
     public string Answer { get => answer; set => Set(ref answer, value); }
 
     /// A copy inside an app goes with the app, and is no reason to remove anything.
     public bool IsOneOfSeveral => isOneOfSeveral && copy.Source != CommandSource.App;
-    public string RemoveSpoken => $"How to remove {copy.File}";
+    public string RemoveSpoken => Phrase.Of($"How to remove {copy.File}");
     public string? RemoveLine => copy.RemoveLine;
     public string RemoveText => (copy.RemoveLine, copy.Source) switch
     {
-        (null, CommandSource.Maker) => $"{Commands.Maker(copy.App)} doesn’t say how to remove this copy.",
-        (null, _) => "Remove it the way it was installed. OmniGraft can’t tell which way that was.",
-        _ => $"Close every session of {Name}, then run this in PowerShell. Your settings and conversations stay.",
+        (null, CommandSource.Maker) => Phrase.Of($"{Commands.Maker(copy.App)} doesn’t say how to remove this copy."),
+        (null, _) => Phrase.Of("Remove it the way it was installed. OmniGraft can’t tell which way that was."),
+        _ => Phrase.Of($"Close every session of {Name}, then run this in PowerShell. Your settings and conversations stay."),
     };
-    public string CopyRemoveSpoken => $"Copy the command that removes {copy.File}";
+    public string CopyRemoveSpoken => Phrase.Of($"Copy the command that removes {copy.File}");
     public string RemoveAnswer { get => removeAnswer; set => Set(ref removeAnswer, value); }
 }
 
@@ -67,20 +67,23 @@ internal sealed class CommandPart(Provider app, bool hasOther = false) : Observa
     public string? Problem { get; private set; }
     public IReadOnlyList<CopyLine> Copies => copies ?? [];
     public bool IsMissing => copies is { Count: 0 } && Problem is null;
-    public string State => Problem ?? (copies is null ? "Looking…" : copies.Count == 0 ? NotHere : copies.Count(c => c.IsOneOfSeveral) is > 1 and var count
-        ? $"{count} copies are installed. Updating one leaves the others as they are. {(copies.Any(c => c.Copy.WindowsUses) ? "Windows uses the first one, unless a terminal was set up otherwise." : "Windows finds none of them by its name.")} It is simpler to keep only one."
+    public string State => Problem ?? (copies is null ? Phrase.Of("Looking…") : copies.Count == 0 ? NotHere : copies.Count(c => c.IsOneOfSeveral) is > 1 and var count
+        ? string.Join(" ", Phrase.Count(count, $"1 copy is installed.", $"{Numbers.Count(count):count} copies are installed."), Phrase.Of("Updating one leaves the others as they are."),
+            Phrase.Of(copies.Any(c => c.Copy.WindowsUses) ? "Windows uses the first one, unless a terminal was set up otherwise." : "Windows finds none of them by its name."), Phrase.Of("It is simpler to keep only one."))
         : "");
-    private string NotHere => AppParts.HasDesktop(app) ? "Not installed."
-        : hasOther ? $"The command wasn’t found. The {Providers.Label(app)} app for Windows is another program, which OmniGraft can’t open as an account yet."
-        : "The command wasn’t found.";
-    public string Summary => $"{Name}: {(Problem is not null ? "couldn’t be looked for" : Copies.Count == 0 ? AppParts.HasDesktop(app) ? "not installed" : "command not found" : Copies.Count(c => c.IsOneOfSeveral) is > 1 and var count ? $"{count} copies" : "installed")}.";
+    private string NotHere => AppParts.HasDesktop(app) ? Phrase.Of("Not installed.")
+        : hasOther ? Phrase.Of($"The command wasn’t found. The {Providers.Label(app)} app for Windows is another program, which OmniGraft can’t open as an account yet.")
+        : Phrase.Of("The command wasn’t found.");
+    public string Summary => Problem is not null ? Phrase.Of($"{Name}: couldn’t be looked for.")
+        : Copies.Count == 0 ? AppParts.HasDesktop(app) ? Phrase.Of($"{Name}: not installed.") : Phrase.Of($"{Name}: command not found.")
+        : Copies.Count(c => c.IsOneOfSeveral) is > 1 and var count ? Phrase.Count(count, $"{Name}: 1 copy.", $"{Name}: {Numbers.Count(count):count} copies.") : Phrase.Of($"{Name}: installed.");
     /// About an update of a copy that isn't in the list.
     public string Note { get => note; set => Set(ref note, value); }
-    public string InstallText => $"This is {Commands.Maker(app)}’s own command. Paste it into PowerShell. It downloads {Name} and installs it.";
+    public string InstallText => Phrase.Of($"This is {Commands.Maker(app)}’s own command. Paste it into PowerShell. It downloads {Name} and installs it.");
     public string InstallLine => Commands.InstallLine(app);
-    public string InstallSpoken => $"Command that installs {Name}";
-    public string CopyInstallSpoken => $"Copy the command that installs {Name}";
-    public string PageSpoken => $"Open {Commands.Maker(app)}’s page about {Name}";
+    public string InstallSpoken => Phrase.Of($"Command that installs {Name}");
+    public string CopyInstallSpoken => Phrase.Of($"Copy the command that installs {Name}");
+    public string PageSpoken => Phrase.Of($"Open {Commands.Maker(app)}’s page about {Name}");
     public string Answer { get => answer; set => Set(ref answer, value); }
 
     public void Show(IReadOnlyList<CommandCopy> found)
@@ -110,8 +113,9 @@ internal partial class CommandsDialog : Window
     {
         this.model = model;
         parts = [.. Enum.GetValues<Provider>().OrderBy(p => p != first).Select(p => new CommandPart(p, model.Groups.Any(g => g.Provider == p && g.HasOther)))];
-        if (model.Scene is not null) OpenPage = _ => throw new Core.GraftException("The demo opens no browser.");
+        if (model.Scene is not null) OpenPage = _ => throw new Core.GraftException(Phrase.Of("The demo opens no browser."));
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(580 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -141,12 +145,21 @@ internal partial class CommandsDialog : Window
     private async Task LookAsync(CommandPart part)
     {
         try { part.Show(await model.FindCommandsAsync(part.App)); }
-        catch (Exception e) { part.Fail(Problem.Describe(e, $"OmniGraft couldn’t look for {part.Name}.")); }
+        catch (Exception e) { part.Fail(Problem.Describe(e, Phrase.Of($"OmniGraft couldn’t look for {part.Name}."))); }
     }
 
-    internal static string Question(CommandCopy copy) => $"Update {Apps.CliName(copy.App)}?\n\nA terminal opens and runs this:\n\n{copy.UpdateLine}\n\n"
-        + $"{copy.Source switch { CommandSource.Npm => "npm", CommandSource.WinGet => "WinGet", _ => Commands.Maker(copy.App) + "’s own updater" }} then downloads and installs the newest version. "
-        + (copy.App is Provider.Kimi or Provider.Grok ? $"While a session of {Apps.CliName(copy.App)} is open, it isn’t started." : $"Close open sessions of {Apps.CliName(copy.App)} first, or the update may fail.");
+    internal static string Question(CommandCopy copy)
+    {
+        var name = Apps.CliName(copy.App);
+        var installs = copy.Source switch
+        {
+            CommandSource.Npm => Phrase.Of("npm then downloads and installs the newest version."),
+            CommandSource.WinGet => Phrase.Of("WinGet then downloads and installs the newest version."),
+            _ => Phrase.Of($"{Commands.Maker(copy.App)}’s own updater then downloads and installs the newest version."),
+        };
+        var first = copy.App is Provider.Kimi or Provider.Grok ? Phrase.Of($"While a session of {name} is open, it isn’t started.") : Phrase.Of($"Close open sessions of {name} first, or the update may fail.");
+        return $"{Phrase.Of($"Update {name}?")}\n\n{Phrase.Of("A terminal opens and runs this:")}\n\n{copy.UpdateLine}\n\n{installs} {first}";
+    }
 
     private void Update(object sender, RoutedEventArgs e)
     {
@@ -169,7 +182,7 @@ internal partial class CommandsDialog : Window
             else part.Note = text;
         }
         foreach (var each in part.Copies) each.IsFree = false;
-        Say("Running in a terminal. Close it when it is done.");
+        Say(Phrase.Of("Running in a terminal. Close it when it is done."));
         var problem = await ended;
         if (isClosed) return;
         if (problem.Length == 0)
@@ -180,13 +193,13 @@ internal partial class CommandsDialog : Window
         }
         foreach (var each in part.Copies) each.IsFree = true;
         var now = part.Copies.FirstOrDefault(c => Files.Same(c.File, copy.File));
-        Say(problem.Length > 0 ? problem : now is null ? "The copy that was updated isn’t there any more." : (copy.Version, now.Copy.Version) switch
+        Say(problem.Length > 0 ? problem : now is null ? Phrase.Of("The copy that was updated isn’t there any more.") : (copy.Version, now.Copy.Version) switch
         {
-            ({ } old, { } its) when old != its => $"Updated from {old} to {its}.",
+            ({ } old, { } its) when old != its => Phrase.Of($"Updated from {old} to {its}."),
             // Its own updater only downloads. Kimi changes itself at the next start.
-            ({ } old, { }) when copy is { App: Provider.Kimi, Source: CommandSource.Maker } => $"Still version {old}. If Kimi Code downloaded a newer one, it is put in place the next time kimi starts.",
-            ({ } old, { }) => $"Still version {old}. It is the newest, or the update failed.",
-            _ => "The terminal was closed. OmniGraft can’t tell whether the version changed.",
+            ({ } old, { }) when copy is { App: Provider.Kimi, Source: CommandSource.Maker } => Phrase.Of($"Still version {old}. If Kimi Code downloaded a newer one, it is put in place the next time kimi starts."),
+            ({ } old, { }) => Phrase.Of($"Still version {old}. It is the newest, or the update failed."),
+            _ => Phrase.Of("The terminal was closed. OmniGraft can’t tell whether the version changed."),
         });
         if (hadKeyboard) FindPlace(now);
     }
@@ -216,15 +229,15 @@ internal partial class CommandsDialog : Window
 
     private string Copied(string text)
     {
-        try { Copy(text); return "Copied."; }
-        catch (ExternalException) { return "Another program is using the clipboard. Try again."; }
+        try { Copy(text); return Phrase.Of("Copied."); }
+        catch (ExternalException) { return Phrase.Of("Another program is using the clipboard. Try again."); }
     }
 
     private void ShowPage(object sender, RoutedEventArgs e)
     {
         var part = (CommandPart)((FrameworkElement)sender).DataContext;
         try { OpenPage(Commands.Page(part.App)); part.Answer = ""; }
-        catch (Exception x) { part.Answer = Problem.Describe(x, "The page couldn’t be opened."); }
+        catch (Exception x) { part.Answer = Problem.Describe(x, Phrase.Of("The page couldn’t be opened.")); }
     }
 
     private void AnswerChanged(object? sender, DataTransferEventArgs e)

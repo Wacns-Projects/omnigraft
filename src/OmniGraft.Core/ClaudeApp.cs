@@ -51,7 +51,7 @@ public static class ClaudeApp
             return key is null ? null : Waiting(installed, key.GetSubKeyNames(), name =>
             {
                 using var package = key.OpenSubKey(name);
-                return package?.GetValue("Path") is string folder && Path.IsPathFullyQualified(folder) && Apps.InFolder(folder, family) is not null;
+                return package?.GetValue(nameof(Path)) is string folder && Path.IsPathFullyQualified(folder) && Apps.InFolder(folder, family) is not null;
             });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException) { return null; }

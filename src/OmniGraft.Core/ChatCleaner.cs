@@ -7,7 +7,7 @@ namespace OmniGraft.Core;
 /// <summary>Copies the record of a conversation for another PC, without what the agent was allowed to do and what the tool notes for itself. What was said stays as it was written.</summary>
 internal abstract class ChatCleaner
 {
-    private const string Damaged = "A record of this conversation is damaged.";
+    private static string Damaged => Phrase.Of("A record of this conversation is damaged.");
     private static readonly JsonWriterOptions Plain = new() { MaxDepth = 300, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static ChatCleaner For(Provider app) => app == Provider.Claude ? new ClaudeCleaner() : new CodexCleaner();
@@ -216,6 +216,6 @@ internal sealed class Positions
         if (id is not null)
             foreach (var one in all.OrderByDescending(a => a.Name.EndsWith($"{id}.jsonl", StringComparison.OrdinalIgnoreCase)).Where(a => a.Name.Contains(id, StringComparison.OrdinalIgnoreCase)))
                 if (one.Begin.TryGetValue(offset, out var its) && (its.Ordinal is null || its.Ordinal == end)) return its.Now;
-        throw new GraftException("A record of this conversation goes on from a place that isn't there, so it is damaged.");
+        throw new GraftException(Phrase.Of("A record of this conversation goes on from a place that isn't there, so it is damaged."));
     }
 }

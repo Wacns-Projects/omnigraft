@@ -30,8 +30,9 @@ internal partial class AgentsPage : AppPage
             box.CaretIndex = Math.Max(0, box.Text.Length - after);
         };
         DataContext = this.model = model;
-        (Title, Wanted, Least) = ("Agents", new(620, 640), new(360, 300));
+        (Title, Wanted, Least) = (Phrase.Of("Agents"), new(620, 640), new(360, 300));
         InitializeComponent();
+        Languages.Dress(this);
         model.Confirm = text => QuestionBox.Asks(Host, text);
         Root.SizeChanged += (_, _) => Fit();
         model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(AgentsModel.Selected) or nameof(AgentsModel.EmptyText)) Fit(); };
@@ -126,8 +127,8 @@ internal partial class AgentsPage : AppPage
     private void FitLeft(bool isShort, bool isUnder, bool isLow)
     {
         // Work that waits comes before what can be cleaned up.
-        Arrange(StoppedPart, StoppedText, StoppedButton, "_Continue…", "Continue: stopped sessions", model.Stopped.ShortButton, model.Stopped.ShortLine, isShort);
-        Arrange(LeftPart, LeftText, LeftButton, "_Look at them…", "Look at them: programs left running", model.Left.ShortButton, model.Left.ShortLine,
+        Arrange(StoppedPart, StoppedText, StoppedButton, Phrase.Of("_Continue…"), Phrase.Of("Continue: stopped sessions"), model.Stopped.ShortButton, model.Stopped.ShortLine, isShort);
+        Arrange(LeftPart, LeftText, LeftButton, Phrase.Of("_Look at them…"), Phrase.Of("Look at them: programs left running"), model.Left.ShortButton, model.Left.ShortLine,
             // Both lines would leave the list less than one row.
             isShort || isUnder && isLow && model.Stopped.HasStopped);
 
@@ -281,7 +282,7 @@ internal partial class AgentsPage : AppPage
     private void ChooseFile(object sender, RoutedEventArgs e)
     {
         var row = model.Selected;
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Add files to the message", Multiselect = true };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = Phrase.Of("Add files to the message"), Multiselect = true };
         // Another session can have been chosen by itself meanwhile, such as when this one ended.
         if (dialog.ShowDialog(Host) == true && row is not null && model.Selected == row) AddHere(dialog.FileNames);
     }

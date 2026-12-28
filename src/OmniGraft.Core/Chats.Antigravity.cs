@@ -293,7 +293,7 @@ internal sealed partial class AntigravityChats : ChatReader
                 }, null);
                 break;
             case var type:
-                if (!string.IsNullOrWhiteSpace(content)) yield return (New(StepKind.Note, type == "CHECKPOINT" ? ChatStep.Shortened : "Added by the app", content) with { Failed = failed }, null);
+                if (!string.IsNullOrWhiteSpace(content)) yield return (New(StepKind.Note, "", content).Named(() => type == "CHECKPOINT" ? ChatStep.Shortened : Phrase.Of("Added by the app")) with { Failed = failed }, null);
                 break;
         }
         foreach (var media in line.Field("media").Items())

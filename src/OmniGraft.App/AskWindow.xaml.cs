@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -22,6 +23,7 @@ internal partial class AskWindow : Window
     {
         DataContext = this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         var area = SystemParameters.WorkArea;
         // It stays beside the windows that zoom.
         TextSize.Follow(this, Root, _ => (Width, MaxHeight) = (Math.Min(480 * TextSize.Scale, area.Width), Math.Min(620 * TextSize.Scale, area.Height)));
@@ -120,7 +122,7 @@ internal partial class AskWindow : Window
         leave.Start();
     }
 
-    public void SayOthers(int others) => (OthersText.Text, OthersText.Visibility) = ($"{others} more {(others == 1 ? "question waits" : "questions wait")} after this one.", others > 0 ? Visibility.Visible : Visibility.Collapsed);
+    public void SayOthers(int others) => (OthersText.Text, OthersText.Visibility) = (Phrase.Count(others, $"1 more question waits after this one.", $"{Numbers.Count(others):count} more questions wait after this one."), others > 0 ? Visibility.Visible : Visibility.Collapsed);
 
     private void Scrolled(object sender, ScrollChangedEventArgs e) => Look();
 

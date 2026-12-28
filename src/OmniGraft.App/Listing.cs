@@ -104,10 +104,14 @@ internal static class Listing
         if (current.Count < 2) return "";
         var parts = current.SelectMany(r => r.Chosen).GroupBy(l => l.Label).Where(g => g.Count() > 1).Take(3)
             .Select(g => (g.Key, Left: g.Average(l => Math.Clamp(l.Limit.Remaining, 0, 100))))
-            .Select(g => $"{Wording.Capital(g.Key)} {Wording.Within(g.Left, settings.ShowUsed)}").ToList();
+            .Select(g => $"{Wording.LimitName(g.Key)} {Wording.Within(g.Left, settings.ShowUsed)}").ToList();
         if (parts.Count == 0) return "";
         var low = current.Count(r => r.Standing is Standing.Low or Standing.UsedUp);
         var unsure = current.Any(r => SameAccount.MayBeAnothers(r, current, rows));
-        return $"On average over {current.Count} {(unsure ? "entries" : "accounts")}: {string.Join(", ", parts)}." + (low == 0 ? "" : low == 1 ? " 1 is running low." : $" {low} are running low.") + (unsure ? " Some may use the same account." : "");
+        var list = string.Join(Phrase.Comma, parts);
+        return (unsure ? Phrase.Count(current.Count, $"On average over 1 entry: {list}.", $"On average over {Numbers.Count(current.Count):count} entries: {list}.")
+                : Phrase.Count(current.Count, $"On average over 1 account: {list}.", $"On average over {Numbers.Count(current.Count):count} accounts: {list}."))
+            + (low == 0 ? "" : " " + Phrase.Count(low, $"1 is running low.", $"{Numbers.Count(low):count} are running low."))
+            + (unsure ? " " + Phrase.Of("Some may use the same account.") : "");
     }
 }

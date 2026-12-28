@@ -11,13 +11,13 @@ internal sealed class HealthLine(HealthFinding its) : Observable
     public string Title => HealthModel.Curly(its.Title);
     public string Meaning => HealthModel.Curly(its.Meaning);
     /// Which accounts it is about, as they are called on screen.
-    public string About => string.Join(", ", its.Accounts.Select(HiddenNames.FullName)) is { Length: > 0 } names ? Wording.Capital(names) : "";
+    public string About => string.Join(Phrase.Comma, its.Accounts.Select(HiddenNames.FullName)) is { Length: > 0 } names ? Wording.Capital(names) : "";
     public bool HasButton => Button.Length > 0;
     /// What to do in the place that the button opens, or without one.
     public string Beside => HealthModel.Curly(its.Step?.Beside ?? "");
     public string Button => its.Step?.Button ?? "";
     /// Several buttons can have the same words, also those of two accounts.
-    public string Spoken => $"{Button.TrimEnd('…')}: {Title}{(About.Length > 0 ? ", " + About : "")}";
+    public string Spoken => $"{Button.TrimEnd('…')}: {Title}{(About.Length > 0 ? Phrase.Comma + About : "")}";
     public string Help => $"{Meaning} {Beside}".Trim();
     public string Answer => answer();
     public void Say(Func<string> text) { answer = text; Changed(nameof(Answer)); }
@@ -29,9 +29,8 @@ internal sealed class HealthModel(IBackend backend, Func<DateTimeOffset> now, Ac
 {
     private CancellationTokenSource? stop;
     private IReadOnlyList<HealthLine> lines = [];
-    private const string Introduction = "Looks at your apps, OmniGraft’s files, the disk, saved keys, the internet and the clock. It changes nothing.";
-    // Asked for whenever it is read, as another clock can be chosen.
-    private Func<string> status = () => Introduction;
+    // Asked for whenever it is read, as another clock can be chosen. Null until the first check.
+    private Func<string>? status;
 
     /// Raised when a check has ended, with what to read out.
     public event Action<string>? Ended;
@@ -42,13 +41,13 @@ internal sealed class HealthModel(IBackend backend, Func<DateTimeOffset> now, Ac
     public void InternetChanged() => Changed(nameof(Asks));
 
     public bool IsRunning => stop is not null;
-    public string Button => IsRunning ? "Stop" : "Check now";
-    public string ButtonSpoken => IsRunning ? "Stop checking" : "Check for problems now";
-    public string Status { get => status(); private set => Say(() => value); }
+    public string Button => Phrase.Of(IsRunning ? "Stop" : "Check now");
+    public string ButtonSpoken => Phrase.Of(IsRunning ? "Stop checking" : "Check for problems now");
+    public string Status { get => status?.Invoke() ?? Phrase.Of("Looks at your apps, OmniGraft’s files, the disk, saved keys, the internet and the clock. It changes nothing."); private set => Say(() => value); }
     private void Say(Func<string> words) { status = words; TimesChanged(); }
     public void TimesChanged() { Changed(nameof(Status)); Changed(nameof(HasNews)); }
     /// Until the first check, the line only says what it is for, and that is no message to copy.
-    public bool HasNews => Status != Introduction;
+    public bool HasNews => status is not null;
 
     public IReadOnlyList<HealthLine> NeedsYou => Of(HealthLevel.NeedsYou);
     public IReadOnlyList<HealthLine> WorthKnowing => Of(HealthLevel.WorthKnowing);
@@ -56,7 +55,7 @@ internal sealed class HealthModel(IBackend backend, Func<DateTimeOffset> now, Ac
     public bool AnyNeedsYou => NeedsYou.Count > 0;
     public bool AnyWorthKnowing => WorthKnowing.Count > 0;
     public bool AnyFine => Fine.Count > 0;
-    public string FineText => Fine.Count == 1 ? "1 thing is fine" : $"{Fine.Count} things are fine";
+    public string FineText => Phrase.Count(Fine.Count, $"1 thing is fine", $"{Numbers.Count(Fine.Count):count} things are fine");
     private List<HealthLine> Of(HealthLevel level) => lines.Where(l => l.Its.Level == level).ToList();
 
     public async Task CheckOrStopAsync()
@@ -65,20 +64,20 @@ internal sealed class HealthModel(IBackend backend, Func<DateTimeOffset> now, Ac
         using var mine = stop = CancellationTokenSource.CreateLinkedTokenSource(quitting);
         // What was found before may not be true any more.
         lines = [];
-        Status = "Checking…";
+        Status = Phrase.Of("Checking…");
         Changed("");
         var running = true;
-        var progress = new Progress<(int Done, int Total)>(p => { if (running) Status = $"Checking… {p.Done} of {p.Total} done"; });
+        var progress = new Progress<(int Done, int Total)>(p => { if (running) Status = Phrase.Of($"Checking… {p.Done} of {p.Total} done"); });
         try
         {
             var result = await backend.CheckHealthAsync(done => ((IProgress<(int, int)>)progress).Report((done, HealthCheck.Count)), e => log(new(LogEvent.CheckFailed, Error: e)), mine.Token);
             lines = result.Findings.Select(f => new HealthLine(f)).ToList();
             var (at, found) = (now(), Found());
-            if (result.WasStopped) Status = $"Stopped. {result.Done} of {result.Total} checks were done. {found}".TrimEnd();
-            else Say(() => $"{(found.Length > 0 ? found : "Nothing is wrong.")} Checked at {ClockTime.Text(Wording.Here(at, at))}.");
+            if (result.WasStopped) Status = $"{Phrase.Of($"Stopped. {result.Done} of {result.Total} checks were done.")} {found}".TrimEnd();
+            else Say(() => $"{(found.Length > 0 ? found : Phrase.Of("Nothing is wrong."))} {Phrase.Of($"Checked at {ClockTime.Text(Wording.Here(at, at))}.")}");
             log(new(LogEvent.HealthChecked, Number: NeedsYou.Count));
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { Status = Problem.Describe(e, "The check couldn’t be made."); }
+        catch (Exception e) when (e is not OutOfMemoryException) { Status = Problem.Describe(e, Phrase.Of("The check couldn’t be made.")); }
         finally { running = false; stop = null; }
         Changed("");
         Ended?.Invoke(Spoken());
@@ -86,22 +85,23 @@ internal sealed class HealthModel(IBackend backend, Func<DateTimeOffset> now, Ac
 
     private string Found()
     {
-        var needs = NeedsYou.Count switch { 0 => "", 1 => "1 thing needs you", var n => $"{n} things need you" };
-        var worth = WorthKnowing.Count switch { 0 => "", 1 => "1 thing is worth knowing", var n => $"{n} things are worth knowing" };
-        return string.Join(", ", new[] { needs, worth }.Where(t => t.Length > 0)) is { Length: > 0 } both ? both + "." : "";
+        var (needs, worth) = (NeedsYou.Count, WorthKnowing.Count);
+        if (needs > 0 && worth > 0) return Phrase.Of($"{Phrase.Count(needs, $"1 thing needs you", $"{Numbers.Count(needs):count} things need you")}, {Phrase.Count(worth, $"1 thing is worth knowing", $"{Numbers.Count(worth):count} things are worth knowing")}.");
+        return needs > 0 ? Phrase.Count(needs, $"1 thing needs you.", $"{Numbers.Count(needs):count} things need you.")
+            : worth > 0 ? Phrase.Count(worth, $"1 thing is worth knowing.", $"{Numbers.Count(worth):count} things are worth knowing.") : "";
     }
 
     /// How it went, and what needs the person, as that stands below in cards of its own.
     private string Spoken() => string.Join(" ", new[] { Status }
-        .Concat(NeedsYou.Take(3).Select(l => $"Needs you: {l.Title}."))
-        .Concat(WorthKnowing.Take(NeedsYou.Count > 0 ? 0 : 1).Select(l => $"Worth knowing: {l.Title}.")));
+        .Concat(NeedsYou.Take(3).Select(l => Phrase.Of($"Needs you: {l.Title}.")))
+        .Concat(WorthKnowing.Take(NeedsYou.Count > 0 ? 0 : 1).Select(l => Phrase.Of($"Worth knowing: {l.Title}."))));
 
     /// Steps that lead to another place of the window are the page's.
     public async Task GoAsync(HealthLine line)
     {
         line.Say(() => "");
         try { await Task.Run(() => backend.ShowHealthPlace(line.Its.Step!.Place, line.Its.File)); }
-        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => $"{HiddenNames.Said(Problem.Describe(e, "It couldn’t be opened."), "It couldn’t be opened.")} {Curly(line.Its.Step!.Tell)}"); }
+        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => $"{HiddenNames.Said(Problem.Describe(e, Phrase.Of("It couldn’t be opened.")), Phrase.Of("It couldn’t be opened."))} {Curly(line.Its.Step!.Tell)}"); }
     }
 
     public void NamesChanged() { foreach (var line in lines) line.NamesChanged(); }
@@ -159,7 +159,7 @@ internal sealed partial class LiveBackend
     /// Explorer has rules of its own for quotes.
     private static void Select(string file)
     {
-        if (!System.IO.File.Exists(file)) throw new GraftException("The file isn’t there any more.");
+        if (!System.IO.File.Exists(file)) throw new GraftException(Phrase.Of("The file isn’t there any more."));
         using var process = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\""));
     }
 
@@ -171,7 +171,7 @@ internal sealed partial class LiveBackend
     {
         problems.Flush(LogMayTake);
         if (System.IO.File.Exists(problems.Place)) Select(problems.Place);
-        else throw new GraftException("Nothing has been written yet.");
+        else throw new GraftException(Phrase.Of("Nothing has been written yet."));
     }
 
     public IReadOnlyList<string> LastOfLog(int lines) { problems.Flush(LogMayTake); return problems.Last(lines); }

@@ -39,7 +39,7 @@
           <WrapPanel>
             <TextBlock x:Name="Who" Text="{Binding Who, Mode=OneTime}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,10,0" />
             <TextBlock Text="{Binding Time, Mode=OneWay}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <TextBlock Text="Failed" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Visibility="{Binding Failed, Converter={StaticResource Shown}}" />
+            <TextBlock Text="{local:Said Failed, 'a step'}" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Visibility="{Binding Failed, Converter={StaticResource Shown}}" />
           </WrapPanel>
           <ItemsControl ItemsSource="{Binding Texts}" ItemTemplate="{StaticResource Text}" Focusable="False" />
           <TextBlock Text="{Binding PictureText}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding PictureText, Converter={StaticResource HasText}}" />
@@ -50,9 +50,9 @@
           <!-- The keyboard has Ctrl+Enter on the step for these two. -->
           <WrapPanel Visibility="{Binding EarlierText, Converter={StaticResource HasText}}">
             <TextBlock Text="{Binding EarlierText, Mode=OneTime}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,6,10,0" />
-            <Button Content="Earlier version" Click="GoToEarlier" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="Ctrl+Enter" AutomationProperties.Name="{Binding EarlierSpoken, Mode=OneWay}" />
+            <Button Content="{local:Said 'Earlier version'}" Click="GoToEarlier" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="{local:Said Ctrl+Enter}" AutomationProperties.Name="{Binding EarlierSpoken, Mode=OneWay}" />
           </WrapPanel>
-          <Button x:Name="HelperButton" Content="{Binding HelperText}" Click="OpenHelpers" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="Ctrl+Enter"
+          <Button x:Name="HelperButton" Content="{Binding HelperText}" Click="OpenHelpers" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="{local:Said Ctrl+Enter}"
                   AutomationProperties.Name="{Binding HelperSpoken}" Visibility="{Binding HelperText, Converter={StaticResource HasText}}" />
           <!-- The keyboard has Enter on the step for this. -->
           <Button x:Name="MoreButton" Content="{Binding MoreText}" Click="ToggleRow" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0"
@@ -172,7 +172,7 @@
             <TextBlock x:Name="VersionText" Text="{Binding VersionText}" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
           </WrapPanel>
           <WrapPanel x:Name="ShowBoxes">
-            <TextBlock Text="Show" MinWidth="50" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock Text="Show" local:Languages.About="what is listed" MinWidth="50" VerticalAlignment="Center" Margin="0,0,10,0" />
             <CheckBox Content="_Messages" IsChecked="{Binding ShowsMessages}" MinWidth="0" Margin="0,0,14,0" AutomationProperties.Name="Show messages" />
             <CheckBox Content="C_ommands" IsChecked="{Binding ShowsCommands}" MinWidth="0" Margin="0,0,14,0" AutomationProperties.Name="Show commands" />
             <CheckBox Content="File c_hanges" IsChecked="{Binding ShowsChanges}" MinWidth="0" Margin="0,0,14,0" AutomationProperties.Name="Show file changes" />

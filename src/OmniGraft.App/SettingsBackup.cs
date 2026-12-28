@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
@@ -10,74 +9,164 @@ namespace OmniGraft.App;
 internal sealed record SettingChange(string Group, string Name, string Text);
 
 /// <summary>Which choices a backup holds. Only those listed here go into one or come out of one, so that nothing new gets in unseen.</summary>
-internal static partial class SettingsBackup
+internal static class SettingsBackup
 {
     /// <param name="Travels">Not when it names a program, a file or a screen of this PC: no file may bring such a thing.</param>
-    internal sealed record Known(string Property, string Group, string Name, Func<object?, string>? Say = null, bool Travels = true)
+    internal sealed record Known(string Property, Func<string> InGroup, Func<string> Called, Func<object?, string>? Say = null, bool Travels = true)
     {
+        public string Group => InGroup();
+        public string Name => Called();
         public PropertyInfo Its { get; } = typeof(Settings).GetProperty(Property)!;
     }
 
-    private static readonly Func<object?, string> Percent = v => v is 0 ? "Never" : $"Below {v}%", TimeOfDay = v => ClockTime.Text(TimeOnly.MinValue.AddMinutes((int)v!)),
-        Every = v => v switch { Settings.OnlyByHand => "Only by hand", Settings.WhenShown => "When the window is shown", _ => $"Every {v} minutes" },
-        Days = v => v switch { 0 => "Every 15 minutes", 1 => "Once a day", _ => "Once a week" }, Key = v => v is "" ? "Off" : $"{v}", Cost = v => v is 0 ? "Never" : $"${v} an hour",
-        LikeWindows = v => v is Theme.System or Accent.Windows ? "Same as Windows" : $"{v}", In = v => v switch { ClockFormat.Hours24 => "24 hours", ClockFormat.Hours12 => "12 hours, AM and PM", _ => "Same as Windows" },
-        FormOf = v => MainModel.NumberForms.FirstOrDefault(f => f.Key.Equals(v))?.Value ?? "Same as Windows", FontOf = v => v is not string { Length: > 0 } font ? "The original" : AppFont.IsHere(font) ? font : $"{font}, which isn’t on this PC";
+    private static string Percent(object? v) => v is 0 ? Phrase.Of("Never") : Phrase.Of($"Below {v}%");
+    private static string TimeOfDay(object? v) => ClockTime.Text(TimeOnly.MinValue.AddMinutes((int)v!));
+    private static string Every(object? v) => v switch
+    {
+        Settings.OnlyByHand => Phrase.Of("Only by hand"), Settings.WhenShown => Phrase.Of("When the window is shown"), _ => Phrase.Count((int)v!, $"Every minute", $"Every {Numbers.Count((int)v!):count} minutes"),
+    };
+    private static string Days(object? v) => v switch { 0 => Phrase.Of("Every 15 minutes"), 1 => Phrase.Of("Once a day"), _ => Phrase.Of("Once a week") };
+    private static string Key(object? v) => v is "" ? Phrase.Of("Off") : $"{v}";
+    private static string Cost(object? v) => v is 0 ? Phrase.Of("Never") : Phrase.Of($"${v} an hour");
+    private static string ThemeOf(object? v) => v switch { Theme.Light => Phrase.Of("Light"), Theme.Dark => Phrase.Of("Dark"), _ => Phrase.Of("Same as Windows") };
+    private static string In(object? v) => v switch { ClockFormat.Hours24 => Phrase.Of("24 hours"), ClockFormat.Hours12 => Phrase.Of("12 hours, AM and PM"), _ => Phrase.Of("Same as Windows") };
+    private static string FormOf(object? v) => MainModel.NumberForms.FirstOrDefault(f => f.Key.Equals(v))?.Value ?? Phrase.Of("Same as Windows");
+    private static string FontOf(object? v) => v is not string { Length: > 0 } font ? Phrase.Of("The original", "a font") : AppFont.IsHere(font) ? font : Phrase.Of($"{font}, which isn’t on this PC");
+    private static string OwnColour(object? its) => its is string { Length: > 0 } colour ? colour : Phrase.Of("None", "a colour");
 
-    private static string OwnColour(object? its) => its is string { Length: > 0 } colour ? colour : "None";
+    /// The names of the categories, each asked for when it is shown, so that it is in the language of that moment.
+    private static string OfLook() => Phrase.Of("Look");
+    private static string OfLimits() => Phrase.Of("Limits");
+    private static string OfNotices() => Phrase.Of("Notifications");
+    private static string OfChats() => Phrase.Of("Conversations");
+    private static string OfAgents() => Phrase.Of("Agents");
+    private static string OfDictation() => Phrase.Of("Dictation");
+    private static string OfFiles() => Phrase.Of("Accounts and files");
+    private static string OfBackup() => Phrase.Of("Backup and reset");
+    private static string OfWindows() => Phrase.Of("Windows and updates");
+    private static string OfHelp() => Phrase.Of("Help and about");
 
     /// In the order of the settings page, with its words.
-    internal static readonly IReadOnlyList<Known> All =
+    internal static readonly IReadOnlyList<Known> All = Make();
+    private static IReadOnlyList<Known> Make() =>
     [
-        new("Language", "Look", "Language", v => Languages.Choices.FirstOrDefault(l => l.Key.Equals(v))?.Value ?? $"{v}"), new("Theme", "Look", "Theme", LikeWindows), new("Scheme", "Look", "Colour scheme", v => MainModel.Schemes.First(s => s.Key.Equals(v)).Value),
-        new("OwnPage", "Look", "Your own background", OwnColour), new("OwnAccent", "Look", "Your own accent colour", OwnColour), new("Accent", "Look", "Accent colour", LikeWindows), new("ClearColours", "Look", "Colours that are easier to tell apart"),
-        new("WindowBack", "Look", "Window background", v => MainModel.WindowBacks.First(b => b.Key.Equals(v)).Value),
-        new("Font", "Look", "Font", FontOf), new("LineSpace", "Look", "Line spacing"),
-        new("Zoom", "Look", "Zoom", v => $"{v}%"), new("Clock", "Look", "Show times in", In), new("NumberForm", "Look", "Show numbers as", FormOf), new("TrayShows", "Look", "Icon by the clock shows", Tray), new("TrayStyle", "Look", "Form of the icon by the clock"), new("TrayLimit", "Look", "Limit at the icon by the clock", _ => ""),
-        new("TrayAccounts", "Look", "Accounts with an icon by the clock", _ => ""), new("PanelGrouping", "Look", "Groups in the panel by the clock"), new("PanelSize", "Look", "Size of the panel by the clock"),
-        new("TrayMenuOrder", "Look", "Order in the menu of the icon by the clock"), new("HiddenTrayItems", "Look", "Hidden in the menu of the icon by the clock"),
-        new("ShowMini", "Look", "Keep limits on screen"), new("MiniForm", "Look", "Show the mini window as"), new("MiniOnTop", "Look", "Mini window above others"), new("MiniLimits", "Look", "Limits in the mini window"),
-        new("MiniSlides", "Look", "Rings slide away"), new("MiniScreen", "Look", "Screen of the rings", _ => "", Travels: false),
-        new("Layout", "Look", "Show accounts as"), new("Sort", "Look", "Order of the accounts"), new("HideNames", "Look", "Hide names"), new("HideEmails", "Look", "Hide emails"),
-        new("HiddenApps", "Look", "Apps left out of the list"), new("AppOrder", "Look", "Order of the apps"), new("PageOrder", "Look", "Order of the pages in the menu"), new("HiddenPages", "Look", "Pages hidden from the menu"),
-        new("ShowUsed", "Limits", "Show how much is used"), new("ShowCountdown", "Limits", "Show the time until a reset"), new("Rings", "Limits", "Draw limits as rings"), new("ShowPace", "Limits", "Show the pace"),
-        new("DaysOff", "Limits", "Working days", v => v is List<DayOfWeek> { Count: > 0 } off ? DailyText.Names(Enum.GetValues<DayOfWeek>().Except(off)) : "Every day"),
-        new("Limits", "Limits", "Limits in the list"), new("TightestFirst", "Limits", "Show the limit with the least left first"), new("ListOnce", "Limits", "List a shared account once"),
-        new("AmberBelow", "Limits", "Limits turn amber", Percent), new("RedBelow", "Limits", "Limits turn red", Percent), new("RefreshEvery", "Limits", "Refresh usage", Every),
-        new("OpenOnesMoreOften", "Limits", "Refresh open accounts every 3 minutes"), new("KeepHistory", "Limits", "Keep a history of limits"),
-        new("ShowFaults", "Limits", "Show when a service reports a fault"),
-        new("AlertBelow", "Notifications", "Tell me when a limit is low", Percent), new("OwnLevels", "Notifications", "Levels for each account"), new("AlertWhenUsedUp", "Notifications", "Tell me when a limit is used up"),
-        new("AlertWhenBack", "Notifications", "Tell me when an account can be used again"), new("AlertWhenTooFast", "Notifications", "Tell me when I use a limit too fast"),
-        new("AlertWhenMuchLeft", "Notifications", "Tell me when much is left shortly before a reset"), new("AlertBeforeExpiry", "Notifications", "Tell me before a saved reset expires"),
-        new("AlertWhenResetEarly", "Notifications", "Tell me when a limit resets before its time"), new("AlertWhenWorthChanges", "Notifications", "Tell me when one percent of a limit seems to buy less or more"),
-        new("MutedApps", "Notifications", "Apps without notifications"), new("QuietAtNight", "Notifications", "Hold notifications back in quiet hours"), new("QuietFrom", "Notifications", "Quiet hours from", TimeOfDay),
-        new("QuietTo", "Notifications", "Quiet hours to", TimeOfDay), new("QuietInFront", "Notifications", "Hold limit notifications back while I use OmniGraft"), new("HideDetails", "Notifications", "Hide details in notifications"),
-        new("LimitSound", "Notifications", "Sound of notifications", _ => ""), new("LimitSoundFile", "Notifications", "Your own sound file", _ => "", Travels: false), new("MuteSounds", "Notifications", "Mute every sound"),
-        new("KeepNotices", "Notifications", "Keep a list of notifications"), new("RunsCommand", "Notifications", "Run a program on a limit event", Travels: false),
-        new("CommandProgram", "Notifications", "Your own program", _ => "", Travels: false), new("CommandArguments", "Notifications", "Options of your own program", _ => "", Travels: false),
-        new("ShowConversations", "Conversations", "Show conversations"), new("KeepOldChats", "Conversations", "Keep copies of conversations before Claude Code deletes them"), new("GroupChats", "Conversations", "Groups in the list of conversations"),
-        new("AlertWhenAgentWaits", "Agents", "Tell me when an agent waits for me"), new("AlertWhenAgentIsDone", "Agents", "Tell me when an agent has finished"), new("AgentSound", "Agents", "Sound for agents", _ => ""),
-        new("MarkAgents", "Agents", "Mark the taskbar button of its window"), new("NameOnScreen", "Agents", "Name the conversation on screen at the icon by the clock"), new("AwakeForAgents", "Agents", "Keep the PC awake while agents work"),
-        new("WarnOfSecrets", "Agents", "Warn when an agent uses a file with passwords or keys"), new("WarnOfRunaways", "Agents", "Warn when an agent keeps failing or fills the disk"), new("WarnOfCost", "Agents", "Warn when an agent costs", Cost),
-        new("WarnOfWords", "Agents", "Words to warn about", _ => ""), new("Dictation", "Dictation", "Dictation"),
-        new("ReopenAfterUpdate", "Accounts and files", "Open accounts again after an update of Claude"), new("BackUpDaily", "Backup and reset", "Back up by itself"),
-        new("ShowAtSignIn", "Windows and updates", "Show the window when Windows starts OmniGraft"), new("QuitOnClose", "Windows and updates", "Quit when I close the window"),
-        new("WindowOnTop", "Windows and updates", "Keep the window above others"), new("OutOfTaskbar", "Windows and updates", "Leave the window out of the taskbar"), new("OpenOn", "Windows and updates", "Screen the window opens on", _ => "", Travels: false), new("ClickOpensWindow", "Windows and updates", "A click on the icon opens the window"),
-        new("HideTrayIcon", "Windows and updates", "Hide the icon by the clock"), new("Offline", "Windows and updates", "Stay offline"),
-        new("ProxyUse", "Windows and updates", "Proxy", v => MainModel.ProxyUses.FirstOrDefault(p => p.Key.Equals(v))?.Value ?? "", Travels: false), new("ProxyAddress", "Windows and updates", "Address of your own proxy", _ => "", Travels: false),
-        new("ProxyExcept", "Windows and updates", "Sites without your own proxy", _ => "", Travels: false), new("ProxyUser", "Windows and updates", "Name for your own proxy", _ => "", Travels: false),
-        new("ProxyPassword", "Windows and updates", "Password for your own proxy", _ => "", Travels: false),
-        new("OpenKey", "Windows and updates", "Shortcut key to show OmniGraft", Key), new("UsageKey", "Windows and updates", "Shortcut key to show usage", Key), new("Keys", "Windows and updates", "Keyboard shortcuts"),
-        new("LowResources", "Windows and updates", "Low-resource mode", Travels: false), new("NoGraphicsCard", "Windows and updates", "Leave out graphics acceleration", Travels: false),
-        new("CheckForUpdates", "Windows and updates", "Check for updates automatically"), new("UpdatesEvery", "Windows and updates", "Check for updates", Days), new("DownloadUpdates", "Windows and updates", "Download updates by itself"),
-        new("InstallUpdates", "Windows and updates", "Install updates by itself", Travels: false), new("TestVersions", "Windows and updates", "Get test versions", Travels: false),
-        new("LogDetail", "Help and about", "What goes into the log", v => MainModel.LogChoices.First(c => c.Value.Equals(v)).Text),
+        new(nameof(Settings.Language), OfLook, () => Phrase.Of("Language"), v => Languages.Choices.FirstOrDefault(l => l.Key.Equals(v))?.Value ?? $"{v}"),
+        new(nameof(Settings.Theme), OfLook, () => Phrase.Of("Theme"), ThemeOf),
+        new(nameof(Settings.Scheme), OfLook, () => Phrase.Of("Colour scheme"), v => MainModel.Schemes.First(s => s.Key.Equals(v)).Value),
+        new(nameof(Settings.OwnPage), OfLook, () => Phrase.Of("Your own background"), OwnColour),
+        new(nameof(Settings.OwnAccent), OfLook, () => Phrase.Of("Your own accent colour"), OwnColour),
+        new(nameof(Settings.Accent), OfLook, () => Phrase.Of("Accent colour"), v => MainModel.NameOf((Accent)v!)),
+        new(nameof(Settings.ClearColours), OfLook, () => Phrase.Of("Colours that are easier to tell apart")),
+        new(nameof(Settings.WindowBack), OfLook, () => Phrase.Of("Window background"), v => MainModel.WindowBacks.First(b => b.Key.Equals(v)).Value),
+        new(nameof(Settings.Font), OfLook, () => Phrase.Of("Font"), FontOf),
+        new(nameof(Settings.LineSpace), OfLook, () => Phrase.Of("Line spacing")),
+        new(nameof(Settings.Zoom), OfLook, () => Phrase.Of("Zoom"), v => $"{v}%"),
+        new(nameof(Settings.Clock), OfLook, () => Phrase.Of("Show times in"), In),
+        new(nameof(Settings.NumberForm), OfLook, () => Phrase.Of("Show numbers as"), FormOf),
+        new(nameof(Settings.TrayShows), OfLook, () => Phrase.Of("Icon by the clock shows"), Tray),
+        new(nameof(Settings.TrayStyle), OfLook, () => Phrase.Of("Form of the icon by the clock")),
+        new(nameof(Settings.TrayLimit), OfLook, () => Phrase.Of("Limit at the icon by the clock"), _ => ""),
+        new(nameof(Settings.TrayAccounts), OfLook, () => Phrase.Of("Accounts with an icon by the clock"), _ => ""),
+        new(nameof(Settings.PanelGrouping), OfLook, () => Phrase.Of("Groups in the panel by the clock")),
+        new(nameof(Settings.PanelSize), OfLook, () => Phrase.Of("Size of the panel by the clock")),
+        new(nameof(Settings.TrayMenuOrder), OfLook, () => Phrase.Of("Order in the menu of the icon by the clock")),
+        new(nameof(Settings.HiddenTrayItems), OfLook, () => Phrase.Of("Hidden in the menu of the icon by the clock")),
+        new(nameof(Settings.ShowMini), OfLook, () => Phrase.Of("Keep limits on screen")),
+        new(nameof(Settings.MiniForm), OfLook, () => Phrase.Of("Show the mini window as")),
+        new(nameof(Settings.MiniOnTop), OfLook, () => Phrase.Of("Mini window above others")),
+        new(nameof(Settings.MiniLimits), OfLook, () => Phrase.Of("Limits in the mini window")),
+        new(nameof(Settings.MiniSlides), OfLook, () => Phrase.Of("Rings slide away")),
+        new(nameof(Settings.MiniScreen), OfLook, () => Phrase.Of("Screen of the rings"), _ => "", Travels: false),
+        new(nameof(Settings.Layout), OfLook, () => Phrase.Of("Show accounts as")),
+        new(nameof(Settings.Sort), OfLook, () => Phrase.Of("Order of the accounts")),
+        new(nameof(Settings.HideNames), OfLook, () => Phrase.Of("Hide names")),
+        new(nameof(Settings.HideEmails), OfLook, () => Phrase.Of("Hide emails")),
+        new(nameof(Settings.HiddenApps), OfLook, () => Phrase.Of("Apps left out of the list")),
+        new(nameof(Settings.AppOrder), OfLook, () => Phrase.Of("Order of the apps")),
+        new(nameof(Settings.PageOrder), OfLook, () => Phrase.Of("Order of the pages in the menu")),
+        new(nameof(Settings.HiddenPages), OfLook, () => Phrase.Of("Pages hidden from the menu")),
+        new(nameof(Settings.ShowUsed), OfLimits, () => Phrase.Of("Show how much is used")),
+        new(nameof(Settings.ShowCountdown), OfLimits, () => Phrase.Of("Show the time until a reset")),
+        new(nameof(Settings.Rings), OfLimits, () => Phrase.Of("Draw limits as rings")),
+        new(nameof(Settings.ShowPace), OfLimits, () => Phrase.Of("Show the pace")),
+        new(nameof(Settings.DaysOff), OfLimits, () => Phrase.Of("Working days"), v => v is List<DayOfWeek> { Count: > 0 } off ? DailyText.Names(Enum.GetValues<DayOfWeek>().Except(off)) : Phrase.Of("Every day")),
+        new(nameof(Settings.Limits), OfLimits, () => Phrase.Of("Limits in the list")),
+        new(nameof(Settings.TightestFirst), OfLimits, () => Phrase.Of("Show the limit with the least left first")),
+        new(nameof(Settings.ListOnce), OfLimits, () => Phrase.Of("List a shared account once")),
+        new(nameof(Settings.AmberBelow), OfLimits, () => Phrase.Of("Limits turn amber"), Percent),
+        new(nameof(Settings.RedBelow), OfLimits, () => Phrase.Of("Limits turn red"), Percent),
+        new(nameof(Settings.RefreshEvery), OfLimits, () => Phrase.Of("Refresh usage"), Every),
+        new(nameof(Settings.OpenOnesMoreOften), OfLimits, () => Phrase.Of("Refresh open accounts every 3 minutes")),
+        new(nameof(Settings.KeepHistory), OfLimits, () => Phrase.Of("Keep a history of limits")),
+        new(nameof(Settings.ShowFaults), OfLimits, () => Phrase.Of("Show when a service reports a fault")),
+        new(nameof(Settings.AlertBelow), OfNotices, () => Phrase.Of("Tell me when a limit is low"), Percent),
+        new(nameof(Settings.OwnLevels), OfNotices, () => Phrase.Of("Levels for each account")),
+        new(nameof(Settings.AlertWhenUsedUp), OfNotices, () => Phrase.Of("Tell me when a limit is used up")),
+        new(nameof(Settings.AlertWhenBack), OfNotices, () => Phrase.Of("Tell me when an account can be used again")),
+        new(nameof(Settings.AlertWhenTooFast), OfNotices, () => Phrase.Of("Tell me when I use a limit too fast")),
+        new(nameof(Settings.AlertWhenMuchLeft), OfNotices, () => Phrase.Of("Tell me when much is left shortly before a reset")),
+        new(nameof(Settings.AlertBeforeExpiry), OfNotices, () => Phrase.Of("Tell me before a saved reset expires")),
+        new(nameof(Settings.AlertWhenResetEarly), OfNotices, () => Phrase.Of("Tell me when a limit resets before its time")),
+        new(nameof(Settings.AlertWhenWorthChanges), OfNotices, () => Phrase.Of("Tell me when one percent of a limit seems to buy less or more")),
+        new(nameof(Settings.MutedApps), OfNotices, () => Phrase.Of("Apps without notifications")),
+        new(nameof(Settings.QuietAtNight), OfNotices, () => Phrase.Of("Hold notifications back in quiet hours")),
+        new(nameof(Settings.QuietFrom), OfNotices, () => Phrase.Of("Quiet hours from"), TimeOfDay),
+        new(nameof(Settings.QuietTo), OfNotices, () => Phrase.Of("Quiet hours to"), TimeOfDay),
+        new(nameof(Settings.QuietInFront), OfNotices, () => Phrase.Of("Hold limit notifications back while I use OmniGraft")),
+        new(nameof(Settings.HideDetails), OfNotices, () => Phrase.Of("Hide details in notifications")),
+        new(nameof(Settings.LimitSound), OfNotices, () => Phrase.Of("Sound of notifications"), _ => ""),
+        new(nameof(Settings.LimitSoundFile), OfNotices, () => Phrase.Of("Your own sound file"), _ => "", Travels: false),
+        new(nameof(Settings.MuteSounds), OfNotices, () => Phrase.Of("Mute every sound")),
+        new(nameof(Settings.KeepNotices), OfNotices, () => Phrase.Of("Keep a list of notifications")),
+        new(nameof(Settings.RunsCommand), OfNotices, () => Phrase.Of("Run a program on a limit event"), Travels: false),
+        new(nameof(Settings.CommandProgram), OfNotices, () => Phrase.Of("Your own program"), _ => "", Travels: false),
+        new(nameof(Settings.CommandArguments), OfNotices, () => Phrase.Of("Options of your own program"), _ => "", Travels: false),
+        new(nameof(Settings.ShowConversations), OfChats, () => Phrase.Of("Show conversations")),
+        new(nameof(Settings.KeepOldChats), OfChats, () => Phrase.Of("Keep copies of conversations before Claude Code deletes them")),
+        new(nameof(Settings.GroupChats), OfChats, () => Phrase.Of("Groups in the list of conversations")),
+        new(nameof(Settings.AlertWhenAgentWaits), OfAgents, () => Phrase.Of("Tell me when an agent waits for me")),
+        new(nameof(Settings.AlertWhenAgentIsDone), OfAgents, () => Phrase.Of("Tell me when an agent has finished")),
+        new(nameof(Settings.AgentSound), OfAgents, () => Phrase.Of("Sound for agents"), _ => ""),
+        new(nameof(Settings.MarkAgents), OfAgents, () => Phrase.Of("Mark the taskbar button of its window")),
+        new(nameof(Settings.NameOnScreen), OfAgents, () => Phrase.Of("Name the conversation on screen at the icon by the clock")),
+        new(nameof(Settings.AwakeForAgents), OfAgents, () => Phrase.Of("Keep the PC awake while agents work")),
+        new(nameof(Settings.WarnOfSecrets), OfAgents, () => Phrase.Of("Warn when an agent uses a file with passwords or keys")),
+        new(nameof(Settings.WarnOfRunaways), OfAgents, () => Phrase.Of("Warn when an agent keeps failing or fills the disk")),
+        new(nameof(Settings.WarnOfCost), OfAgents, () => Phrase.Of("Warn when an agent costs"), Cost),
+        new(nameof(Settings.WarnOfWords), OfAgents, () => Phrase.Of("Words to warn about"), _ => ""),
+        new(nameof(Settings.Dictation), OfDictation, () => Phrase.Of("Dictation")),
+        new(nameof(Settings.ReopenAfterUpdate), OfFiles, () => Phrase.Of("Open accounts again after an update of Claude")),
+        new(nameof(Settings.BackUpDaily), OfBackup, () => Phrase.Of("Back up by itself")),
+        new(nameof(Settings.ShowAtSignIn), OfWindows, () => Phrase.Of("Show the window when Windows starts OmniGraft")),
+        new(nameof(Settings.QuitOnClose), OfWindows, () => Phrase.Of("Quit when I close the window")),
+        new(nameof(Settings.WindowOnTop), OfWindows, () => Phrase.Of("Keep the window above others")),
+        new(nameof(Settings.OutOfTaskbar), OfWindows, () => Phrase.Of("Leave the window out of the taskbar")),
+        new(nameof(Settings.OpenOn), OfWindows, () => Phrase.Of("Screen the window opens on"), _ => "", Travels: false),
+        new(nameof(Settings.ClickOpensWindow), OfWindows, () => Phrase.Of("A click on the icon opens the window")),
+        new(nameof(Settings.HideTrayIcon), OfWindows, () => Phrase.Of("Hide the icon by the clock")),
+        new(nameof(Settings.Offline), OfWindows, () => Phrase.Of("Stay offline")),
+        new(nameof(Settings.ProxyUse), OfWindows, () => Phrase.Of("Proxy"), v => MainModel.ProxyUses.FirstOrDefault(p => p.Key.Equals(v))?.Value ?? "", Travels: false),
+        new(nameof(Settings.ProxyAddress), OfWindows, () => Phrase.Of("Address of your own proxy"), _ => "", Travels: false),
+        new(nameof(Settings.ProxyExcept), OfWindows, () => Phrase.Of("Sites without your own proxy"), _ => "", Travels: false),
+        new(nameof(Settings.ProxyUser), OfWindows, () => Phrase.Of("Name for your own proxy"), _ => "", Travels: false),
+        new(nameof(Settings.ProxyPassword), OfWindows, () => Phrase.Of("Password for your own proxy"), _ => "", Travels: false),
+        new(nameof(Settings.OpenKey), OfWindows, () => Phrase.Of("Shortcut key to show OmniGraft"), Key),
+        new(nameof(Settings.UsageKey), OfWindows, () => Phrase.Of("Shortcut key to show usage"), Key),
+        new(nameof(Settings.Keys), OfWindows, () => Phrase.Of("Keyboard shortcuts")),
+        new(nameof(Settings.LowResources), OfWindows, () => Phrase.Of("Low-resource mode"), Travels: false),
+        new(nameof(Settings.NoGraphicsCard), OfWindows, () => Phrase.Of("Leave out graphics acceleration"), Travels: false),
+        new(nameof(Settings.CheckForUpdates), OfWindows, () => Phrase.Of("Check for updates automatically")),
+        new(nameof(Settings.UpdatesEvery), OfWindows, () => Phrase.Of("Check for updates"), Days),
+        new(nameof(Settings.DownloadUpdates), OfWindows, () => Phrase.Of("Download updates by itself")),
+        new(nameof(Settings.InstallUpdates), OfWindows, () => Phrase.Of("Install updates by itself"), Travels: false),
+        new(nameof(Settings.TestVersions), OfWindows, () => Phrase.Of("Get test versions"), Travels: false),
+        new(nameof(Settings.LogDetail), OfHelp, () => Phrase.Of("What goes into the log"), v => MainModel.LogChoices.First(c => c.Value.Equals(v)).Text),
     ];
 
     /// What OmniGraft notes for itself. It is no choice, so it is in no backup and no reset touches it.
-    internal static readonly IReadOnlyList<string> Notes = ["MadeByCommand", "StartAnswered", "Held", "Alerted", "CalendarId", "BudgetTold", "Installing", "QuietTried", "RemindOf", "RemindSince", "Finished", "NewsSeen", "ShowsGuide", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "FoundWithTests", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
+    internal static readonly IReadOnlyList<string> Notes = [nameof(Settings.MadeByCommand), nameof(Settings.StartAnswered), nameof(Settings.Held), nameof(Settings.Alerted), nameof(Settings.CalendarId), nameof(Settings.BudgetTold), nameof(Settings.Installing), nameof(Settings.QuietTried), nameof(Settings.RemindOf), nameof(Settings.RemindSince), nameof(Settings.Finished), nameof(Settings.NewsSeen), nameof(Settings.ShowsGuide), nameof(Settings.ToldAboutTray), nameof(Settings.UpdatesChecked), nameof(Settings.FoundVersion), nameof(Settings.FoundWithTests), nameof(Settings.SkippedVersion), nameof(Settings.WindowPlace), nameof(Settings.MiniPlace), nameof(Settings.LastPage), nameof(Settings.OutPages), nameof(Settings.PagePlaces), nameof(Settings.Listed)];
 
-    private static string Tray(object? value) => value switch { "" => "The logo", Settings.LowestLimit => "The lowest limit", Settings.SeveralAccounts => "Several accounts", _ => "One account" };
+    private static string Tray(object? value) => value switch { "" => Phrase.Of("The logo"), Settings.LowestLimit => Phrase.Of("The lowest limit"), Settings.SeveralAccounts => Phrase.Of("Several accounts"), _ => Phrase.Of("One account") };
 
     /// Stands before the id of an account, where the settings have its folder.
     private const string Marked = "account:";
@@ -135,10 +224,10 @@ internal static partial class SettingsBackup
         if (Of<string>(nameof(its.Model)) is { } model && SpeechModel.All.Any(m => m.Id == model)) its.Model = model;
     }
 
-    private static readonly IReadOnlyList<(string Name, Func<DictationSettings, string> Say)> InDictation =
+    private static IReadOnlyList<(string Name, Func<DictationSettings, string> Say)> InDictation =>
     [
-        ("Type what I say while I hold a key", d => d.On ? "On" : "Off"), ("Fast or accurate", d => SpeechModel.All.First(m => m.Id == d.Model).Name), ("Key to hold", d => d.Key),
-        ("Language I speak", d => DictationSettings.Languages.First(l => l.Key == d.Language).Value), ("Also leave the words on the clipboard", d => d.AlsoCopy ? "On" : "Off"),
+        (Phrase.Of("Type what I say while I hold a key"), d => Phrase.Of(d.On ? "On" : "Off")), (Phrase.Of("Fast or accurate"), d => SpeechModel.All.First(m => m.Id == d.Model).Name), (Phrase.Of("Key to hold"), d => d.Key),
+        (Phrase.Of("Language I speak"), d => DictationSettings.Languages.First(l => l.Key == d.Language).Value), (Phrase.Of("Also leave the words on the clipboard"), d => Phrase.Of(d.AlsoCopy ? "On" : "Off")),
     ];
 
     /// A sound or picture of the person's own. The file stays on this PC, so the backup says nothing about that choice.
@@ -180,27 +269,39 @@ internal static partial class SettingsBackup
     {
         var (a, b) = (from.ToJson(), to.ToJson());
         return [.. All.Where(k => !JsonNode.DeepEquals(a[k.Property], b[k.Property])).SelectMany(k => k.Property == nameof(Settings.Dictation)
-            ? InDictation.Where(d => d.Say(from.Dictation) != d.Say(to.Dictation)).Select(d => new SettingChange(k.Group, d.Name, $"{d.Say(from.Dictation)} → {d.Say(to.Dictation)}"))
-            : [new SettingChange(k.Group, k.Name, Say(k, from) is { Length: > 0 } was && Say(k, to) is { Length: > 0 } then && was != then ? $"{was} → {then}" : "Changed" + Lost(k, from, to))])];
+            ? InDictation.Where(d => d.Say(from.Dictation) != d.Say(to.Dictation)).Select(d => new SettingChange(k.Group, d.Name, Phrase.Of($"{d.Say(from.Dictation)} → {d.Say(to.Dictation)}")))
+            : [new SettingChange(k.Group, k.Name, Say(k, from) is { Length: > 0 } was && Say(k, to) is { Length: > 0 } then && was != then ? Phrase.Of($"{was} → {then}") : Lost(k, from, to))])];
     }
 
-    /// How many choices for accounts the person has now and wouldn't have any more.
+    /// That it changes, and how many choices for accounts the person has now and wouldn't have any more.
     private static string Lost(Known known, Settings from, Settings to) => known.Property switch
     {
         nameof(Settings.TrayAccounts) => from.TrayAccounts.Except(to.TrayAccounts).Count(),
         nameof(Settings.MiniLimits) => from.MiniLimits.Except(to.MiniLimits).Count(),
         nameof(Settings.OwnLevels) => from.OwnLevels.ExceptBy(to.OwnLevels.Select(l => (l.Account, l.Long)), l => (l.Account, l.Long)).Count(),
         _ => 0,
-    } switch { 0 => "", 1 => ", and 1 of yours goes", var n => $", and {n} of yours go" };
+    } switch { 0 => Phrase.Of("Changed"), var n => Phrase.Count(n, $"Changed, and 1 of yours goes", $"Changed, and {Numbers.Count(n):count} of yours go") };
 
     private static string Say(Known known, Settings settings) => known.Its.GetValue(settings) is var value && known.Say is { } say ? say(value) : value switch
     {
-        bool on => on ? "On" : "Off",
-        Enum its => Wording.Capital(Humps().Replace(its.ToString(), " ").ToLowerInvariant()),
+        bool on => Phrase.Of(on ? "On" : "Off"),
+        Enum its => NameOf(its),
         _ => "",
     };
 
-    [GeneratedRegex("(?<=[a-z])(?=[A-Z])")] private static partial Regex Humps();
+    private static string NameOf(Enum its) => its switch
+    {
+        LineSpace.Normal => Phrase.Of("Normal"), LineSpace.Wide => Phrase.Of("Wide"), LineSpace.ExtraWide => Phrase.Of("Extra wide"),
+        TrayStyle.Number => Phrase.Of("Number", "the icon by the clock"), TrayStyle.Bar => Phrase.Of("Bar", "the icon by the clock"), TrayStyle.Ring => Phrase.Of("Ring", "the icon by the clock"),
+        PanelGrouping.App => Phrase.Of("App"), PanelGrouping.Tag => Phrase.Of("Tag"), PanelGrouping.Nothing => Phrase.Of("Nothing"),
+        PanelSize.Roomy => Phrase.Of("Roomy"), PanelSize.Compact => Phrase.Of("Compact"),
+        MiniForm.Window => Phrase.Of("Window", "the mini window"), MiniForm.LeftEdge => Phrase.Of("Left edge"), MiniForm.RightEdge => Phrase.Of("Right edge"),
+        Layout.Full => Phrase.Of("Full", "the list of accounts"), Layout.Lines => Phrase.Of("Lines", "the list of accounts"), Layout.FoldPlenty => Phrase.Of("Fold plenty", "the list of accounts"), Layout.Cards => Phrase.Of("Cards"),
+        SortBy.MyOrder => Phrase.Of("My order"), SortBy.LeastLeft => Phrase.Of("Least left"), SortBy.MostLeft => Phrase.Of("Most left"), SortBy.SoonestReset => Phrase.Of("Soonest reset"),
+        SortBy.Plan => Phrase.Of("Plan", "an order"), SortBy.OpenFirst => Phrase.Of("Open first"),
+        GroupBy.Project => Phrase.Of("Project", "a kind of group"), GroupBy.Date => Phrase.Of("Date", "a kind of group"), GroupBy.App => Phrase.Of("App"),
+        _ => $"{its}",
+    };
 
     /// Not a folder: a word of the settings, every account, or an app's own account.
     private static bool IsWord(string key) => key is "" or Settings.LowestLimit or Settings.SeveralAccounts || Enum.GetValues<Provider>().Any(p => key == Figures.KeyOf(Account.Default(p)));

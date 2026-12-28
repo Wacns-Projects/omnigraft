@@ -19,9 +19,9 @@ public sealed partial record CodexMessage(Agent Agent, string Text, string Id) :
     /// that was left with /new, or on a server without a window, where nobody sees what it does.
     public static string? WhyNot(Agent agent) => agent switch
     {
-        { Home.Provider: not Provider.ChatGpt } or { IsOnScreen: false } or { Chat: null } => "It isn't known whether this session is open in a terminal.",
+        { Home.Provider: not Provider.ChatGpt } or { IsOnScreen: false } or { Chat: null } => Phrase.Of("It isn't known whether this session is open in a terminal."),
         // Codex would start on the message, and the choice below the plan would stay and mean something else. A "no" to the plan isn't in the record.
-        { HasPlan: true } => "Codex ended with a plan. Write something there first, and then messages can be sent again.",
+        { HasPlan: true } => Phrase.Of("Codex ended with a plan. Write something there first, and then messages can be sent again."),
         _ => null,
     };
 
@@ -43,13 +43,13 @@ public sealed partial record CodexMessage(Agent Agent, string Text, string Id) :
         text = Tidy(text);
         var read = new FileInfo(agent.Chat!.File).Length;
         // The very program that has the session open, because another version could change the list for its own needs.
-        var exe = ProgramOf(agent.Terminal) ?? throw new GraftException("Codex has closed this session.");
+        var exe = ProgramOf(agent.Terminal) ?? throw new GraftException(Phrase.Of("Codex has closed this session."));
         if (!agent.Home.IsDefault) CodexSandbox.LockLogin(agent.Home.HomeDir!);
         // With "=", so that a text that begins with a dash is still a text.
         var (code, said, error) = await Usage.RunCodexAsync(agent.Home, exe, ["queue", "--thread", agent.Id, $"--message={text}"], Patience,
-            "Codex didn't confirm the message in time. Look in its terminal whether it came before you send it again.");
-        if (code != 0) throw new GraftException(error.Contains("unrecognized subcommand", StringComparison.OrdinalIgnoreCase) ? "This version of Codex takes no messages. Update it, and open the session again."
-            : error.Contains("is archived", StringComparison.OrdinalIgnoreCase) ? "This conversation is in Codex's archive." : "Codex didn't take the message.");
+            Phrase.Of("Codex didn't confirm the message in time. Look in its terminal whether it came before you send it again."));
+        if (code != 0) throw new GraftException(error.Contains("unrecognized subcommand", StringComparison.OrdinalIgnoreCase) ? Phrase.Of("This version of Codex takes no messages. Update it, and open the session again.")
+            : error.Contains("is archived", StringComparison.OrdinalIgnoreCase) ? Phrase.Of("This conversation is in Codex's archive.") : Phrase.Of("Codex didn't take the message."));
         var id = Confirmed().Match(said) is { Success: true } match ? match.Groups[1].Value : "";
         // Another version can say it in other words, and then it can't be followed.
         return new(agent, text, id) { State = id.Length > 0 ? MessageState.Waiting : MessageState.Unknown, Read = read };
@@ -136,7 +136,7 @@ public sealed partial record CodexMessage(Agent Agent, string Text, string Id) :
     {
         // Once it is closed, no other version is at the list.
         var exe = ProgramOf(Agent.Terminal) ?? Apps.FindCli(Provider.ChatGpt) ?? throw Apps.Missing(Provider.ChatGpt);
-        return Usage.WithCodexAsync(more => Usage.CodexStart(Agent.Home, exe, more), Patience, "Codex didn't give the message back.",
+        return Usage.WithCodexAsync(more => Usage.CodexStart(Agent.Home, exe, more), Patience, Phrase.Of("Codex didn't give the message back."),
             async ask => (await ask("thread/queue/delete", new { threadId = Agent.Id, queuedSubmissionId = Id })).GetProperty("deleted").GetBoolean(), Agent.Home, tries: true);
     }
 }

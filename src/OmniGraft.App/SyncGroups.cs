@@ -13,17 +13,17 @@ internal static class SyncGroups
     public static readonly IReadOnlyList<SyncGroup> All =
     [
         new("look", true,
-            ["Theme", "Scheme", "OwnPage", "OwnAccent", "Accent", "ClearColours", "WindowBack", "Font", "LineSpace", "Clock", "NumberForm"]),
+            [nameof(Settings.Theme), nameof(Settings.Scheme), nameof(Settings.OwnPage), nameof(Settings.OwnAccent), nameof(Settings.Accent), nameof(Settings.ClearColours), nameof(Settings.WindowBack), nameof(Settings.Font), nameof(Settings.LineSpace), nameof(Settings.Clock), nameof(Settings.NumberForm)]),
         new("lists", true,
-            ["Layout", "Sort", "AppOrder", "PageOrder", "HiddenPages", "TrayStyle", "PanelGrouping", "PanelSize", "TrayMenuOrder", "HiddenTrayItems"]),
+            [nameof(Settings.Layout), nameof(Settings.Sort), nameof(Settings.AppOrder), nameof(Settings.PageOrder), nameof(Settings.HiddenPages), nameof(Settings.TrayStyle), nameof(Settings.PanelGrouping), nameof(Settings.PanelSize), nameof(Settings.TrayMenuOrder), nameof(Settings.HiddenTrayItems)]),
         new("limits", true,
-            ["ShowUsed", "ShowCountdown", "Rings", "ShowPace", "DaysOff", "Limits", "TightestFirst", "ListOnce", "AmberBelow", "RedBelow"]),
+            [nameof(Settings.ShowUsed), nameof(Settings.ShowCountdown), nameof(Settings.Rings), nameof(Settings.ShowPace), nameof(Settings.DaysOff), nameof(Settings.Limits), nameof(Settings.TightestFirst), nameof(Settings.ListOnce), nameof(Settings.AmberBelow), nameof(Settings.RedBelow)]),
         new("notices", true,
-            ["AlertBelow", "AlertWhenUsedUp", "AlertWhenBack", "AlertWhenTooFast", "AlertWhenMuchLeft", "AlertBeforeExpiry", "AlertWhenResetEarly", "AlertWhenWorthChanges", "QuietInFront", "LimitSound"]),
+            [nameof(Settings.AlertBelow), nameof(Settings.AlertWhenUsedUp), nameof(Settings.AlertWhenBack), nameof(Settings.AlertWhenTooFast), nameof(Settings.AlertWhenMuchLeft), nameof(Settings.AlertBeforeExpiry), nameof(Settings.AlertWhenResetEarly), nameof(Settings.AlertWhenWorthChanges), nameof(Settings.QuietInFront), nameof(Settings.LimitSound)]),
         // These also hold back the warnings about agents, so each person ticks them.
-        new("quiet", false, ["MutedApps", "QuietAtNight", "QuietFrom", "QuietTo", "MuteSounds"]),
+        new("quiet", false, [nameof(Settings.MutedApps), nameof(Settings.QuietAtNight), nameof(Settings.QuietFrom), nameof(Settings.QuietTo), nameof(Settings.MuteSounds)]),
         new("pc", false,
-            ["Zoom", "ShowMini", "MiniForm", "MiniOnTop", "MiniSlides", "ShowAtSignIn", "QuitOnClose", "WindowOnTop", "OutOfTaskbar", "ClickOpensWindow", "HideTrayIcon", "Keys", "HiddenApps", "RefreshEvery", "OpenOnesMoreOften"]),
+            [nameof(Settings.Zoom), nameof(Settings.ShowMini), nameof(Settings.MiniForm), nameof(Settings.MiniOnTop), nameof(Settings.MiniSlides), nameof(Settings.ShowAtSignIn), nameof(Settings.QuitOnClose), nameof(Settings.WindowOnTop), nameof(Settings.OutOfTaskbar), nameof(Settings.ClickOpensWindow), nameof(Settings.HideTrayIcon), nameof(Settings.Keys), nameof(Settings.HiddenApps), nameof(Settings.RefreshEvery), nameof(Settings.OpenOnesMoreOften)]),
     ];
 
     private static readonly HashSet<string> known = [.. All.SelectMany(g => g.Properties)];
@@ -103,8 +103,8 @@ internal static class SyncGroups
     /// Short, and without signs that nobody sees and that could make it look like something else: control signs, ends of lines and those that turn the direction.
     private static bool IsText(string text) => text.Length <= LongestText && !text.Any(c => char.IsControl(c) || c is '\u061C' or '\u200E' or '\u200F' or '\u2028' or '\u2029' or '\uFEFF' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069'));
 
-    private static bool AreLimits(JsonNode node) => node is JsonArray all && all.All(l => l is JsonObject its && its["App"] is JsonValue app && app.TryGetValue(out string? _) && its["Name"] is JsonValue name && name.TryGetValue(out string? _)
-        && (its["Label"] is null || its["Label"] is JsonValue label && label.TryGetValue(out string? text) && text.Length <= LongestLabel));
+    private static bool AreLimits(JsonNode node) => node is JsonArray all && all.All(l => l is JsonObject its && its[nameof(LimitChoice.App)] is JsonValue app && app.TryGetValue(out string? _) && its[nameof(LimitChoice.Name)] is JsonValue name && name.TryGetValue(out string? _)
+        && (its[nameof(LimitChoice.Label)] is null || its[nameof(LimitChoice.Label)] is JsonValue label && label.TryGetValue(out string? text) && text.Length <= LongestLabel));
 
     /// An order from before OmniGraft knew the newest app is the same one with that app last, as the settings have it. A list with an app that this version doesn't know stays as it is.
     private static JsonNode Whole(JsonNode node)

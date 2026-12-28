@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using OmniGraft.Core;
 using Forms = System.Windows.Forms;
 
 namespace OmniGraft.App;
@@ -24,8 +25,9 @@ internal partial class TrayPanel : Window
         (this.model, this.showMain) = (model, showMain);
         DataContext = model;
         InitializeComponent();
+        Languages.Dress(this);
         DemoPart.Show(model);
-        if (model.Scene is not null) Title = $"{DemoMark.Title} usage";
+        if (model.Scene is not null) Title = Phrase.Of("OmniGraft demo usage");
         TextSize.Follow(this, Root, _ => Width = 470 * TextSize.Scale);
         SayNothing();
         model.UsageShown += SayNothing;
@@ -72,8 +74,8 @@ internal partial class TrayPanel : Window
     /// Why there is no account here, or an empty panel would look broken. And what the mark on the bars is, where there is one.
     private void SayNothing()
     {
-        Nothing.Text = !model.ShowsList || model.Groups.Any(g => g.ShowsInPanel) ? "" : model.HidesEverything ? "Every app is hidden. Choose in Settings which ones to show."
-            : "Usage checks are off for every account. Turn them on in an account’s details.";
+        Nothing.Text = !model.ShowsList || model.Groups.Any(g => g.ShowsInPanel) ? "" : model.HidesEverything ? Phrase.Of("Every app is hidden. Choose in Settings which ones to show.")
+            : Phrase.Of("Usage checks are off for every account. Turn them on in an account’s details.");
         Nothing.Visibility = Nothing.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         BarKey.Content = MarkKey.For(model.Groups.Where(g => g.ShowsInPanel).SelectMany(g => g.Rows).Where(r => r.ShowsInPanel).Select(r => r.PanelTightest));
     }

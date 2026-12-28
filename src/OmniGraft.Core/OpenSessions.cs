@@ -14,18 +14,18 @@ internal sealed class OpenSessions(Func<IReadOnlyList<(int Id, string Name, bool
     /// Null when it is sure. Otherwise what the person can do. The IDs are the session's and those of its helpers.
     public string? WhyNotClosed(Provider app, string home, IReadOnlyList<string> ids)
     {
-        if (!SessionFiles.Are(app)) return "OmniGraft can't tell it for this app.";
+        if (!SessionFiles.Are(app)) return Phrase.Of("OmniGraft can't tell it for this app.");
         var label = Providers.Label(app);
         if ((app == Provider.Kimi ? ByLock(home, ids) : ByList(home, ids)) is { } marked) return marked;
         var all = programs();
-        if (all.Count == 0) return "Windows doesn't say which programs run.";
+        if (all.Count == 0) return Phrase.Of("Windows doesn't say which programs run.");
         var found = all.Where(p => app == Provider.Kimi ? MayBeKimi(p) : MayBeGrok(p)).ToList();
         if (found.Count == 0) return null;
-        var why = $"Close {label} everywhere first. What runs now and may have it open: {string.Join(", ", found.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Take(5))}.";
-        if (app == Provider.Kimi) why += " It can also be Kimi’s web page, which Stop web page… in the menu of its account ends.";
-        if (found.Any(p => Editors.Contains(p.Name))) why += " An editor can have it open with Kimi's extension.";
+        var why = Phrase.Of($"Close {label} everywhere first. What runs now and may have it open: {string.Join(Phrase.Comma, found.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Take(5))}.");
+        if (app == Provider.Kimi) why += " " + Phrase.Of("It can also be Kimi’s web page, which Stop web page… in the menu of its account ends.");
+        if (found.Any(p => Editors.Contains(p.Name))) why += " " + Phrase.Of("An editor can have it open with Kimi's extension.");
         if (app == Provider.Grok && found.Any(p => wordsOf(p.Id) is [_, "agent", "leader", ..]))
-            why += " Grok stays in the background without a window until you run this in a terminal: grok leader kill. For an account that you added, use a terminal of that account.";
+            why += " " + Phrase.Of("Grok stays in the background without a window until you run this in a terminal: grok leader kill. For an account that you added, use a terminal of that account.");
         return why;
     }
 
@@ -35,8 +35,8 @@ internal sealed class OpenSessions(Func<IReadOnlyList<(int Id, string Name, bool
         {
             var holder = JsonFields.ReadFile(held);
             if (holder.Field("pid").Number() is not (> 0 and < int.MaxValue) || holder.Field("hostname").Text() is { } pc && !IsThis(pc))
-                return "Kimi noted that it is open, and OmniGraft can't tell in which program. Open it in Kimi and close it there first.";
-            if (Runs(holder.Field("pid").Number(), holder.Field("startedAt").Number() is > 0 and < 1e14 and var ms ? DateTimeOffset.FromUnixTimeMilliseconds((long)ms) : null)) return "Kimi noted that it is open. Close it there first.";
+                return Phrase.Of("Kimi noted that it is open, and OmniGraft can't tell in which program. Open it in Kimi and close it there first.");
+            if (Runs(holder.Field("pid").Number(), holder.Field("startedAt").Number() is > 0 and < 1e14 and var ms ? DateTimeOffset.FromUnixTimeMilliseconds((long)ms) : null)) return Phrase.Of("Kimi noted that it is open. Close it there first.");
         }
         return null;
     }
@@ -45,8 +45,8 @@ internal sealed class OpenSessions(Func<IReadOnlyList<(int Id, string Name, bool
     {
         var file = Path.Combine(home, "active_sessions.json");
         if (!File.Exists(file)) return null;
-        if (JsonFields.ReadFile(file) is not { ValueKind: System.Text.Json.JsonValueKind.Array } list) return "Grok's list of open sessions can't be read. Open Grok and close it first.";
-        return ((System.Text.Json.JsonElement?)list).Items().Any(s => ids.Contains(s.Field("session_id").Text(), StringComparer.OrdinalIgnoreCase) && Runs(s.Field("pid").Number(), s.Field("opened_at").Date())) ? "Grok noted that it is open. Close it there first." : null;
+        if (JsonFields.ReadFile(file) is not { ValueKind: System.Text.Json.JsonValueKind.Array } list) return Phrase.Of("Grok's list of open sessions can't be read. Open Grok and close it first.");
+        return ((System.Text.Json.JsonElement?)list).Items().Any(s => ids.Contains(s.Field("session_id").Text(), StringComparer.OrdinalIgnoreCase) && Runs(s.Field("pid").Number(), s.Field("opened_at").Date())) ? Phrase.Of("Grok noted that it is open. Close it there first.") : null;
     }
 
     /// Any copy of the command, wherever it is, and Kimi Code Desktop. From npm, or in a program that somebody wrote with Kimi's parts, it runs in Node.

@@ -19,7 +19,7 @@
             </StackPanel>
             <WrapPanel>
               <Button x:Name="ActionButton" Content="{Binding Action}" Click="Do" MinWidth="104" Margin="0,2" Visibility="{Binding Action, Converter={StaticResource HasText}}" />
-              <Button x:Name="OtherButton" Content="{Binding Other}" Click="DoOther" Margin="8,2,0,2" AutomationProperties.Name="Import accounts from other tools" Visibility="{Binding Other, Converter={StaticResource HasText}}" />
+              <Button x:Name="OtherButton" Content="{Binding Other}" Click="DoOther" Margin="8,2,0,2" AutomationProperties.Name="{local:Said 'Import accounts from other tools'}" Visibility="{Binding Other, Converter={StaticResource HasText}}" />
             </WrapPanel>
           </local:BesideOrBelow>
         </DockPanel>

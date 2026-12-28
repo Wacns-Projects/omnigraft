@@ -33,9 +33,9 @@ internal static class SameAccount
     public static (string Shared, string Uses) Texts(AccountRow row, IReadOnlyList<AccountRow> same, AccountRow shown, IReadOnlyList<AccountRow> rows, bool once)
     {
         var names = Names(same.Where(r => r != row));
-        var shared = same.Count < 2 ? "" : !once ? $"Uses the same allowance as {names}." : shown != row ? $"Same account as “{shown.Name}”." : $"Also used by {names}.";
+        var shared = same.Count < 2 ? "" : !once ? Phrase.Of($"Uses the same allowance as {names}.") : shown != row ? Phrase.Of($"Same account as “{shown.Name}”.") : Phrase.Of($"Also used by {names}.");
         var second = Second(row, same, rows);
-        var unsure = MayBeAnothers(row, rows, rows) ? "OmniGraft can’t tell whether another Claude entry shares these limits." : "";
+        var unsure = MayBeAnothers(row, rows, rows) ? Phrase.Of("OmniGraft can’t tell whether another Claude entry shares these limits.") : "";
         return once ? (shared, Lines(second, unsure)) : (Lines(shared, second), unsure);
     }
 
@@ -43,13 +43,13 @@ internal static class SameAccount
     private static string Second(AccountRow row, IReadOnlyList<AccountRow> same, IReadOnlyList<AccountRow> rows)
     {
         if (row.Account.Paused || row.SignIn?.Claude is not { App: { } app, Command: { } command } both) return "";
-        if (SourceOf(row, both) is not { } source) return "Signed in twice: in the Claude app and in Claude Code.";
-        var (its, other, name) = source == LimitSource.App ? (app, command, "Claude Code") : (command, app, "the Claude app");
+        if (SourceOf(row, both) is not { } source) return Phrase.Of("Signed in twice: in the Claude app and in Claude Code.");
+        var (its, other, name) = source == LimitSource.App ? (app, command, Apps.ProgramName(Provider.Claude)) : (command, app, Phrase.Of("the Claude app"));
         var there = rows.Where(r => r != row && Login(r) is { } login && login.IsSame(other)).ToList();
-        return $"Also signed in: {name}" + (its.IsSame(other) || there.Any(same.Contains) ? ", with the same account."
-            : there.Count > 0 ? $", with the same account as {Names(there)}." : ". Its limits aren’t read.");
+        return its.IsSame(other) || there.Any(same.Contains) ? Phrase.Of($"Also signed in: {name}, with the same account.")
+            : there.Count > 0 ? Phrase.Of($"Also signed in: {name}, with the same account as {Names(there)}.") : Phrase.Of($"Also signed in: {name}. Its limits aren’t read.");
     }
 
-    private static string Names(IEnumerable<AccountRow> rows) => string.Join(" and ", rows.Select(r => $"“{r.Name}”"));
+    private static string Names(IEnumerable<AccountRow> rows) => rows.Select(r => $"“{r.Name}”").DefaultIfEmpty("").Aggregate((some, one) => Phrase.Of($"{some} and {one}"));
     private static string Lines(params string[] lines) => string.Join("\n", lines.Where(l => l.Length > 0));
 }

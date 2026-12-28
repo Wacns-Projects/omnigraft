@@ -2,8 +2,16 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
+
+/// <summary>A tag of another account, on a button that adds it.</summary>
+internal sealed record KnownTag(string Tag)
+{
+    public string Spoken => Phrase.Of($"Add the tag {Tag}");
+    public override string ToString() => Tag;
+}
 
 /// <summary>Tags on one line: as many as there is room for, and how many more there are.</summary>
 internal sealed class TagChips : Panel
@@ -28,8 +36,8 @@ internal sealed class TagChips : Panel
         InternalChildren.Clear();
         foreach (var tag in Tags) InternalChildren.Add(Chip(tag));
         if (Tags.Count > 1) InternalChildren.Add(Chip(""));
-        ToolTip = Tags.Count == 0 ? null : string.Join(", ", Tags);
-        AutomationProperties.SetName(this, Tags.Count == 0 ? "" : $"{(Tags.Count == 1 ? "Tag" : "Tags")}: {ToolTip}");
+        ToolTip = Tags.Count == 0 ? null : string.Join(Phrase.Comma, Tags);
+        AutomationProperties.SetName(this, AccountRow.TextOf(Tags));
     }
 
     /// One text for a screen reader, with those there is no room for, and not a text for each.

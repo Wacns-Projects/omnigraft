@@ -1,4 +1,5 @@
 using System.Reflection;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -10,7 +11,7 @@ internal sealed partial class MainModel
 
     /// Whether this copy is one, as it was built.
     public static bool IsTestVersion { get; } = typeof(MainModel).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Any(a => a is { Key: "TestVersion", Value: "true" });
-    public static string VersionText => IsTestVersion ? VersionNumber + " (test version)" : VersionNumber;
+    public static string VersionText => IsTestVersion ? Phrase.Of($"{VersionNumber} (test version)") : VersionNumber;
 
     public bool GetsTestVersions
     {
@@ -61,9 +62,9 @@ internal sealed partial class MainModel
     public string TestVersionsNote => TestNoteOf(Settings.TestVersions, IsTestVersion);
     internal static string TestNoteOf(bool wanted, bool isOne) => (wanted, isOne) switch
     {
-        (false, false) => "Versions that aren’t out for everybody yet. They can have faults that nobody has found.",
-        (true, false) => "You get the next one as soon as OmniGraft finds it. If you turn this off, you keep the version you have until a newer one is out for everybody.",
-        (true, true) => $"You have test version {VersionNumber}. If you turn this off, you keep it until a newer version is out for everybody.",
-        (false, true) => $"You still have test version {VersionNumber}, and keep it until a newer version is out for everybody. OmniGraft never goes back to an older one, which could damage your settings.",
+        (false, false) => Phrase.Of("Versions that aren’t out for everybody yet. They can have faults that nobody has found."),
+        (true, false) => Phrase.Of("You get the next one as soon as OmniGraft finds it. If you turn this off, you keep the version you have until a newer one is out for everybody."),
+        (true, true) => Phrase.Of($"You have test version {VersionNumber}. If you turn this off, you keep it until a newer version is out for everybody."),
+        (false, true) => Phrase.Of($"You still have test version {VersionNumber}, and keep it until a newer version is out for everybody. OmniGraft never goes back to an older one, which could damage your settings."),
     };
 }

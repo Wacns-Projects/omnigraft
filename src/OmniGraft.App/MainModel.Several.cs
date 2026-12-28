@@ -6,7 +6,7 @@ namespace OmniGraft.App;
 /// whenever it is shown: a sentence of ours stays whole while names are hidden, and what comes from outside goes through HiddenNames (Problem.Describe).
 internal sealed partial class MainModel
 {
-    private static readonly Func<string> AtWork = () => "it is being opened or closed. Try again in a moment.";
+    private static string AtWork(bool alone = false) => Phrase.Of(alone ? "It is being opened or closed. Try again in a moment." : "it is being opened or closed. Try again in a moment.");
 
     /// What is under way for several accounts, and what came of it.
     public SeveralWork Several => field ??= new(this);
@@ -14,9 +14,9 @@ internal sealed partial class MainModel
     /// Before the app quits. The account in hand is finished first.
     public Task QuitWhenDoneAsync()
     {
-        if (Several.HoldsQuit) Say(() => "OmniGraft quits as soon as it is done with the account it is working on.");
-        else if (Backup.IsErasing) Say(() => "OmniGraft quits as soon as the account it is erasing is in the Recycle Bin.");
-        else if (HoldsPages) Say(() => "OmniGraft quits as soon as Kimi’s web page has ended.");
+        if (Several.HoldsQuit) Say(() => Phrase.Of("OmniGraft quits as soon as it is done with the account it is working on."));
+        else if (Backup.IsErasing) Say(() => Phrase.Of("OmniGraft quits as soon as the account it is erasing is in the Recycle Bin."));
+        else if (HoldsPages) Say(() => Phrase.Of("OmniGraft quits as soon as Kimi’s web page has ended."));
         // Also without one that is seen here, as nothing may start any more.
         return Task.WhenAll(Several.QuitAsync(), Backup.QuitAsync(), Task.Run(backend.StopKimiPages));
     }
@@ -44,42 +44,44 @@ internal sealed partial class MainModel
         finally { (row.Closes, row.Busy) = (false, false); }
     }
 
-    private async Task<Func<string>?> CloseNowAsync(AccountRow row) => await EndAsync(row) switch
+    private async Task<Reason?> CloseNowAsync(AccountRow row) => await EndAsync(row) switch
     {
-        (_, { } e) => () => Problem.Describe(e, "it couldn’t be closed."),
+        (_, { } e) => alone => Problem.Describe(e, Phrase.Of(alone ? "It couldn’t be closed." : "it couldn’t be closed.")),
         (CloseResult.StillOpen, _) => StillOpen,
         _ => null,
     };
 
-    private static readonly Func<string> StillOpen = () => "it is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.";
+    private static string StillOpen(bool alone = false) => Phrase.Of(alone ? "It is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu."
+        : "it is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.");
 
-    internal async Task<Func<string>?> CloseOneAsync(AccountRow row) => row.Busy ? AtWork : await CloseNowAsync(row);
+    internal async Task<Reason?> CloseOneAsync(AccountRow row) => row.Busy ? AtWork : await CloseNowAsync(row);
 
     /// Closes it and opens it again. One that is still there would only be brought forward, so Windows is asked first whether it has ended.
     /// Together are the accounts that were open just before, beside which it may open again without a question.
-    internal async Task<Func<string>?> RestartOneAsync(AccountRow row, IReadOnlyList<Account> together, Func<Task> wait)
+    internal async Task<Reason?> RestartOneAsync(AccountRow row, IReadOnlyList<Account> together, Func<Task> wait)
     {
         if (row.Busy) return AtWork;
         // The person can have closed it since they were asked.
-        if (await IsOpenAsync(row) == false) return () => "it was closed already, so it wasn’t started.";
+        if (await IsOpenAsync(row) == false) return alone => Phrase.Of(alone ? "It was closed already, so it wasn’t started." : "it was closed already, so it wasn’t started.");
         if (row.Busy) return AtWork;
         try
         {
-            if (await CloseNowAsync(row) is { } problem) return () => problem() + " It wasn’t started again.";
+            if (await CloseNowAsync(row) is { } problem) return alone => $"{problem(alone)} {Phrase.Of("It wasn’t started again.")}";
             // Until it is open again, nobody may remove, rename or open it here.
             row.Busy = true;
             for (var i = 0; ; i++)
             {
                 var isOpen = await IsOpenAsync(row);
                 if (isOpen == false) break;
-                if (i == 4) return () => isOpen == true ? "it is still open, so it wasn’t started again." : "Windows doesn’t say whether it has closed, so it wasn’t started again.";
+                if (i == 4) return alone => Phrase.Of(isOpen != true ? "Windows doesn’t say whether it has closed, so it wasn’t started again."
+                    : alone ? "It is still open, so it wasn’t started again." : "it is still open, so it wasn’t started again.");
                 await wait();
             }
             row.IsOpen = false;
             // A command can have removed it meanwhile, and opening would make its folder again.
             await LoadAsync();
-            if (!AllRows.Contains(row)) return () => "it was closed. It isn’t in the list any more, so it wasn’t started again.";
-            return await OpenNowAsync(row, together) is { } failed ? () => "it was closed. " + SeveralWork.Capital(failed()) : null;
+            if (!AllRows.Contains(row)) return alone => Phrase.Of(alone ? "It was closed. It isn’t in the list any more, so it wasn’t started again." : "it was closed. It isn’t in the list any more, so it wasn’t started again.");
+            return await OpenNowAsync(row, together) is { } failed ? alone => $"{Phrase.Of(alone ? "It was closed." : "it was closed.")} {failed(alone: true)}" : null;
         }
         finally { row.Busy = false; }
     }
@@ -91,7 +93,7 @@ internal sealed partial class MainModel
         catch (Exception e) when (e is not OutOfMemoryException) { return null; }
     }
 
-    internal async Task<Func<string>?> OpenOneAsync(AccountRow row, IReadOnlyList<Account>? together = null)
+    internal async Task<Reason?> OpenOneAsync(AccountRow row, IReadOnlyList<Account>? together = null)
     {
         if (row.Busy) return AtWork;
         row.Busy = true;
@@ -99,19 +101,19 @@ internal sealed partial class MainModel
         finally { row.Busy = false; }
     }
 
-    private async Task<Func<string>?> OpenNowAsync(AccountRow row, IReadOnlyList<Account>? together)
+    private async Task<Reason?> OpenNowAsync(AccountRow row, IReadOnlyList<Account>? together)
     {
-        if (row.IsInTerminal) return await OpenTerminalAsync(row) is { } why ? () => why : null;
+        if (row.IsInTerminal) return await OpenTerminalAsync(row) is { } why ? _ => why : null;
         try
         {
             RefuseWhileErasing(row.Account);
-            if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !ConfirmOpen(question)) return () => "it stays closed, as you chose.";
+            if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !ConfirmOpen(question)) return alone => Phrase.Of(alone ? "It stays closed, as you chose." : "it stays closed, as you chose.");
             if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
             await LaunchAsync(row.Account);
             Log(new(LogEvent.Opened, row.Account));
             return null;
         }
-        catch (Exception e) { return () => Problem.Describe(e, "it couldn’t be opened."); }
+        catch (Exception e) { return alone => Problem.Describe(e, Phrase.Of(alone ? "It couldn’t be opened." : "it couldn’t be opened.")); }
     }
 
     /// What to know about an account that opens, once for each.
@@ -122,37 +124,37 @@ internal sealed partial class MainModel
     }
 
     /// When it was read and got figures before the work began. Later ones came with another entry of the same account, so it isn't read again.
-    internal async Task<Func<string>?> ReadOneAsync(AccountRow row, DateTimeOffset? lastRead, DateTimeOffset? lastSuccess)
+    internal async Task<Reason?> ReadOneAsync(AccountRow row, DateTimeOffset? lastRead, DateTimeOffset? lastSuccess)
     {
-        if (row.Asked == "Refreshing…") return () => "it is being refreshed already.";
+        if (row.IsRefreshing) return _ => Phrase.Of("it is being refreshed already.");
         if (row.LastSuccess > (lastSuccess ?? DateTimeOffset.MinValue)) return null;
-        if (row.UsageFailed && row.LastRead > (lastRead ?? DateTimeOffset.MinValue) && row.OwnNote.Length > 0) return row.OwnWords;
+        if (row.UsageFailed && row.LastRead > (lastRead ?? DateTimeOffset.MinValue) && row.OwnNote.Length > 0) return SeveralWork.Same(row.OwnWords);
         if (await RefreshOneAsync(row)) return null;
-        if (row.Asked.Length > 0) return row.AskedWords;
-        return row.SignIn is { SignedIn: false } ? () => "Not signed in." : row.OwnNote.Length > 0 ? row.OwnWords : () => "its usage couldn’t be read.";
+        if (row.Asked.Length > 0) return SeveralWork.Same(row.AskedWords);
+        return row.SignIn is { SignedIn: false } ? _ => Phrase.Of("Not signed in.") : row.OwnNote.Length > 0 ? SeveralWork.Same(row.OwnWords) : _ => Phrase.Of("its usage couldn’t be read.");
     }
 
     internal async Task<Func<string>?> CheckOneAsync(AccountRow row, bool checks) =>
         await TryDescribeAsync(row, null, row.Account.Note ?? "", !checks, row.Account.ReadFrom);
 
     /// Tags are read again first, as the list can be from when that failed. Null for the colour leaves it, and "" takes it away.
-    internal async Task<Func<string>?> LabelOneAsync(AccountRow row, IReadOnlyList<string> add, IReadOnlyList<string> remove, string? colour)
+    internal async Task<Reason?> LabelOneAsync(AccountRow row, IReadOnlyList<string> add, IReadOnlyList<string> remove, string? colour)
     {
         if (add.Count + remove.Count > 0)
         {
             IReadOnlyList<string> saved;
             try { saved = await TagsOfAsync(row); }
-            catch (Exception e) { return () => Problem.Describe(e, "its tags couldn’t be read, so nothing was changed."); }
+            catch (Exception e) { return _ => Problem.Describe(e, Phrase.Of("its tags couldn’t be read, so nothing was changed.")); }
             List<string> wanted = [.. saved.Where(t => !remove.Contains(t, AccountTags.Same)), .. add.Where(t => !saved.Contains(t, AccountTags.Same))];
-            if (wanted.Count > ChatNote.MostTags) return () => $"an account has at most {ChatNote.MostTags} tags. Nothing was changed.";
+            if (wanted.Count > ChatNote.MostTags) return _ => Phrase.Count(ChatNote.MostTags, $"an account has at most 1 tag. Nothing was changed.", $"an account has at most {Numbers.Count(ChatNote.MostTags):count} tags. Nothing was changed.");
             if (!wanted.SequenceEqual(saved) && await TryDescribeAsync(row, wanted.FirstOrDefault() ?? "", row.Account.Note ?? "", row.Account.Paused, row.Account.ReadFrom, [.. wanted.Skip(1)],
-                shown: row.Account with { Group = saved.FirstOrDefault(), MoreTags = AccountTags.Join(saved.FirstOrDefault(), saved.Skip(1)) }) is { } problem) return problem;
+                shown: row.Account with { Group = saved.FirstOrDefault(), MoreTags = AccountTags.Join(saved.FirstOrDefault(), saved.Skip(1)) }) is { } problem) return SeveralWork.Same(problem);
         }
-        return await TryMarkAsync(row, null, colour);
+        return SeveralWork.Same(await TryMarkAsync(row, null, colour));
     }
 
     /// Its files stay.
-    internal Task<Func<string>?> ForgetOneAsync(AccountRow row) => row.Busy ? Task.FromResult<Func<string>?>(AtWork) : TryRemoveAsync(row, deleteFiles: false, says: false);
+    internal Task<Func<string>?> ForgetOneAsync(AccountRow row) => row.Busy ? Task.FromResult<Func<string>?>(() => AtWork()) : TryRemoveAsync(row, deleteFiles: false, says: false);
 
     /// How many sessions of these accounts work or wait for an answer. 0 also when that can't be told in time, as the question is right without it.
     internal async Task<int> SessionsAsync(IReadOnlyList<AccountRow> rows)

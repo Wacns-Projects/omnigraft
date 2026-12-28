@@ -27,11 +27,18 @@ internal partial class RestoreDialog : Window
     {
         this.model = model;
         InitializeComponent();
-        AskForFile = () => new Microsoft.Win32.OpenFileDialog { Title = "Open a backup", Filter = BackupBox.FileFilter } is var dialog && dialog.ShowDialog(this) == true ? dialog.FileName : null;
-        MadeChoice.ItemsSource = model.Made.Select(m => new Choice(m, Wording.Capital(model.TimeOf(m.Made)) + (m.IsLastGood ? ", before the damage" : m.IsKept ? ", before an earlier damage" : ""))).ToList();
+        Languages.Dress(this);
+        AskForFile = () => new Microsoft.Win32.OpenFileDialog { Title = Phrase.Of("Open a backup"), Filter = BackupBox.FileFilter } is var dialog && dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        MadeChoice.ItemsSource = model.Made.Select(m => new Choice(m, Called(m))).ToList();
         if (model.Made.Count > 0) MadeChoice.SelectedIndex = Math.Max(0, model.Made.ToList().FindIndex(m => m.IsLastGood));
-        else (MadeChoice.Visibility, Status.Text) = (Visibility.Collapsed, "OmniGraft has made no backup by itself yet. Open one from a file.");
+        else (MadeChoice.Visibility, Status.Text) = (Visibility.Collapsed, Phrase.Of("OmniGraft has made no backup by itself yet. Open one from a file."));
         Fit(model.Made.Count > 0 ? MadeChoice : FileButton);
+    }
+
+    private string Called(MadeBackup its)
+    {
+        var made = Wording.Capital(model.TimeOf(its.Made));
+        return its.IsLastGood ? Phrase.Of($"{made}, before the damage") : its.IsKept ? Phrase.Of($"{made}, before an earlier damage") : made;
     }
 
     /// For a reset, where there is nothing to choose.
@@ -39,12 +46,13 @@ internal partial class RestoreDialog : Window
     {
         this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         AskForFile = () => null;
-        (Title, Question.Text, Accept.Content) = ("Reset settings", "Reset these settings?", "Reset and restart");
+        (Title, Question.Text, Accept.Content) = (Phrase.Of("Reset settings"), Phrase.Of("Reset these settings?"), Phrase.Of("Reset and restart"));
         Chooser.Visibility = SettingsBox.Visibility = Visibility.Collapsed;
         SettingsPart.Margin = new(0, 4, 0, 0);
         Show(changes, null);
-        Stays.Text = "Your accounts with their names, tags and notes, sign-ins, conversations, subscriptions, prices and backups. What is set for Windows, the terminal, short commands and answering agents stays too, as do start options. Names and emails that are hidden stay hidden. You can undo the reset." + (model.IsSynced() ? " " + Phrase.Of("Keeping settings the same on several PCs is turned off on this PC, also after an undo. The others keep theirs.") : "");
+        Stays.Text = Phrase.Of("Your accounts with their names, tags and notes, sign-ins, conversations, subscriptions, prices and backups. What is set for Windows, the terminal, short commands and answering agents stays too, as do start options. Names and emails that are hidden stay hidden. You can undo the reset.") + (model.IsSynced() ? " " + Phrase.Of("Keeping settings the same on several PCs is turned off on this PC, also after an undo. The others keep theirs.") : "");
         Fit(Cancel);
     }
 
@@ -53,15 +61,20 @@ internal partial class RestoreDialog : Window
     {
         this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         AskForFile = () => null;
-        (Title, Question.Text, Accept.Content) = (ofReset ? "Undo the reset" : "Undo the restore", ofReset ? "Put your settings back as they were before the reset?" : "Put this back as it was before the restore?", "Undo and restart");
+        (Title, Question.Text, Accept.Content) = (Phrase.Of(ofReset ? "Undo the reset" : "Undo the restore"), Phrase.Of(ofReset ? "Put your settings back as they were before the reset?" : "Put this back as it was before the restore?"), Phrase.Of("Undo and restart"));
         Chooser.Visibility = SettingsBox.Visibility = AccountsBox.Visibility = Visibility.Collapsed;
         if (!ofReset) SettingsTitle.Visibility = AccountsTitle.Visibility = Visibility.Visible;
         Offer = undo;
         Show(undo.Settings, undo.Accounts);
         if (undo.Settings.Count == 0) SettingsPart.Visibility = Visibility.Collapsed;
-        Stays.Text = "Changes you made since are in this list too. " + (ofReset ? "Accounts, sign-ins and conversations stay."
-            : $"{(undo.AccountsStay ? "The accounts stay as they are, as there was no good list before. " : "")}An account you removed since doesn’t come back. What OmniGraft counted and saved for an account that leaves the list stays too, and returns with it. A paused account stays paused. Folders with files in them, sign-ins and conversations stay.") + " Names and emails that are hidden stay hidden." + Synced;
+        Stays.Text = string.Join(" ", new[]
+        {
+            Phrase.Of("Changes you made since are in this list too."), !ofReset && undo.AccountsStay ? Phrase.Of("The accounts stay as they are, as there was no good list before.") : "",
+            Phrase.Of(ofReset ? "Accounts, sign-ins and conversations stay." : "An account you removed since doesn’t come back. What OmniGraft counted and saved for an account that leaves the list stays too, and returns with it. A paused account stays paused. Folders with files in them, sign-ins and conversations stay."),
+            Phrase.Of("Names and emails that are hidden stay hidden."),
+        }.Where(t => t.Length > 0)) + Synced;
         Accept.IsEnabled = true;
         Fit(Cancel);
     }
@@ -90,7 +103,7 @@ internal partial class RestoreDialog : Window
     private async Task ReadAsync(string file, string name)
     {
         var mine = ++reading;
-        (Offer, Accept.IsEnabled, Status.Text) = (null, false, "Reading the backup…");
+        (Offer, Accept.IsEnabled, Status.Text) = (null, false, Phrase.Of("Reading the backup…"));
         SettingsPart.Visibility = AccountsPart.Visibility = StaysPart.Visibility = Visibility.Collapsed;
         var (offer, problem) = await model.ReadAsync(file);
         // Another one was chosen meanwhile.
@@ -100,7 +113,7 @@ internal partial class RestoreDialog : Window
             Offer = offer;
             Show(offer.Settings, offer.Accounts);
         }
-        Status.Text = offer is null ? problem : (name.Length > 0 ? $"{name}, made {model.TimeOf(offer.Backup.Made)}. " : "") + (WithSettings || WithAccounts ? "" : "Everything is as in this backup already.");
+        Status.Text = offer is null ? problem : string.Join(" ", new[] { name.Length > 0 ? Phrase.Of($"{name}, made {model.TimeOf(offer.Backup.Made)}.") : "", WithSettings || WithAccounts ? "" : Phrase.Of("Everything is as in this backup already.") }.Where(t => t.Length > 0));
         if (Status.Text.Length > 0) MainWindow.Announce(Status);
     }
 
@@ -111,17 +124,23 @@ internal partial class RestoreDialog : Window
         AccountsPart.Visibility = accounts is null ? Visibility.Collapsed : Visibility.Visible;
         var lines = (accounts?.Lines ?? []).Where(l => l.Kind != RestoreKind.Same).ToList();
         var ordered = accounts?.ChangesOrder == true;
-        AccountsList.ItemsSource = lines.Select(l => new RestoreAccountLine(Called(l), Text(l))).Concat(ordered ? [new("Order of the accounts", "Goes back to what it was then.")] : Array.Empty<RestoreAccountLine>()).ToList();
+        AccountsList.ItemsSource = lines.Select(l => new RestoreAccountLine(Called(l), Text(l))).Concat(ordered ? [new(Phrase.Of("Order of the accounts"), Phrase.Of("Goes back to what it was then."))] : Array.Empty<RestoreAccountLine>()).ToList();
         var damaged = accounts?.Damaged ?? [];
         var canDo = lines.Any(l => l.Kind is not RestoreKind.LeftOut) || ordered || damaged.Count > 0;
         // None of the lost accounts can come back, and yet the person can go on with a list again.
         var isAnew = !canDo && accounts?.IsListMissing == true && lines.Count > 0;
         canDo |= isAnew;
-        AccountsNote.Text = (damaged.Count > 0 ? $"Damaged here: {string.Join(", ", damaged)}. {(damaged.Count == 1 ? "It is" : "They are")} kept beside the new {(damaged.Count == 1 ? "one" : "ones")}. " : "") + (isAnew ? "The list of accounts is missing here, so a new one is begun." : lines.Count == 0 && !ordered ? "All as in the backup already." : "");
+        var names = string.Join(Phrase.Comma, damaged);
+        AccountsNote.Text = string.Join(" ", new[]
+        {
+            damaged.Count > 0 ? Phrase.Count(damaged.Count, $"Damaged here: {names}. It is kept beside the new one.", $"Damaged here: {names}. They are kept beside the new ones.") : "",
+            isAnew ? Phrase.Of("The list of accounts is missing here, so a new one is begun.") : lines.Count == 0 && !ordered ? Phrase.Of("All as in the backup already.") : "",
+        }.Where(t => t.Length > 0));
         AccountsNote.Visibility = AccountsNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         (AccountsBox.IsEnabled, AccountsBox.IsChecked) = (canDo, canDo);
-        var kept = accounts?.Kept switch { null or 0 => "Every", 1 => "1 account that isn’t in the backup, and every", var n => $"{n} accounts that aren’t in the backup, and every" };
-        Stays.Text = $"{kept} account folder, sign-in and conversation. A paused account stays paused. Names and emails that are hidden stay hidden." + Synced;
+        var kept = accounts?.Kept is > 0 and var n ? Phrase.Count(n, $"1 account that isn’t in the backup, and every account folder, sign-in and conversation.", $"{Numbers.Count(n):count} accounts that aren’t in the backup, and every account folder, sign-in and conversation.")
+            : Phrase.Of("Every account folder, sign-in and conversation.");
+        Stays.Text = $"{kept} {Phrase.Of("A paused account stays paused.")} {Phrase.Of("Names and emails that are hidden stay hidden.")}{Synced}";
         Count(this, new());
     }
 
@@ -131,7 +150,8 @@ internal partial class RestoreDialog : Window
     {
         var isDamaged = Offer?.HasDamagedSettings == true;
         SettingsList.ItemsSource = settings.GroupBy(c => c.Group).ToList();
-        SettingsNote.Text = (isDamaged ? "The settings here are damaged. They are kept beside the new ones. " : "") + settings.Count switch { 0 => "All as in the backup already.", 1 => "1 choice changes.", var n => $"{n} choices change." };
+        SettingsNote.Text = (isDamaged ? Phrase.Of("The settings here are damaged. They are kept beside the new ones.") + " " : "")
+            + (settings.Count == 0 ? Phrase.Of("All as in the backup already.") : Phrase.Count(settings.Count, $"1 choice changes.", $"{Numbers.Count(settings.Count):count} choices change."));
         var canDo = settings.Count > 0 || isDamaged;
         (SettingsBox.IsEnabled, SettingsBox.IsChecked) = (canDo, canDo && ticked);
     }
@@ -143,17 +163,18 @@ internal partial class RestoreDialog : Window
         Count(sender, e);
     }
 
-    private static string Called(RestoreLine line) => line.IsDefault ? $"{Providers.Label(line.App)} default account" : $"{Providers.Label(line.App)}, {line.Name}";
+    private static string Called(RestoreLine line) => line.IsDefault ? Phrase.Of($"{Providers.Label(line.App)} default account") : $"{Providers.Label(line.App)}, {line.Name}";
 
     private static string Text(RestoreLine line) => line.Kind switch
     {
-        RestoreKind.Changed => $"Changes: {string.Join(", ", line.Changes)}.",
-        RestoreKind.Found => "Isn’t in this backup, and the list that had it is damaged or missing. Its folder is here, so it is listed again under the folder’s name, paused.",
-        RestoreKind.Back => (line.CalledNow is { } name ? $"Comes back to the list with its folder, which is called {name} now and gets its name back." : "Comes back to the list with its folder, which is still here.") + (line.ComesPaused ? " It comes back paused, as its sign-in may be in use on another PC by now." : ""),
-        RestoreKind.Leaves => "Came with the restore and leaves the list. Its folder stays, unless it is still empty.",
-        RestoreKind.New => "Is added. Its folder isn’t here, so it needs a sign-in.",
+        RestoreKind.Changed => Phrase.Of($"Changes: {string.Join(Phrase.Comma, line.Changes)}."),
+        RestoreKind.Found => Phrase.Of("Isn’t in this backup, and the list that had it is damaged or missing. Its folder is here, so it is listed again under the folder’s name, paused."),
+        RestoreKind.Back => (line.CalledNow is { } name ? Phrase.Of($"Comes back to the list with its folder, which is called {name} now and gets its name back.") : Phrase.Of("Comes back to the list with its folder, which is still here."))
+            + (line.ComesPaused ? " " + Phrase.Of("It comes back paused, as its sign-in may be in use on another PC by now.") : ""),
+        RestoreKind.Leaves => Phrase.Of("Came with the restore and leaves the list. Its folder stays, unless it is still empty."),
+        RestoreKind.New => Phrase.Of("Is added. Its folder isn’t here, so it needs a sign-in."),
         _ when AppParts.CanUseFolder(line.App) => Phrase.Of("Is left out. You made its folder yourself, so add it again with Add account."),
-        _ => "Is left out. Its folder belongs to another tool, so add it from there.",
+        _ => Phrase.Of("Is left out. Its folder belongs to another tool, so add it from there."),
     };
 
     private void Count(object sender, RoutedEventArgs e)
@@ -163,11 +184,11 @@ internal partial class RestoreDialog : Window
         if (Chooser.Visibility != Visibility.Visible || Offer is not { } offer) { Undoing.Visibility = Visibility.Collapsed; return; }
         var (settings, accounts) = (!WithSettings || !offer.HasDamagedSettings, !WithAccounts || offer.Accounts?.CanUndo != false);
         Undoing.Visibility = Visibility.Visible;
-        Undoing.Text = settings && accounts ? "You can undo the restore." : (WithSettings && settings, WithAccounts && accounts) switch
+        Undoing.Text = settings && accounts ? Phrase.Of("You can undo the restore.") : (WithSettings && settings, WithAccounts && accounts) switch
         {
-            (true, _) => "You can undo the restore of the settings, but not of the accounts, as there is no good list of them here.",
-            (_, true) => "You can undo the restore of the accounts, but not of the settings, as those here are damaged.",
-            _ => "This can’t be undone, as what is here now can’t be read.",
+            (true, _) => Phrase.Of("You can undo the restore of the settings, but not of the accounts, as there is no good list of them here."),
+            (_, true) => Phrase.Of("You can undo the restore of the accounts, but not of the settings, as those here are damaged."),
+            _ => Phrase.Of("This can’t be undone, as what is here now can’t be read."),
         };
     }
     private void AcceptClick(object sender, RoutedEventArgs e) => DialogResult = true;

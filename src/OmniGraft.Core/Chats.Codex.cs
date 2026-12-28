@@ -190,7 +190,7 @@ internal sealed partial class CodexChats : ChatReader
             ChatFiles.EachStep(chat, null, step =>
             {
                 if (step.Kind == StepKind.Prompt) prompt = step.Text;
-                else if (command.Length == 0 && step is { Kind: StepKind.Note, Name: TypedCommand }) command = step.Text;
+                else if (command.Length == 0 && step.IsTyped) command = step.Text;
                 return prompt.Length == 0 && step.Place.Offset < FarForATitle;
             }, null, cancel, reader: new CodexChats { far = FarForATitle });
         }
@@ -314,16 +314,16 @@ internal sealed partial class CodexChats : ChatReader
             foreach (var child in under[id]) if (ids.Add(child)) next.Enqueue(child);
         var its = records.Where(r => ids.Contains(r.Id)).OrderBy(r => !Files.Same(r.File.FullName, chat.File)).ThenBy(r => !r.Id.Equals(chat.Id, StringComparison.OrdinalIgnoreCase)).ToList();
         if (forCopy && heads.Any(h => ids.Contains(h.Key.Id) && h.Value.Base is { } start && !its.Any(r => r.Id.Equals(start.Id, StringComparison.OrdinalIgnoreCase) || r.Rollout.Equals(start.Id, StringComparison.OrdinalIgnoreCase))))
-            throw new GraftException("This conversation begins in another one and couldn't be read without it, so it wasn't copied.");
+            throw new GraftException(Phrase.Of("This conversation begins in another one and couldn't be read without it, so it wasn't copied."));
         if (!forCopy && heads.Any(h => !ids.Contains(h.Key.Id) && h.Value.Base is { } from && its.Any(r => r.Id.Equals(from.Id, StringComparison.OrdinalIgnoreCase) || r.Rollout.Equals(from.Id, StringComparison.OrdinalIgnoreCase))))
-            throw new GraftException("Another conversation goes on from this one and couldn't be read without it, so it wasn't deleted. Delete that one first.");
+            throw new GraftException(Phrase.Of("Another conversation goes on from this one and couldn't be read without it, so it wasn't deleted. Delete that one first."));
         foreach (var record in its)
         {
             // Codex can keep pictures beside a record, and would delete them with it.
             using var stream = ChatFiles.Open(record.File.FullName, out _);
             var apart = false;
             TokenRecords.EachLine(stream, (line, _) => !(apart = line.Span.IndexOf("@codex-rollout-image:"u8) >= 0), cancel);
-            if (apart) throw new GraftException(forCopy ? "Codex keeps pictures of this conversation in a way that OmniGraft can't copy, so it wasn't copied." : "Codex keeps pictures of this conversation in a way that OmniGraft can't restore, so it wasn't deleted. You can delete it in ChatGPT.");
+            if (apart) throw new GraftException(forCopy ? Phrase.Of("Codex keeps pictures of this conversation in a way that OmniGraft can't copy, so it wasn't copied.") : Phrase.Of("Codex keeps pictures of this conversation in a way that OmniGraft can't restore, so it wasn't deleted. You can delete it in ChatGPT."));
         }
         return its.Select(r => Files.Full(r.File.FullName)).ToList();
     }
@@ -339,7 +339,7 @@ internal sealed partial class CodexChats : ChatReader
             using var database = Sqlite.Open(file);
             return database.HasColumn("thread_spawn_edges", "child_thread_id") ? database.Read("SELECT parent_thread_id, child_thread_id FROM thread_spawn_edges", row => (row.Text(0), row.Text(1) ?? "")) : [];
         }
-        catch (IOException) { throw new GraftException("Codex's list of conversations couldn't be read, so nothing was done. Try again in a moment."); }
+        catch (IOException) { throw new GraftException(Phrase.Of("Codex's list of conversations couldn't be read, so nothing was done. Try again in a moment.")); }
     }
 
     /// Newer versions of Codex note who made a conversation, and don't list it for anybody else.
@@ -347,7 +347,7 @@ internal sealed partial class CodexChats : ChatReader
     internal static void RefuseIfOfAnother(JsonElement meta, Account target)
     {
         var (person, account) = SignIn.WhoOfCodex(target);
-        if (Differs("creator_user_id", person) || Differs("creator_account_id", account)) throw new GraftException("ChatGPT marked it as made by another ChatGPT account and wouldn't show it in this one.");
+        if (Differs("creator_user_id", person) || Differs("creator_account_id", account)) throw new GraftException(Phrase.Of("ChatGPT marked it as made by another ChatGPT account and wouldn't show it in this one."));
         bool Differs(string name, string? its) => its is not null && meta.Field(name).Text() is { } maker && maker != its;
     }
 
@@ -372,15 +372,16 @@ internal sealed partial class CodexChats : ChatReader
             chats.Add(chat with
             {
                 File = record.File.FullName, Last = record.File.LastWriteTimeUtc, Size = record.File.Length, Version = record.Name, OnlyRead = OnlyAnotherVersion,
-                Title = $"{(string.CompareOrdinal(record.Name, mine.Name) < 0 ? "Before it was taken back" : "After it was taken back")}: {chat.Title}",
+                Title = Titled(record, chat.Title), EnglishTitle = Phrase.InEnglish(() => Titled(record, chat.EnglishTitle)),
             });
+        string Titled(Record record, string title) => string.CompareOrdinal(record.Name, mine.Name) < 0 ? Phrase.Of($"Before it was taken back: {title}") : Phrase.Of($"After it was taken back: {title}");
         var related = heads.Where(h => !h.Record.Id.Equals(chat.Id, StringComparison.OrdinalIgnoreCase)
             && (Names(h.Head.Base?.Id, mine) || Names(own.Base?.Id, h.Record) || own.Base is { } from && from.Id.Equals(h.Head.Base?.Id, StringComparison.OrdinalIgnoreCase)))
             .Select(h => h.Record.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (related.Count > 0) chats.AddRange(new CodexChats().List(chat.Home, cancel).Chats.Where(c => related.Contains(c.Id)));
         return chats.OrderByDescending(c => c.Last).ToList();
     }
-    private const string OnlyAnotherVersion = "This is another version of the conversation, so it can’t be continued. Continue the one in the list.";
+    private static string OnlyAnotherVersion => Phrase.Of("This is another version of the conversation, so it can’t be continued. Continue the one in the list.");
 
     private bool HasItems(string file, Head? head)
     {
@@ -421,7 +422,7 @@ internal sealed partial class CodexChats : ChatReader
         return data is not null && Convert.TryFromBase64String(data[(data.IndexOf(',') + 1)..], bytes, out var length) ? bytes[..length] : null;
     }
 
-    private const string TypedCommand = ChatStep.Typed;
+    private static string TypedCommand => ChatStep.Typed;
 
     /// It stands in the lines above the output, in either form.
     [GeneratedRegex(@"\A(?:(?:Chunk ID|Wall time|Total output lines|Original token count)[^\n]*\n)*(?:Exit code:|Process exited with code) (-?\d+)\r?$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
@@ -437,12 +438,12 @@ internal sealed partial class CodexChats : ChatReader
             // The reply it was part of has it again.
             ("event_msg", "item_completed") when sent && payload.Field("item").Field("type").Text() == "Plan" => [],
             ("event_msg", "item_completed") => Item(payload.Field("item")),
-            ("event_msg", "turn_aborted") => [New(StepKind.Note, "Interrupted", "")],
-            ("event_msg", "thread_rolled_back") when payload.Field("num_turns").Number() is >= 1 and <= 10_000 and var turns => [New(StepKind.Note, "Taken back", "") with { TakesBack = (int)turns }],
+            ("event_msg", "turn_aborted") => [New(StepKind.Note, () => Phrase.Of("Interrupted", "a step"), "")],
+            ("event_msg", "thread_rolled_back") when payload.Field("num_turns").Number() is >= 1 and <= 10_000 and var turns => [New(StepKind.Note, () => Phrase.Of("Taken back", "a step"), "") with { TakesBack = (int)turns }],
             // Such as that a limit was reached.
-            ("event_msg", "task_complete") when payload.Field("error") is { } error => [New(StepKind.Note, "Error", Whole(error.Field("message"))) with { Failed = true }],
+            ("event_msg", "task_complete") when payload.Field("error") is { } error => [New(StepKind.Note, () => Phrase.Of("Error", "a step"), Whole(error.Field("message"))) with { Failed = true }],
             ("response_item", _) => Pictures(payload).Select(_ => New(StepKind.Picture, "", "") with { IsSent = payload.Field("role").Text() == "user" }).Concat(sent ? Sent(payload) : []),
-            ("compacted", _) when sent => [New(StepKind.Note, ChatStep.Shortened, Whole(payload.Field("message")))],
+            ("compacted", _) when sent => [New(StepKind.Note, () => ChatStep.Shortened, Whole(payload.Field("message")))],
             _ => [],
         };
         return steps.Select(s => s with { At = at });
@@ -469,7 +470,7 @@ internal sealed partial class CodexChats : ChatReader
                     item.Field("error") is { } error ? Whole(error.Field("message")) : string.Join("\n", Texts(result.Field("content"))),
                     failed || item.Field("error") is not null || result.Field("isError") is { ValueKind: JsonValueKind.True });
             case "CollabAgentToolCall": return [New(StepKind.Command, item.Field("tool").Text() ?? "", Whole(item.Field("prompt"))) with { Call = call, Failed = failed }];
-            case "SubAgentActivity": return [New(StepKind.Note, "Helper agent", $"{item.Field("kind").Text()} {item.Field("agent_path").Text()}".Trim()) with { Call = item.Field("kind").Text() == "started" ? item.Field("agent_thread_id").Text() ?? "" : "" }];
+            case "SubAgentActivity": return [New(StepKind.Note, () => Phrase.Of("Helper agent"), $"{item.Field("kind").Text()} {item.Field("agent_path").Text()}".Trim()) with { Call = item.Field("kind").Text() == "started" ? item.Field("agent_thread_id").Text() ?? "" : "" }];
             case "FileChange":
                 var changes = item.Field("changes") is { ValueKind: JsonValueKind.Object } files ? files.EnumerateObject().Select(f => Changed(NameOf(f), f.Value) with { Call = call, Failed = failed, IsDone = !failed }) : [];
                 return failed ? changes.Append(New(StepKind.Result, "", Whole(item.Field("stderr"))) with { Call = call, Failed = true }) : changes;
@@ -479,7 +480,7 @@ internal sealed partial class CodexChats : ChatReader
             case "Extension" or "WebSearch" when Searched(item) is { Length: > 0 } search:
                 return Called(item.Field("kind").Text() ?? "web.search", search, string.Join("\n\n", item.Field("results").Items()
                     .Select(r => string.Join("\n", new[] { "title", "url", "snippet" }.Select(n => Whole(r.Field(n))).Where(t => t.Length > 0)))), failed);
-            case "ContextCompaction": return [New(StepKind.Note, ChatStep.Shortened, "")];
+            case "ContextCompaction": return [New(StepKind.Note, () => ChatStep.Shortened, "")];
             default: return [];
         }
 
@@ -516,9 +517,9 @@ internal sealed partial class CodexChats : ChatReader
 
     /// Chats that were copied from Claude have notices in them that look as if the person sent them.
     private static ChatStep Said(string text) =>
-        AppText.Command(text) is { } command ? New(StepKind.Note, TypedCommand, command)
+        AppText.Command(text) is { } command ? New(StepKind.Note, () => TypedCommand, command)
         : !AppText.IsFromCodex(text) ? New(StepKind.Prompt, "", text)
-        : New(StepKind.Note, text.TrimStart().StartsWith(AppText.Interrupted) ? "Interrupted" : text.TrimStart().StartsWith("<task-notification") ? "Background task" : "Added by the app", text);
+        : New(StepKind.Note, () => text.TrimStart().StartsWith(AppText.Interrupted) ? Phrase.Of("Interrupted", "a step") : text.TrimStart().StartsWith("<task-notification") ? Phrase.Of("Background task") : Phrase.Of("Added by the app"), text);
 
     private static IEnumerable<ChatStep> Thought(params JsonElement?[] parts) =>
         string.Join("\n\n", parts.SelectMany(Texts)) is { Length: > 0 } text ? [New(StepKind.Thinking, "", text)] : [];
@@ -528,7 +529,7 @@ internal sealed partial class CodexChats : ChatReader
         var (sign, whole) = (change.Field("type").Text() == "delete" ? "-" : "+", Whole(change.Field("content")));
         // A new or deleted file is saved without marks.
         var text = change.Field("unified_diff") is { } patch ? Whole(patch) : whole.Length == 0 ? "" : sign + (whole.EndsWith('\n') ? whole[..^1] : whole).Replace("\n", "\n" + sign);
-        return New(StepKind.Change, Plain(file), change.Field("move_path").Text() is { } moved ? $"Moved to {Plain(moved)}\n{text}" : text) with
+        return New(StepKind.Change, Plain(file), change.Field("move_path").Text() is { } moved ? $"{ChatStep.Moved(Plain(moved))}\n{text}" : text) with
         {
             MovedTo = change.Field("move_path").Text() is { } to ? Plain(to) : null, Deletes = change.Field("type").Text() == "delete",
         };
@@ -572,6 +573,7 @@ internal sealed partial class CodexChats : ChatReader
             .Select(p => Whole(p.ValueKind == JsonValueKind.String ? p : p.Field("text"))).Where(t => !string.IsNullOrWhiteSpace(t));
 
     private static ChatStep New(StepKind kind, string name, string text) => new(kind, null, name, text, default);
+    private static ChatStep New(StepKind kind, Func<string> name, string text) => New(kind, "", text).Named(name);
 
     /// The name can hold half a character too, and then there is no reading it.
     private static string NameOf(JsonProperty value)

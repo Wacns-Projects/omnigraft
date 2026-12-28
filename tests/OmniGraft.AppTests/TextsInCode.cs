@@ -12,7 +12,14 @@ internal static partial class TextsInCode
     /// <param name="Counts">Whether it is for a number of things.</param>
     /// <param name="Holes">The code of its parts.</param>
     /// <param name="Kind">What it stands on in XAML: a heading, a name of something, or something to press.</param>
-    internal sealed record Text(string File, string Its, bool Counts = false, IReadOnlyList<string>? Holes = null, string Kind = "");
+    /// <param name="One">The text for one thing, with its parts under the numbers they have in the text for several.</param>
+    /// <param name="About">The meaning, which stands in brackets behind the text too.</param>
+    /// <param name="IsForSearch">Words that find a setting, and that nobody sees.</param>
+    internal sealed record Text(string File, string Its, bool Counts = false, IReadOnlyList<string>? Holes = null, string Kind = "", string One = "", string About = "", bool IsForSearch = false)
+    {
+        /// Without the meaning.
+        public string English => About.Length > 0 ? Its[..^(About.Length + 3)] : Its;
+    }
     private sealed record Literal(string Its, List<string> Holes, int Start, int End);
 
     internal static string Source([CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "src");
@@ -93,18 +100,29 @@ internal static partial class TextsInCode
             var parts = Split(plain, call.Start, call.End - 1);
             var texts = call.Counts ? 2 : 0;
             var its = parts.Count > texts ? Leaves(plain, literals, parts[texts]) : null;
-            var about = parts.Count > texts + 1 ? Leaves(plain, literals, parts[texts + 1]) is [{ Holes.Count: 0 } only] ? $" [{only.Its}]" : null : "";
+            var about = parts.Count > texts + 1 ? Leaves(plain, literals, parts[texts + 1]) is [{ Holes.Count: 0 } only] ? only.Its : null : "";
+            var one = call.Counts && Leaves(plain, literals, parts[1]) is [var single] && its is [var several] ? Renumbered(single, several) : "";
             var isRight = its is not null && about is not null && parts.Count <= texts + 2 && (call.Counts
                 ? its.Count == 1 && Leaves(plain, literals, parts[1]) is { Count: 1 } && its[0].Its.Split("{count}").Length <= 2 && !its[0].Holes.Any(h => IsNumber(h, code[parts[0].From..parts[0].To].Trim()))
                 : its.All(l => !l.Its.Contains("{count}")));
             if (!isRight) loose.Add(new(file, code[call.Index..call.End], Kind: Misused));
-            else known.AddRange(its!.Select(l => new Text(file, l.Its + about, call.Counts, l.Holes)));
+            else known.AddRange(its!.Select(l => new Text(file, l.Its + Behind(about!), call.Counts, l.Holes, One: one, About: about!)));
         }
         foreach (var its in literals)
         {
             if ((Prose().IsMatch(its.Its) && Hole().Replace(its.Its, "").Any(char.IsLetter) || Word().IsMatch(its.Its)) && !calls.Any(c => c.Start <= its.Start && its.Start < c.End)) loose.Add(new(file, its.Its));
             foreach (var hole in its.Holes) Read(hole, file, known, loose);
         }
+    }
+
+    private static string Behind(string about) => about.Length > 0 ? $" [{about}]" : "";
+
+    /// “{name} of 1” and “{count} of {name}” have the name at different places. A part that only the text for one has keeps its braces with its own words, and the template refuses it.
+    private static string Renumbered(Literal one, Literal several)
+    {
+        List<string> Named(Literal its) => [.. its.Holes.Where(h => !h.EndsWith(":count"))];
+        var (own, all) = (Named(one), Named(several));
+        return Hole().Replace(one.Its, m => m.Value == "{count}" ? m.Value : all.IndexOf(own[int.Parse(m.Value[1..^1])]) is >= 0 and var at ? $"{{{at}}}" : $"{{{own[int.Parse(m.Value[1..^1])]}}}");
     }
 
     internal const string Misused = "a call of Phrase";
@@ -161,19 +179,19 @@ internal static partial class TextsInCode
     {
         // Dress goes neither into a template nor into what is kept beside the page.
         inTemplate |= part.Name.LocalName is "DataTemplate" or "ControlTemplate" or "Style" || part.Name.LocalName.EndsWith(".Resources");
-        var about = part.Attributes().FirstOrDefault(a => a.Name.LocalName == "Languages.About") is { } its ? $" [{its.Value}]" : "";
+        var about = part.Attributes().FirstOrDefault(a => a.Name.LocalName == "Languages.About") is { } its ? its.Value : "";
         // A property of a control of our own is a word for people until somebody says otherwise.
         var isOwn = part.Name.NamespaceName.StartsWith("clr-namespace") || part.Name.NamespaceName == "app";
         foreach (var at in part.Attributes().Where(a => !a.IsNamespaceDeclaration && a.Name.NamespaceName != "http://schemas.microsoft.com/winfx/2006/xaml"))
         {
             var name = at.Name.LocalName;
-            if (Said().Match(at.Value) is { Success: true } said) { known.Add(new(file, said.Groups[1].Value + said.Groups[2].Value + (said.Groups[3].Success ? $" [{said.Groups[3].Value}]" : ""), Kind: KindOf(part, name))); continue; }
+            if (Said().Match(at.Value) is { Success: true } said) { known.Add(new(file, said.Groups[1].Value + said.Groups[2].Value + Behind(said.Groups[3].Value), Kind: KindOf(part, name), About: said.Groups[3].Value)); continue; }
             if (at.Value.StartsWith('{') || !at.Value.Any(char.IsLetter) || at.Value is "True" or "False") continue;
-            if (Shown.Contains(name) || part.Name.LocalName == "Setter" && name == "Value" && Shown.Contains((string?)part.Attribute("Property") ?? "")) (inTemplate ? loose : known).Add(new(file, at.Value + (inTemplate || name == "Words" ? "" : about), Kind: KindOf(part, name)));
+            if (Shown.Contains(name) || part.Name.LocalName == "Setter" && name == "Value" && Shown.Contains((string?)part.Attribute("Property") ?? "")) (inTemplate ? loose : known).Add(new(file, at.Value + (inTemplate || name == "Words" ? "" : Behind(about)), Kind: KindOf(part, name), About: inTemplate || name == "Words" ? "" : about, IsForSearch: name == "Words"));
             else if (!NotShown.Contains(name) && (Prose().IsMatch(at.Value) || isOwn && Word().IsMatch(at.Value) && !Layout.Contains(name) && !IsHandler(name))) loose.Add(new(file, at.Value));
         }
         if (leftOut(part)) return;
-        foreach (var text in part.Nodes().OfType<XText>().Where(t => t.Value.Any(char.IsLetter))) (inTemplate ? loose : known).Add(new(file, text.Value.Trim() + (inTemplate ? "" : about), Kind: KindOf(part, "Text")));
+        foreach (var text in part.Nodes().OfType<XText>().Where(t => t.Value.Any(char.IsLetter))) (inTemplate ? loose : known).Add(new(file, text.Value.Trim() + (inTemplate ? "" : Behind(about)), Kind: KindOf(part, "Text"), About: inTemplate ? "" : about));
         foreach (var child in part.Elements()) ReadXaml(child, file, known, loose, leftOut, inTemplate);
     }
 

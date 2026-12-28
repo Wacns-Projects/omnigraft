@@ -1,0 +1,38 @@
+# Settings: the page with all its categories, names and values of settings, short commands, Tab in PowerShell, the internet.
+# SettingTable and TabCompletion are for the omnigraft command alone, which stays English. Settings and ManagedSettings have no texts.
+SettingsBackup
+SyncGroups
+SettingsFile
+SettingsPage.Tab
+SettingsPage.Word
+ShortDialog
+ShortCommands
+TabProfiles
+ProxyDialog
+InternetBox
+category: Limits
+category: Notifications
+category: Conversations
+category: Agents
+category: Dictating
+category: AccountsAndFiles
+category: Storage
+category: BackupAndReset
+category: WindowsAndUpdates
+category: HowTo
+category: Help
+# A command.
+no: omnigraft run {0}
+# Verbs of PowerShell, which no short command may begin with.
+no: add approve assert backup block build checkpoint clear close compare complete compress confirm connect convert convertfrom convertto copy debug deny deploy disable disconnect dismount edit enable enter exit expand export 
+no: find foreach format get grant group hide import initialize install invoke join limit lock measure merge mount move new open optimize out ping pop protect publish push read receive redo register remove rename repair request reset resize resolve restart restore resume 
+no: revoke save search select send set show skip sort split start step stop submit suspend switch sync tee test trace unblock undo uninstall unlock unprotect unpublish unregister update use wait watch where write
+# What stands in the files and the registry of PowerShell, a folder, and the name of a product.
+no: Windows PowerShell 5.1
+no: Microsoft
+no: Register-ArgumentCompleter -Native -CommandName omnigraft 
+no: Unrestricted
+no: Bypass
+no: Restricted
+no: Undefined
+no: # SIG # Begin signature block

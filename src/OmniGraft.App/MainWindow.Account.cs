@@ -1,4 +1,5 @@
 using System.Windows.Threading;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -33,7 +34,7 @@ internal partial class MainWindow
         model.GoToGuide = ShowGuide;
         model.GoToHelp = () => ShowHelp(null);
         if (model.Scene is not { } scene) return;
-        Title = "OmniGraft demo";
+        Title = Phrase.Of("OmniGraft demo");
         DemoPart.Show(scene, () => Quit?.Invoke());
     }
 

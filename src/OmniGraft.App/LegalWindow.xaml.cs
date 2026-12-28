@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -11,6 +12,7 @@ internal partial class LegalWindow : Window
     public LegalWindow(string title, IReadOnlyList<(LegalPart Part, string Text)> parts)
     {
         InitializeComponent();
+        Languages.Dress(this);
         Title = title;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         OpenDialogs.Fit(this, 560, 560, leastWidth: 320, leastHeight: 240);
@@ -19,8 +21,8 @@ internal partial class LegalWindow : Window
         Loaded += (_, _) => Scroller.Focus();
     }
 
-    public static LegalWindow Licence() => new("Licence of OmniGraft", LegalText.Licence());
-    public static LegalWindow Credits() => new("Credits and licences", LegalText.Credits());
+    public static LegalWindow Licence() => new(Phrase.Of("Licence of OmniGraft"), LegalText.Licence());
+    public static LegalWindow Credits() => new(Phrase.Of("Credits and licences"), LegalText.Credits());
 
     private void Add(LegalPart part, string text)
     {

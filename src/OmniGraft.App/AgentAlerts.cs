@@ -161,7 +161,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         string? codex = null;
         nint WindowOf(Agent agent)
         {
-            var key = (agent.Key, agent.Process > 0 ? $"{agent.Process}" : agent.Terminal > 0 ? $"in {agent.Terminal}" : agent.Home.Provider != Provider.ChatGpt ? "" : codex ??= string.Join(' ', backend.CodexProcesses()));
+            var key = (agent.Key, agent.Process > 0 ? $"{agent.Process}" : agent.Terminal > 0 ? $"in:{agent.Terminal}" : agent.Home.Provider != Provider.ChatGpt ? "" : codex ??= string.Join(' ', backend.CodexProcesses()));
             if (windows.TryGetValue(key, out var its) && (now - its.Found).Duration() < UntilFoundAgain) return its.Window;
             var window = backend.WindowOf(agent) ?? 0;
             windows[key] = (window, now);
@@ -210,11 +210,11 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         {
             var others = news.Where(n => warned.All(w => w.Key != n.Key)).ToList();
             var why = warned.ToDictionary(a => a.Key, a => warnings[a.Key]);
-            Tell(warned.Count + others.Count == 1 ? $"Have a look at {Providers.Label(warned[0].Home.Provider)}" : $"Have a look at {warned.Count + others.Count} agents",
-                () => string.Join("\n", warned.Select(a => $"{NameOf(a)}: {why[a.Key]}").Concat(others.Select(a => $"{NameOf(a)}: {(a.State == AgentState.Waiting ? "waits for you" : "has finished")}")).Take(3)), [.. warned, .. others]);
+            Tell(warned.Count + others.Count == 1 ? Phrase.Of($"Have a look at {Providers.Label(warned[0].Home.Provider)}") : Phrase.Count(warned.Count + others.Count, $"Have a look at 1 agent", $"Have a look at {Numbers.Count(warned.Count + others.Count):count} agents"),
+                () => string.Join("\n", warned.Select(a => $"{NameOf(a)}: {why[a.Key]}").Concat(others.Select(a => a.State == AgentState.Waiting ? Phrase.Of($"{NameOf(a)}: waits for you") : Phrase.Of($"{NameOf(a)}: has finished"))).Take(3)), [.. warned, .. others]);
         }
-        else if (news.Count == 1) Tell($"{Providers.Label(news[0].Home.Provider)} {(news[0].State == AgentState.Waiting ? "waits for you" : "has finished")}", () => NameOf(news[0]) + (news[0].WaitingFor.Length > 0 ? $": {news[0].WaitingFor}" : ""), news);
-        else if (news.Count > 1) Tell($"{news.Count} agents wait for you or have finished", () => string.Join("\n", news.Take(3).Select(NameOf)), news);
+        else if (news.Count == 1) Tell(news[0].State == AgentState.Waiting ? Phrase.Of($"{Providers.Label(news[0].Home.Provider)} waits for you") : Phrase.Of($"{Providers.Label(news[0].Home.Provider)} has finished"), () => NameOf(news[0]) + (news[0].WaitingFor.Length > 0 ? $": {news[0].WaitingFor}" : ""), news);
+        else if (news.Count > 1) Tell(Phrase.Count(news.Count, $"1 agent waits for you or has finished", $"{Numbers.Count(news.Count):count} agents wait for you or have finished"), () => string.Join("\n", news.Take(3).Select(NameOf)), news);
     }
 
     private void Mark(Dictionary<nint, AgentState> wished)
@@ -247,5 +247,5 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         AgentState.Idle => was is { State: not AgentState.Idle, Otherwise: not AgentState.Idle }, _ => false,
     };
 
-    private static string NameOf(Agent agent) => agent.Chat?.Title is { Length: > 0 } title ? ChatModel.OneLine(HiddenNames.Own(title), 80) : ChatsModel.NameOf(agent.Folder) is { Length: > 0 } folder ? folder : "A session without a title";
+    private static string NameOf(Agent agent) => agent.Chat?.Title is { Length: > 0 } title ? ChatModel.OneLine(HiddenNames.Own(title), 80) : ChatsModel.NameOf(agent.Folder) is { Length: > 0 } folder ? folder : Phrase.Of("A session without a title");
 }

@@ -14,9 +14,9 @@ public static class Files
     /// Only what Windows says about the error. The message of a program that didn't start also names its file or address and the folder it was started in.
     public static string Reason(Win32Exception e) => e.NativeErrorCode switch
     {
-        193 or 216 => "The file is damaged or isn’t a program for this PC.",
+        193 or 216 => Phrase.Of("The file is damaged or isn’t a program for this PC."),
         // Some texts of Windows have a place for a name, which nobody fills in here.
-        var code => new Win32Exception(code).Message is var text && Regex.IsMatch(text, @"%\d") ? $"Error {code}." : text,
+        var code => new Win32Exception(code).Message is var text && Regex.IsMatch(text, @"%\d") ? Phrase.Of($"Error {code}.") : text,
     };
 
     public static string Full(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
@@ -270,8 +270,8 @@ public static class Files
     public static void CreateJunction(string link, string target)
     {
         target = Path.GetFullPath(target);
-        if (target.StartsWith(@"\\")) throw new IOException("A junction needs a local target.");
-        if (Path.Exists(link)) throw new IOException($"{link} already exists.");
+        if (target.StartsWith(@"\\")) throw new IOException(Phrase.Of("A junction needs a local target."));
+        if (Path.Exists(link)) throw new IOException(Phrase.Of($"{link} already exists."));
         // Made under another name and then renamed, so that two openings of an account
         // at once can't undo each other's link, and a crash can't leave an empty folder in its place.
         var temp = link + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -290,7 +290,7 @@ public static class Files
             display.CopyTo(data, 18 + substitute.Length);
             using (var handle = CreateFile(temp, 0x40000000, 0, 0, 3, 0x02200000, 0))
                 if (handle.IsInvalid || !DeviceIoControl(handle, 0x000900A4, data, data.Length, 0, 0, out _, 0))
-                    throw new IOException($"Could not link {link}.", new Win32Exception(Marshal.GetLastWin32Error()));
+                    throw new IOException(Phrase.Of($"Could not link {link}."), new Win32Exception(Marshal.GetLastWin32Error()));
             Directory.Move(temp, link);
         }
         catch { Directory.Delete(temp); throw; }

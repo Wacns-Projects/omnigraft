@@ -30,7 +30,7 @@ public static class ClaudeGraft
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return []; }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"Claude Graft's list, {file}, can't be read. Open Claude Graft to check it, then try again.");
+            throw new GraftException(Phrase.Of($"Claude Graft's list, {file}, can't be read. Open Claude Graft to check it, then try again."));
         }
 
         // Where profiles live follows ClaudeInstallation.cs in Claude Graft, (c) 2026 Aaditya Vitthal More, MIT.

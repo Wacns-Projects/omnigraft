@@ -71,7 +71,11 @@ internal static partial class Numbers
         return new(double.TryParse(plain, style, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value) ? value : null,
             decimal.TryParse(plain, style, CultureInfo.InvariantCulture, out var exact) ? exact : null);
 
-        TypedNumber Unclear(string whole) => new(null, null, $"“{typed}” can be read in two ways. Type {whole} or {whole[..^3]}{form.NumberDecimalSeparator}{whole[^3..]}{(isSame ? "0" : "")}.");
+        TypedNumber Unclear(string whole)
+        {
+            var parted = $"{whole[..^3]}{form.NumberDecimalSeparator}{whole[^3..]}{(isSame ? "0" : "")}";
+            return new(null, null, Phrase.Of($"“{typed}” can be read in two ways. Type {whole} or {parted}."));
+        }
     }
 
     public static TypedNumber Read(string text, CultureInfo? culture = null) => Read(text, Of(culture));

@@ -1,4 +1,5 @@
 using System.Windows;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -7,7 +8,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
 {
     internal const int Most = 50;
     /// Everything here is opened or shown, so these words need no explanation.
-    private static readonly string[] Doing = ["go", "open", "show"];
+    private static string[] Doing => Phrase.Of("go open show", "words to search for").Split(' ');
 
     /// A line with what else finds it: words that stand nowhere on it, and the tags of its account.
     private sealed record Offer(FoundLine Line, string Words = "", IReadOnlyList<string>? Tags = null);
@@ -29,7 +30,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
         var lines = fits.Take(Most).ToList();
         // Only leads to the search there. Reading them takes longer than typing.
         if (window.Reachable.Any(p => p is { Place: Place.Conversations, IsReady: true }))
-            lines.Add(new("\uE8BD", $"Search conversations for “{text}”", "Conversations", () => { if (window.GoTo(Place.Conversations) is ChatsPage page) page.SearchBox.Text = text; }) { IsAnywhere = window.IsOut(Place.Conversations) });
+            lines.Add(new("\uE8BD", Phrase.Of($"Search conversations for “{text}”"), Phrase.Of("Conversations"), () => { if (window.GoTo(Place.Conversations) is ChatsPage page) page.SearchBox.Text = text; }) { IsAnywhere = window.IsOut(Place.Conversations) });
         return (lines, fits.Count);
     }
 
@@ -49,15 +50,15 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
     }
 
     private IEnumerable<Offer> Pages() => window.Reachable.Where(p => p.IsReady)
-        .Select(p => new Offer(new(p.Icon, p.Label, "Page", () => window.GoTo(p.Place)) { Keys = p.Keys, IsAnywhere = p.IsOut, Why = p.IsLeftOut ? "Hidden from the menu. Settings › Look shows it there again" : "" }, "go open"));
+        .Select(p => new Offer(new(p.Icon, p.Label, Phrase.Of("Page", "a page of the app"), () => window.GoTo(p.Place)) { Keys = p.Keys, IsAnywhere = p.IsOut, Why = p.IsLeftOut ? Phrase.Of("Hidden from the menu. Settings › Look shows it there again") : "" }, Phrase.Of("go open", "words to search for")));
 
     /// Only for somebody who types it, as four more lines would push what is wanted more often out of sight.
     private IEnumerable<Offer> OwnWindows() => window.Reachable.Where(p => p.IsReady && MenuPages.CanGoOut(p.Place)).Select(p => p.IsOut
-        ? new Offer(new("\uE72B", $"Bring {p.Label} back", "In its own window now", () => { window.BringBack(p.Place); window.GoTo(p.Place); }), "page main close separate return")
-        : new Offer(new("\uE8A7", $"Open {p.Label} in its own window", "Page", () => { window.AwaitNothing(); window.OpenOut(p.Place); }) { IsAnywhere = true }, "separate detach pop out new beside second"));
+        ? new Offer(new("\uE72B", Phrase.Of($"Bring {p.Label} back"), Phrase.Of("In its own window now"), () => { window.BringBack(p.Place); window.GoTo(p.Place); }), Phrase.Of("page main close separate return", "words to search for"))
+        : new Offer(new("\uE8A7", Phrase.Of($"Open {p.Label} in its own window"), Phrase.Of("Page", "a page of the app"), () => { window.AwaitNothing(); window.OpenOut(p.Place); }) { IsAnywhere = true }, Phrase.Of("separate detach pop out new beside second", "words to search for")));
 
     private IEnumerable<Offer> Accounts() => !model.ShowsList ? [] : model.Rows.Where(CanOpen)
-        .Select(r => new Offer(new("\uE8A7", r.ActionSpoken, "Accounts", () => { At(r); _ = model.OpenAsync(r); }) { Look = Again(r, () => CanOpen(r)) }, "open show", r.Tags));
+        .Select(r => new Offer(new("\uE8A7", r.ActionSpoken, Phrase.Of("Accounts"), () => { At(r); _ = model.OpenAsync(r); }) { Look = Again(r, () => CanOpen(r)) }, Phrase.Of("open show", "words to search for"), r.Tags));
 
     private bool CanOpen(AccountRow row) => row.CanOpen && !row.Busy && model.Groups.First(g => g.Provider == row.Provider).Installed;
 
@@ -65,14 +66,14 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
     private IEnumerable<Offer> OfAccounts() => !model.ShowsList ? [] : model.Rows.SelectMany(r =>
         window.Accounts.Actions.Where(a => a.Fits(r)).Select(a => new ActionLine(a, r))
             .Select(a => new Offer(new(a.Icon, a.Text, r.FullName, () => { At(r); a.Action.Do(r); }) { Keys = a.Keys ?? "", Look = Again(r, () => a.Action.Fits(r)) }, "", r.Tags))
-            .Prepend(new(new("\uE946", "Details", r.FullName, () => { At(r); window.Accounts.Pane.TakeKeyboard(); }) { Look = Again(r, () => true) }, "more limits", r.Tags)));
+            .Prepend(new(new("\uE946", Phrase.Of("Details", "of an account"), r.FullName, () => { At(r); window.Accounts.Pane.TakeKeyboard(); }) { Look = Again(r, () => true) }, Phrase.Of("more limits", "words to search for"), r.Tags)));
 
     /// The palette can be open for long, while the account is removed, renamed or closed elsewhere.
     private Func<Task<string>> Again(AccountRow row, Func<bool> fits)
     {
         var was = row.Account;
         return async () => await model.LookAgainAsync(row, was) is { Length: > 0 } problem ? problem
-            : fits() ? "" : $"{HiddenNames.FullName(was)} has changed, and this can’t be done with it now.";
+            : fits() ? "" : Phrase.Of($"{HiddenNames.FullName(was)} has changed, and this can’t be done with it now.");
     }
 
     /// Shows the account with its details, where the answer to most actions stands.
@@ -86,39 +87,41 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
         const string app = "OmniGraft";
         if (model.ShowsList)
         {
-            yield return new(new("\uE72C", "Refresh usage", "Accounts", () => { window.GoTo(Place.Accounts); _ = model.RefreshAsync(asked: true); }) { Keys = model.Keys.Text(KeyAction.Refresh) }, "reload update limits all");
-            yield return new(new("\uE710", "Add account", "Accounts", () => window.AddAccount(window, new())) { Keys = model.Keys.Text(KeyAction.AddAccount) }, "new create");
-            if (window.Accounts.CanPick) yield return new(new("\uE762", "Choose several accounts", "Accounts", () => { window.GoTo(Place.Accounts); window.Accounts.StartPicking(); }), "select multiple many bulk tick");
+            yield return new(new("\uE72C", Phrase.Of("Refresh usage"), Phrase.Of("Accounts"), () => { window.GoTo(Place.Accounts); _ = model.RefreshAsync(asked: true); }) { Keys = model.Keys.Text(KeyAction.Refresh) }, Phrase.Of("reload update limits all", "words to search for"));
+            yield return new(new("\uE710", Phrase.Of("Add account"), Phrase.Of("Accounts"), () => window.AddAccount(window, new())) { Keys = model.Keys.Text(KeyAction.AddAccount) }, Phrase.Of("new create", "words to search for"));
+            if (window.Accounts.CanPick) yield return new(new("\uE762", Phrase.Of("Choose several accounts"), Phrase.Of("Accounts"), () => { window.GoTo(Place.Accounts); window.Accounts.StartPicking(); }), Phrase.Of("select multiple many bulk tick", "words to search for"));
             if (model.AllRows.Any(r => r.CanQuit) && model.Several.IsIdle)
             {
-                yield return new(new("\uE777", "Restart all open accounts…", "Accounts", () => { window.GoTo(Place.Accounts); window.Accounts.EndAll(restarts: true); }) { IsLast = true }, "reopen every");
-                yield return new(new("\uE711", "Close all open accounts…", "Accounts", () => { window.GoTo(Place.Accounts); window.Accounts.EndAll(restarts: false); }) { IsLast = true }, "quit end stop every");
+                yield return new(new("\uE777", Phrase.Of("Restart all open accounts…"), Phrase.Of("Accounts"), () => { window.GoTo(Place.Accounts); window.Accounts.EndAll(restarts: true); }) { IsLast = true }, Phrase.Of("reopen every", "words to search for"));
+                yield return new(new("\uE711", Phrase.Of("Close all open accounts…"), Phrase.Of("Accounts"), () => { window.GoTo(Place.Accounts); window.Accounts.EndAll(restarts: false); }) { IsLast = true }, Phrase.Of("quit end stop every", "words to search for"));
             }
         }
-        if (model.ShowsList) yield return new(new("\uE787", "When limits reset", "Usage and cost", () => (window.GoTo(Place.Usage) as TokensPage)?.ShowResets()), "calendar ics renew renewal reset time line dates subscription plan when");
-        yield return new(new("\uE737", "Mini window", model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen", () => model.ShowMini = !model.ShowMini) { IsAnywhere = true }, "small show hide");
-        if (model.GoToRings is { } go) yield return new(new("\uE765", "Go to the rings", "At the edge of the screen. Escape goes back", () => { window.AwaitNothing(); go(); }) { IsAnywhere = true }, "mini window edge panel keyboard");
-        if (model.Dictation.CanCancel) yield return new(new("\uE711", "Cancel dictation", "Dictation", model.Dictation.Cancel), "stop microphone");
-        if (model.Dictation.HasWords) yield return new(new("\uE8C8", "Copy dictated words", "Dictation", model.Dictation.CopyWords), "clipboard speech");
-        yield return new(new("\uEA8F", "Past notifications", "What OmniGraft told you, and what was held back", window.ShowNotices), "history earlier missed alerts messages list");
-        if (model.OffersUpdate && model.CanUpdate) yield return new(new("\uE896", model.UpdateAction, "The new version of OmniGraft", () => _ = model.UpdateAsync()), "update version");
-        else if (model.CanCheck) yield return new(new("\uE896", "Check for updates", app, () => _ = model.CheckForUpdateAsync(asked: true)), "new version");
-        yield return new(new("\uED1A", model.HideNames ? "Show names again" : "Hide names and emails", app, SwitchNames) { Keys = model.Keys.Text(KeyAction.Names), IsAnywhere = true }, "privacy private screenshot anonymous sharing");
-        yield return new(new("\uE789", "What’s new", app, () => window.ShowNews(window, new())), "changes version release notes");
-        yield return new(new("\uE897", "How to use OmniGraft", app, () => window.ShowHelp(null)) { Keys = model.Keys.Text(KeyAction.Help) }, "help guide manual instructions learn questions");
-        yield return new(new("\uE765", "Keyboard shortcuts", app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), "keys hotkeys help change");
+        if (model.ShowsList) yield return new(new("\uE787", Phrase.Of("When limits reset"), Phrase.Of("Usage and cost"), () => (window.GoTo(Place.Usage) as TokensPage)?.ShowResets()), Phrase.Of("calendar ics renew renewal reset time line dates subscription plan when", "words to search for"));
+        yield return new(new("\uE737", Phrase.Of("Mini window"), Phrase.Of(model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen"), () => model.ShowMini = !model.ShowMini) { IsAnywhere = true }, Phrase.Of("small show hide", "words to search for"));
+        if (model.GoToRings is { } go) yield return new(new("\uE765", Phrase.Of("Go to the rings"), Phrase.Of("At the edge of the screen. Escape goes back"), () => { window.AwaitNothing(); go(); }) { IsAnywhere = true }, Phrase.Of("mini window edge panel keyboard", "words to search for"));
+        if (model.Dictation.CanCancel) yield return new(new("\uE711", Phrase.Of("Cancel dictation"), Phrase.Of("Dictation"), model.Dictation.Cancel), Phrase.Of("stop microphone", "words to search for"));
+        if (model.Dictation.HasWords) yield return new(new("\uE8C8", Phrase.Of("Copy dictated words"), Phrase.Of("Dictation"), model.Dictation.CopyWords), Phrase.Of("clipboard speech", "words to search for"));
+        yield return new(new("\uEA8F", Phrase.Of("Past notifications"), Phrase.Of("What OmniGraft told you, and what was held back"), window.ShowNotices), Phrase.Of("history earlier missed alerts messages list", "words to search for"));
+        if (model.OffersUpdate && model.CanUpdate) yield return new(new("\uE896", model.UpdateAction, Phrase.Of("The new version of OmniGraft"), () => _ = model.UpdateAsync()), Phrase.Of("update version", "words to search for"));
+        else if (model.CanCheck) yield return new(new("\uE896", Phrase.Of("Check for updates"), app, () => _ = model.CheckForUpdateAsync(asked: true)), Phrase.Of("new version", "words to search for"));
+        yield return new(new("\uED1A", Phrase.Of(model.HideNames ? "Show names again" : "Hide names and emails"), app, SwitchNames) { Keys = model.Keys.Text(KeyAction.Names), IsAnywhere = true }, Phrase.Of("privacy private screenshot anonymous sharing", "words to search for"));
+        yield return new(new("\uE789", Phrase.Of("What’s new"), app, () => window.ShowNews(window, new())), Phrase.Of("changes version release notes", "words to search for"));
+        yield return new(new("\uE897", Phrase.Of("How to use OmniGraft"), app, () => window.ShowHelp(null)) { Keys = model.Keys.Text(KeyAction.Help) }, Phrase.Of("help guide manual instructions learn questions", "words to search for"));
+        yield return new(new("\uE765", Phrase.Of("Keyboard shortcuts"), app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), Phrase.Of("keys hotkeys help change", "words to search for"));
         if (window.Reachable.Any(p => p is { Place: Place.Conversations, IsReady: true }))
-            yield return new(new("\uE72E", "Look for keys and passwords in conversations", "On this PC alone", () => (window.GoTo(Place.Conversations) as ChatsPage)?.LookForSecrets()), "secrets tokens leaked find scan credentials safety");
-        if (window.Quit is { } quit) yield return new(new("\uE7E8", "Quit OmniGraft…", app, () => { if (model.AsksToEndPages || window.Confirm(QuitQuestion)) quit(); }) { IsLast = true }, "exit close end stop");
+            yield return new(new("\uE72E", Phrase.Of("Look for keys and passwords in conversations"), Phrase.Of("On this PC alone"), () => (window.GoTo(Place.Conversations) as ChatsPage)?.LookForSecrets()), Phrase.Of("secrets tokens leaked find scan credentials safety", "words to search for"));
+        if (window.Quit is { } quit) yield return new(new("\uE7E8", Phrase.Of("Quit OmniGraft…"), app, () => { if (model.AsksToEndPages || window.Confirm(QuitQuestion)) quit(); }) { IsLast = true }, Phrase.Of("exit close end stop", "words to search for"));
     }
 
-    internal const string QuitQuestion = "Quit OmniGraft?\n\nAccounts that are open stay open. You get no notifications until you open OmniGraft again.";
+    internal static string QuitQuestion => $"{Phrase.Of("Quit OmniGraft?")}\n\n{Phrase.Of("Accounts that are open stay open. You get no notifications until you open OmniGraft again.")}";
 
     private IEnumerable<(FoundLine Line, int Rank)> Settings(IReadOnlyList<string> typed)
     {
         // Each of these lines begins with “Settings”, so typing that as well must not lose them. Alone, it is the page.
-        var words = typed.Where(w => w.Length < 3 || !"settings".StartsWith(w, StringComparison.Ordinal)).ToList();
+        var name = Phrase.Of("Settings");
+        var place = TypedWords.Of(name);
+        var words = typed.Where(w => w.Length < 3 || !place.Any(p => p.StartsWith(w, StringComparison.Ordinal))).ToList();
         var page = window.SettingsHere;
-        return page.Find(string.Join(' ', words.Count > 0 ? words : typed)).Select(f => (page.Line(f, "Settings › ") with { Go = () => { window.Go(Place.Settings); page.Go(f.Setting); } }, f.Rank));
+        return page.Find(string.Join(' ', words.Count > 0 ? words : typed)).Select(f => (page.Line(f, $"{name} › ") with { Go = () => { window.Go(Place.Settings); page.Go(f.Setting); } }, f.Rank));
     }
 }

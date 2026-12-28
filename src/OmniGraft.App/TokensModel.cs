@@ -43,15 +43,15 @@ internal sealed record TokenLine(string Name, string Detail, string Tokens, stri
     public bool IsRead => Read is not null;
     public string AsOf { get; init; } = "";
     /// What is left or used of the limit, in words.
-    public string LimitText => Read is { } read ? read.LeftText + AsOf : "Not known";
-    public string LimitSpoken => $"{Name} limit, {LimitText}{Read?.SpokenMark}";
-    public string Under => string.Join(", ", new[] { Apps, Detail }.Where(t => t.Length > 0));
+    public string LimitText => Read is { } read ? read.LeftText + AsOf : Phrase.Of("Not known", "a limit");
+    public string LimitSpoken => Phrase.Of($"{Name} limit, {LimitText}{Read?.SpokenMark}");
+    public string Under => string.Join(Phrase.Comma, new[] { Apps, Detail }.Where(t => t.Length > 0));
     public bool Opens => Chat.Length > 0;
-    public string OpenText => $"Show the replies of {Name}, {Detail}";
+    public string OpenText => Phrase.Of($"Show the replies of {Name}, {Detail}");
     public string PriceText => Price.Length > 0 ? Price : "-";
     /// Without a number, the app saved none, and that isn't zero.
-    public string TokensText => Tokens.Length > 0 ? $"{Tokens} tokens" : "tokens not recorded";
-    public override string ToString() => Tokens.Length == 0 ? $"{Name}, {TokensText}" : $"{Name}, {TokensText}, {(Price.Length > 0 ? Price : "no known price")}";
+    public string TokensText => Tokens.Length > 0 ? Phrase.Of($"{Tokens} tokens") : Phrase.Of("tokens not recorded");
+    public override string ToString() => Tokens.Length == 0 ? $"{Name}, {TokensText}" : $"{Name}, {TokensText}, {(Price.Length > 0 ? Price : Phrase.Of("no known price"))}";
 }
 
 /// <summary>The window of a limit that is running now: from its last reset to the next. Used is whether any of the limit is gone.</summary>
@@ -99,6 +99,10 @@ internal sealed partial class TokensModel : Observable
     private sealed record View(string Total, string Change, string Price, string PriceNote, string Reused, string ReusedNote, string Parts,
         IReadOnlyList<TokenBar> Bars, string From, string To, string Highest, IReadOnlyList<TokenLine> Lines, string More)
     {
+        /// The change alone, for a place that says already what it is about.
+        public string ChangeAlone { get; init; } = "";
+        /// Whether it is about the price and not the tokens.
+        public bool IsPriceChange { get; init; }
         /// The replies these figures are made of.
         public IReadOnlyList<(Account Account, TokenUse Use)> Uses { get; init; } = [];
         /// Why the lines add up to more than the total, or "".
@@ -118,7 +122,7 @@ internal sealed partial class TokensModel : Observable
         public double MiddleFrom { get; init; }
     }
 
-    private const string MayBeDefault = "Claude Code inside an extra Claude window may be counted under Default.";
+    private static string MayBeDefault => Phrase.Of("Claude Code inside an extra Claude window may be counted under Default.");
 
     private static readonly View Nothing = new("", "", "", "", "", "", "", [], "", "", "", [], "");
 
@@ -169,9 +173,11 @@ internal sealed partial class TokensModel : Observable
     private IReadOnlyList<Account> failed = [], gone = [];
     private string Unread => string.Join(" ", new[]
     {
-        failed.Count > 0 ? $"The records of {string.Join(" and ", failed.Select(Title))} couldn’t be read. Try again in a moment." : "",
-        gone.Count > 0 ? $"{(gone.Count == 1 ? "The folder" : "The folders")} of {string.Join(" and ", gone.Select(Title))} can’t be found now, so the last counts are shown." : "",
+        failed.Count > 0 ? Phrase.Of($"The records of {And(failed.Select(Title))} couldn’t be read. Try again in a moment.") : "",
+        gone.Count > 0 ? Phrase.Count(gone.Count, $"The folder of {And(gone.Select(Title))} can’t be found now, so the last counts are shown.", $"The folders of {And(gone.Select(Title))} can’t be found now, so the last counts are shown.") : "",
     }.Where(t => t.Length > 0));
+    /// The parts of a list as they are said, such as “a and b”.
+    internal static string And(IEnumerable<string> parts) => parts.DefaultIfEmpty("").Aggregate((all, next) => Phrase.Of($"{all} and {next}"));
     /// Empty shows everything. Not saved, because a window that opens with parts missing would puzzle.
     private readonly HashSet<string> models = [], projects = new(StringComparer.OrdinalIgnoreCase);
     private bool filterOpen, allLines;
@@ -199,7 +205,7 @@ internal sealed partial class TokensModel : Observable
         missing.IntersectWith(accounts.Select(Key));
         away.IntersectWith(missing);
         if (account != Every && accounts.All(a => Key(a) != account)) account = Every;
-        List<KeyValuePair<string, string>> choices = [new(Every, "All accounts"), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), Title(a)))];
+        List<KeyValuePair<string, string>> choices = [new(Every, Phrase.Of("All accounts")), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), Title(a)))];
         if (choices.SequenceEqual(AccountChoices)) return;
         // The box would show nothing if its list changed under a choice, so it has none meanwhile.
         relisting = true;
@@ -216,7 +222,7 @@ internal sealed partial class TokensModel : Observable
     public DateTime? OwnFrom { get => ownFrom; set => Choose(value ?? ownFrom, ownTo); }
     public DateTime? OwnTo { get => ownTo; set => Choose(ownFrom, value ?? ownTo); }
     /// Both boxes keep what was chosen, so that they can be changed in any order.
-    public string DateProblem => notADate.Length > 0 ? notADate : ownFrom > ownTo ? "The first day must not be after the last day." : "";
+    public string DateProblem => notADate.Length > 0 ? notADate : ownFrom > ownTo ? Phrase.Of("The first day must not be after the last day.") : "";
 
     private void Choose(DateTime first, DateTime last)
     {
@@ -233,7 +239,7 @@ internal sealed partial class TokensModel : Observable
     /// The box goes back to the day it had.
     public void RefuseDate(string text)
     {
-        notADate = $"“{text}” isn’t a date. Type one like {now().LocalDateTime.ToString("d", Wording.Dates)}.";
+        notADate = Phrase.Of($"“{text}” isn’t a date. Type one like {now().LocalDateTime.ToString("d", Wording.Dates)}.");
         Changed(nameof(DateProblem));
     }
 
@@ -258,8 +264,11 @@ internal sealed partial class TokensModel : Observable
     public bool CanFilter => Models.Count > 0;
     public bool IsFilterOpen { get => filterOpen && CanFilter; set { Set(ref filterOpen, value); } }
     public bool IsFiltered => models.Count + projects.Count > 0;
-    public string FilterText => IsFiltered ? "F_ilter: " + string.Join(", ", new[] { Many(models.Count, "model"), Many(projects.Count, "project") }.Where(t => t.Length > 0)) : "F_ilter";
-    private static string Many(int count, string what) => count switch { 0 => "", 1 => $"1 {what}", _ => $"{Numbers.Count(count)} {what}s" };
+    public string FilterText => IsFiltered ? Phrase.Of($"F_ilter: {string.Join(Phrase.Comma, new[]
+    {
+        models.Count == 0 ? "" : Phrase.Count(models.Count, $"1 model", $"{Numbers.Count(models.Count):count} models"),
+        projects.Count == 0 ? "" : Phrase.Count(projects.Count, $"1 project", $"{Numbers.Count(projects.Count):count} projects"),
+    }.Where(t => t.Length > 0))}") : Phrase.Of("F_ilter");
 
     public void ShowEverything()
     {
@@ -310,7 +319,7 @@ internal sealed partial class TokensModel : Observable
     /// Kept, because a new list would take the keyboard's place with it.
     private IReadOnlyList<TokenLine> few = [];
     public bool HasMany => !InChat && Lines.Count > FewLines + 2;
-    public string ManyText => allLines ? "S_how fewer" : $"S_how all {Numbers.Count(Lines.Count)}";
+    public string ManyText => allLines ? Phrase.Of("S_how fewer") : Phrase.Of($"S_how all {Numbers.Count(Lines.Count)}");
     public void ShowMany()
     {
         allLines = !allLines;
@@ -319,12 +328,11 @@ internal sealed partial class TokensModel : Observable
         Changed(nameof(More));
     }
     public string More => $"{(HasMany && !allLines ? "" : view.More)} {view.Copies}".Trim();
-    private const string HasCopies = "These add up to more than the total, because a copied conversation counts at each account that has it, and once in the total.";
+    private static string HasCopies => Phrase.Of("These add up to more than the total, because a copied conversation counts at each account that has it, and once in the total.");
 
     /// The change stands with the figure that it is about.
-    public string PriceChange => ChangeOf("Price: ");
-    public string TokensChange => ChangeOf("Tokens: ");
-    private string ChangeOf(string what) => view.Change.StartsWith(what, StringComparison.Ordinal) ? Wording.Capital(view.Change[what.Length..]) : "";
+    public string PriceChange => view.IsPriceChange ? view.ChangeAlone : "";
+    public string TokensChange => view.IsPriceChange ? "" : view.ChangeAlone;
     /// A chat is named by its project and time, never by its text.
     public string ChatName => view.ChatName;
     public string ChatNote => view.ChatNote;
@@ -339,15 +347,16 @@ internal sealed partial class TokensModel : Observable
     public IReadOnlyList<TokenLine> SinceReset { get; private set; } = [];
     public bool HasReset => SinceReset.Count > 0;
     public IReadOnlyList<LimitGroup> LimitGroups { get; private set; } = [];
-    public string LimitsNote => $"A bar shows how much of the limit is {(SinceReset.Any(l => l.Read is { ShowsUsed: true }) ? "used" : "left")}, as last read. Below it are the tokens counted on this PC since the reset, whoever was signed in, and their estimated API price, which is not a bill. "
-        + "The limit also counts use on other devices and in the apps.";
+    public string LimitsNote => Phrase.Of(SinceReset.Any(l => l.Read is { ShowsUsed: true }) ? "A bar shows how much of the limit is used, as last read." : "A bar shows how much of the limit is left, as last read.") + " "
+        + Phrase.Of("Below it are the tokens counted on this PC since the reset, whoever was signed in, and their estimated API price, which is not a bill. The limit also counts use on other devices and in the apps.");
     public MarkKey? LimitsMark => MarkKey.For(SinceReset.Select(l => l.Read));
 
     /// The last 30 days of each account beside the price of its plans. They follow the account, but neither the period nor the filter, because a plan is paid by the month and for every model.
     public IReadOnlyList<PlanLine> Plans { get; private set; } = [];
-    public string PlansScale => Plans.All(p => p.Times is null) ? "" : "The plan price, 100%. A bar going past it means the same use would cost more through the API than your plan."
-        + (Plans.Any(p => p.Times > p.Scale) ? $" A bar with an arrow goes on past {PlanValue.Most * 100:0}%." : "");
-    public MarkKey? PlansMark => PlansScale is { Length: > 0 } its ? new(its, char.ToLowerInvariant(its[0]) + its[1..]) : null;
+    public string PlansScale => Plans.All(p => p.Times is null) ? "" : Phrase.Of("The plan price, 100%. A bar going past it means the same use would cost more through the API than your plan.") + GoesOn;
+    private string GoesOn => Plans.Any(p => p.Times > p.Scale) ? " " + Phrase.Of($"A bar with an arrow goes on past {$"{PlanValue.Most * 100:0}%"}.") : "";
+    public MarkKey? PlansMark => PlansScale is { Length: > 0 } its
+        ? new(its, Phrase.Of("the plan price, 100%. A bar going past it means the same use would cost more through the API than your plan.", "inside a sentence") + GoesOn) : null;
     /// Which accounts were used without a price to compare with, or why the list of subscriptions can't be read.
     public string PlansNote { get; private set; } = "";
     public bool HasPlans => IsOn && (Plans.Count > 0 || PlansNote.Length > 0);
@@ -355,11 +364,11 @@ internal sealed partial class TokensModel : Observable
 
     /// The month so far beside the budget, for every account, whatever is chosen here. Null without one.
     public BudgetState? Month { get; private set; }
-    public string MonthText => IsOff ? "" : Month is { } month ? $"This month: {month.Amounts}.{(month.Reached ? " The budget is reached." : "")}"
+    public string MonthText => IsOff ? "" : Month is { } month ? month.Reached ? Phrase.Of($"This month: {month.Amounts}. The budget is reached.") : Phrase.Of($"This month: {month.Amounts}.")
         : Choices.Budget is not { } budget ? ""
-        : Budget.Compares(Choices) ? "" : $"Your budget is {Budget.Written(budget)}. To compare it, choose {budget.Currency} under More > Prices and currency, or save an amount in {Choices.Currency}.";
-    public string BudgetLabel => $"Bu_dget for a month, in {Choices.Currency}";
-    public string BudgetName => BudgetLabel.Replace("_", "");
+        : Budget.Compares(Choices) ? "" : Phrase.Of($"Your budget is {Budget.Written(budget)}. To compare it, choose {budget.Currency} under More > Prices and currency, or save an amount in {Choices.Currency}.");
+    public string BudgetLabel => Phrase.Of($"Bu_dget for a month, in {Choices.Currency}");
+    public string BudgetName => Phrase.Of($"Budget for a month, in {Choices.Currency}");
     private string budgetText = "", filledIn = "", budgetAnswer = "";
     /// What is in the box, saved or not.
     /// Not saved yet.
@@ -372,8 +381,8 @@ internal sealed partial class TokensModel : Observable
     private bool isRefused;
     /// It couldn't be read before the form of numbers changed. Read in the new one it could be another number than was meant, so it waits until the person types it again.
     private bool isFromBefore;
-    private void RefuseBudget(string text) => AnswerBudget((isFromBefore ? $"“{text}” was typed before the form of numbers changed, so it could mean another number now. Type it again, like {Numbers.Example(80.5)}."
-        : Numbers.Read(text).Unclear is { Length: > 0 } unclear ? unclear : $"“{text}” isn’t an amount. Type a number above 0, like {Numbers.Example(80.5)}.") + " Nothing has changed yet.", refuses: true);
+    private void RefuseBudget(string text) => AnswerBudget((isFromBefore ? Phrase.Of($"“{text}” was typed before the form of numbers changed, so it could mean another number now. Type it again, like {Numbers.Example(80.5)}.")
+        : Numbers.Read(text).Unclear is { Length: > 0 } unclear ? unclear : Phrase.Of($"“{text}” isn’t an amount. Type a number above 0, like {Numbers.Example(80.5)}.")) + " " + Phrase.Of("Nothing has changed yet."), refuses: true);
 
     public bool TellBudget
     {
@@ -401,11 +410,11 @@ internal sealed partial class TokensModel : Observable
         var (text, currency) = (budgetText.Trim(), Choices.Currency);
         // First, or a number too large for the other kind would fail.
         var amount = !isFromBefore && Wording.Number(text) is { } number && number < (double)TokenChoices.BudgetLimit ? Math.Round((decimal)number, 2, MidpointRounding.AwayFromZero) : 0;
-        if (text.Length == 0 && Choices.Budget is null) { AnswerBudget("Type an amount first."); return; }
+        if (text.Length == 0 && Choices.Budget is null) { AnswerBudget(Phrase.Of("Type an amount first.")); return; }
         if (text.Length > 0 && !TokenChoices.FitsBudget(amount)) { RefuseBudget(text); return; }
         var problem = Save(now => now with { Budget = text.Length == 0 ? null : new(amount, currency) });
         if (problem.Length == 0) { budgetText = filledIn; Changed(nameof(BudgetText)); }
-        AnswerBudget(problem.Length > 0 ? problem : text.Length == 0 ? "The budget is removed." : "Saved.");
+        AnswerBudget(problem.Length > 0 ? problem : Phrase.Of(text.Length == 0 ? "The budget is removed." : "Saved."));
     }
 
     /// Every model that was counted, whatever is chosen here, and every one with a price of its own. Those without a price come first.
@@ -420,7 +429,7 @@ internal sealed partial class TokensModel : Observable
     private void ReadChoices()
     {
         try { (Choices, ChoicesProblem) = (backend.LoadTokenChoices(), ""); }
-        catch (GraftException e) { (Choices, ChoicesProblem) = (new() { Places = Choices.Places }, e.Message + " Until then, list prices and US dollars are used, new chats aren’t counted and folders you added may be missing."); }
+        catch (GraftException e) { (Choices, ChoicesProblem) = (new() { Places = Choices.Places }, e.Message + " " + Phrase.Of("Until then, list prices and US dollars are used, new chats aren’t counted and folders you added may be missing.")); }
         prices = new(Choices);
         FillBudget();
     }
@@ -438,7 +447,7 @@ internal sealed partial class TokensModel : Observable
     public string Save(Func<TokenChoices, TokenChoices> change)
     {
         try { (Choices, ChoicesProblem) = (backend.ChangeTokenChoices(change), ""); }
-        catch (Exception e) when (IsUnreadable(e)) { return App.Problem.Describe(e, "This couldn’t be saved."); }
+        catch (Exception e) when (IsUnreadable(e)) { return App.Problem.Describe(e, Phrase.Of("This couldn’t be saved.")); }
         prices = new(Choices);
         FillBudget();
         _ = ShowAsync();
@@ -449,27 +458,32 @@ internal sealed partial class TokensModel : Observable
     public IReadOnlyList<ActivityDay>? Year => year?.Days;
     public bool HasYear => year is { ActiveDays: > 0 };
     public string YearText => year?.Summary ?? "";
-    public string DaysUsed => Wording.Capital(year?.Used ?? "");
-    public string Streak => year is { Streak: { Length: > 0 } running } ? Wording.Capital(running) : "None";
-    public string LongestStreak => Wording.Capital(year?.LongestStreak ?? "");
-    public string YearNote => $"A stronger colour means {(byPrice ? "a higher price" : "more tokens")}. {year?.Note}".TrimEnd();
+    public string DaysUsed => year?.UsedAlone ?? "";
+    public string Streak => year is { StreakAlone: { Length: > 0 } running } ? running : Phrase.Of("None", "no streak");
+    public string LongestStreak => year?.LongestAlone ?? "";
+    public string YearNote => $"{Phrase.Of(byPrice ? "A stronger colour means a higher price." : "A stronger colour means more tokens.")} {year?.Note}".TrimEnd();
 
-    public string ChartName => $"{(byPrice ? "Estimated price" : "Tokens")} per {view.Step}";
+    public string ChartName => view.Step switch
+    {
+        "hour" => Phrase.Of(byPrice ? "Estimated price per hour" : "Tokens per hour"),
+        "month" => Phrase.Of(byPrice ? "Estimated price per month" : "Tokens per month"),
+        _ => Phrase.Of(byPrice ? "Estimated price per day" : "Tokens per day"),
+    };
     public bool HasUse => view.Lines.Count > 0;
     /// What is on screen comes from a count. A later count leaves it there until it knows better, or the page would jump.
     private bool IsSettled => !counting || done is not null;
     public bool IsEmpty => IsSettled && !HasUse && Unread.Length == 0 && !IsOff;
-    public string EmptyText => IsFiltered ? "No tokens fit this period and filter." : "No tokens were used in this period.";
+    public string EmptyText => Phrase.Of(IsFiltered ? "No tokens fit this period and filter." : "No tokens were used in this period.");
     public string EmptyHint =>
-        counted.Values.All(c => c.Uses.Count == 0) ? $"What you do with {Tools} on this PC shows up here after the next count."
-        : IsFiltered ? "Choose another period, or take something out of the filter." : "Choose a longer period or another account.";
+        counted.Values.All(c => c.Uses.Count == 0) ? Phrase.Of($"What you do with {Tools} on this PC shows up here after the next count.")
+        : Phrase.Of(IsFiltered ? "Choose another period, or take something out of the filter." : "Choose a longer period or another account.");
     /// Kimi and Grok only for somebody who has them.
     private string Tools
     {
         get
         {
             string[] all = ["Claude Code", "Codex", "Antigravity", .. Has(Provider.Kimi) ? ["Kimi Code"] : Array.Empty<string>(), .. Has(Provider.Grok) ? ["Grok Build"] : Array.Empty<string>()];
-            return $"{string.Join(", ", all.SkipLast(1))} or {all[^1]}";
+            return Phrase.Of($"{string.Join(Phrase.Comma, all.SkipLast(1))} or {all[^1]}");
         }
     }
     private bool Has(Provider app) => accounts.Any(a => a.Provider == app);
@@ -479,12 +493,12 @@ internal sealed partial class TokensModel : Observable
     public bool HasNoYear => !HasYear && !IsFirstCount;
     /// It may only seem that nothing was used.
     public bool IsUnread => IsSettled && !HasUse && Unread.Length > 0 && IsOn;
-    public string UnreadText => "Some records couldn’t be read, and the others show no use here.";
-    public string NoYearText => Unread.Length > 0 ? UnreadText : IsFiltered ? "No tokens of the last year fit this filter." : "No tokens were used in the last year.";
+    public string UnreadText => Phrase.Of("Some records couldn’t be read, and the others show no use here.");
+    public string NoYearText => Unread.Length > 0 ? UnreadText : Phrase.Of(IsFiltered ? "No tokens of the last year fit this filter." : "No tokens were used in the last year.");
     public string Missing => view.Missing;
 
     /// What is being counted, or when that was last done.
-    public string State => counting ? state : answer.Length > 0 ? answer : done is { } at ? $"Counted {Wording.At(at, now())}" : "";
+    public string State => counting ? state : answer.Length > 0 ? answer : done is { } at ? Phrase.Of($"Counted {Wording.At(at, now())}") : "";
     private void Say(string text) { state = text; Changed(nameof(State)); }
     /// What the last count couldn’t read, and why the person’s own prices aren’t used.
     public string Problem => $"{Unread} {ChoicesProblem}".Trim();
@@ -496,17 +510,31 @@ internal sealed partial class TokensModel : Observable
     /// Why counting couldn't be turned on, beside its button.
     public string OnAnswer { get; private set; } = "";
 
-    public string About => $"The price is an estimate of what these tokens would cost through the API, at list prices of {Date(Prices.Checked)}{Changes}. It is not what your plan costs. " + InCurrency
-        + "OmniGraft reads only the counts in the chat records on this PC, and sends nothing anywhere. " + MayBeDefault
-        + (accounts.Any(a => a.Provider == Provider.Antigravity) ? " Many replies of Antigravity don’t name their model, and OmniGraft knows no prices for Gemini." : "")
-        + (Has(Provider.Kimi) ? " Requests that you stop or that fail aren’t in Kimi’s records, and those whose tokens it only estimated are left out. Names such as kimi-for-coding stand for changing models and have no list price." : "")
-        + (Has(Provider.Grok) ? " Grok saves counts only since version 1.0.14, and none for shortening a conversation. A turn of Grok that you stop is counted only if another one ends before Grok is closed." : "")
-        + (Has(Provider.Kimi) || Has(Provider.Grok) ? " So what you really used can be higher." : "");
+    public string About => string.Join(" ", new[]
+    {
+        Estimate, Phrase.Of("It is not what your plan costs."), InCurrency, Phrase.Of("OmniGraft reads only the counts in the chat records on this PC, and sends nothing anywhere."), MayBeDefault,
+        accounts.Any(a => a.Provider == Provider.Antigravity) ? Phrase.Of("Many replies of Antigravity don’t name their model, and OmniGraft knows no prices for Gemini.") : "",
+        Has(Provider.Kimi) ? Phrase.Of("Requests that you stop or that fail aren’t in Kimi’s records, and those whose tokens it only estimated are left out. Names such as kimi-for-coding stand for changing models and have no list price.") : "",
+        Has(Provider.Grok) ? Phrase.Of("Grok saves counts only since version 1.0.14, and none for shortening a conversation. A turn of Grok that you stop is counted only if another one ends before Grok is closed.") : "",
+        Has(Provider.Kimi) || Has(Provider.Grok) ? Phrase.Of("So what you really used can be higher.") : "",
+    }.Where(t => t.Length > 0));
 
-    private string InCurrency => Choices.IsInDollars ? "" : $"It is shown in {Choices.Currency} at the rate you typed{(Choices.RateSet is { } day ? $" on {Date(day)}" : "")}: 1 US dollar is {Choices.Rate.ToString("0.##########", Numbers.Of())} {Choices.Currency}. ";
+    private string InCurrency
+    {
+        get
+        {
+            if (Choices.IsInDollars) return "";
+            var rate = $"{Choices.Rate.ToString("0.##########", Numbers.Of())} {Choices.Currency}";
+            return Choices.RateSet is { } day ? Phrase.Of($"It is shown in {Choices.Currency} at the rate you typed on {Date(day)}: 1 US dollar is {rate}.")
+                : Phrase.Of($"It is shown in {Choices.Currency} at the rate you typed: 1 US dollar is {rate}.");
+        }
+    }
     internal static string Date(DateOnly day) => day.ToDateTime(default).ToString("d MMMM yyyy", Wording.Dates);
     public DateOnly Today => DateOnly.FromDateTime(now().LocalDateTime);
-    private string Changes => Choices.Changes switch { 0 => "", 1 => ", with your change to 1 model", var many => $", with your changes to {Numbers.Count(many)} models" };
+    private string Estimate => Choices.Changes is > 0 and var many
+        ? Phrase.Count(many, $"The price is an estimate of what these tokens would cost through the API, at list prices of {Date(Prices.Checked)}, with your change to 1 model.",
+            $"The price is an estimate of what these tokens would cost through the API, at list prices of {Date(Prices.Checked)}, with your changes to {Numbers.Count(many):count} models.")
+        : Phrase.Of($"The price is an estimate of what these tokens would cost through the API, at list prices of {Date(Prices.Checked)}.");
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
     private static string Title(Account a) => ChatsModel.TitleOf(a);
@@ -516,7 +544,7 @@ internal sealed partial class TokensModel : Observable
     {
         if (counting) return;
         counting = true;
-        state = "Counting…";
+        state = Phrase.Of("Counting…");
         (answer, OnAnswer) = ("", "");
         ReadChoices();
         LookAtAccounts();
@@ -530,7 +558,7 @@ internal sealed partial class TokensModel : Observable
             {
                 await ClearAsync();
                 try { await Task.Run(backend.FinishErasingTokens, cancel); }
-                catch (Exception e) when (IsUnreadable(e)) { answer = App.Problem.Describe(e, "Some counts couldn’t be erased."); }
+                catch (Exception e) when (IsUnreadable(e)) { answer = App.Problem.Describe(e, Phrase.Of("Some counts couldn’t be erased.")); }
             }
             else if (!again && counted.Count == 0)
             {
@@ -552,7 +580,7 @@ internal sealed partial class TokensModel : Observable
                 try
                 {
                     // Made here, so that it reports on this thread.
-                    var progress = new Progress<double>(part => { if (counting && !quiet) Say($"Counting {Title(a)}: {Math.Floor(part * 100):0}%"); });
+                    var progress = new Progress<double>(part => { if (counting && !quiet) Say(Phrase.Of($"Counting {Title(a)}: {$"{Math.Floor(part * 100):0}%"}")); });
                     if (await backend.CountWhileListedAsync(a, () => IsListed(a), again, progress, cancel) is { } count) (counted[Key(a)], countedTo[Key(a)]) = (count, begun[Key(a)]);
                     else counted.Remove(Key(a));
                     missing.Remove(Key(a));
@@ -599,7 +627,7 @@ internal sealed partial class TokensModel : Observable
         LookAtAccounts();
         if (found.Count > 0) found = Names(looked);
         (answer, OnAnswer) = (HiddenNames.Said(answer, ""), HiddenNames.Said(OnAnswer, ""));
-        if (counting) state = "Counting…";
+        if (counting) state = Phrase.Of("Counting…");
         Changed("");
         return ShowAsync();
     }
@@ -616,30 +644,30 @@ internal sealed partial class TokensModel : Observable
     }
 
     /// What the person has to know before they erase the counts.
-    public string EraseQuestion => "Erase all token counts and stop counting?\n\n"
+    public string EraseQuestion => Phrase.Of("Erase all token counts and stop counting?") + "\n\n"
         + (counted.Values.SelectMany(c => c.Uses).Select(u => u.At).DefaultIfEmpty(DateTimeOffset.MaxValue).Min() is var first && first < DateTimeOffset.MaxValue
-            ? $"The counts go back to {Date(DateOnly.FromDateTime(first.LocalDateTime))}. " : "")
-        + "Claude Code deletes old chats after a while, and chats that are gone can’t be counted again, even if you turn counting on later. This can’t be undone.\n\n"
-        + "The chats of Claude and Codex stay as they are, and so do your prices, currency, budget and list of folders.";
+            ? Phrase.Of($"The counts go back to {Date(DateOnly.FromDateTime(first.LocalDateTime))}.") + " " : "")
+        + Phrase.Of("Claude Code deletes old chats after a while, and chats that are gone can’t be counted again, even if you turn counting on later. This can’t be undone.") + "\n\n"
+        + Phrase.Of("The chats of Claude and Codex stay as they are, and so do your prices, currency, budget and list of folders.");
 
     /// Deletes every count and stops counting. Says how it went beside the buttons.
     public async Task EraseAsync()
     {
         if (counting) return;
         // Nothing may be counted meanwhile.
-        (counting, state, failed, gone, OnAnswer) = (true, "Erasing…", [], [], "");
+        (counting, state, failed, gone, OnAnswer) = (true, Phrase.Of("Erasing…"), [], [], "");
         Changed("");
         try
         {
             await Task.Run(backend.EraseTokens);
-            answer = "The counts are erased.";
+            answer = Phrase.Of("The counts are erased.");
         }
-        catch (Exception e) when (IsUnreadable(e)) { answer = App.Problem.Describe(e, "The counts couldn’t be erased."); }
+        catch (Exception e) when (IsUnreadable(e)) { answer = App.Problem.Describe(e, Phrase.Of("The counts couldn’t be erased.")); }
         try
         {
             ReadChoices();
             // It is a long text, which the bar has no room for.
-            if (ChoicesProblem.Length > 0) answer = "Nothing was erased. The reason is above.";
+            if (ChoicesProblem.Length > 0) answer = Phrase.Of("Nothing was erased. The reason is above.");
             // Even when a file is left, it is not shown again.
             if (IsOff) await ClearAsync();
         }
@@ -655,7 +683,7 @@ internal sealed partial class TokensModel : Observable
         var problem = "";
         // What couldn't be erased would be there again once counting is on.
         try { await Task.Run(backend.FinishErasingTokens); }
-        catch (Exception e) when (IsUnreadable(e)) { problem = App.Problem.Describe(e, "Some counts couldn’t be erased."); }
+        catch (Exception e) when (IsUnreadable(e)) { problem = App.Problem.Describe(e, Phrase.Of("Some counts couldn’t be erased.")); }
         if (problem.Length == 0) problem = Save(now => now with { Off = false });
         if (problem.Length > 0)
         {
@@ -676,7 +704,7 @@ internal sealed partial class TokensModel : Observable
             _ = CountSoonAsync();
             return (Choices.Places[^1], "");
         }
-        catch (Exception e) when (IsUnreadable(e)) { return (null, App.Problem.Describe(e, "The folder couldn’t be read.")); }
+        catch (Exception e) when (IsUnreadable(e)) { return (null, App.Problem.Describe(e, Phrase.Of("The folder couldn’t be read."))); }
     }
 
     private Task CountSoonAsync()
@@ -700,7 +728,7 @@ internal sealed partial class TokensModel : Observable
         LookAtAccounts();
         var shown = ShowAsync();
         try { if (!TokenPlaces.SharesCounts(place, listed())) await Task.Run(() => backend.ForgetTokens(place.ToAccount())); }
-        catch (Exception e) when (IsUnreadable(e)) { return App.Problem.Describe(e, "The folder is off the list, but its counts couldn’t be deleted."); }
+        catch (Exception e) when (IsUnreadable(e)) { return App.Problem.Describe(e, Phrase.Of("The folder is off the list, but its counts couldn’t be deleted.")); }
         await shown;
         return "";
     }
@@ -708,8 +736,8 @@ internal sealed partial class TokensModel : Observable
     /// Why a folder's chats aren't counted now, or "".
     public async Task<string> PlaceStateAsync(TokenPlace place) =>
         await Task.Run(() => TokenPlaces.IsGone(place.ToAccount()))
-            ? (TokenPlaces.LinuxOf(place.Folder) is { } linux ? $"Linux ({linux}) isn’t running, or the folder can’t be found in it." : "The folder can’t be found now.") + " Its last counts are still shown."
-        : accounts.All(a => Key(a) != Key(place.ToAccount())) ? "Not counted, because it is the same as, inside or around a folder that is counted already." : "";
+            ? (TokenPlaces.LinuxOf(place.Folder) is { } linux ? Phrase.Of($"Linux ({linux}) isn’t running, or the folder can’t be found in it.") : Phrase.Of("The folder can’t be found now.")) + " " + Phrase.Of("Its last counts are still shown.")
+        : accounts.All(a => Key(a) != Key(place.ToAccount())) ? Phrase.Of("Not counted, because it is the same as, inside or around a folder that is counted already.") : "";
 
     private bool IsListed(Account a) => a.IsPlace ? Choices.Places.Any(p => Key(p.ToAccount()) == Key(a)) : listed().Any(b => Key(a) == Key(b));
     private static bool IsUnreadable(Exception e) => TokenCounting.IsUnreadable(e);
@@ -738,7 +766,7 @@ internal sealed partial class TokensModel : Observable
     /// Only the bars of the limits are made again. In the other lists, a new reading would take the place away from the person.
     private void ShowReadings(IReadOnlyList<WindowStart> running)
     {
-        var read = running.ToLookup(w => (Title(w.Account), Wording.Capital(w.Label)));
+        var read = running.ToLookup(w => (Title(w.Account), Wording.LimitName(w.Label)));
         SinceReset = SinceReset.Select(l => read[(l.Owner, l.Limit)].FirstOrDefault() is { } w ? l with { Read = w.Read, AsOf = w.AsOf } : l).ToList();
         shownWindows = running;
         GroupLimits();
@@ -774,10 +802,18 @@ internal sealed partial class TokensModel : Observable
     {
         var time = now().LocalDateTime;
         var (first, end, _) = Start(time);
-        var title = period switch { Period.Today => "Today", Period.Week => "Last 7 days", Period.Month => "Last 30 days", Period.All => "All time", _ => "My tokens" };
+        var (title, name) = period switch
+        {
+            Period.Today => (Phrase.Of("Today"), Phrase.Of("On screen: today")),
+            Period.Week => (Phrase.Of("Last 7 days"), Phrase.Of("On screen: last 7 days")),
+            Period.Month => (Phrase.Of("Last 30 days"), Phrase.Of("On screen: last 30 days")),
+            Period.All => (Phrase.Of("All time"), Phrase.Of("On screen: all time")),
+            // The dates count only while counting is on.
+            _ => (Phrase.Of("My tokens"), IsOwn ? Phrase.Of("On screen: own dates") : Phrase.Of("On screen: my tokens")),
+        };
         var (from, to) = period == Period.All ? ((DateOnly?)null, Today) : (DateOnly.FromDateTime(first), DateOnly.FromDateTime(end).AddDays(-1));
-        RecapPeriod Year(int year) => new($"{year} in review", $"{year} in review", new(year, 1, 1), year < time.Year ? new(year, 12, 31) : Today, IsYear: true);
-        return [new($"On screen: {(IsOwn ? "own dates" : title.ToLowerInvariant())}", title, from, to),
+        RecapPeriod Year(int year) => new(Phrase.Of($"{year} in review"), Phrase.Of($"{year} in review"), new(year, 1, 1), year < time.Year ? new(year, 12, 31) : Today, IsYear: true);
+        return [new(name, title, from, to),
             .. fitting.Uses.Select(u => u.At.LocalDateTime.Year).Distinct().Where(y => y >= Oldest.Year && y <= time.Year).OrderDescending().Select(Year)];
     }
 
@@ -839,10 +875,10 @@ internal sealed partial class TokensModel : Observable
             var once = TokenCopies.Once(uses.SelectMany(a => a.Count.Uses.Where(Fits).Select(u => (a.Account, u))));
             var fitted = once.Select(u => u.Use).ToList();
             var whole = uses.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole).DefaultIfEmpty().Max();
-            var parts = new[] { oneAccount ? "one account" : "", onlyModels.Count > 0 ? "some models" : "", onlyProjects.Count > 0 ? "some projects" : "" }.Where(p => p.Length > 0).ToList();
+            var parts = new[] { oneAccount ? Phrase.Of("one account", "what is counted") : "", onlyModels.Count > 0 ? Phrase.Of("some models", "what is counted") : "", onlyProjects.Count > 0 ? Phrase.Of("some projects", "what is counted") : "" }.Where(p => p.Length > 0).ToList();
             return (Make(uses, once, Fits, time, first, end, days, choice.split, choice.byPrice, choice.openChat, choice.prices),
                 ActivityYear.Of(fitted, whole, DateOnly.FromDateTime(time), choice.byPrice, weekStart, prices: choice.prices),
-                (fitted, whole, $"{(parts.Count > 0 ? $"Counts only {string.Join(" and ", parts)}." : "")} {(unreadable ? "Some records couldn’t be read, so tokens may be missing." : "")}".Trim()),
+                (fitted, whole, $"{(parts.Count > 0 ? Phrase.Of($"Counts only {And(parts)}.") : "")} {(unreadable ? Phrase.Of("Some records couldn’t be read, so tokens may be missing.") : "")}".Trim()),
                 running.Join(uses, w => Key(w.Account), a => Key(a.Account), (w, a) => Since(w, a.Count, Fits, moment, choice.prices)).ToList(),
                 uses.Where(a => !a.Account.IsPlace).Select(a => Compared(a.Account, a.Count, paid.List, time, incomplete.Contains(Key(a.Account)), choice.prices)).ToList(),
                 Budget.Of(every, notAll, time, choice.prices),
@@ -859,7 +895,7 @@ internal sealed partial class TokensModel : Observable
         Month = month;
         (Plans, shownPlans) = (PlanValue.OnOneScale(compared.Select(c => c.Line).OfType<PlanLine>()), paid);
         var unpaid = compared.Where(c => c is { Line: null, Used: true }).Select(c => c.Name).ToList();
-        PlansNote = paid.Problem.Length > 0 ? paid.Problem : unpaid.Count > 0 ? $"No price in your list for {string.Join(", ", unpaid)}. Add what you pay under Subscriptions and choose the account there." : "";
+        PlansNote = paid.Problem.Length > 0 ? paid.Problem : unpaid.Count > 0 ? Phrase.Of($"No price in your list for {string.Join(Phrase.Comma, unpaid)}. Add what you pay under Subscriptions and choose the account there.") : "";
         // It has no replies left here, such as after its account was removed.
         if (!InChat) openChat = null;
         Changed("");
@@ -873,10 +909,11 @@ internal sealed partial class TokensModel : Observable
     {
         var sum = TokenSum.Of(count.Uses.Where(u => u.At >= window.Start && fits(u)), prices);
         var isUnknown = count.IsUnknownSince(window.Start.LocalDateTime);
-        return new($"{Title(window.Account)}, {Wording.Capital(window.Label)}",
-            $"Since {Wording.At(window.Start, now)}, resets {Wording.When(window.Resets, now)}{(count.Whole > window.Start ? ". Some chats may be missing" : "")}",
+        return new($"{Title(window.Account)}, {Wording.LimitName(window.Label)}",
+            count.Whole > window.Start ? Phrase.Of($"Since {Wording.At(window.Start, now)}, resets {Wording.When(window.Resets, now)}. Some chats may be missing")
+                : Phrase.Of($"Since {Wording.At(window.Start, now)}, resets {Wording.When(window.Resets, now)}"),
             isUnknown ? "" : TokensOf(sum), isUnknown ? "" : sum.Total == 0 ? Wording.Cost(0, prices.Choices) : PriceOf(sum, prices.Choices), 0)
-            { Compares = false, Provider = window.Account.Provider, Owner = Title(window.Account), Limit = Wording.Capital(window.Label), Read = window.Read, AsOf = window.AsOf };
+            { Compares = false, Provider = window.Account.Provider, Owner = Title(window.Account), Limit = Wording.LimitName(window.Label), Read = window.Read, AsOf = window.AsOf };
     }
 
     private static (string Name, bool Used, PlanLine? Line) Compared(Account account, TokenCount count, IReadOnlyList<Subscription> plans, DateTime time, bool incomplete, PriceTable prices)
@@ -898,7 +935,7 @@ internal sealed partial class TokensModel : Observable
         var isHeld = split is SplitBy.Account or SplitBy.Chat;
         // Only for an app that deletes chats, and not when it keeps them for longer than it has been there.
         var whole = accounts.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole.LocalDateTime).DefaultIfEmpty().Max();
-        var missing = whole > first && whole > Oldest ? $"Claude chats from before {Date(DateOnly.FromDateTime(whole))} may be missing, because Claude Code deletes old chats." : "";
+        var missing = whole > first && whole > Oldest ? Phrase.Of($"Claude chats from before {Date(DateOnly.FromDateTime(whole))} may be missing, because Claude Code deletes old chats.") : "";
         if (chosen.Count == 0) return Nothing with { Missing = missing };
         // How far the period has come.
         var last = time < end ? time : end.AddTicks(-1);
@@ -915,7 +952,7 @@ internal sealed partial class TokensModel : Observable
         var several = apps.Count > 1;
 
         // As far into the period before as this one has come, or a day just begun would always look quiet.
-        var change = "";
+        var (change, changeAlone, isPriceChange) = ("", "", false);
         // An app that deletes old chats would make the period before look quiet as well.
         if (days > 0 && accounts.All(a => a.Count.Uses.Count == 0 || a.Count.Whole.LocalDateTime <= first.AddDays(-days)))
         {
@@ -923,25 +960,33 @@ internal sealed partial class TokensModel : Observable
             // Tokens without a price would make a price that only seems to fall or rise.
             var priced = byPrice && sum.Unpriced == 0 && before.Unpriced == 0;
             var (is_, was) = priced ? (sum.Cost, before.Cost) : (sum.Total, (double)before.Total);
-            var than = days > 1 ? $"the {Numbers.Count(days)} days before" : first == time.Date ? "yesterday by this time" : "the day before";
-            if (was > 0) change = $"{(priced ? "Price" : "Tokens")}: " + (Math.Round((is_ / was - 1) * 100) switch
+            // What it is compared with, which fits each of the sentences below.
+            var than = days > 1 ? Phrase.Count(days, $"the one day before", $"the {Numbers.Count(days):count} days before", "what use is compared with")
+                : first == time.Date ? Phrase.Of("yesterday by this time", "what use is compared with") : Phrase.Of("the day before", "what use is compared with");
+            if (was > 0)
             {
-                0 => $"about the same as {than}",
-                >= 100 => $"{(is_ / was).ToString("0.#", Numbers.Of())} times {than}",
-                > 0 and var more => $"{more:0}% more than {than}",
-                var less => $"{-less:0}% less than {than}",
-            });
+                changeAlone = Math.Round((is_ / was - 1) * 100) switch
+                {
+                    0 => Phrase.Of($"About the same as {than}"),
+                    >= 100 => Phrase.Of($"{(is_ / was).ToString("0.#", Numbers.Of())} times {than}"),
+                    > 0 and var more => Phrase.Of($"{$"{more:0}%"} more than {than}"),
+                    var less => Phrase.Of($"{$"{-less:0}%"} less than {than}"),
+                };
+                var within = Math.Round((is_ / was - 1) * 100) == 0 ? Phrase.Of($"about the same as {than}", "inside a sentence") : changeAlone;
+                change = priced ? Phrase.Of($"Price: {within}") : Phrase.Of($"Tokens: {within}");
+                isPriceChange = priced;
+            }
         }
 
         double Measure(TokenSum s) => byPrice ? s.Cost : s.Total;
-        string Says(TokenSum s) => byPrice ? PriceOf(s, prices.Choices) is { Length: > 0 } price ? price : "no known price" : $"{TokensOf(s)} tokens";
+        string Says(TokenSum s) => byPrice ? PriceOf(s, prices.Choices) is { Length: > 0 } price ? price : Phrase.Of("no known price") : Phrase.Of($"{TokensOf(s)} tokens");
 
         var highest = sums.Max(Measure);
-        string Total(int i) => $"{columns[i].Name}: {(sums[i].Replies == 0 ? "nothing" : Says(sums[i]))}";
+        string Total(int i) => sums[i].Replies == 0 ? Phrase.Of($"{columns[i].Name}: nothing") : $"{columns[i].Name}: {Says(sums[i])}";
         TokenBar Bar(int i)
         {
             var used = several ? apps.Where(a => parts[i][a].Replies > 0).ToList() : [];
-            return new(Total(i) + (used.Count > 0 ? $" ({string.Join(", ", used.Select(a => $"{Providers.Label(InOrder[a])} {Says(parts[i][a])}"))})" : ""), highest > 0 ? Measure(sums[i]) / highest : 0)
+            return new(Total(i) + (used.Count > 0 ? $" ({string.Join(Phrase.Comma, used.Select(a => $"{Providers.Label(InOrder[a])} {Says(parts[i][a])}"))})" : ""), highest > 0 ? Measure(sums[i]) / highest : 0)
                 { Parts = Measure(sums[i]) is > 0 and var measure ? used.Where(a => Measure(parts[i][a]) > 0).Select(a => (InOrder[a], Measure(parts[i][a]) / measure)).ToList() : [] };
         }
         var bars = columns.Select((_, i) => Bar(i)).ToList();
@@ -971,35 +1016,39 @@ internal sealed partial class TokensModel : Observable
             {
                 // With one app there is nothing to tell apart.
                 Provider = several && g.Apps.Count == 1 ? g.Apps[0] : null,
-                Apps = several && split is SplitBy.Model or SplitBy.Project ? string.Join(" and ", g.Apps.Select(Providers.Label)) : "",
+                Apps = several && split is SplitBy.Model or SplitBy.Project ? And(g.Apps.Select(Providers.Label)) : "",
             };
         }).ToList();
-        var note = groups.Count > MostLines ? $"The {MostLines} largest of {Numbers.Count(groups.Count)} are shown. Export has all of them." : "";
+        var note = groups.Count > MostLines ? Phrase.Of($"The {MostLines} largest of {Numbers.Count(groups.Count)} are shown. Export has all of them.") : "";
 
         var (chatName, chatNote) = ("", "");
         if (openChat is not null && held.Where(u => ChatKey(u.Account, u.Use) == openChat).OrderBy(u => u.At).ToList() is { Count: > 0 } replies)
         {
             var chatSum = TokenSum.Of(replies.Select(u => u.Use), prices);
             chatName = $"{Folder(replies[0].Use.Project)}, {replies[0].At.ToString("g", Wording.Dates)}";
-            chatNote = $"{(replies.Count == 1 ? "1 reply" : $"{Numbers.Count(replies.Count)} replies")} in this period, {TokensOf(chatSum)} tokens, {(PriceOf(chatSum, prices.Choices) is { Length: > 0 } price ? price : "no known price")}. "
-                + "Replies by its agents are included." + (replies[0].Account.Provider == Provider.ChatGpt ? " Older versions of Codex may have saved several replies as one." : "")
-                + (replies[0].Account.Provider == Provider.Grok ? " Grok saves one sum for each turn, so its requests are shown with equal shares." : "")
-                + (chatSum.IsLow ? $" {TooLow}." : "");
+            var (used, costs) = (Phrase.Of($"{TokensOf(chatSum)} tokens"), PriceOf(chatSum, prices.Choices) is { Length: > 0 } price ? price : Phrase.Of("no known price"));
+            chatNote = string.Join(" ", new[]
+            {
+                Phrase.Count(replies.Count, $"1 reply in this period, {used}, {costs}.", $"{Numbers.Count(replies.Count):count} replies in this period, {used}, {costs}."), Phrase.Of("Replies by its agents are included."),
+                replies[0].Account.Provider == Provider.ChatGpt ? Phrase.Of("Older versions of Codex may have saved several replies as one.") : "",
+                replies[0].Account.Provider == Provider.Grok ? Phrase.Of("Grok saves one sum for each turn, so its requests are shown with equal shares.") : "", chatSum.IsLow ? $"{TooLow}." : "",
+            }.Where(t => t.Length > 0));
             var latest = replies.TakeLast(MostReplies).Select(u => (u.At, u.Use, Sum: TokenSum.Of([u.Use], prices))).ToList();
             var largest = latest.Max(u => Measure(u.Sum));
             // With seconds, because several replies can come within a minute.
             lines = latest.Select(u => new TokenLine(u.At.ToString("G", Wording.Dates), $"{ModelOf(u.Use.Model)}. {PartsOf(u.Sum)}", TokensOf(u.Sum), PriceOf(u.Sum, prices.Choices),
                 largest > 0 ? Measure(u.Sum) / largest * 100 : 0) { Provider = several ? replies[0].Account.Provider : null }).ToList();
-            note = replies.Count > MostReplies ? $"The latest {MostReplies} of {Numbers.Count(replies.Count)} are shown. Export has all of them." : "";
+            note = replies.Count > MostReplies ? Phrase.Of($"The latest {MostReplies} of {Numbers.Count(replies.Count)} are shown. Export has all of them.") : "";
         }
 
-        return new(TokensOf(sum), change, PriceOf(sum, prices.Choices) is { Length: > 0 } all ? all : "Unknown",
-            string.Join(". ", new[] { sum.Unpriced > 0 ? $"Without {Wording.Tokens(sum.Unpriced)} tokens whose model has no known price" : "", sum.IsLow ? TooLow : "" }.Where(t => t.Length > 0)),
-            sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "", sum.Saved > 0 ? $"Saved about {Wording.Cost(sum.Saved, prices.Choices)}" : "",
+        return new(TokensOf(sum), change, PriceOf(sum, prices.Choices) is { Length: > 0 } all ? all : Phrase.Of("Unknown", "a price"),
+            sum.Unpriced == 0 ? sum.IsLow ? TooLow : "" : sum.IsLow ? Phrase.Of($"Without {Wording.Tokens(sum.Unpriced)} tokens whose model has no known price. Grok marked some of its counts as too low")
+                : Phrase.Of($"Without {Wording.Tokens(sum.Unpriced)} tokens whose model has no known price"),
+            sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "", sum.Saved > 0 ? Phrase.Of($"Saved about {Wording.Cost(sum.Saved, prices.Choices)}") : "",
             PartsOf(sum),
-            bars, columns[0].Name, columns.Count > 1 ? columns[^1].Name : "", highest > 0 ? $"Highest: {Total(bars.FindIndex(b => b.Height == 1))}" : "", lines, note)
+            bars, columns[0].Name, columns.Count > 1 ? columns[^1].Name : "", highest > 0 ? Phrase.Of($"Highest: {Total(bars.FindIndex(b => b.Height == 1))}") : "", lines, note)
             {
-                Copies = isHeld && chatName.Length == 0 && held.Count > chosen.Count ? HasCopies : "",
+                ChangeAlone = changeAlone, IsPriceChange = isPriceChange, Copies = isHeld && chatName.Length == 0 && held.Count > chosen.Count ? HasCopies : "",
                 Uses = held.Select(u => (u.Account, u.Use)).ToList(), ChatName = chatName, ChatNote = chatNote, Missing = missing,
                 Step = days == 1 ? "hour" : (last - begin).TotalDays <= MostDays ? "day" : "month",
                 Apps = several ? apps.Select(a => new AppKey(InOrder[a])).ToList() : [],
@@ -1012,19 +1061,19 @@ internal sealed partial class TokensModel : Observable
     /// Its agents share the chat's own id, but another account can have the same one.
     private static string ChatKey(Account account, TokenUse use) => $"{Key(account)}/{use.Session}";
 
-    internal static string ModelOf(string model) => model.Length > 0 ? model : "Model not recorded";
+    internal static string ModelOf(string model) => model.Length > 0 ? model : Phrase.Of("Model not recorded");
 
     private static string PartsOf(TokenSum sum) =>
-        $"Input {Wording.Tokens(sum.Input)}, read from cache {Wording.Tokens(sum.CacheRead)}, written to cache {Wording.Tokens(sum.CacheWrite)}, output {Wording.Tokens(sum.Output)}";
+        Phrase.Of($"Input {Wording.Tokens(sum.Input)}, read from cache {Wording.Tokens(sum.CacheRead)}, written to cache {Wording.Tokens(sum.CacheWrite)}, output {Wording.Tokens(sum.Output)}");
 
-    internal const string TooLow = "Grok marked some of its counts as too low";
+    internal static string TooLow => Phrase.Of("Grok marked some of its counts as too low");
     /// "+" where it is at least this much.
     internal static string TokensOf(TokenSum sum) => Wording.Tokens(sum.Total) + (sum.IsLow ? "+" : "");
 
     /// "+" where part of the tokens has no known price or was counted too low, and nothing where none has a price.
     internal static string PriceOf(TokenSum sum, TokenChoices? choices = null) => sum.Unpriced == sum.Total ? "" : Wording.Cost(sum.Cost, choices ?? new()) + (sum.Unpriced > 0 || sum.IsLow ? "+" : "");
 
-    private static string Folder(string path) => path.Length == 0 ? "Project not recorded" : ChatsModel.NameOf(path);
+    private static string Folder(string path) => path.Length == 0 ? Phrase.Of("Project not recorded") : ChatsModel.NameOf(path);
 
     /// The order of the apps in a column, from the bottom.
     private static readonly Provider[] InOrder = [.. Enum.GetValues<Provider>().Where(AppParts.HasTokens)];

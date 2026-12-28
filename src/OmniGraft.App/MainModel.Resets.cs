@@ -25,21 +25,21 @@ internal sealed partial class MainModel
         return rows;
 
         // The row has the name of the plan already.
-        ResetMark Alone(ResetMark mark) => mark with { Title = mark.What.Kind == ResetKind.End ? "Ends" : "Renews", Brief = PlanWhen(mark.What), Words = PlanWhen(mark.What) + "." };
-        string PlanWhen(ComingReset its) => $"{(its.Kind == ResetKind.End ? "Ends" : "Renews")} {DayOf(its)}";
+        ResetMark Alone(ResetMark mark) => mark with { Title = mark.What.Kind == ResetKind.End ? Phrase.Of("Ends", "a plan") : Phrase.Of("Renews", "a plan"), Brief = PlanWhen(mark.What), Words = PlanWhen(mark.What) + "." };
+        string PlanWhen(ComingReset its) => its.Kind == ResetKind.End ? Phrase.Of($"Ends {DayOf(its)}") : Phrase.Of($"Renews {DayOf(its)}");
     }
 
-    private string DayOf(ComingReset its) => its.Day == Today ? "today" : Wording.Day(its.Day, Today, Wording.Dates);
+    private string DayOf(ComingReset its) => its.Day == Today ? Phrase.Of("today", "inside a sentence") : Wording.Day(its.Day, Today, Wording.Dates);
 
     /// For which accounts no reset of a limit is known, and why.
     public IReadOnlyList<string> WithoutReset() =>
-        [.. ResetAccounts().Where(a => LimitMarks(a.Row, a.Row.Account).Count == 0).GroupBy(a => WhyNone(a.Row)).Select(g => $"{g.Key}: {string.Join(", ", g.Select(a => NameOf(a.Row)))}")];
+        [.. ResetAccounts().Where(a => LimitMarks(a.Row, a.Row.Account).Count == 0).GroupBy(a => WhyNone(a.Row)).Select(g => $"{g.Key}: {string.Join(Phrase.Comma, g.Select(a => NameOf(a.Row)))}")];
 
     /// One allowance counts once, however many entries use it.
     private IEnumerable<(AccountRow Row, IReadOnlyList<AccountRow> Same)> ResetAccounts() => Groups.Where(g => !g.IsHidden)
         .SelectMany(g => SameAccount.Once(g.Rows, g.Rows).Select(r => (r, (IReadOnlyList<AccountRow>)SameAccount.Of(r, g.Rows)))).Where(a => a.r.Installed || !a.r.Account.IsDefault);
 
-    private static string NameOf(AccountRow row) => HiddenNames.WithApp(row.Account, usual: "default");
+    private static string NameOf(AccountRow row) => HiddenNames.WithApp(row.Account, usual: Phrase.Of("default", "an account"));
 
     private string WhyNone(AccountRow row) =>
         NoReset.Why(row.Account, row.SignIn, row.ReadAt, row.Newest.RawLimits, now(), row.Newest.OverOf is { } read && read == (row.ReadAt ?? read),
@@ -52,13 +52,17 @@ internal sealed partial class MainModel
         var isOld = !row.IsCurrent || IsOld(at - read);
         return [.. row.Chosen.SelectMany(l => ComingResets.Of([l.Limit], read, at).Select(r =>
         {
-            var (resets, name) = (r.At!.Value, $"{Wording.Capital(l.Label)} limit");
+            var (resets, name, asOf) = (r.At!.Value, Wording.LimitName(l.Label), Wording.At(read, at));
+            var when = Wording.When(resets, at);
+            var brief = l.Limit.Remaining <= 0
+                ? isOld ? Phrase.Of($"{name} limit used up until {when}, as of {asOf}") : Phrase.Of($"{name} limit used up until {when}")
+                : isOld ? Phrase.Of($"{name} limit resets {when}, as of {asOf}") : Phrase.Of($"{name} limit resets {when}");
             var left = Settings.ShowUsed ? Wording.Used(l.Limit.Remaining) : Wording.Left(l.Limit.Remaining);
-            var old = isOld ? $" As of {Wording.At(read, at)}." : "";
-            return new ResetMark(r, resets, DateOnly.FromDateTime(Wording.Here(resets, at).DateTime), $"{name} resets", $"{name}: {left}. {Wording.Resets(resets, at)}.{old}", isOld)
+            var old = isOld ? " " + Phrase.Of($"As of {asOf}.") : "";
+            return new ResetMark(r, resets, DateOnly.FromDateTime(Wording.Here(resets, at).DateTime), Phrase.Of($"{name} limit resets"), $"{Phrase.Of($"{name} limit")}: {left}. {Wording.Resets(resets, at)}.{old}", isOld)
             {
-                Left = left + (isOld ? $", as of {Wording.At(read, at)}" : ""), Id = ["limit", Key(whose), whose.Created.UtcDateTime.ToString("O"), l.Limit.Name],
-                Brief = $"{name} {(l.Limit.Remaining <= 0 ? "used up until" : "resets")} {Wording.When(resets, at)}{(isOld ? $", as of {Wording.At(read, at)}" : "")}",
+                Left = isOld ? Phrase.Of($"{left}, as of {asOf}") : left, Id = ["limit", Key(whose), whose.Created.UtcDateTime.ToString("O"), l.Limit.Name],
+                Brief = brief,
             };
         }))];
     }
@@ -67,8 +71,9 @@ internal sealed partial class MainModel
 
     private ResetMark PlanMark(Subscription plan, ComingReset its)
     {
-        var title = $"{HiddenNames.Own(plan.Name)} {(plan.Renews ? "renews" : "ends")}";
-        var brief = $"{title} {DayOf(its)}";
+        var name = HiddenNames.Own(plan.Name);
+        var title = plan.Renews ? Phrase.Of($"{name} renews") : Phrase.Of($"{name} ends");
+        var brief = plan.Renews ? Phrase.Of($"{name} renews {DayOf(its)}") : Phrase.Of($"{name} ends {DayOf(its)}");
         return new(its, ResetCalendar.Begins(its.Day.ToDateTime(default), now()), its.Day, title, brief + ".", false)
         {
             // By its month, so that another day in the same month changes the entry.
@@ -88,10 +93,11 @@ internal sealed partial class MainModel
         // Whoever reads it does so on another day, so it says nothing like “tomorrow”.
         string About(ResetRow row, ResetMark mark)
         {
-            if (mark.What.Read is not { } read) return "From your list of subscriptions in OmniGraft.";
+            if (mark.What.Read is not { } read) return Phrase.Of("From your list of subscriptions in OmniGraft.");
             var then = Wording.Here(read, now());
-            return $"{(Settings.ShowUsed ? Wording.Used(mark.What.Left!.Value) : Wording.Left(mark.What.Left!.Value))} when {(row.App is { } app && AppParts.LimitsAreHere(app) ? Providers.Label(app) + " wrote it down" : "OmniGraft read it")} on {then.ToString("D", Wording.Dates)} at {ClockTime.Text(then)}."
-                + (mark.What.Kind == ResetKind.Short ? " After this, the limit begins again when the account is next used." : "");
+            var (left, day) = (Settings.ShowUsed ? Wording.Used(mark.What.Left!.Value) : Wording.Left(mark.What.Left!.Value), then.ToString("D", Wording.Dates));
+            return (row.App is { } app && AppParts.LimitsAreHere(app) ? Phrase.Of($"{left} when {Providers.Label(app)} wrote it down on {day} at {ClockTime.Text(then)}.") : Phrase.Of($"{left} when OmniGraft read it on {day} at {ClockTime.Text(then)}."))
+                + (mark.What.Kind == ResetKind.Short ? " " + Phrase.Of("After this, the limit begins again when the account is next used.") : "");
         }
     }
 
@@ -100,7 +106,7 @@ internal sealed partial class MainModel
     {
         var entries = CalendarEntries();
         try { await System.IO.File.WriteAllTextAsync(file, CalendarFile.Write(entries, now())); }
-        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { return Problem.Describe(e, "The file couldn’t be saved."); }
-        return $"Saved with {SubscriptionText.Count(entries.Count, "date")}.";
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { return Problem.Describe(e, Phrase.Of("The file couldn’t be saved.")); }
+        return Phrase.Count(entries.Count, $"Saved with 1 date.", $"Saved with {Wording.Plain(entries.Count):count} dates.");
     }
 }

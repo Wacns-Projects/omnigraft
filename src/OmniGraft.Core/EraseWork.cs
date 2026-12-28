@@ -4,9 +4,11 @@ using System.Text.Json;
 
 namespace OmniGraft.Core;
 
-/// <summary>What an erase that was cut off had done. Problem says why the account in hand couldn't be put back yet.</summary>
-public sealed record EraseCut(int Accounts, int GoneAccounts, int Folders, int GoneFolders, string? Problem)
+/// <summary>What an erase that was cut off had done. Says is why the account in hand couldn't be put back yet, or null.</summary>
+public sealed record EraseCut(int Accounts, int GoneAccounts, int Folders, int GoneFolders, Func<string>? Says)
 {
+    /// Written when it is read, as no language is chosen yet at a start.
+    public string? Problem => Says?.Invoke();
     /// The rest was said when erasing stopped, and only the one in hand was still to be put back.
     public bool WasOver { get; init; }
     /// The account in hand when it is back under another name, as a new one has its own by now.
@@ -74,7 +76,7 @@ public sealed class EraseWork
     {
         // One that was only held can go by now.
         HasEnded(root);
-        return File.Exists(FileIn(root)) ? "What couldn’t be erased last time isn’t back in its place yet. Quit OmniGraft and open it again, then try once more." : null;
+        return File.Exists(FileIn(root)) ? Phrase.Of("What couldn’t be erased last time isn’t back in its place yet. Quit OmniGraft and open it again, then try once more.") : null;
     }
 
     public int GoneAccounts => note.GoneAccounts;
@@ -122,7 +124,7 @@ public sealed class EraseWork
         catch (GraftException e)
         {
             // The note stays then, and the next start tries again.
-            if (!IsBack(its)) throw new GraftException($"{e.Message} It isn’t back in its place yet: quit OmniGraft and open it again, which puts it there.");
+            if (!IsBack(its)) throw new GraftException($"{e.Message} {Phrase.Of("It isn’t back in its place yet: quit OmniGraft and open it again, which puts it there.")}");
             Write(note with { InHand = null });
             throw;
         }
@@ -145,14 +147,14 @@ public sealed class EraseWork
     private static long SizeOf(string folder)
     {
         try { return BinWatch.SizeOf(folder); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"OmniGraft can’t tell how much is in the folder. {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{Phrase.Of("OmniGraft can’t tell how much is in the folder.")} {e.Message}"); }
     }
 
     private void Write(Note its) { note = its; Write(); }
     private void Write()
     {
         try { Files.WriteAtomic(FileIn(store.Root), JsonSerializer.Serialize(note)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"OmniGraft couldn’t note down what it does, so it stopped. {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{Phrase.Of("OmniGraft couldn’t note down what it does, so it stopped.")} {e.Message}"); }
     }
 
     /// Whoever asked for it was told by now, or the next start knows from another note. Without this, that start tells.
@@ -186,10 +188,10 @@ public sealed class EraseWork
             its = JsonSerializer.Deserialize<Note>(text) ?? throw new JsonException();
         }
         // Said once. Nobody could open an account as long as it is there.
-        catch (JsonException) { Forget(store); return new(0, 0, 0, 0, "OmniGraft’s own note about it is damaged. Look whether all accounts are in the list."); }
+        catch (JsonException) { Forget(store); return new(0, 0, 0, 0, () => Phrase.Of("OmniGraft’s own note about it is damaged. Look whether all accounts are in the list.")); }
         // Nothing is erased in this start, so the accounts in the list can be opened.
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Ended[Files.Full(store.Root)] = false; return new(0, 0, 0, 0, "OmniGraft’s own note about it can’t be opened now. Quit OmniGraft and open it again to try once more."); }
-        string? problem = null;
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Ended[Files.Full(store.Root)] = false; return new(0, 0, 0, 0, () => Phrase.Of("OmniGraft’s own note about it can’t be opened now. Quit OmniGraft and open it again to try once more.")); }
+        Func<string>? problem = null;
         Account? renamed = null;
         if (its.InHand is { } hand)
             try
@@ -222,7 +224,7 @@ public sealed class EraseWork
                 else if (account is null && !isBack) its = its with { GoneFolders = its.GoneFolders + 1 };
                 its = its with { InHand = null };
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException) { problem = "The account it was working on couldn’t be put back in the list yet. Quit OmniGraft and open it again to try once more."; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException) { problem = () => Phrase.Of("The account it was working on couldn’t be put back in the list yet. Quit OmniGraft and open it again to try once more."); }
         // The rest of it is said once.
         var wasOver = its.IsOver;
         if (problem is null) Forget(store);

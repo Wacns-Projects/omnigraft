@@ -55,7 +55,7 @@
                   Visibility="{Binding CanOpen, Converter={StaticResource Shown}}" />
 
           <StackPanel>
-            <TextBlock Text="Limits" Style="{StaticResource PaneHeading}" />
+            <TextBlock Text="Limits" local:Languages.About="a heading" Style="{StaticResource PaneHeading}" />
             <!-- Only when the one above the list can’t be seen. -->
             <ContentControl x:Name="BarKey" Focusable="False" />
             <ItemsControl ItemsSource="{Binding Limits}" ItemTemplate="{StaticResource CardLimit}" Focusable="False" AutomationProperties.Name="Limits" />
@@ -72,7 +72,7 @@
             <ItemsControl x:Name="LimitLines" Style="{StaticResource Lines}" AutomationProperties.Name="Limits" />
           </StackPanel>
 
-          <TextBlock Text="Account" Style="{StaticResource PaneHeading}" />
+          <TextBlock Text="Account" local:Languages.About="a heading" Style="{StaticResource PaneHeading}" />
           <TextBlock Text="{Binding Identity}" Style="{StaticResource Fact}" />
           <TextBlock Text="{Binding PlanText}" Style="{StaticResource Fact}" Visibility="{Binding PlanText, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding PaidText}" Style="{StaticResource Fact}" Visibility="{Binding PaidText, Converter={StaticResource HasText}}" />

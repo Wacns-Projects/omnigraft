@@ -37,6 +37,7 @@ internal partial class MiniWindow : Window
         this.model = model;
         DataContext = model;
         InitializeComponent();
+        Languages.Dress(this);
         DemoPart.Show(model);
         if (model.Scene is not null) Title = $"{Title} - {DemoMark.Title}";
         WindowFamily.KeepOnTop(this, OnTop.Limits);

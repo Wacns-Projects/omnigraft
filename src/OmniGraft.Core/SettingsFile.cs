@@ -44,8 +44,8 @@ public static class SettingsFile
     {
         try { return Read(root, waits: true); }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return []; }
-        catch (JsonException) { throw new GraftException("The settings file is damaged, so it was left alone. Open OmniGraft: under Settings, Backup and reset, you can go back to a backup."); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException("Another program holds the settings file, or it may not be read. Try again in a moment."); }
+        catch (JsonException) { throw new GraftException(Phrase.Of("The settings file is damaged, so it was left alone. Open OmniGraft: under Settings, Backup and reset, you can go back to a backup.")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of("Another program holds the settings file, or it may not be read. Try again in a moment.")); }
     }
 
     /// When the choices are kept the same on several PCs, the time of a change counts, and the window can't tell it any more when it starts. In this file, so that both are saved or neither.
@@ -62,11 +62,11 @@ public static class SettingsFile
     /// <param name="version">Of this program. Somebody without any settings yet is new, and hears of no changes in it.</param>
     public static void Change(string root, Setting setting, SettingValue value, string version)
     {
-        if (EraseWork.IsUnderWay(root)) throw new GraftException("OmniGraft is erasing its data, so nothing was changed. If it isn't, open OmniGraft once and try again.");
+        if (EraseWork.IsUnderWay(root)) throw new GraftException(Phrase.Of("OmniGraft is erasing its data, so nothing was changed. If it isn't, open OmniGraft once and try again."));
         var own = Look(root);
         if (setting.Refusal(own, value) is { } why) throw new GraftException(why);
         // A new file would hide a loss: the window looks for a missing one at its start, and offers the last backup. Accounts alone say nothing, as they can be added without the window.
-        if (!File.Exists(PathIn(root)) && Erase.HasBackups(root)) throw new GraftException("There are backups, but no settings file, so nothing was changed. Open OmniGraft first: if the file was lost, it says so, and you can go back to a backup.");
+        if (!File.Exists(PathIn(root)) && Erase.HasBackups(root)) throw new GraftException(Phrase.Of("There are backups, but no settings file, so nothing was changed. Open OmniGraft first: if the file was lost, it says so, and you can go back to a backup."));
         // As the app has it at its first start, which it couldn't tell any more once there is a file.
         if (!File.Exists(PathIn(root))) (own["NewsSeen"], own["ShowsGuide"]) = (version, Erase.IsUnused(root));
         var before = own.DeepClone().AsObject();
@@ -74,6 +74,6 @@ public static class SettingsFile
         own[setting.Property] = value.Node;
         Note(root, before, own);
         try { Files.WriteAtomic(PathIn(root), own.ToJsonString(Json)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException("The settings couldn't be saved, so nothing was changed. Another program may hold the file. Try again in a moment."); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of("The settings couldn't be saved, so nothing was changed. Another program may hold the file. Try again in a moment.")); }
     }
 }

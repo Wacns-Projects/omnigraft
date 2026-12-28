@@ -34,7 +34,7 @@
           <!-- Between two apps, which the colours of the squares alone would have to tell. -->
           <Rectangle Height="1" Margin="8,4" Fill="{DynamicResource DividerStrokeColorDefaultBrush}" Visibility="{Binding Ring.StartsApp, Converter={StaticResource Shown}}" />
           <Button x:Name="Cell" Style="{StaticResource Cell}" Width="56" Padding="0" Click="ShowAccount" MouseEnter="CellEntered" GotKeyboardFocus="CellFocused"
-                  AutomationProperties.Name="{Binding Ring.Spoken}" AutomationProperties.HelpText="Shows it in OmniGraft">
+                  AutomationProperties.Name="{Binding Ring.Spoken}" AutomationProperties.HelpText="{local:Said 'Shows it in OmniGraft'}">
             <StackPanel Margin="0,6,0,4">
               <Grid Width="40" Height="40" HorizontalAlignment="Center">
                 <local:Ring Value="{Binding Ring.Arc}" Thickness="4" Track="{DynamicResource BarTrackBrush}">

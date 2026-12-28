@@ -19,7 +19,7 @@
           <TextBlock Text="{Binding Name}" Visibility="{Binding IsFirst, Converter={StaticResource Shown}}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level3" />
           <CheckBox x:Name="Switch" Content="{Binding Label}" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanSwitch}" Margin="0,4,0,0" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding State}" />
           <TextBlock x:Name="LineState" Text="{Binding State, NotifyOnTargetUpdated=True}" TargetUpdated="StateChangedHere" Style="{StaticResource Quiet}" Margin="28,0,0,0" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding State, Converter={StaticResource HasText}}" />
-          <Button Content="Repair" Click="Repair" HorizontalAlignment="Left" Margin="28,4,0,0" Visibility="{Binding CanRepair, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RepairSpoken}" />
+          <Button Content="{local:Said Repair}" Click="Repair" HorizontalAlignment="Left" Margin="28,4,0,0" Visibility="{Binding CanRepair, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RepairSpoken}" />
         </StackPanel>
         </Border>
       </DataTemplate>
