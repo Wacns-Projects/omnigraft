@@ -45,13 +45,13 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
                 if (!IsCurrent(copy.Folder, copy.About!.File, home)) return;
                 lock (current) current.Add(Path.GetFileName(copy.Folder));
             }, cancel);
-            var (gone, unreadable) = (new List<Chat>(), list.Unreadable);
+            var (gone, lost) = (new List<Chat>(), 0);
             Crew.ForEach(copies.Where(c => !here.Contains(Path.GetFileName(c.Folder))).ToList(), copy =>
             {
                 // It can hold earlier parts too, which are chats of their own.
                 var found = ListIn(account, copy.Folder, cancel).Chats.FirstOrDefault(c => Hash(c.Id) == Path.GetFileName(copy.Folder));
                 lock (gone)
-                    if (found is null) unreadable++;
+                    if (found is null) lost++;
                     else gone.Add(found with { IsKeptCopy = true, HasCopy = true, EndsOn = null, CopyOf = null, OnlyRead = OnlyACopy, Title = copy.About is { Title.Length: > 0 } known ? known.Title : found.Title });
             }, cancel);
             if (gone.Count > 0)
@@ -61,7 +61,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
                 var names = TokenRecords.Files(account).Select(f => NameOf(f.File.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 gone.RemoveAll(c => names.Contains(NameOf(c.File)));
             }
-            return list with { Chats = [.. list.Chats.Select(c => current.Contains(Hash(c.Id)) ? c with { HasCopy = true } : c), .. gone], Unreadable = unreadable };
+            return list with { Chats = [.. list.Chats.Select(c => current.Contains(Hash(c.Id)) ? c with { HasCopy = true } : c), .. gone], Unreadable = list.Unreadable + lost, LostCopies = lost };
         }
     }
 

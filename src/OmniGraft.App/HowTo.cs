@@ -61,6 +61,12 @@ internal static class HowTos
             "To see fewer, choose one under Account. In a narrow window, choose the filter button first.",
             "Open a conversation to read it.",
         ]) { Place = Place.Conversations },
+        new(Work, "Find keys left in conversations", "Keys and passwords that were pasted or printed there", "secret token leak credentials safety privacy",
+        [
+            "Open Conversations and choose Look for keys and passwords above the list. In the window that opens, choose Look now.",
+            "Choose one that was found, then Open conversation to see where it is.",
+            "Get a new key from its maker first, and have the old one withdrawn there. Deleting the conversation doesn’t make it safe again.",
+        ]) { Place = Place.Conversations },
         new(Work, "Continue a conversation", "In a terminal, with everything said so far", "resume go on chat",
         [
             "Open the conversation from the page Conversations.",

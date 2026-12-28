@@ -294,6 +294,21 @@ public sealed class ChatsAntigravityTests : IDisposable
     }
 
     [Fact]
+    public void TheSearchForSecretsReadsHelpers()
+    {
+        string Made(char last) => "gh" + "p_" + string.Concat(Enumerable.Range(0, 35).Select(i => (char)(i * 7 % 26 + (i % 3 == 0 ? 'A' : 'a')))) + last;
+        string Helper(int id, int of) => $"INSERT INTO conversation_summaries VALUES ('{Id(id)}', 'Look', '', '2030-05-14 12:00:00.1234567+02:00', '[]', '{Command}', 1, '{Id(of)}')";
+        Database(Command, Columns + ", parent_conversation_id text", [Row(1, "Shop")[..^1] + ", '')", Helper(2, 1), Helper(3, 2)]);
+        Save(1, Asked(0, "Go"));
+        Save(2, Asked(0, "Go") + Done(1, Made('2')));
+        Save(3, Asked(0, "Go") + Done(1, Made('3')));
+        var all = new List<SecretHit>();
+        Assert.Equal(default, SecretSearch.Find([], Chats(), SecretMarks.New(), hits => { lock (all) all.AddRange(hits); }, new Progress<double>(), default));
+        Assert.Equal([Id(2), Id(3)], all.Select(h => h.Chat.Id).Order());
+        Assert.All(all, h => Assert.Equal((Id(1), "Shop"), (h.Of?.Id, h.Title)));
+    }
+
+    [Fact]
     public void AFolderThatIsKnownOnlyLaterIsFilledInAndNeverLost()
     {
         var log = new TokenLog(root);

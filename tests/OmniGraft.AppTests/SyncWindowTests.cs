@@ -85,6 +85,8 @@ public sealed partial class TokensWindowTests
         Press(box.BackButton);
         await Seen(window, () => model.Settings.PanelSize == PanelSize.Roomy);
         Assert.True(model.Settings.Rings);
+        // Its answer gives the keyboard back, and on a slow PC that would come after what follows.
+        await Seen(window, () => System.Windows.Input.FocusManager.GetFocusedElement(window) == box.BackButton);
 
         box.OffButton.Focus();
         Press(box.OffButton);

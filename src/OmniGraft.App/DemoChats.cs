@@ -102,6 +102,26 @@ internal static class DemoChats
         return 0;
     }
 
+    /// By the real rules, as a few of the conversations have made-up keys in them.
+    public static SecretGaps FindSecrets(IReadOnlyList<Chat> chats, SecretMarks marks, Action<IReadOnlyList<SecretHit>> found, IProgress<double> progress, CancellationToken cancel, string view)
+    {
+        for (var i = 0; i < chats.Count; i++)
+        {
+            cancel.ThrowIfCancellationRequested();
+            Thread.Sleep(15);
+            if (view != "secrets-none" && SecretSearch.In(chats[i], Steps(chats[i]), marks) is { Count: > 0 } hits) found(hits);
+            progress.Report((i + 1.0) / chats.Count);
+            if (i < chats.Count * 0.6) continue;
+            // It stays there until somebody stops it.
+            if (view == "secrets-looking") cancel.WaitHandle.WaitOne();
+            if (view == "secrets-failed") throw new System.IO.IOException();
+        }
+        return view == "secrets-none" ? new(2, 1) : default;
+    }
+
+    /// Put together here, so that nothing in the source looks like a key.
+    private static string MadeUpKey(string start, int seed, int length) => start + new string(new Random(seed).GetItems<char>("ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", length));
+
     public static IReadOnlyList<StepPlace> Find(Chat chat, string words) => Hits(chat, words).Select(h => h.Place).ToList();
 
     private static IEnumerable<ChatHit> Hits(Chat chat, string words)
@@ -142,6 +162,8 @@ internal static class DemoChats
         Add(StepKind.Command, "npm test", "Bash", "3");
         Add(StepKind.Result, string.Join("\n", Enumerable.Range(1, 160).Select(n => $"ok {n} - the cart adds up {n} products and one discount")), "", "3");
         Add(StepKind.Reply, "All 160 tests pass now. The total of the example in your picture is 90.00.");
+        if (chat.Title == Subjects[8].Title) Add(StepKind.Command, $"curl -H \"Authorization: Bearer {MadeUpKey("gh" + "p_", 8, 36)}\" https://api.github.com/repos/you/website", "Bash", "k");
+        if (chat.Title == Subjects[4].Title) Add(StepKind.Result, $"DB_HOST=db.shop.net\nDB_PASSWORD={MadeUpKey("", 4, 14)}", "", "k");
         for (var i = 0; i < 6; i++)
         {
             Add(StepKind.Prompt, i % 2 == 0 ? "Please add a test for two discounts at once." : "Can you also round the total to whole cents?");

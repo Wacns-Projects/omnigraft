@@ -17,6 +17,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       short-commands.json                 the short commands and what was added to your PATH, only if you make one
       short-commands\                     the files of the short commands, and nothing else
       short-commands-old\                 files that were taken away while they ran, until they have ended
+      harmless.json                       codes of keys you marked as harmless in conversations, only if you mark one. Nobody can tell the key from its code
       projects.json                       which folders are tied to which accounts, only if you tie one
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
@@ -1407,6 +1408,50 @@ writes to the conversation and uses that account's limits. **Copy command** give
 
 Reading and searching save nothing from a conversation, except a file you ask for with **Save as** and copies you ask for with **Keep a copy**. `settings.json` keeps only how the list is grouped and whether **Settings > Conversations > Show conversations** is on.
 When it is off, **Conversations** and **Agents** are gone from the menu and open conversations close.
+
+### Keys and passwords left in conversations
+
+**Look for keys and passwords…** above the list, and `omnigraft secrets`, look through your conversations for secrets that were pasted
+or printed there. It happens only when you ask, and only on this PC: nothing is sent, and no key is tried out with a service, so OmniGraft can't
+say whether one still works. It covers the conversations of every account, also in added folders, opened exports and kept copies, but not deleted
+conversations. With each it reads its helper agents, what a ChatGPT conversation had before it was taken back, and what is saved with it but not shown: attached files, texts that hooks and skills added, what was there before it was shortened, and
+long output that the app keeps in files of its own. For Kimi and Grok that is all text in the folder of the session, such as the output of each command, plans, and the files that Grok keeps to undo a change. A reply that Grok saved in pieces is read as one. Such a find opens at the nearest step before it. **Stop** ends it, and what was found until then stays, without the titles of conversations that weren't read whole.
+
+All files in the folders where the apps keep conversations are read, also of an account whose list is empty, of sessions that Kimi or Grok don't list, and those that belong to no conversation, such as Claude's notes about a project.
+**Show file** then shows such a file in its folder. Text is found in any file, also in UTF-16 and between empty bytes.
+
+"Nothing found" is only said together with what wasn't read. The result counts each file that couldn't be read to the end, each folder that couldn't be opened, each conversation whose record is missing or damaged, and each link that leads out of these folders, as OmniGraft never follows one.
+It names accounts whose folder isn't there now. A damaged line in a conversation is searched as plain text, and the conversation still counts as not read to the end. The same goes for what is behind the first 64 MB of a file beside a conversation.
+Not read, and not counted: pictures, sound, films, PDFs and archives, which are known by their beginning, pictures inside a conversation, and what is kept outside these folders: files that a conversation merely names, output of Kimi outside its session, and conversations that Antigravity keeps only encrypted and doesn't list.
+In the folders where the Claude app's own agents work, only their conversations are read. The search was only tried with made-up conversations.
+
+It knows these kinds:
+
+- **Keys and tokens by their beginning**, as their makers describe them: Anthropic, OpenAI, OpenRouter, xAI, Hugging Face, Google, GitHub, GitLab, npm,
+  PyPI, Stripe (live keys), Slack, Cloudflare, Vercel, Sentry, HashiCorp Vault and SendGrid, and those that begin with `sk-`, as several AI services have them. Webhook addresses of Slack and Discord, and tokens of Telegram bots.
+- **Azure** keys in a connection string, and **AWS** secret keys behind their name or close to their ID.
+- **Private keys**, sign-in tokens (JWT) that haven't expired, and passwords in addresses such as those of databases.
+- **Passwords and keys that are named as such**: something with `password`, `passwd`, `passphrase` or `pwd`, and with `api_key`, `secret`, `secret_key`, `access_token`, `auth_token`, `refresh_token`, `bot_token`, `private_token`, `storage_key` or `Bearer`.
+
+They are found in lines of `.env` files, JSON (also inside other text), YAML, headers, command lines and addresses. These forms are **not** found: a password in a sentence or behind a short option such as `-p`, one in `Authorization: Basic`,
+an Azure key outside a connection string, and an AWS key behind an option such as `--aws-secret-access-key`.
+
+Few false alarms count more here than finding everything. So it leaves out placeholders, examples, test keys, code, passwords without a digit or with fewer than
+8 characters, and addresses on this PC. **Finding nothing is no proof that there is nothing.**
+
+A find is always masked: its kind, at most a few characters after the usual beginning, and where, when and how often it is there. Passwords show nothing at all.
+The title of its conversation is shown only as far as it is surely harmless: all that follows the word password is hidden, also when it is no find, and so is all that looks like a key. When hardly anything would be left, the folder stands there instead.
+The same secret in several conversations is one group. **Open conversation** leads to the place. The conversation itself is shown there as it is saved, with the secret in it.
+
+What to do, in this order: get a new key from its maker and put it where the old one was used, then have the old one withdrawn there. Deleting the conversation
+doesn't make the key safe again, as it was sent to the maker of the app with the conversation. OmniGraft doesn't change the text in the files of the apps.
+
+What was found is forgotten when you close the window. Only **Mark as harmless** saves something, so that the same key isn't shown each time: a code in `harmless.json`,
+made with a random key that Windows keeps for your user. Nobody can tell the secret from it, or try out passwords against it without that key. These codes aren't in a backup.
+If the file can't be read, such as one from another PC, everything is shown and the file is left as it is. Move it aside to mark anew.
+
+`omnigraft secrets [<app> [<name>]]` shows the same as text, and with `--json` for other programs, masked too. It returns 0 when nothing was found, 3 when something was, and 4 when
+nothing was found but not everything was read. The JSON has the files and folders that couldn't be read in `unread`, links in `linksNotFollowed`, and accounts whose folder is gone in `foldersNotFound`. `conversation` is null for a file that belongs to none.
 
 **Arrange**, in the bar below the list, pins, renames, tags or hides the chosen conversations. This is kept in `conversations.json` in OmniGraft's folder, by app and ID, so copies of a conversation in two
 accounts share it. The apps' own records aren't changed, so the apps still show their own titles. Hidden conversations are still in the search, which says how many it left out; choose **Hidden**
