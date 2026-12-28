@@ -98,7 +98,6 @@ public sealed class LimitChangesTests
     {
         Assert.Single(await Watch(change: s => s.AlertWhenWorthChanges = true));
         var model = await Loaded();
-        await model.Saved;
         var notice = Assert.Single(backend.Notices, n => n.Title.Contains("seems to buy less"));
         Assert.Equal((NoticeKind.Limit, NoticeAbout.Usage), (notice.Kind, notice.About));
         var past = new PastNoticesModel(model);
@@ -160,6 +159,8 @@ public sealed class LimitChangesTests
         told.Clear();
         var (asked, saves) = (backend.Reads.Count, backend.SettingsSaves);
         await model.WatchWorthAsync();
+        // Notices are saved in the background, one after the other, so this one waits for them.
+        await model.LoadNoticesAsync();
         Assert.Equal(asked, backend.Reads.Count);
         // What was told is saved with the settings, for the next start.
         Assert.Equal(told.Count > 0, backend.SettingsSaves > saves);
