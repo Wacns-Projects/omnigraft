@@ -95,6 +95,28 @@ public sealed class LimitMessagesTests
         Assert.Empty(backend.SentToService);
     }
 
+    [Theory]
+    [InlineData("off")]
+    [InlineData("forgotten")]
+    [InlineData("elsewhere")]
+    [InlineData("offline")]
+    public async Task What_still_waits_is_not_sent_once_that_is_not_wanted_any_more(string how)
+    {
+        var model = await Loaded();
+        var first = new TaskCompletionSource();
+        backend.ServiceTakes = first.Task;
+        await Read(model, Five(4));
+        await Until(() => backend.SentToService.Count == 1);
+        await Read(model, Five(0));
+        Assert.Equal(2, told.Count);
+        if (how == "offline") model.StaysOffline = true;
+        else model.SaveMessages(how != "off", how == "forgotten" ? null : how == "off" ? Target : MessageTarget.Read(MessageService.Ntfy, "", "", "another-made-up-topic").Its!);
+        first.SetResult();
+        await Until(() => !model.IsAtWork);
+        Assert.Single(backend.SentToService);
+        if (how == "elsewhere") Assert.Equal("On, to ntfy.sh.", model.MessageSummary);
+    }
+
     [Fact]
     public async Task Offline_nothing_is_sent_not_even_a_test()
     {

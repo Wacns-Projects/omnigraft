@@ -51,15 +51,20 @@ internal sealed partial class MainModel
     private async Task SendAfterAsync(Task before, MessageTarget target, string title, string text)
     {
         await before;
+        // One before it can take long. Meanwhile the person may have turned this off or chosen another place.
+        bool IsWanted() => Settings.SendsMessages && SavedMessages == target;
+        if (!IsWanted() || IsOffline) return;
         var time = now();
         try
         {
             await Task.Run(() => backend.SendToServiceAsync(target, title, text, quitting.Token));
+            if (!IsWanted()) return;
             messageState = () => Phrase.Of($"The last one was sent at {ClockTime.Text(time)}.");
         }
         catch (OperationCanceledException) { return; }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
+            if (!IsWanted()) return;
             var problem = Problem.Describe(e, Phrase.Of("It couldn’t be sent."));
             messageState = () => Phrase.Of($"The last one, at {ClockTime.Text(time)}, wasn’t sent: {problem}");
         }
