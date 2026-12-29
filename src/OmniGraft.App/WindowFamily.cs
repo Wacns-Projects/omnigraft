@@ -36,7 +36,7 @@ internal static class WindowFamily
         // These are only hidden when they are closed, and kept for the next time.
         var its when its == main || its == panel || its is DictationBar => its.IsVisible,
         // Limits that stay on screen come back by themselves, so they count only while they are used.
-        var limits when limits is MiniWindow or EdgeWindow => limits.IsVisible && (limits.IsMouseOver || limits.IsKeyboardFocusWithin),
+        var limits when limits is MiniWindow or EdgeWindow or WidgetWindow => limits.IsVisible && (limits.IsMouseOver || limits.IsKeyboardFocusWithin),
         var its => its.IsLoaded,
     });
 

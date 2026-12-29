@@ -56,7 +56,7 @@ public sealed record CommandCopy(Provider App, string File, CommandSource Source
 }
 
 /// <summary>Finds every copy of the commands of the makers, and knows the makers' own lines to install and update them.
-/// Nothing is asked on the internet, so whether a version is the newest isn't known here.</summary>
+/// Nothing is asked on the internet here. Which versions are out is in CommandNews.</summary>
 public static class Commands
 {
     internal const string FileVariable = "OMNIGRAFT_COMMAND";
@@ -184,15 +184,30 @@ public static class Commands
     {
         var line = copy.UpdateForCmd ?? throw new GraftException(Phrase.Of("OmniGraft doesn’t know how this copy was installed."));
         if (CommandInUse.Why(copy, programs) is { } why) throw new GraftException(why);
-        // The account that is used without OmniGraft, whatever this was started from.
-        var start = Launcher.StartInfo(Launcher.CliPlan(Account.Default(copy.App), Path.Combine(Environment.SystemDirectory, "cmd.exe"), []));
-        start.Arguments = $"/d /s /c \"{line} & echo. & pause\"";
-        start.Environment["PATH"] = path;
+        var start = InTerminal(copy.App, line, path);
         start.Environment[FileVariable] = copy.File;
-        // Or cmd would take a program of that name in the current folder.
-        start.Environment["NoDefaultCurrentDirectoryInExePath"] = "1";
         // npm would otherwise update, or add, the copy in its usual folder.
         if (copy.Source == CommandSource.Npm) start.Environment["npm_config_prefix"] = Path.GetDirectoryName(copy.File);
+        return start;
+    }
+
+    /// The maker's line as it is run and shown, whatever terminal it comes from. Two of the makers write it for PowerShell only.
+    public static string InstallRuns(Provider app) => InstallLine(app) is var line && line.StartsWith("powershell ", StringComparison.Ordinal) ? line : $"powershell -ExecutionPolicy ByPass -c \"{line}\"";
+
+    /// A terminal that runs the maker's own installer, and stays open until a key is pressed. Only started after the person agreed.
+    public static ProcessStartInfo Installing(Provider app, string path) => InTerminal(app, InstallRuns(app), path);
+
+    /// The .exe version of Claude for Windows. Stays open only when something went wrong.
+    public static ProcessStartInfo UpdatingClaude(string path) => InTerminal(Provider.Claude, "winget upgrade --id Anthropic.Claude --exact --source winget", path, onlyAfterProblem: true);
+
+    private static ProcessStartInfo InTerminal(Provider app, string line, string path, bool onlyAfterProblem = false)
+    {
+        // The account that is used without OmniGraft, whatever this was started from.
+        var start = Launcher.StartInfo(Launcher.CliPlan(Account.Default(app), Path.Combine(Environment.SystemDirectory, "cmd.exe"), []));
+        start.Arguments = $"/d /s /c \"{line} {(onlyAfterProblem ? "|| (echo. & pause)" : "& echo. & pause")}\"";
+        start.Environment["PATH"] = path;
+        // Or cmd would take a program of that name in the current folder.
+        start.Environment["NoDefaultCurrentDirectoryInExePath"] = "1";
         return start;
     }
 

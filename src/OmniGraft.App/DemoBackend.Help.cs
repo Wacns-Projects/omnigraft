@@ -8,6 +8,10 @@ internal partial class DemoBackend
     /// For pictures.
     public bool StartIsBlocked { get; init; }
     public void ShowStartupApps() => throw new GraftException(Phrase.Of("The demo doesn’t open the settings of Windows."));
+    public bool CanTakeClaudeLinks => true;
+    public bool TakesClaudeLinks { get; set; }
+    public bool? HasClaudeLinks { get; init; } = false;
+    public void ShowDefaultApps() => throw new GraftException(Phrase.Of("The demo doesn’t open the settings of Windows."));
     public bool FromSetup => true;
     public void OpenPage(string page) => throw new GraftException(Phrase.Of("The demo opens no browser."));
 
@@ -58,7 +62,7 @@ internal partial class DemoBackend
     /// In megabytes. They add up to what OmniGraft itself takes.
     private static readonly Dictionary<OwnKind, double> OwnMegabytes = new()
     {
-        [OwnKind.Kept] = 128, [OwnKind.Deleted] = 41, [OwnKind.Exports] = 36, [OwnKind.Counts] = 27, [OwnKind.Lists] = 0.4, [OwnKind.Backups] = 0.3, [OwnKind.Speech] = 182, [OwnKind.Logs] = 0.9, [OwnKind.Leftovers] = 2.1, [OwnKind.Notices] = 0.1, [OwnKind.Other] = 0.2,
+        [OwnKind.Kept] = 128, [OwnKind.Deleted] = 41, [OwnKind.Exports] = 36, [OwnKind.Counts] = 27, [OwnKind.Lists] = 0.4, [OwnKind.Backups] = 0.3, [OwnKind.Speech] = 182, [OwnKind.Logs] = 0.9, [OwnKind.Leftovers] = 2.1, [OwnKind.Notices] = 0.1, [OwnKind.Dictations] = 0.1, [OwnKind.Other] = 0.2,
     };
     private readonly HashSet<OwnKind> ownDeleted = [];
 

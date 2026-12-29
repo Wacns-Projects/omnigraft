@@ -10,7 +10,7 @@ namespace OmniGraft.Core;
 public enum ProxyUse { Windows, None, Own }
 
 /// <summary>What OmniGraft connects to the internet for by itself.</summary>
-public enum InternetUse { Limits, Faults, Updates, Speech, Check }
+public enum InternetUse { Limits, Faults, Updates, Commands, Claude, Speech, Messages, Check }
 
 /// <summary>One of them, as the person reads it. Hosts are those that are asked first; a download can lead on to another one.</summary>
 public sealed record InternetPlace(InternetUse Use, IReadOnlyList<string> Hosts)
@@ -21,7 +21,10 @@ public sealed record InternetPlace(InternetUse Use, IReadOnlyList<string> Hosts)
         InternetUse.Limits => Phrase.Of("limits and usage"),
         InternetUse.Faults => Phrase.Of("faults of the services"),
         InternetUse.Updates => Phrase.Of("updates of OmniGraft"),
+        InternetUse.Commands => Phrase.Of("newer versions of the commands"),
+        InternetUse.Claude => Phrase.Of("a newer Claude for Windows"),
         InternetUse.Speech => Phrase.Of("the speech model"),
+        InternetUse.Messages => Phrase.Of("limit notifications to a messaging service"),
         _ => Phrase.Of("the health check and the test of the connection"),
     };
 }
@@ -171,7 +174,11 @@ public static class Internet
         new(InternetUse.Limits, ["api.anthropic.com"]),
         new(InternetUse.Faults, ["status.claude.com", "status.openai.com", "status.moonshot.cn", "status.x.ai"]),
         new(InternetUse.Updates, ["github.com", "api.github.com"]),
+        new(InternetUse.Commands, ["registry.npmjs.org", "downloads.claude.ai", "releases.openai.com", "antigravity-cli-auto-updater-974169037036.us-central1.run.app", "code.kimi.ai", "x.ai"]),
+        new(InternetUse.Claude, ["claude.ai", "downloads.claude.ai"]),
         new(InternetUse.Speech, ["huggingface.co"]),
+        // Only the one that the person set up. A server of ntfy can also be their own.
+        new(InternetUse.Messages, ["ntfy.sh", "api.telegram.org", "discord.com", "hooks.slack.com"]),
         new(InternetUse.Check, ["status.claude.com", "status.openai.com", "github.com"]),
     ];
 

@@ -96,6 +96,9 @@
             <local:SettingLine Text="Icon by the cloc_k shows" IsEnabled="{Binding ShowsTrayIcon, Mode=OneWay}" Words="tray taskbar notification area system">
               <ComboBox x:Name="TrayChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TrayChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayShows}" />
             </local:SettingLine>
+            <local:SettingLine Text="Name the account in front" IsEnabled="{Binding ShowsTrayIcon, Mode=OneWay}" Words="tray active current window using now focus" Note="The text at the icon and its menu begin with the account whose app you use, and what it has left. In a terminal, only while the conversation on screen is named too">
+              <CheckBox x:Name="FrontChoice" Style="{StaticResource Switch}" IsChecked="{Binding NameInFront}" />
+            </local:SettingLine>
             <local:TrayIconBox x:Name="TrayIconBox" IsEnabled="{Binding ShowsTrayIcon, Mode=OneWay}" />
             <local:PanelBox x:Name="PanelBox" />
             <local:UsageKeyBox x:Name="UsageKeyBox" DataContext="{Binding UsageKey}" />
@@ -104,14 +107,25 @@
             <local:SettingLine Text="Keep limits on screen" Words="mini small window widget overlay always on top floating" Note="{Binding MiniNote, Mode=OneWay}">
               <CheckBox x:Name="MiniChoice" Style="{StaticResource Switch}" IsChecked="{Binding ShowMini}" />
             </local:SettingLine>
-            <local:SettingLine Text="Show the mini window as" Words="edge panel ring circle gauge side sidebar dock" Note="At the edge, each account has a ring for its lowest limit">
+            <local:SettingLine Text="Show the mini window as" Words="edge panel ring circle gauge side sidebar dock top bottom" Note="At an edge, each account has a ring for its lowest limit">
               <ComboBox x:Name="MiniFormChoice" Style="{StaticResource Choice}" ItemsSource="{x:Static local:MainModel.MiniForms}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding MiniForm}" />
             </local:SettingLine>
             <local:SettingLine x:Name="MiniScreenLine" Text="Screen of the rings" Words="monitor display" Visibility="{Binding OffersMiniScreen, Mode=OneWay, Converter={StaticResource Shown}}">
               <ComboBox x:Name="MiniScreenChoice" Style="{StaticResource Choice}" ItemsSource="{Binding MiniScreens, Mode=OneTime}" DisplayMemberPath="Value" SelectedItem="{Binding MiniScreen}" />
             </local:SettingLine>
+            <local:SettingLine x:Name="RingLookLine" Text="Show at the edge" Words="rings figures percent look compact" Note="Without figures, a sign on a ring says when a limit is low, used up or old" Visibility="{Binding MiniIsAtEdge, Mode=OneWay, Converter={StaticResource Shown}}">
+              <ComboBox x:Name="RingLookChoice" Style="{StaticResource Choice}" ItemsSource="{x:Static local:MainModel.RingLooks}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding MiniRingLook}" />
+            </local:SettingLine>
+            <local:SettingLine x:Name="RingSizeLine" Text="Size of the rings" Words="small large bigger smaller edge" Visibility="{Binding MiniIsAtEdge, Mode=OneWay, Converter={StaticResource Shown}}">
+              <ComboBox x:Name="RingSizeChoice" Style="{StaticResource Choice}" ItemsSource="{x:Static local:MainModel.RingSizes}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding MiniRingSize}" />
+            </local:SettingLine>
             <local:SettingLine Text="Limits in the mini window" Note="The lowest of each account, unless you choose others">
               <Button Content="Choose…" Click="ChooseMiniLimits" AutomationProperties.Name="Choose the limits in the mini window" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Desktop">
+            <local:SettingLine Text="Widgets on the desktop" Words="widget gadget background figure chart history" Note="{Binding WidgetNote, Mode=OneWay}">
+              <Button x:Name="WidgetsButton" Content="Choose…" Click="ChooseWidgets" AutomationProperties.Name="Choose the widgets on the desktop" />
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Accounts">
@@ -276,6 +290,9 @@
             <local:SettingLine Text="Tell me 2 days before a saved reset of ChatGPT expires">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertBeforeExpiry}" />
             </local:SettingLine>
+            <local:SettingLine Text="Tell me 3 days before a sign-in to Claude Code ends" Note="Claude Code renews one that you use. The other commands don’t say when theirs ends." Words="expire login expiry">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertBeforeSignInEnds}" />
+            </local:SettingLine>
             <local:SettingLine Text="Tell me when a limit resets before its time" Note="Once two readings in a row show it. Not for Antigravity, which doesn’t name the plan, or with Claude Code’s own sign-in." Words="early reset given back">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenResetEarly}" />
             </local:SettingLine>
@@ -356,6 +373,12 @@
               <Button Content="Program…" Click="ShowCommand" AutomationProperties.Name="Program of your own to run on a limit event" AutomationProperties.HelpText="{Binding CommandSummary}" />
               <local:SettingLine.Below>
                 <TextBlock x:Name="CommandSummary" Text="{Binding CommandSummary}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+              </local:SettingLine.Below>
+            </local:SettingLine>
+            <local:SettingLine Text="Send limit notifications to a messaging service" Words="phone push ntfy telegram discord slack webhook message mobile" Note="Reaches your phone through ntfy, Telegram, Discord or Slack">
+              <Button x:Name="ServiceButton" Content="Service…" Click="ShowService" AutomationProperties.Name="Messaging service for limit notifications" AutomationProperties.HelpText="{Binding MessageSummary, Mode=OneWay}" />
+              <local:SettingLine.Below>
+                <TextBlock x:Name="MessageSummary" local:Messages.Announces="True" Text="{Binding MessageSummary, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
               </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Notifications and warnings about agents"
@@ -475,9 +498,32 @@
                          Note="While OmniGraft is running. Work and terminals inside Claude don’t come back.">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ReopenAfterUpdate}" />
             </local:SettingLine>
+            <local:SettingLine x:Name="ClaudeStopLine" Text="Update Claude only when I ask" Words="automatic updates stop turn off policy administrator version"
+                         Note="Security fixes then come later too. Windows asks for an administrator."
+                         Info="This uses the setting that Anthropic has for organisations. It counts for all accounts of Claude for Windows, not for the command claude. Your organisation’s own settings are left alone.">
+              <Button x:Name="ClaudeStopButton" Content="{local:Said Stop its updates…}" IsEnabled="False" Click="ChangeClaudeStop" />
+              <local:SettingLine.Below>
+                <TextBlock x:Name="ClaudeStopText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+              </local:SettingLine.Below>
+            </local:SettingLine>
             <local:SettingLine Text="Claude sign-ins in other folders" Info="Some tools keep a Claude sign-in in a folder of their own, such as .claude-work. OmniGraft can show its limits in your list. It only reads there, and never opens or signs in to such an account."
                          Note="Show their limits too">
               <Button Content="Other folders…" Click="ShowSignIns" AutomationProperties.Name="Show limits of Claude sign-ins in other folders" />
+            </local:SettingLine>
+            <local:SettingLine Text="Ask which Claude a browser sign-in is for" Info="Signing in with Google, a company or an emailed link ends in the browser, which hands a claude link to Windows. Windows gives it to your usual Claude, whichever window asked. With this on, OmniGraft gets these links, asks which open account you started in, and passes the link on. It never saves, logs or shows one. Links that aren’t an answer to a window go to your usual Claude as before."
+                         Note="For sign-ins with Google, a company or an emailed link while several Claudes are open" Words="login sso magic link protocol handler default apps wrong window">
+              <CheckBox x:Name="LinkSwitch" Style="{StaticResource Switch}" IsChecked="{Binding TakesClaudeLinks}" IsEnabled="{Binding CanTakeClaudeLinks}" />
+              <local:SettingLine.Below>
+                <StackPanel x:Name="LinkPart" Margin="0,8,0,0">
+                  <local:CautionText Text="All links of Claude then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Claude in Windows again." />
+                  <TextBlock x:Name="LinkState" Text="{Binding ClaudeLinkState, Mode=OneWay}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding ClaudeLinkState, Mode=OneWay, Converter={StaticResource HasText}}" />
+                  <WrapPanel Margin="0,6,0,0">
+                    <Button x:Name="DefaultAppsButton" Content="Open Default apps" Click="ShowDefaultApps" Margin="0,2,12,2" AutomationProperties.Name="Open Default apps in the settings of Windows" AutomationProperties.HelpText="{Binding Text, ElementName=LinkState}"
+                            Visibility="{Binding ShowsDefaultApps, Mode=OneWay, Converter={StaticResource Shown}}" />
+                    <TextBlock x:Name="LinkAnswer" Text="{Binding ClaudeLinkAnswer, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
+                  </WrapPanel>
+                </StackPanel>
+              </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Another PC">
@@ -586,8 +632,8 @@
               </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Commands of the apps" Words="claude codex agy kimi grok install" Info="With claude, codex, agy, kimi and grok you use Claude Code, Codex, Antigravity, Kimi Code and Grok Build in a terminal. They are programs of their own, and their updates don’t come with those of the apps."
-                         Note="See and update them. An update always opens in the Command Prompt.">
-              <Button x:Name="CommandsButton" Content="Commands…" Click="ShowCommands" AutomationProperties.Name="See and update the commands of the apps" />
+                         Note="Install, see and update them. That always opens in the Command Prompt.">
+              <Button x:Name="CommandsButton" Content="Commands…" Click="ShowCommands" AutomationProperties.Name="Install, see and update the commands of the apps" />
             </local:SettingLine>
             <local:SettingLine x:Name="WordLine" Text="Type _omnigraft in every terminal" Words="path command line cli short word environment" Note="Looking…">
               <CheckBox x:Name="WordSwitch" Style="{StaticResource Switch}" IsEnabled="False" Click="ChangeWord" />

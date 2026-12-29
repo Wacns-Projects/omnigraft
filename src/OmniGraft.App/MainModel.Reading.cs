@@ -146,6 +146,8 @@ internal sealed partial class MainModel
             var signIn = await Task.Run(() => backend.ReadSignIn(account), cancel);
             var isNew = signIn != row.SignIn;
             row.SignIn = signIn;
+            row.SignInEndText = SignInEndText(row);
+            TellSignInEnds(row);
             if (!row.HasReadableLimits)
             {
                 row.UsageNote = signIn.SignedIn == false ? row.SignsIn ? Phrase.Of("Choose “Sign in” in the menu of this account to use it.") : Phrase.Of($"Open {Providers.Label(account.Provider)} here to sign in.")
@@ -240,7 +242,9 @@ internal sealed partial class MainModel
             TellOfEarlyResets(row);
             Log(new(LogEvent.UsageRead, row.Account));
             SaveFigures();
-            return outcome = true;
+            outcome = true;
+            await ReadSecondAsync(row, account, cancel);
+            return outcome;
         }
         catch (Exception) when (cancel.IsCancellationRequested) { return null; }
         catch (Exception) when (row.Account.Paused) { Pause(row); return null; }

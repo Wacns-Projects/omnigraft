@@ -12,6 +12,7 @@ PastNoticesModel
 MainModel.Waits
 Recap
 MainModel.Alerts
+MainModel.SignInEnds
 LimitWindow
 Usage.ChatGpt
 Usage.Grok
@@ -58,6 +59,16 @@ OwnLevels
 TrayAccountsDialog
 AppText
 EdgeRings
+no: Flat
+no: Tall
+no: Grip
+no: OmniGraft message
+DeskWidgets
+WidgetWindow
+WidgetsDialog
+MessageServiceDialog
+MainModel.Messages
+MessageServices
 NoticeSound
 MiniLimitsDialog
 WorkDaysBox

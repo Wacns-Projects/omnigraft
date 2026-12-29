@@ -51,6 +51,8 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     /// The title of the conversation in the window in front, or "". When a window has several, it is the one used last.
     public string OnScreen { get; private set; } = "";
     public event Action? OnScreenChanged;
+    /// The window in front and the account of the session in it, by the last look that was to name the conversation.
+    public (nint Window, Account Home)? InFront { get; private set; }
     /// How many wait for the person, by the last look.
     public int Waiting { get; private set; }
     public event Action? WaitingChanged;
@@ -84,7 +86,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
 
     private async Task LookOnceAsync()
     {
-        if (wanted() == default) { known = null; held.Clear(); unseen.Clear(); windows.Clear(); warnings.Clear(); backend.Check([], null, quit); Mark([]); Name(""); await CountAsync(); return; }
+        if (wanted() == default) { known = null; held.Clear(); unseen.Clear(); windows.Clear(); warnings.Clear(); backend.Check([], null, quit); Mark([]); InFront = null; Name(""); await CountAsync(); return; }
         looking = true;
         try
         {
@@ -96,7 +98,8 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
             // Here and not in the look itself, which is on another thread than the menu.
             Waits(known is null || wishes == default && !IsShown() ? 0 : known.Values.Count(a => a.State == AgentState.Waiting));
             if (wishes.Badges) Mark(look.Marks); else Mark([]);
-            if (!wishes.Name) Name(""); else if (look.Name is { } name) Name(name);
+            if (!wishes.Name) Name(""); else if (look.Name is { } name) { InFront = look.InFront; Name(name); }
+            if (!wishes.Name) InFront = null;
             foreach (var gone in warnings.Keys.Where(k => known?.ContainsKey(k) != true).ToList()) warnings.Remove(gone);
             var warned = new List<Agent>();
             foreach (var its in look.Warnings.GroupBy(w => w.Agent.Key))
@@ -152,7 +155,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     }
 
     /// Name is null when nothing can be said, such as while OmniGraft itself is in front.
-    private (List<Agent> News, Dictionary<nint, AgentState> Marks, string? Name, IReadOnlyList<AgentWarning> Warnings) Look(IReadOnlyList<Account> all, AgentWishes wishes)
+    private (List<Agent> News, Dictionary<nint, AgentState> Marks, string? Name, (nint Window, Account Home)? InFront, IReadOnlyList<AgentWarning> Warnings) Look(IReadOnlyList<Account> all, AgentWishes wishes)
     {
         // Its turn is over when only a command in the background still runs.
         var agents = WithAsked(backend.Agents(all, quit)).Select(a => a.IsBackground ? a with { State = AgentState.Idle } : a).ToList();
@@ -186,14 +189,15 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
                 // Those that wait come first, and matter more.
                 else if (WindowOf(agent) is not 0 and var window) marks.TryAdd(window, agent.State);
 
-        var name = !wishes.Name || front == 0 ? null : agents.Where(a => WindowOf(a) == front).MaxBy(a => a.Written ?? a.Since) is { } shown ? NameOf(shown) : "";
+        var shown = !wishes.Name || front == 0 ? null : agents.Where(a => WindowOf(a) == front).MaxBy(a => a.Written ?? a.Since);
+        var name = !wishes.Name || front == 0 ? null : shown is null ? "" : NameOf(shown);
         IReadOnlyList<AgentWarning> found = [];
         try { found = backend.Check(agents, wishes.Guard, quit); }
         // The states are still good.
         catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException)) { }
         // Only now, so that a look that fails leaves its news to the next one.
         known = states;
-        return (news, marks, name, found);
+        return (news, marks, name, shown is null ? null : (front, shown.Home), found);
     }
 
     private void Tell(List<Agent> news, List<Agent> warned)

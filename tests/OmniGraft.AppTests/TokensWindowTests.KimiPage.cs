@@ -62,7 +62,8 @@ public sealed partial class TokensWindowTests
         await model.OpenPageAsync(row);
         Assert.Equal("Kimi Code runs as this account.", row.Opened);
         Assert.False(row.PageIsOn);
-        Assert.False(model.IsAtWork);
+        // The first reading of the limits may still run.
+        await Comes(() => !model.IsAtWork);
     }
 
     [Fact]

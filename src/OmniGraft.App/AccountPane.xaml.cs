@@ -20,6 +20,8 @@ internal partial class AccountPane : UserControl
 
     public event Action? Leave;
     public event RoutedEventHandler? Opens;
+    /// For an account that still runs an older version.
+    public event Action<AccountRow>? Restarts;
 
     public void Show(AccountRow? row, IReadOnlyList<AccountAction> actions)
     {
@@ -63,6 +65,7 @@ internal partial class AccountPane : UserControl
         line.Action.Do(line.Row);
     }
 
+    private void Restart(object sender, RoutedEventArgs e) { if (row is not null) Restarts?.Invoke(row); }
     private void Open(object sender, RoutedEventArgs e) => Opens?.Invoke(this, e);
     private void Close(object sender, RoutedEventArgs e) => Leave?.Invoke();
 }

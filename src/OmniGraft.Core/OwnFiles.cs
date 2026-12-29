@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace OmniGraft.Core;
 
 /// <summary>What OmniGraft keeps in its own folder. Only Logs and Leftovers can be deleted.</summary>
-public enum OwnKind { Kept, Deleted, Exports, Counts, Lists, Backups, Speech, Logs, Leftovers, Other, Unmatched, Notices }
+public enum OwnKind { Kept, Deleted, Exports, Counts, Lists, Backups, Speech, Logs, Leftovers, Other, Unmatched, Notices, Dictations }
 
 /// <summary>Tells OmniGraft's own files apart. The folders of accounts are not part of it, except those that couldn't be matched to one.</summary>
 internal static partial class OwnFiles
@@ -29,6 +29,8 @@ internal static partial class OwnFiles
                 "wallpaper.jpg" => OwnKind.Lists,
                 // It has a button of its own to clear it, under Notifications.
                 "notices.jsonl" => OwnKind.Notices,
+                // Under Dictation, one or all.
+                PastDictations.FileName => OwnKind.Dictations,
                 // The last figures of each account, in limits.json, are read anew with the next check.
                 _ => OwnKind.Other,
             };

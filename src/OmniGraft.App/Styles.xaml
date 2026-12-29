@@ -42,6 +42,15 @@
     <Setter Property="AutomationProperties.HeadingLevel" Value="Level3" />
   </Style>
 
+  <!-- Above one of two groups of the same kind below a PaneHeading. -->
+  <Style x:Key="PaneSubheading" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="0,8,0,2" />
+    <Setter Property="AutomationProperties.HeadingLevel" Value="Level4" />
+  </Style>
+
   <!-- The colour of an app, for anything that has a Provider. Its name always stands beside it. -->
   <Style x:Key="AppTile" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource AntigravityBrush}" />

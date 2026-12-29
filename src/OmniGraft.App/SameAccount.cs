@@ -42,7 +42,7 @@ internal static class SameAccount
     /// The sign-in of a Claude entry whose limits aren't shown there.
     private static string Second(AccountRow row, IReadOnlyList<AccountRow> same, IReadOnlyList<AccountRow> rows)
     {
-        if (row.Account.Paused || row.SignIn?.Claude is not { App: { } app, Command: { } command } both) return "";
+        if (row.Account.Paused || row.SignIn?.Claude is not { App: { } app, Command: { } command } both || row.SecondTitle.Length > 0) return "";
         if (SourceOf(row, both) is not { } source) return Phrase.Of("Signed in twice: in the Claude app and in Claude Code.");
         var (its, other, name) = source == LimitSource.App ? (app, command, Apps.ProgramName(Provider.Claude)) : (command, app, Phrase.Of("the Claude app"));
         var there = rows.Where(r => r != row && Login(r) is { } login && login.IsSame(other)).ToList();

@@ -16,21 +16,24 @@ internal sealed partial class MainModel
     {
         if (Several.HoldsQuit) Say(() => Phrase.Of("OmniGraft quits as soon as it is done with the account it is working on."));
         else if (Backup.IsErasing) Say(() => Phrase.Of("OmniGraft quits as soon as the account it is erasing is in the Recycle Bin."));
+        else if (ClaudeInstaller.HoldsQuit) Say(() => Phrase.Of("OmniGraft quits as soon as Claude is updated and your accounts are open again."));
         else if (HoldsPages) Say(() => Phrase.Of("OmniGraft quits as soon as Kimi’s web page has ended."));
         // Also without one that is seen here, as nothing may start any more.
-        return Task.WhenAll(Several.QuitAsync(), Backup.QuitAsync(), Task.Run(backend.StopKimiPages));
+        return Task.WhenAll(Several.QuitAsync(), Backup.QuitAsync(), ClaudeInstaller.QuitAsync(), Task.Run(backend.StopKimiPages));
     }
 
     /// Asks the app to end, and stops one that only hides its window. Null for a problem means that it was done as far as anyone can tell.
-    private async Task<(CloseResult Result, Exception? Problem)> EndAsync(AccountRow row)
+    /// Gently only asks that one once more, and stops nothing.
+    private async Task<(CloseResult Result, Exception? Problem)> EndAsync(AccountRow row, bool gently = false)
     {
         (row.Closes, row.Busy) = (true, true);
         ClaudeUpdates.Closes(row.Account);
         try
         {
             var result = await Task.Run(() => backend.Close(row.Account));
+            if (gently && result == CloseResult.Hidden) result = await Task.Run(() => backend.AskToEnd(row.Account)) ? CloseResult.Closed : CloseResult.StillOpen;
             // A ChatGPT that is signed out does not answer at all. It has no unsaved files to ask about.
-            if (result == CloseResult.Hidden || result == CloseResult.StillOpen && row.Account.Provider == Provider.ChatGpt)
+            if (!gently && (result == CloseResult.Hidden || result == CloseResult.StillOpen && row.Account.Provider == Provider.ChatGpt))
             {
                 await Task.Run(() => backend.Quit(row.Account));
                 Log(new(LogEvent.Closed, row.Account));
@@ -44,12 +47,27 @@ internal sealed partial class MainModel
         finally { (row.Closes, row.Busy) = (false, false); }
     }
 
-    private async Task<Reason?> CloseNowAsync(AccountRow row) => await EndAsync(row) switch
+    private async Task<Reason?> CloseNowAsync(AccountRow row, bool gently = false) => await EndAsync(row, gently) switch
     {
         (_, { } e) => alone => Problem.Describe(e, Phrase.Of(alone ? "It couldn’t be closed." : "it couldn’t be closed.")),
         (CloseResult.StillOpen, _) => StillOpen,
         _ => null,
     };
+
+    /// Asks it to end, also an app's own account, and never stops it by force. False when it is still there.
+    internal async Task<bool> EndGentlyAsync(AccountRow row)
+    {
+        if (row.Busy) return false;
+        (row.Closes, row.Busy) = (true, true);
+        ClaudeUpdates.Closes(row.Account);
+        var ended = false;
+        try { ended = await Task.Run(() => backend.AskToEnd(row.Account)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { }
+        finally { (row.Closes, row.Busy) = (false, false); }
+        if (ended) { row.IsOpen = false; Log(new(LogEvent.Closed, row.Account)); }
+        else ClaudeUpdates.StaysOpen(row.Account);
+        return ended;
+    }
 
     private static string StillOpen(bool alone = false) => Phrase.Of(alone ? "It is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu."
         : "it is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.");
@@ -58,7 +76,7 @@ internal sealed partial class MainModel
 
     /// Closes it and opens it again. One that is still there would only be brought forward, so Windows is asked first whether it has ended.
     /// Together are the accounts that were open just before, beside which it may open again without a question.
-    internal async Task<Reason?> RestartOneAsync(AccountRow row, IReadOnlyList<Account> together, Func<Task> wait)
+    internal async Task<Reason?> RestartOneAsync(AccountRow row, IReadOnlyList<Account> together, Func<Task> wait, bool gently = false)
     {
         if (row.Busy) return AtWork;
         // The person can have closed it since they were asked.
@@ -66,7 +84,7 @@ internal sealed partial class MainModel
         if (row.Busy) return AtWork;
         try
         {
-            if (await CloseNowAsync(row) is { } problem) return alone => $"{problem(alone)} {Phrase.Of("It wasn’t started again.")}";
+            if (await CloseNowAsync(row, gently) is { } problem) return alone => $"{problem(alone)} {Phrase.Of("It wasn’t started again.")}";
             // Until it is open again, nobody may remove, rename or open it here.
             row.Busy = true;
             for (var i = 0; ; i++)

@@ -369,7 +369,7 @@ public sealed class ListingTests
         Provider[] moved = [Provider.ChatGpt, Provider.Claude, Provider.Antigravity];
         Assert.Equal(moved, model.Rows.Select(r => r.Account.Provider).Distinct());
         Assert.Equal(moved, model.LimitChoices().Select(l => l.App).Distinct());
-        Assert.StartsWith("ChatGPT", model.TrayChoices[2].Value);
+        Assert.StartsWith("ChatGPT", model.TrayChoices[3].Value);
         // The list comes in the same order when OmniGraft starts again.
         var again = new FakeBackend();
         again.LoadSettings().AppOrder = [Provider.Antigravity, Provider.ChatGpt, Provider.Claude, Provider.Grok, Provider.Kimi];

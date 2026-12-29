@@ -98,7 +98,12 @@ internal partial class EdgeWindow : Window
         };
     }
 
-    private bool IsRight => model.MiniForm == MiniForm.RightEdge;
+    private MiniForm Edge => model.MiniForm;
+    /// At the top and the bottom, the rings stand side by side.
+    private bool IsFlat => Edge is MiniForm.TopEdge or MiniForm.BottomEdge;
+    /// Out of the screen: to the right and down, or to the left and up.
+    private bool GoesOn => Edge is MiniForm.RightEdge or MiniForm.BottomEdge;
+    private MiniForm? dressed;
     private bool IsUnderMouse => Panel.IsMouseOver || Card.IsMouseOver;
     /// The panel has slid away.
     internal bool IsAway => isAway;
@@ -167,11 +172,13 @@ internal partial class EdgeWindow : Window
             var now = was;
             // Its scale is that of the screen it is on, so it goes there first.
             if (now.Left < screen.Whole.Left || now.Left >= screen.Whole.Right || now.Top < screen.Whole.Top || now.Top >= screen.Whole.Bottom) Move(screen.Area.Left, screen.Area.Top);
-            MaxHeight = EdgePlace.MostHeight(screen);
-            Card.MaxHeight = MaxHeight / TextSize.Scale;
+            var (most, wide) = (EdgePlace.MostHeight(screen), EdgePlace.MostWidth(screen));
+            (MaxHeight, MaxWidth) = IsFlat ? (double.PositiveInfinity, wide) : (most, double.PositiveInfinity);
             UpdateLayout();
+            // Over or under the panel, there is less room for them than beside it.
+            Card.MaxHeight = Math.Max(100, IsFlat ? most - ActualHeight : most) / TextSize.Scale;
             GetWindowRect(window, out now);
-            var (left, top) = EdgePlace.At(screen, IsRight, now.Right - now.Left, now.Bottom - now.Top);
+            var (left, top) = EdgePlace.At(screen, Edge, now.Right - now.Left, now.Bottom - now.Top);
             var moves = (now.Left, now.Top) != (left, top) || (was.Left, was.Top) != (left, top);
             Move(left, top);
             if (moves) MoveDetails(cut: true);
@@ -194,7 +201,8 @@ internal partial class EdgeWindow : Window
 
     private void Fill()
     {
-        var all = EdgeRings.Of(model);
+        var (all, look) = (EdgeRings.Of(model), EdgeLook.Of(model));
+        foreach (var line in lines) line.Look = look;
         if (all.Select(r => r.Key).SequenceEqual(lines.Select(l => l.Ring.Key)))
         {
             for (var i = 0; i < all.Count; i++) lines[i].Ring = all[i];
@@ -203,18 +211,49 @@ internal partial class EdgeWindow : Window
         var held = (Keyboard.FocusedElement as Button)?.DataContext as EdgeLine;
         HideDetails();
         lines.Clear();
-        foreach (var ring in all) lines.Add(new(ring));
+        foreach (var ring in all) lines.Add(new(ring, look));
         if (held is not null && IsActive) Later(() => (CellAt(Math.Max(0, lines.ToList().FindIndex(l => l.Ring.Key == held.Ring.Key))))?.Focus());
     }
 
     /// Round only where it isn't at the edge.
     private void Dress()
     {
-        (Panel.CornerRadius, Panel.BorderThickness) = IsRight ? (new(Round, 0, 0, Round), new(1, 1, 0, 1)) : (new CornerRadius(0, Round, Round, 0), new Thickness(0, 1, 1, 1));
-        Handle.HorizontalAlignment = IsRight ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        SlideSign.Text = model.MiniSlides ? "\uE718" : IsRight ? "\uE76C" : "\uE76B";
+        if (dressed != Edge) Lay();
+        SlideSign.Text = model.MiniSlides ? "\uE718" : Edge switch { MiniForm.RightEdge => "\uE76C", MiniForm.TopEdge => "\uE70E", MiniForm.BottomEdge => "\uE70D", _ => "\uE76B" };
         SlideButton.ToolTip = model.MiniSlides ? Phrase.Of("Keep on screen") : Phrase.Of("Slide away. Rest the mouse on the handle to bring it back");
         AutomationProperties.SetName(SlideButton, (string)SlideButton.ToolTip);
+    }
+
+    /// What depends on the edge alone: which corners are round, and that all goes across at the top and the bottom.
+    private void Lay()
+    {
+        HideDetails();
+        dressed = Edge;
+        (Panel.CornerRadius, Panel.BorderThickness) = Edge switch
+        {
+            MiniForm.RightEdge => (new CornerRadius(Round, 0, 0, Round), new Thickness(1, 1, 0, 1)),
+            MiniForm.TopEdge => (new CornerRadius(0, 0, Round, Round), new Thickness(1, 0, 1, 1)),
+            MiniForm.BottomEdge => (new CornerRadius(Round, Round, 0, 0), new Thickness(1, 1, 1, 0)),
+            _ => (new CornerRadius(0, Round, Round, 0), new Thickness(0, 1, 1, 1)),
+        };
+        List.ItemsPanel = (ItemsPanelTemplate)Resources[IsFlat ? "Flat" : "Tall"];
+        (Scroller.HorizontalScrollBarVisibility, Scroller.VerticalScrollBarVisibility) = IsFlat ? (ScrollBarVisibility.Hidden, ScrollBarVisibility.Disabled) : (ScrollBarVisibility.Disabled, ScrollBarVisibility.Hidden);
+        Scroller.ScrollToHome();
+        DockPanel.SetDock(Buttons, IsFlat ? Dock.Right : Dock.Bottom);
+        Buttons.Margin = IsFlat ? new(4, 0, 0, 0) : new(0, 4, 0, 0);
+        DockPanel.SetDock(Above, IsFlat ? Dock.Left : Dock.Top);
+        DockPanel.SetDock(Below, IsFlat ? Dock.Right : Dock.Bottom);
+        // Wide enough for any number in them, or the rings would jump.
+        Above.MinWidth = Below.MinWidth = IsFlat ? 56 : 0;
+        (Handle.Width, Handle.Height) = IsFlat ? (72, 12) : (12, 72);
+        Handle.HorizontalAlignment = IsFlat ? HorizontalAlignment.Center : GoesOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        Handle.VerticalAlignment = !IsFlat ? VerticalAlignment.Center : GoesOn ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        Handle.ApplyTemplate();
+        if (Handle.Template.FindName("Grip", Handle) is FrameworkElement grip) (grip.Width, grip.Height) = IsFlat ? (32, 3) : (3, 32);
+        // It was away along another line, or was on its way.
+        foreach (var line in new[] { TranslateTransform.XProperty, TranslateTransform.YProperty }) Shift.BeginAnimation(line, null);
+        (Shift.X, Shift.Y) = (0, 0);
+        if (isAway) Panel.Visibility = Visibility.Hidden;
     }
 
     // Sliding away.
@@ -241,20 +280,21 @@ internal partial class EdgeWindow : Window
         isAway = away;
         rests.Stop();
         if (away) HideDetails();
-        var far = (IsRight ? 1 : -1) * (Panel.ActualWidth > 0 ? Panel.ActualWidth : 80);
+        var far = (GoesOn ? 1 : -1) * (IsFlat ? Panel.ActualHeight : Panel.ActualWidth) is var its && its != 0 ? its : GoesOn ? 80 : -80;
+        var line = IsFlat ? TranslateTransform.YProperty : TranslateTransform.XProperty;
         Handle.Visibility = away ? Visibility.Visible : Visibility.Collapsed;
         Panel.Visibility = Visibility.Visible;
         void End() { if (isAway) Panel.Visibility = Visibility.Hidden; }
         if (!IsVisible || !Moves())
         {
-            Shift.BeginAnimation(TranslateTransform.XProperty, null);
-            Shift.X = away ? far : 0;
+            Shift.BeginAnimation(line, null);
+            Shift.SetValue(line, away ? far : 0);
             End();
             return;
         }
         var moves = new DoubleAnimation(away ? 0 : far, away ? far : 0, Slides) { EasingFunction = new CubicEase { EasingMode = away ? EasingMode.EaseIn : EasingMode.EaseOut } };
         moves.Completed += (_, _) => End();
-        Shift.BeginAnimation(TranslateTransform.XProperty, moves);
+        Shift.BeginAnimation(line, moves);
     }
 
     private void HandleEntered(object sender, MouseEventArgs e) => Start(rests);
@@ -290,8 +330,10 @@ internal partial class EdgeWindow : Window
         Details.IsOpen = false;
         Card.DataContext = cell.DataContext;
         Details.PlacementTarget = cell;
-        Details.Placement = IsRight ? PlacementMode.Left : PlacementMode.Right;
-        Details.HorizontalOffset = (IsRight ? -12 : 12) * TextSize.Scale;
+        Details.Placement = Edge switch { MiniForm.RightEdge => PlacementMode.Left, MiniForm.TopEdge => PlacementMode.Bottom, MiniForm.BottomEdge => PlacementMode.Top, _ => PlacementMode.Right };
+        var gap = (GoesOn ? -12 : 12) * TextSize.Scale;
+        // With the ring over or under its middle.
+        (Details.HorizontalOffset, Details.VerticalOffset) = IsFlat ? ((cell.ActualWidth - Card.Width) / 2 * TextSize.Scale, gap) : (gap, 0);
         CardScroller.ScrollToTop();
         Details.IsOpen = true;
     }
@@ -362,36 +404,52 @@ internal partial class EdgeWindow : Window
 
     private void Scrolled(object sender, ScrollChangedEventArgs e)
     {
-        if (e.VerticalChange != 0) { if (IsActive) Later(() => MoveDetails()); else HideDetails(); }
+        if (e.VerticalChange != 0 || e.HorizontalChange != 0) { if (IsActive) Later(() => MoveDetails()); else HideDetails(); }
         Count();
     }
 
-    private bool IsPartlyInSight(Button cell) => cell.IsDescendantOf(Scroller) && cell.TransformToAncestor(Scroller).Transform(new(0, 0)).Y is var top && top + cell.ActualHeight > 0 && top < Scroller.ViewportHeight;
-    private bool IsInSight(Button cell) => cell.IsDescendantOf(Scroller) && cell.TransformToAncestor(Scroller).Transform(new(0, 0)).Y is var top && top >= -1 && top + cell.ActualHeight <= Scroller.ViewportHeight + 1;
+    /// Along the way they stand: where the ring begins, how long it is, and how much of all can be seen.
+    private double StartOf(Button cell)
+    {
+        var at = cell.TransformToAncestor(Scroller).Transform(new(0, 0));
+        return IsFlat ? at.X : at.Y;
+    }
+    private double Length(FrameworkElement part) => IsFlat ? part.ActualWidth : part.ActualHeight;
+    private double Seen => IsFlat ? Scroller.ViewportWidth : Scroller.ViewportHeight;
+    private bool IsPartlyInSight(Button cell) => cell.IsDescendantOf(Scroller) && StartOf(cell) is var start && start + Length(cell) > 0 && start < Seen;
+    private bool IsInSight(Button cell) => cell.IsDescendantOf(Scroller) && StartOf(cell) is var start && start >= -1 && start + Length(cell) <= Seen + 1;
+
+    /// A wheel only goes up and down.
+    private void Wheel(object sender, MouseWheelEventArgs e)
+    {
+        if (!IsFlat) return;
+        e.Handled = true;
+        Scroller.ScrollToHorizontalOffset(Scroller.HorizontalOffset - e.Delta / 2.0);
+    }
 
     private void Count()
     {
-        var room = Scroller.ViewportHeight + (Above.Visibility == Visibility.Collapsed ? 0 : Above.ActualHeight + Below.ActualHeight);
-        var fits = Scroller.ExtentHeight <= room + 0.5;
+        var room = Seen + (Above.Visibility == Visibility.Collapsed ? 0 : Length(Above) + Length(Below));
+        var fits = (IsFlat ? Scroller.ExtentWidth : Scroller.ExtentHeight) <= room + 0.5;
         var (above, below) = (new List<EdgeRing>(), new List<EdgeRing>());
         for (var i = 0; !fits && i < lines.Count; i++)
         {
             if (CellAt(i) is not { ActualHeight: > 0 } cell) continue;
-            var top = cell.TransformToAncestor(Scroller).Transform(new(0, 0)).Y;
+            var top = StartOf(cell);
             // One that is cut in half can't be read.
             if (top < -1) above.Add(lines[i].Ring);
-            else if (top + cell.ActualHeight > Scroller.ViewportHeight + 1) below.Add(lines[i].Ring);
+            else if (top + Length(cell) > Seen + 1) below.Add(lines[i].Ring);
         }
-        More(Above, fits, above, "\uE70E", true);
-        More(Below, fits, below, "\uE70D", false);
+        More(Above, fits, above, IsFlat ? "\uE76B" : "\uE70E", n => IsFlat ? Phrase.Count(n, $"1 more account on the left", $"{Wording.Plain(n):count} more accounts on the left") : Phrase.Count(n, $"1 more account above", $"{Wording.Plain(n):count} more accounts above"));
+        More(Below, fits, below, IsFlat ? "\uE76C" : "\uE70D", n => IsFlat ? Phrase.Count(n, $"1 more account on the right", $"{Wording.Plain(n):count} more accounts on the right") : Phrase.Count(n, $"1 more account below", $"{Wording.Plain(n):count} more accounts below"));
         // What goes on is cut off softly.
         const double soft = 14;
-        var share = Math.Min(0.5, soft / Math.Max(1, Scroller.ViewportHeight));
-        Scroller.OpacityMask = above.Count + below.Count == 0 ? null : new LinearGradientBrush([new(above.Count > 0 ? Colors.Transparent : Colors.Black, 0), new(Colors.Black, share), new(Colors.Black, 1 - share), new(below.Count > 0 ? Colors.Transparent : Colors.Black, 1)], 90);
+        var share = Math.Min(0.5, soft / Math.Max(1, Seen));
+        Scroller.OpacityMask = above.Count + below.Count == 0 ? null : new LinearGradientBrush([new(above.Count > 0 ? Colors.Transparent : Colors.Black, 0), new(Colors.Black, share), new(Colors.Black, 1 - share), new(below.Count > 0 ? Colors.Transparent : Colors.Black, 1)], IsFlat ? 0 : 90);
     }
 
     /// Both keep their room while there is anything to scroll, or the list would jump.
-    private static void More(Button button, bool fits, List<EdgeRing> rings, string arrow, bool isAbove)
+    private static void More(Button button, bool fits, List<EdgeRing> rings, string arrow, Func<int, string> say)
     {
         var count = rings.Count;
         button.Visibility = fits ? Visibility.Collapsed : count == 0 ? Visibility.Hidden : Visibility.Visible;
@@ -404,14 +462,18 @@ internal partial class EdgeWindow : Window
         var low = rings.Count(r => r.State is RingState.Low or RingState.UsedUp);
         if (low > 0) { text.Inlines.Add(" "); text.Inlines.Add(Sign("\uE7BA")); }
         button.Content = text;
-        AutomationProperties.SetName(button, (isAbove ? Phrase.Count(count, $"1 more account above", $"{Wording.Plain(count):count} more accounts above") : Phrase.Count(count, $"1 more account below", $"{Wording.Plain(count):count} more accounts below"))
+        AutomationProperties.SetName(button, say(count)
             + (low > 0 ? Phrase.Comma + Phrase.Count(low, $"1 low or used up", $"{Wording.Plain(low):count} low or used up", "accounts") : ""));
     }
 
     private void PageUp(object sender, RoutedEventArgs e) => Turn(-1);
     private void PageDown(object sender, RoutedEventArgs e) => Turn(1);
     /// The last ring that was cut comes first.
-    private void Turn(int way) => Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + way * Math.Max(40, Scroller.ViewportHeight - (CellAt(0)?.ActualHeight ?? 0)));
+    private void Turn(int way)
+    {
+        var by = way * Math.Max(40, Seen - (CellAt(0) is { } cell ? Length(cell) : 0));
+        if (IsFlat) Scroller.ScrollToHorizontalOffset(Scroller.HorizontalOffset + by); else Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + by);
+    }
 
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Rect rect);

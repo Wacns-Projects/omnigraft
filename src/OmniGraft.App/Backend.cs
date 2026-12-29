@@ -15,6 +15,8 @@ internal sealed record OpenAccount(Account Account, bool Hidden)
 {
     /// For Claude only. Null when it can't be told.
     public ClaudeMain? Main { get; init; }
+    /// When it is still the version before an update of the app.
+    public OldRun? Old { get; init; }
 }
 
 /// <summary>Everything the window does outside itself, so --demo can replace it all.</summary>
@@ -38,6 +40,8 @@ internal partial interface IBackend
     bool IsLocked { get; }
     SignIn ReadSignIn(Account account);
     Task<UsageReport> ReadUsage(Account account, CancellationToken cancel);
+    /// The other sign-in of an entry of Claude, given as a LimitSource.
+    Task<UsageReport> ReadOtherUsage(Account account, string source, CancellationToken cancel);
     IReadOnlyList<Offer> ToImport();
 
     /// Whether there are chats whose tokens could be counted.
@@ -143,6 +147,8 @@ internal partial interface IBackend
     void Open(Account account);
     CloseResult Close(Account account);
     void Quit(Account account);
+    /// Asks an app that hid its window to end, never more. Says whether it has.
+    bool AskToEnd(Account account);
     void CreateShortcut(Account account);
     /// In the folder of the account, or in another one just this time.
     void OpenTerminal(Account account, string? folder = null);
@@ -173,6 +179,10 @@ internal partial interface IBackend
     IReadOnlyList<CommandCopy> FindCommands(Provider app);
     /// Runs the maker's update in a terminal that the person sees, and ends when that is closed.
     Task UpdateCommandAsync(CommandCopy copy);
+    /// The same with the maker's installer, for a command that isn't here.
+    Task InstallCommandAsync(Provider app);
+    /// The version that is out for each of these copies that is older, by its file, and whether everybody answered. Asks an address at most once a day.
+    Task<(IReadOnlyDictionary<string, string> Newer, bool Complete)> NewerCommandsAsync(IReadOnlyList<CommandCopy> copies);
     /// Whether the conversation can go on in a terminal, and where.
     ChatResume ResumeOf(Chat chat, string? folder = null);
     /// What to know before it goes on, or null.
@@ -201,7 +211,9 @@ internal partial interface IBackend
     /// Whether a web sign-in may be left on the disk, also after a removal that was interrupted.
     bool HasWebSignIn(Account account);
     /// Opens its web page there, and hands back the browser's name.
-    string OpenBrowser(Account account);
+    string OpenBrowser(Account account, string? page = null);
+    /// Where the pages of the site keep what they need, and whether that is new.
+    (string Folder, bool IsNew) OnlineFolder(Account account);
 
     IReadOnlyDictionary<string, Figures> LoadFigures();
     void SaveFigures(IReadOnlyDictionary<string, Figures> figures);
@@ -382,7 +394,7 @@ internal sealed partial class LiveBackend : IBackend
         var apps = accounts.Select(a => a.Provider).Distinct().ToDictionary(p => p, Apps.FindDesktop);
         var open = accounts.Select(a => (Account: a, Main: Running.FindEntry(a, processes, apps[a.Provider])!)).Where(a => a.Main is not null).ToList();
         foreach (var (account, main) in open) Taskbar.Dress(account, main.Id, Environment.ProcessPath!, AccountStore.DefaultRoot);
-        return open.Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Main.Id)) { Main = a.Account.Provider == Provider.Claude ? ClaudeApp.MainOf(a.Main) : null }).ToList();
+        return open.Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Main.Id)) { Main = a.Account.Provider == Provider.Claude ? ClaudeApp.MainOf(a.Main) : null, Old = OldRun.Of(a.Main.Exe, apps[a.Account.Provider]!) }).ToList();
     }
 
     public IReadOnlyList<int> ClaudeProcesses() => ClaudeApp.Processes();
@@ -392,7 +404,8 @@ internal sealed partial class LiveBackend : IBackend
     public bool AskToEnd(ClaudeMain main) => Running.AskToEnd(main.Id, main.Started, TimeSpan.FromSeconds(20));
     public bool IsLocked => LockScreen.IsUp();
 
-    public SignIn ReadSignIn(Account account) => SignIn.Read(account) with { Organisation = Usage.OrganisationMark(account), Claude = Usage.ClaudeLoginsOf(account) };
+    public SignIn ReadSignIn(Account account) => SignIn.Read(account) with { Organisation = Usage.OrganisationMark(account), Claude = Usage.ClaudeLoginsOf(account), Accounts = Usage.ClaudeAccountsOf(account) };
+    public Task<UsageReport> ReadOtherUsage(Account account, string source, CancellationToken cancel) => Usage.ReadOtherAsync(account, source, new(store.Root), cancel);
     public Task<UsageReport> ReadUsage(Account account, CancellationToken cancel) => Usage.ReadAsync(account, new(store.Root), store.All(), cancel);
 
     public IReadOnlyList<Offer> ToImport()
@@ -529,6 +542,7 @@ internal sealed partial class LiveBackend : IBackend
     internal static void OpenInTerminal(AccountStore store, Account account) => new TerminalOpener(store, Tool).Open(account);
     public CloseResult Close(Account account) { account.RefuseIfOnlyRead(); return Running.Close(account, TimeSpan.FromSeconds(10)); }
     public void Quit(Account account) { account.RefuseIfOnlyRead(); Running.Quit(account); }
+    public bool AskToEnd(Account account) { account.RefuseIfOnlyRead(); return Running.AskToEnd(account, TimeSpan.FromSeconds(20)); }
     public void CreateShortcut(Account account) => Shortcuts.Create(account, Environment.ProcessPath!);
 
     private TerminalOpener Opener => field ??= new(store, Tool) { Refuse = account => Pages.RefuseIfOn(account) };
@@ -542,7 +556,8 @@ internal sealed partial class LiveBackend : IBackend
     public void SaveStart(Account account, AccountStart start) => Opener.SaveStart(account, start);
 
     public bool CanSignIn => Apps.FindCodexForLimits() is not null;
-    public Task SignInAsync(Account account, bool withCode, IProgress<SignInStep> show, CancellationToken cancel) => Usage.SignInToCodexAsync(account, withCode, show.Report, cancel);
+    public Task SignInAsync(Account account, bool withCode, IProgress<SignInStep> show, CancellationToken cancel) =>
+        account.Provider == Provider.ChatGpt ? Usage.SignInToCodexAsync(account, withCode, show.Report, cancel) : Usage.SignInByCommandAsync(account, show.Report, cancel);
     public void OpenPage(SignInStep step) => News.OpenPage(step.Link);
     public void SignInToCommand(Account account, string? region = null) => Opener.SignIn(account, region);
     public string? KimiRegion => KimiGrok.UsualRegion;
@@ -555,6 +570,13 @@ internal sealed partial class LiveBackend : IBackend
         using var terminal = Process.Start(Commands.Updating(copy, CommandPath)) ?? throw new GraftException(Phrase.Of("The terminal didn’t open."));
         await terminal.WaitForExitAsync();
     }
+
+    public async Task InstallCommandAsync(Provider app)
+    {
+        using var terminal = Process.Start(Commands.Installing(app, CommandPath)) ?? throw new GraftException(Phrase.Of("The terminal didn’t open."));
+        await terminal.WaitForExitAsync();
+    }
+    public Task<(IReadOnlyDictionary<string, string> Newer, bool Complete)> NewerCommandsAsync(IReadOnlyList<CommandCopy> copies) => CommandNews.NewerAsync(copies, store.Root);
 
     private static string Tool(Account account)
     {
@@ -612,7 +634,8 @@ internal sealed partial class LiveBackend : IBackend
 
     public bool HasBrowser(Account account) => OwnBrowser.Has(account);
     public bool HasWebSignIn(Account account) => OwnBrowser.Left(account).Count > 0;
-    public string OpenBrowser(Account account) => OwnBrowser.Open(store, account);
+    public string OpenBrowser(Account account, string? page = null) => OwnBrowser.Open(store, account, page);
+    public (string Folder, bool IsNew) OnlineFolder(Account account) => OnlinePages.Prepare(store, account);
 
     private readonly Updates updates = new(shorts: () => new ShortCommands(new(AccountStore.DefaultRoot)).Running());
     public Task<string?> FindUpdate(bool withTests) => updates.FindAsync(withTests);

@@ -31,11 +31,18 @@ Only the latest version gets security fixes.
   `omnigraft status` also reads them, each time you run it, whatever is chosen there. If you let Claude or Codex look up your usage, they can have them read too, at most every 10 minutes
   for each session, and not while this is off.
   The health check under **Settings > Help and about** and `omnigraft doctor` ask the first two of these pages and the file for updates on GitHub each time you start them, whatever is chosen, to test the connection.
+- npm (`registry.npmjs.org`) and the public files of the makers that say which version of their command is out: `downloads.claude.ai`, `releases.openai.com`,
+  `antigravity-cli-auto-updater-974169037036.us-central1.run.app` (Google), `code.kimi.ai` and `x.ai`. Only while **Settings > Windows and updates > Commands…** is open, for the commands you have, and at most
+  once a day each. No sign-in and nothing about you, your accounts or your version is sent.
+- `claude.ai` and `downloads.claude.ai`, to find and download a newer Claude, only when you choose **Look for a newer version**. No sign-in and nothing about you or your accounts is sent.
+- claude.ai in OmniGraft's own window, only while you have **Chats, projects and artifacts online…** open. That is the site itself, with a web sign-in that you make there. OmniGraft reads nothing from the page.
 - `huggingface.co`, to get the speech model for dictation, only when you choose **Download** under **Settings > Dictation**. It may pass the download on to
   another server. No sign-in and nothing about you or your accounts is sent.
+- A messaging service, only after you set one up under **Settings > Notifications**: `ntfy.sh` or your own ntfy server, `api.telegram.org`, `discord.com` or `hooks.slack.com`.
+  It gets the title and text of each notification about a limit, with the name you gave the account, and nothing else. Only `https` is accepted and no redirect is followed.
 
 For ChatGPT and Antigravity it runs their own commands, `codex` and `agy`, which contact their services themselves.
-Other programs that you start from OmniGraft, such as an app, a browser or the update of a command, make connections of their own.
+Other programs that you start from OmniGraft, such as an app, a browser or the installation or update of a command, make connections of their own.
 
 ## What OmniGraft does not protect against
 
@@ -55,6 +62,9 @@ have been made from one before 0.6.1, is given as a number until you rename the 
 **Settings > Notifications > Program…** starts a program you chose, with your rights. It can be chosen only there, but it is kept in
 `.omnigraft\settings.json`, which a program running as your Windows user could change.
 
+What lets OmniGraft write to **your messaging service** (a topic, a bot's token or the address of a webhook) is encrypted for your Windows user, together with the service and server it is for.
+It is never shown again and is in no backup, message or log. A program running as your Windows user could still read it.
+
 The password of **your own proxy** is encrypted for your Windows user too, together with the address it is for. It goes only to that proxy, and the way there isn't encrypted with an `http://` or `socks5://` address.
 
 **Terminal options…** of an account can hold variables. Their values are encrypted for your Windows user, which keeps them out of copies and backups, but not from a program running as
@@ -63,6 +73,9 @@ none that do and warns beside the box, but it can't know every option. They are 
 
 **Settings > Dictation**, off until you turn it on, types into the program in front. It refuses a box that its program marks as one for a
 password, a button, a list, a page that is only for reading, and a window with more rights than OmniGraft. Not every program tells these things, so don't dictate where a password goes.
+The web sign-in of an account, in its own browser or in OmniGraft's window for claude.ai, is a live one in `.omnigraft`. A program running as your Windows user could use it, as it could the one in your usual browser.
+
+If you turn on **Keep what I dictate**, the words are kept in `.omnigraft\dictations.jsonl` as plain text, which a program running as your Windows user could read. Nothing is kept of a box that its program marks as one for a password.
 The speech model comes from `huggingface.co` when you ask for it. That site may pass the download on to another server. After the download the file is
 kept only if it is exactly the one OmniGraft expects (SHA-256). It isn't checked again later, except for its size.
 

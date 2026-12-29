@@ -1,0 +1,97 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>Offers OmniGraft to Windows, for this user only, as a program that can open claude links. Which program really opens them is the person's choice in the settings of Windows:
+/// OmniGraft only reads that, and never touches what Claude has registered.</summary>
+// Where a program is offered follows LinkRegistration.cs in Claude Graft, (c) 2026 Aaditya Vitthal More, MIT.
+internal static class ClaudeLinkType
+{
+    internal const string Usual = "Software";
+    /// What Windows remembers as the choice.
+    internal const string Id = "OmniGraft.ClaudeLink";
+    private const string Name = "OmniGraft";
+
+    private static string Command(string exe) => $"\"{exe}\" {ClaudeLinkStart.Option} \"%1\"";
+    private static string Class(string root) => $@"{root}\Classes\{Id}";
+    private static string Abilities(string root) => $@"{root}\OmniGraft\Capabilities";
+    private static string List(string root) => $@"{root}\RegisteredApplications";
+
+    /// Whether it is this very program that is offered.
+    public static bool IsOffered(string exe, string root = Usual) => Said(root) is { } said && said.Equals(Command(exe), StringComparison.OrdinalIgnoreCase);
+
+    public static void Offer(string exe, string root = Usual)
+    {
+        // Another copy that is still there keeps them.
+        if (Said(root) is { } said && ExeOf(said) is { } its && !Files.Same(its, exe) && File.Exists(its)) throw new GraftException(Phrase.Of("Another copy of OmniGraft takes these links already. Turn this off there first."));
+        using (var type = Registry.CurrentUser.CreateSubKey(Class(root)))
+        {
+            type.SetValue("", "URL:Claude");
+            type.SetValue("URL Protocol", "");
+            using (var icon = type.CreateSubKey("DefaultIcon")) icon.SetValue("", $"\"{exe}\",0");
+            using (var application = type.CreateSubKey("Application")) { application.SetValue("ApplicationName", Name); application.SetValue("ApplicationIcon", $"\"{exe}\",0"); }
+            using var command = type.CreateSubKey(@"shell\open\command");
+            command.SetValue("", Command(exe));
+        }
+        using (var abilities = Registry.CurrentUser.CreateSubKey(Abilities(root)))
+        {
+            abilities.SetValue("ApplicationName", Name);
+            abilities.SetValue("ApplicationDescription", "Asks which open Claude a link is for.");
+            using var links = abilities.CreateSubKey("URLAssociations");
+            links.SetValue("claude", Id);
+        }
+        using (var list = Registry.CurrentUser.CreateSubKey(List(root))) list.SetValue(Name, Abilities(root));
+        Tell(root);
+    }
+
+    /// Takes out all that Offer wrote, if it is this program's. Windows then goes back to Claude, or asks once.
+    public static void Remove(string exe, string root = Usual)
+    {
+        if (Said(root) is not { } said || ExeOf(said) is not { } its || !Files.Same(its, exe)) return;
+        using (var list = Registry.CurrentUser.OpenSubKey(List(root), writable: true))
+            if (list?.GetValue(Name) as string == Abilities(root)) list.DeleteValue(Name, throwOnMissingValue: false);
+        Registry.CurrentUser.DeleteSubKeyTree(Abilities(root), throwOnMissingSubKey: false);
+        // Its folder can hold something else one day.
+        using (var own = Registry.CurrentUser.OpenSubKey($@"{root}\OmniGraft"))
+            if (own is { SubKeyCount: 0, ValueCount: 0 }) Registry.CurrentUser.DeleteSubKey($@"{root}\OmniGraft", throwOnMissingSubKey: false);
+        // Last, as this is what tells that there is something to remove.
+        Registry.CurrentUser.DeleteSubKeyTree(Class(root), throwOnMissingSubKey: false);
+        Tell(root);
+    }
+
+    /// Whether the person chose OmniGraft for them in the settings of Windows. Null when Windows doesn't say.
+    public static bool? IsChosen()
+    {
+        try
+        {
+            var asked = (IApplicationAssociationRegistration)new ApplicationAssociationRegistration();
+            return asked.QueryCurrentDefault("claude", 1, 1, out var id) < 0 ? null : Id.Equals(id, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException) { return null; }
+    }
+
+    private static string? Said(string root)
+    {
+        using var command = Registry.CurrentUser.OpenSubKey(Class(root) + @"\shell\open\command");
+        return command?.GetValue("") as string;
+    }
+
+    private static string? ExeOf(string command) => command.StartsWith('"') && command.IndexOf('"', 1) is > 1 and var end ? command[1..end] : null;
+
+    /// So that the settings of Windows show it at once.
+    private static void Tell(string root) { if (root == Usual) SHChangeNotify(0x08000000, 0, 0, 0); }
+
+    [DllImport("shell32.dll")] private static extern void SHChangeNotify(int what, uint flags, nint one, nint two);
+
+    [ComImport, Guid("591209c7-767b-42b2-9fba-44ee4615f2c7")]
+    private class ApplicationAssociationRegistration;
+
+    [ComImport, Guid("4e530b0a-e611-4c77-a3ac-9031d022281b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IApplicationAssociationRegistration
+    {
+        /// Type 1 is a kind of link, and level 1 what really counts now.
+        [PreserveSig] int QueryCurrentDefault([MarshalAs(UnmanagedType.LPWStr)] string query, int type, int level, [MarshalAs(UnmanagedType.LPWStr)] out string id);
+    }
+}

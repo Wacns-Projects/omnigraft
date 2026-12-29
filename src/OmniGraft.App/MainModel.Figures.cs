@@ -146,6 +146,7 @@ internal sealed partial class MainModel
         (row.Plan, row.Outlook, row.Soon, row.ReadWith, row.Age, row.UsageFailed, row.Restored) = ("", "", "", "", "", false, false);
         (row.AtWork, row.IsOutdated, row.ReadAs, row.ProblemWords, row.OverOf, row.Over) = (false, false, null, Nothing, null, null);
         (row.Joined, row.Newest, row.Written, row.Seen) = ([], row, null, []);
+        (row.Second, row.FirstTitle, row.SecondTitle, row.SecondNote, row.SecondLimits) = (null, "", "", "", []);
     }
 
     /// What the marks of an account begin with. The two sign-ins can be different people, and the app's can change its organisation, so what was told about one says nothing about another.

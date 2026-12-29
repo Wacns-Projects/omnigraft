@@ -69,13 +69,14 @@ internal sealed class FakeRecogniser : IRecogniser
 {
     public Func<CancellationToken, Task<string>> Says = _ => Task.FromResult(" Send me the notes.");
     public string Language = "", Model = "";
+    public bool ToEnglish;
     public int Reads, Unloads;
     public void Warm(string model) { }
-    public Task<string> ReadAsync(string model, float[] samples, string language, CancellationToken cancel) { (Model, Language) = (model, language); Reads++; return Says(cancel); }
+    public Task<string> ReadAsync(string model, float[] samples, string language, bool toEnglish, CancellationToken cancel) { (Model, Language, ToEnglish) = (model, language, toEnglish); Reads++; return Says(cancel); }
     public Task UnloadAsync() { Unloads++; return Task.CompletedTask; }
 }
 
-public sealed class DictationTests : IDisposable
+public sealed partial class DictationTests : IDisposable
 {
     private const int F9 = 0x78, Ctrl = 0x11;
     private readonly string folder = Directory.CreateTempSubdirectory("og-dictation-").FullName;
@@ -129,6 +130,7 @@ public sealed class DictationTests : IDisposable
         var made = new Dictation(settings, () => saved++)
         {
             IsSupported = () => supported, Clock = () => time, Patience = _ => Usual, MicrophoneMayTake = mayTake ?? Usual, CancelMayTake = mayTake ?? Usual,
+            Now = () => Today, Past = past, MayKeep = () => mayKeep, MayTrim = () => mayTrim,
             Wait = (t, stop) =>
             {
                 if (t >= TimeSpan.FromSeconds(1)) { var one = new TaskCompletionSource(); stop.Register(() => one.TrySetCanceled()); long_.Add((t, one)); if (t == Usual) usual.TrySetResult(one); return one.Task; }
@@ -154,6 +156,45 @@ public sealed class DictationTests : IDisposable
         Assert.False(microphone.Open);
         Assert.False(desk.Escape);
         return made;
+    }
+
+    [Fact]
+    public async Task Hands_free_it_goes_on_until_the_key_is_pressed_again()
+    {
+        settings.HandsFree = true;
+        var made = Make();
+        Assert.Equal("Ready. Press F9, speak, then press it again.", made.State);
+        // Let go at once, and pressed again at the thirtieth look.
+        look = n => { desk.Down.Clear(); if (n == 30) { Assert.Equal(("Press F9 again when you have finished", ""), (made.LetGo, desk.Typed)); desk.Press(); } };
+        await Hold(made);
+        Assert.Equal(("Send me the notes. ", 1), (desk.Typed, microphone.Opened));
+        // One more after the words are typed.
+        Assert.Equal(31, looks);
+        // The second press ends that one and not the next.
+        desk.Typed = "";
+        await Hold(made);
+        Assert.Equal(("Send me the notes. ", "", 31, 2), (desk.Typed, made.Message, looks, microphone.Opened));
+        look = n => { if (n == 5) desk.PressEscape(); };
+        desk.Typed = "";
+        await Hold(made);
+        Assert.Equal("", desk.Typed);
+    }
+
+    [Fact]
+    public async Task Another_language_can_be_typed_in_English()
+    {
+        settings.ToEnglish = true;
+        var made = Make();
+        Assert.False(made.CanTranslate);
+        await Hold(made);
+        Assert.False(recogniser.ToEnglish);
+        made.Language = "de";
+        await Hold(made);
+        Assert.Equal(("de", true), (recogniser.Language, recogniser.ToEnglish));
+        // Japanese has no spaces, but the English that is typed has.
+        made.Language = "ja";
+        await Hold(made);
+        Assert.EndsWith("Send me the notes. ", desk.Typed);
     }
 
     [Fact]
@@ -708,7 +749,7 @@ public sealed class DictationTests : IDisposable
         File.WriteAllBytes(file, new byte[100_000]);
         var real = new Recogniser();
         for (var i = 0; i < 2; i++)
-            Assert.StartsWith("The speech model couldn’t be loaded.", (await Assert.ThrowsAsync<GraftException>(() => real.ReadAsync(file, FakeMicrophone.Loud(1), "en", default))).Message);
+            Assert.StartsWith("The speech model couldn’t be loaded.", (await Assert.ThrowsAsync<GraftException>(() => real.ReadAsync(file, FakeMicrophone.Loud(1), "en", false, default))).Message);
         await real.UnloadAsync();
     }
 

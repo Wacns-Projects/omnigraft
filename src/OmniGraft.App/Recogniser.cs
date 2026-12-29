@@ -12,7 +12,8 @@ internal interface IRecogniser
 {
     /// Begins to load the model, so that it is ready when the person has finished speaking.
     void Warm(string model);
-    Task<string> ReadAsync(string model, float[] samples, string language, CancellationToken cancel);
+    /// To English says it in English, whatever was spoken.
+    Task<string> ReadAsync(string model, float[] samples, string language, bool toEnglish, CancellationToken cancel);
     /// Gives the memory back. The next use loads the model again.
     Task UnloadAsync();
 }
@@ -38,7 +39,7 @@ internal sealed class Recogniser : IRecogniser
         finally { turn.Release(); }
     });
 
-    public Task<string> ReadAsync(string model, float[] samples, string language, CancellationToken cancel) => Task.Run(async () =>
+    public Task<string> ReadAsync(string model, float[] samples, string language, bool toEnglish, CancellationToken cancel) => Task.Run(async () =>
     {
         await turn.WaitAsync(cancel);
         try
@@ -49,8 +50,8 @@ internal sealed class Recogniser : IRecogniser
             {
                 if (SpeechText.IsSilent(samples.AsSpan(start, length))) continue;
                 // 50 steps are one second. A window as long as the speech is several times faster than the usual 30 seconds, but a very short one repeats words.
-                await using var reader = factory!.CreateBuilder().WithThreads(threads).WithLanguage(language)
-                    .WithAudioContextSize(Math.Clamp(length / 320 + 128, 512, 1500)).Build();
+                var builder = factory!.CreateBuilder().WithThreads(threads).WithLanguage(language).WithAudioContextSize(Math.Clamp(length / 320 + 128, 512, 1500));
+                await using var reader = (toEnglish ? builder.WithTranslate() : builder).Build();
                 await foreach (var piece in reader.ProcessAsync(samples.AsMemory(start, length), cancel)) text.Append(piece.Text);
             }
             return text.ToString();

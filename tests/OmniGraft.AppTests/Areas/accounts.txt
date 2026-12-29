@@ -24,6 +24,7 @@ SignInsDialog
 ClaudeUpdates
 SeveralDialog
 CodexSignIn
+CommandSignIn
 Launcher
 Terminals
 MainModel.KimiPage
@@ -42,7 +43,17 @@ CodexLogin
 AccountMark
 AccountPane
 BrowserDialog
+OnlinePages
+OnlineWindow
 ClaudeUpdateNote
+ClaudeUpdates.SetUp
+ClaudeStop
+ClaudePolicy
+SettingsPage.ClaudeStop
+MainModel.ClaudeStop
+Backend.Claude
+SquirrelRestart
+OldRun
 AccountStore.Changes
 ClaudeUpdate
 CodexTurn
@@ -80,6 +91,13 @@ TagChips
 AccountFolder
 AppParts
 ClaudeLogin
+ClaudeAccounts
+ClaudeSignIns
+ClaudeLinks
+ClaudeLinkStart
+ClaudeLinkDialog
+ClaudeLinkType
+MainModel.ClaudeLinks
 CodexLock
 CredentialManager
 NewerApps
@@ -133,7 +151,21 @@ no: Claude
 no: taken back.json
 no: list was missing.txt
 no: Kimi
+# How OmniGraft offers itself to Windows for claude links. ClaudeLinkType writes it into the registry.
+no: OmniGraft
+no: Software
+no: URL:Claude
+no: Asks which open Claude a link is for.
+no: Only an entry of Claude has a second sign-in.
 no: Progman
 no: No icon.
 no: Segoe UI
 no: SOFTWARE\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\PackageRepository\Packages
+no: No such page.
+no: $k='{0}'; if (Test-Path $k) { $i=Get-Item $k; if ($i.ValueCount + $i.SubKeyCount -gt 0) { exit 3 } } else { New-Item $k -ErrorAction Stop | Out-Null }; New-ItemProperty $k -Name {1} -PropertyType DWord -Value 1 -ErrorAction Stop | Out-Null
+no: $k='{0}'; if (Test-Path $k) { if ((Get-ItemProperty $k).{1} -eq 1) { Remove-ItemProperty $k -Name {2} -ErrorAction Stop }
+no: ; $i=Get-Item $k; if ($i.ValueCount + $i.SubKeyCount -eq 0) { Remove-Item $k -ErrorAction Stop }
+no: Program: (?:About to wait for parent|Parent) PID (\d{1,10})\b
+no: Program: About to launch: '([^'\r\n]+)'
+no: winget upgrade --id Anthropic.Claude --exact --source winget
+no: /d /s /c "{0} {1}"

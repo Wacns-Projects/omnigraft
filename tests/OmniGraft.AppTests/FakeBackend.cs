@@ -190,7 +190,9 @@ internal sealed partial class FakeBackend : IBackend
     public HashSet<string> Windowless { get; } = [];
     public Exception? OpenProblem { get; set; }
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) => OpenProblem is { } e ? throw e :
-        accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name)) { Main = a.Provider == Provider.Claude ? Mains.GetValueOrDefault(a.Name) : null }).ToList();
+        accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name)) { Main = a.Provider == Provider.Claude ? Mains.GetValueOrDefault(a.Name) : null, Old = OldRuns.GetValueOrDefault(a.Name) }).ToList();
+    /// Those that are open in an older version, by name.
+    public Dictionary<string, OldRun> OldRuns { get; } = [];
     /// The processes of the accounts of Claude that are open, by name. One without an entry isn't watched.
     public Dictionary<string, ClaudeMain> Mains { get; } = [];
     public Func<IReadOnlyList<int>> Processes { get; set; } = () => [];
@@ -199,17 +201,43 @@ internal sealed partial class FakeBackend : IBackend
     public Task<DateTimeOffset?> EndOf(ClaudeMain main, CancellationToken cancel) => Ending(main, cancel);
     public Func<IReadOnlyList<DateTimeOffset>?> Installs { get; set; } = () => [];
     public IReadOnlyList<DateTimeOffset>? ClaudeInstalls(DateTimeOffset since) => Installs()?.Where(i => i >= since).ToList();
+    public ClaudeStopState? Stops { get; set; } = ClaudeStopState.Updates;
+    public ClaudeStopState? ClaudeStop() => Stops;
+    /// What Windows lets happen. False is a no there.
+    public Func<bool> Administrator { get; set; } = () => true;
+    public Task<bool> StopClaudeUpdatesAsync() { if (!Administrator()) return Task.FromResult(false); Stops = ClaudeStopState.Stopped; return Task.FromResult(true); }
+    public Task<bool> LetClaudeUpdateAsync() { if (!Administrator()) return Task.FromResult(false); Stops = ClaudeStopState.Updates; return Task.FromResult(true); }
+    public Func<ClaudeMain, Version?> UpdatedTo { get; set; } = _ => null;
+    public Version? ClaudeUpdatedTo(ClaudeMain ended, DateTimeOffset at) => UpdatedTo(ended);
     public Func<ClaudeMain, bool> AskingToEnd { get; set; } = _ => true;
+    /// Null for a PC on which OmniGraft leaves Claude alone.
+    public ClaudeOffer? Offered { get; set; }
+    public Func<Task> InstallingClaude { get; set; } = () => Task.CompletedTask;
+    public int ClaudeDownloads { get; private set; }
+    public int ClaudeDownloadsGone { get; private set; }
+    public Func<CancellationToken, Task> DownloadingClaude { get; set; } = _ => Task.CompletedTask;
+    public bool CanInstallClaude => Offered is not null;
+    public Task<ClaudeOffer> NewestClaudeAsync(CancellationToken cancel) => Task.FromResult(Offered!);
+    public async Task<IClaudePackage> GetClaudeAsync(ClaudeOffer offer, IProgress<int> progress, CancellationToken cancel) { ClaudeDownloads++; await DownloadingClaude(cancel); return new Package(this); }
+    private sealed class Package(FakeBackend its) : IClaudePackage { public Task InstallAsync() => its.InstallingClaude(); public void Dispose() => its.ClaudeDownloadsGone++; }
     public bool AskToEnd(ClaudeMain main) => AskingToEnd(main);
     public bool IsLocked { get; set; }
     /// Extra ChatGPT accounts, with what their sign-in says of whose they are.
     public Dictionary<string, string?> ChatGpts { get; } = [];
     public string? PausedChatGpt { get; set; }
+    /// When the sign-in of Claude Code ends.
+    public DateTimeOffset? SignInEnds { get; set; }
     public SignIn ReadSignIn(Account account) => ChatGpts.TryGetValue(account.Name, out var whose) ? Look(account, whose) : account.Provider == Provider.Antigravity ? new(null, null)
-        : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email) { Paid = Paid, Organisation = Organisation, OutOfCommand = OutOfCommand, OutOfApp = OutOfApp, Claude = account.Provider == Provider.Claude ? Claudes.GetValueOrDefault(account.Name) : null };
+        : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email) { Ends = account.Provider == Provider.Claude ? SignInEnds : null, Paid = Paid, Organisation = Organisation, OutOfCommand = OutOfCommand, OutOfApp = OutOfApp, Claude = account.Provider == Provider.Claude ? Claudes.GetValueOrDefault(account.Name) : null, Accounts = account.Provider == Provider.Claude ? Both.GetValueOrDefault(account.Name) : null };
     /// What the sign-ins of a Claude account say, by its name, and which one its limits are read with.
     public Dictionary<string, ClaudeLogins> Claudes { get; } = [];
     public Dictionary<string, string> Sources { get; } = [];
+    /// The state of both and whose they are, by the name of the entry.
+    public Dictionary<string, ClaudeAccounts> Both { get; } = [];
+    /// The readings of the other sign-in, as "work command".
+    public List<string> OtherReads { get; } = [];
+    public Func<Task<UsageReport>> OtherAnswer { get; set; } = () => Task.FromResult(new UsageReport([new("5-hour", 80, AppTests.Now.AddHours(2))], null));
+    public Task<UsageReport> ReadOtherUsage(Account account, string source, CancellationToken cancel) { lock (OtherReads) OtherReads.Add($"{account.Name} {source}"); return OtherAnswer(); }
     private SignIn Look(Account account, string? whose)
     {
         Looking?.Invoke(account);
@@ -517,13 +545,25 @@ internal sealed partial class FakeBackend : IBackend
     public HashSet<string> StaysOpen { get; } = [];
     /// It says that it has ended, and runs on.
     public HashSet<string> Lingers { get; } = [];
-    public void Quit(Account account) { if (!Lingers.Contains(account.Name)) Open.Remove(account.Name); }
+    /// Those that were stopped by force.
+    public List<string> Quitted { get; } = [];
+    public void Quit(Account account) { Quitted.Add(account.Name); if (!Lingers.Contains(account.Name)) Open.Remove(account.Name); }
+    /// Those that were asked to end after they hid their window.
+    public List<string> AskedToEnd { get; } = [];
+    public bool AskToEnd(Account account) { AskedToEnd.Add(account.Name); return !Lingers.Contains(account.Name) && Open.Remove(account.Name); }
     public Action<Account>? MakingShortcut { get; set; }
     public void CreateShortcut(Account account) => (MakingShortcut ?? throw new NotSupportedException())(account);
     public Dictionary<Provider, IReadOnlyList<CommandCopy>> Commands { get; } = [];
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => Commands.GetValueOrDefault(app) ?? [];
     public Func<CommandCopy, Task> Updating { get; set; } = _ => throw new NotSupportedException();
     public Task UpdateCommandAsync(CommandCopy copy) => Updating(copy);
+    public Func<Provider, Task> InstallingCommand { get; set; } = _ => throw new NotSupportedException();
+    public Task InstallCommandAsync(Provider app) => InstallingCommand(app);
+    /// The versions that are out, by the file of the copy that is older, and how often that was asked.
+    public Dictionary<string, string> NewerCommands { get; } = [];
+    public bool MakersAnswer { get; set; } = true;
+    public int NewerAsked { get; private set; }
+    public Task<(IReadOnlyDictionary<string, string> Newer, bool Complete)> NewerCommandsAsync(IReadOnlyList<CommandCopy> copies) { NewerAsked++; return Task.FromResult<(IReadOnlyDictionary<string, string>, bool)>((NewerCommands, MakersAnswer)); }
     public List<(string Name, string? Folder)> OpenedTerminals { get; } = [];
     public Exception? TerminalProblem { get; set; }
     public Action? OpeningTerminal { get; set; }
@@ -547,7 +587,10 @@ internal sealed partial class FakeBackend : IBackend
     public HashSet<string> LeftBrowsers { get; } = [];
     public bool HasWebSignIn(Account account) => HasBrowser(account) || LeftBrowsers.Contains(account.Name);
     public Action? OpeningBrowser { get; set; }
-    public string OpenBrowser(Account account) { OpeningBrowser?.Invoke(); if (NoBrowser is { } why) throw new GraftException(why); Browsers.Add(account.Name); return "Microsoft Edge"; }
+    public List<string> OnlineFolders { get; } = [];
+    public (string Folder, bool IsNew) OnlineFolder(Account account) { OnlineFolders.Add(account.Name); throw new GraftException("No page in a test."); }
+    public List<string?> PagesOpened { get; } = [];
+    public string OpenBrowser(Account account, string? page = null) { PagesOpened.Add(page); OpeningBrowser?.Invoke(); if (NoBrowser is { } why) throw new GraftException(why); Browsers.Add(account.Name); return "Microsoft Edge"; }
     public Func<Chat, ChatResume> Resuming { get; set; } = c => new(null, c.Folder);
     public ChatResume ResumeOf(Chat chat, string? folder = null) => folder is null ? Resuming(chat) : new(null, folder);
     public List<string?> ResumedIn { get; } = [];

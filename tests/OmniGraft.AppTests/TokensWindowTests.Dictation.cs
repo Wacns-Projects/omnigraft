@@ -269,7 +269,7 @@ public sealed partial class TokensWindowTests
             await Idle(window);
             Assert.Same(page.Dictating, page.Category);
             var part = page.DictationPart;
-            Assert.Equal(["Dictation", "Speech model", "Key and language", "Clipboard and privacy"], Inside<SettingCard>(part).Select(c => c.Heading));
+            Assert.Equal(["Dictation", "Speech model", "Key and language", "Your words", "Past dictations", "Clipboard and privacy"], Inside<SettingCard>(part).Select(c => c.Heading));
             Assert.False(part.OnBox.IsChecked);
             part.OnBox.IsChecked = true;
             Assert.True(model.Settings.Dictation.On);

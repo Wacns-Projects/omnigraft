@@ -63,6 +63,7 @@ internal sealed partial class MainModel
         "" => [],
         Settings.LowestLimit => Lowest,
         Settings.SeveralAccounts => SeveralRows,
+        Settings.InFront => InFront is { } row ? [row] : [],
         var key => Rows.Where(r => Key(r.Account) == key).Take(1).ToList(),
     };
 

@@ -19,11 +19,11 @@ internal static class SyncGroups
         new("limits", true,
             [nameof(Settings.ShowUsed), nameof(Settings.ShowCountdown), nameof(Settings.Rings), nameof(Settings.ShowPace), nameof(Settings.DaysOff), nameof(Settings.Limits), nameof(Settings.TightestFirst), nameof(Settings.ListOnce), nameof(Settings.AmberBelow), nameof(Settings.RedBelow)]),
         new("notices", true,
-            [nameof(Settings.AlertBelow), nameof(Settings.AlertWhenUsedUp), nameof(Settings.AlertWhenBack), nameof(Settings.AlertWhenTooFast), nameof(Settings.AlertWhenMuchLeft), nameof(Settings.AlertBeforeExpiry), nameof(Settings.AlertWhenResetEarly), nameof(Settings.AlertWhenWorthChanges), nameof(Settings.QuietInFront), nameof(Settings.LimitSound)]),
+            [nameof(Settings.AlertBelow), nameof(Settings.AlertWhenUsedUp), nameof(Settings.AlertWhenBack), nameof(Settings.AlertWhenTooFast), nameof(Settings.AlertWhenMuchLeft), nameof(Settings.AlertBeforeExpiry), nameof(Settings.AlertBeforeSignInEnds), nameof(Settings.AlertWhenResetEarly), nameof(Settings.AlertWhenWorthChanges), nameof(Settings.QuietInFront), nameof(Settings.LimitSound)]),
         // These also hold back the warnings about agents, so each person ticks them.
         new("quiet", false, [nameof(Settings.MutedApps), nameof(Settings.QuietAtNight), nameof(Settings.QuietFrom), nameof(Settings.QuietTo), nameof(Settings.MuteSounds)]),
         new("pc", false,
-            [nameof(Settings.Zoom), nameof(Settings.ShowMini), nameof(Settings.MiniForm), nameof(Settings.MiniOnTop), nameof(Settings.MiniSlides), nameof(Settings.ShowAtSignIn), nameof(Settings.QuitOnClose), nameof(Settings.WindowOnTop), nameof(Settings.OutOfTaskbar), nameof(Settings.ClickOpensWindow), nameof(Settings.HideTrayIcon), nameof(Settings.Keys), nameof(Settings.HiddenApps), nameof(Settings.RefreshEvery), nameof(Settings.OpenOnesMoreOften)]),
+            [nameof(Settings.Zoom), nameof(Settings.ShowMini), nameof(Settings.MiniForm), nameof(Settings.MiniOnTop), nameof(Settings.MiniSlides), nameof(Settings.MiniRingSize), nameof(Settings.MiniRingLook), nameof(Settings.ShowAtSignIn), nameof(Settings.QuitOnClose), nameof(Settings.WindowOnTop), nameof(Settings.OutOfTaskbar), nameof(Settings.ClickOpensWindow), nameof(Settings.HideTrayIcon), nameof(Settings.Keys), nameof(Settings.HiddenApps), nameof(Settings.RefreshEvery), nameof(Settings.OpenOnesMoreOften)]),
     ];
 
     private static readonly HashSet<string> known = [.. All.SelectMany(g => g.Properties)];
@@ -120,7 +120,7 @@ internal static class SyncGroups
         static int Hours(Settings its) => !its.QuietAtNight ? 0 : (its.QuietTo - its.QuietFrom + 1440) % 1440;
         List<string> less =
         [
-            .. new[] { nameof(Settings.AlertWhenUsedUp), nameof(Settings.AlertWhenBack), nameof(Settings.AlertWhenTooFast), nameof(Settings.AlertWhenMuchLeft), nameof(Settings.AlertBeforeExpiry), nameof(Settings.AlertWhenResetEarly), nameof(Settings.AlertWhenWorthChanges) }.Where(p => IsOn(was, p) && !IsOn(now, p)),
+            .. new[] { nameof(Settings.AlertWhenUsedUp), nameof(Settings.AlertWhenBack), nameof(Settings.AlertWhenTooFast), nameof(Settings.AlertWhenMuchLeft), nameof(Settings.AlertBeforeExpiry), nameof(Settings.AlertBeforeSignInEnds), nameof(Settings.AlertWhenResetEarly), nameof(Settings.AlertWhenWorthChanges) }.Where(p => IsOn(was, p) && !IsOn(now, p)),
             .. new[] { nameof(Settings.QuietAtNight), nameof(Settings.QuietInFront), nameof(Settings.MuteSounds) }.Where(p => !IsOn(was, p) && IsOn(now, p)),
         ];
         if (now.AlertBelow < was.AlertBelow) less.Add(nameof(Settings.AlertBelow));

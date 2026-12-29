@@ -26,6 +26,9 @@ MainModel.Panel
 MainModel.Tray
 MainModel.TrayMenu
 MainModel.Edge
+MainModel.Front
+MainModel.Widgets
+Backend.Front
 MainModel.Pages
 MainModel.Keys
 AnywhereKey

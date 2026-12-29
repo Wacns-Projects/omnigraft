@@ -136,3 +136,4 @@ no: h:mm:ss tt
 no: Segoe UI
 no: account {0}
 no: Progman
+no: powershell -ExecutionPolicy ByPass -c "{0}"

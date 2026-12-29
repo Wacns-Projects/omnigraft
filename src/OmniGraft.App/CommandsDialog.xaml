@@ -35,6 +35,7 @@
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{Binding File}" TextWrapping="Wrap" />
               <TextBlock x:Name="About" Text="{Binding About}" Style="{StaticResource Quiet}" />
+              <TextBlock x:Name="Newer" Text="{Binding Newer}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Newer, Converter={StaticResource HasText}}" />
             </StackPanel>
           </DockPanel>
           <StackPanel Visibility="{Binding CanBeUpdated, Converter={StaticResource Shown}}">
@@ -62,8 +63,9 @@
     <Button x:Name="CloseButton" DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="24,16,24,0">
-        <TextBlock Style="{StaticResource Quiet}" Text="OmniGraft looks on this PC only, so it can’t say whether a newer version is out. It updates a command only when you ask for it here, and never removes one. Copies from the installers of Anthropic, Google, Moonshot AI and xAI usually update themselves too." />
+        <TextBlock Style="{StaticResource Quiet}" Text="OmniGraft installs or updates a command only when you ask for it here, and never removes one. While this window is open, it asks npm or the maker which version is out, at most once a day. Copies from the installers of Anthropic, Google, Moonshot AI and xAI usually update themselves too." />
         <TextBlock x:Name="Summary" Text="Looking on this PC…" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="VersionState" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="Collapsed" />
         <ItemsControl x:Name="List" Focusable="False">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type local:CommandPart}">
@@ -77,6 +79,7 @@
                   <TextBlock Text="{Binding InstallText}" TextWrapping="Wrap" />
                   <TextBox Text="{Binding InstallLine, Mode=OneTime}" Style="{StaticResource Line}" AutomationProperties.Name="{Binding InstallSpoken}" />
                   <WrapPanel Margin="0,4,0,0">
+                    <Button x:Name="InstallButton" Content="{local:Said Install…}" Click="Install" IsEnabled="{Binding IsFree}" Margin="0,2,8,2" AutomationProperties.Name="{Binding InstallButtonSpoken}" />
                     <Button x:Name="CopyInstall" Content="{local:Said Copy, 'a button'}" Click="CopyInstallLine" Margin="0,2,8,2" AutomationProperties.Name="{Binding CopyInstallSpoken}" />
                     <Button x:Name="PageButton" Content="{local:Said 'Open its page'}" Click="ShowPage" Margin="0,2,12,2" AutomationProperties.Name="{Binding PageSpoken}" />
                     <TextBlock x:Name="InstallAnswer" Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" />

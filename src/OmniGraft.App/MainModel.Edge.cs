@@ -9,9 +9,14 @@ internal sealed partial class MainModel
     internal static Func<IReadOnlyList<ScreenNow>> Screens = ScreenNow.All;
 
     public static IReadOnlyList<Choice<MiniForm>> MiniForms =>
-        [new(MiniForm.Window, Phrase.Of("A small window")), new(MiniForm.LeftEdge, Phrase.Of("Rings at the left edge")), new(MiniForm.RightEdge, Phrase.Of("Rings at the right edge"))];
+        [new(MiniForm.Window, Phrase.Of("A small window")), new(MiniForm.LeftEdge, Phrase.Of("Rings at the left edge")), new(MiniForm.RightEdge, Phrase.Of("Rings at the right edge")),
+            new(MiniForm.TopEdge, Phrase.Of("Rings at the top edge")), new(MiniForm.BottomEdge, Phrase.Of("Rings at the bottom edge"))];
     public MiniForm MiniForm { get => Settings.MiniForm; set { if (value != Settings.MiniForm) Choose(() => Settings.MiniForm = value); } }
     public bool MiniIsAtEdge => Settings.MiniForm != MiniForm.Window;
+    public static IReadOnlyList<Choice<RingSize>> RingSizes => [new(RingSize.Small, Phrase.Of("Small", "rings")), new(RingSize.Medium, Phrase.Of("Medium", "rings")), new(RingSize.Large, Phrase.Of("Large", "rings"))];
+    public RingSize MiniRingSize { get => Settings.MiniRingSize; set { if (value != Settings.MiniRingSize) Choose(() => Settings.MiniRingSize = value); } }
+    public static IReadOnlyList<Choice<RingLook>> RingLooks => [new(RingLook.Figures, Phrase.Of("Rings with figures")), new(RingLook.RingsOnly, Phrase.Of("Rings only"))];
+    public RingLook MiniRingLook { get => Settings.MiniRingLook; set { if (value != Settings.MiniRingLook) Choose(() => Settings.MiniRingLook = value); } }
     /// Out of the way until the mouse comes to the edge.
     public bool MiniSlides { get => Settings.MiniSlides; set => Choose(() => Settings.MiniSlides = value); }
 

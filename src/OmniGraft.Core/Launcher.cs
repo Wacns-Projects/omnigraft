@@ -180,7 +180,10 @@ public static class Launcher
     private static string RealHome => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     /// Opens the desktop app, or brings it forward if it is already open.
-    public static void Open(Account account)
+    public static void Open(Account account) => Open(account, null);
+
+    /// With a claude link, which an open window of that account takes over. The link is in no message that comes of it.
+    public static void Open(Account account, string? link)
     {
         account.RefuseIfOnlyRead();
         var app = Apps.RequireDesktop(account.Provider);
@@ -189,7 +192,7 @@ public static class Launcher
         // Refused while its login is being moved. Once the app runs, that is seen by itself.
         using var login = LoginUse.Share(account);
         store.RefuseToOpen(account);
-        var plan = DesktopPlan(account, app);
+        var plan = WithLink(DesktopPlan(account, app), link);
         if (plan.AppUserModelId is { } id)
         {
             LeaveFolder();
@@ -202,6 +205,10 @@ public static class Launcher
         KeepOutputToOurselves();
         using var process = Start(start);
     }
+
+    /// As Claude tells Windows to start it with one: nothing after the two lines counts as an option.
+    internal static LaunchPlan WithLink(LaunchPlan plan, string? link) => link is null ? plan
+        : ClaudeLinks.KindOf(link) == ClaudeLinkKind.Invalid ? throw new GraftException(Phrase.Of("This link can’t be opened.")) : plan with { Arguments = [.. plan.Arguments, "--", link] };
 
     /// Windows hands the folder we are in to the programs we open, and nobody can move or delete it while they run.
     /// In our own folder that kept an open Claude from letting an update of OmniGraft in.

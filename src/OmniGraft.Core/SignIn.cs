@@ -25,9 +25,15 @@ public sealed record SignIn(bool? SignedIn, string? Email)
     /// Usage.ClaudeLoginsOf, where it was asked for.
     public ClaudeLogins? Claude { get; init; }
 
+    /// Usage.ClaudeAccountsOf, where it was asked for.
+    public ClaudeAccounts? Accounts { get; init; }
+
     /// Which of a Claude account's two sign-ins is missing, while the other one is there.
     public bool OutOfApp { get; init; }
     public bool OutOfCommand { get; init; }
+
+    /// When the sign-in of a command runs out for good, if it says so. Until then the command renews it by itself.
+    public DateTimeOffset? Ends { get; init; }
 
     /// Reads only what is saved on this PC. Never throws.
     public static SignIn Read(Account account) => Read(account, CredentialManager.Read);
@@ -118,6 +124,9 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         catch (FormatException) { return null; }
     }
 
+    /// Claude Code writes it in milliseconds, since a version of 2026.
+    private static DateTimeOffset? EndOf(JsonElement? login) => login.Field("refreshTokenExpiresAt").Number() is > 0 and < 253402300799999 and var end ? DateTimeOffset.FromUnixTimeMilliseconds((long)end) : null;
+
     private static SignIn OfClaude(string dataDir, string homeDir)
     {
         var (commandFile, appFile) = (Path.Combine(homeDir, ".credentials.json"), Path.Combine(dataDir, "config.json"));
@@ -127,7 +136,7 @@ public sealed record SignIn(bool? SignedIn, string? Email)
             : JsonFields.ReadFile(file) is { ValueKind: JsonValueKind.Object } saved ? names.Any(n => saved.Field(n) is not null) : null;
         var (command, app) = (Has(commandFile, ["claudeAiOauth"]), Has(appFile, Usage.ClaudeCacheKeys));
         bool? signedIn = hasCommandFile ? true : app;
-        return new(signedIn, null) { OutOfApp = signedIn == true && app == false, OutOfCommand = signedIn == true && command == false };
+        return new(signedIn, null) { OutOfApp = signedIn == true && app == false, OutOfCommand = signedIn == true && command == false, Ends = command == true ? EndOf(JsonFields.ReadFile(commandFile).Field("claudeAiOauth")) : null };
     }
 
     // The names and the form follow AntigravityCredential.swift in Codex Account Switcher, (c) 2026 liuzhao1225, MIT.

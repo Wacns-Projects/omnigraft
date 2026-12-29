@@ -48,6 +48,7 @@ internal sealed class Tray : IDisposable
         model.UsageShown += Update;
         model.PropertyChanged += LookForUpdate;
         model.AgentAlerts.OnScreenChanged += Update;
+        model.InFrontChanged += Update;
         icon.BalloonTipClicked += (_, _) => { Follow(); Told(); };
         icon.BalloonTipClosed += (_, _) => Told();
         Pop = PopUp;
@@ -98,7 +99,10 @@ internal sealed class Tray : IDisposable
         if (model.ShowsTrayIcon) MakeMore();
         var wanted = model.TrayIcons;
         hasDot = model.UpdateWaits;
-        icon.Text = model.HasSeveralIcons && wanted is [{ Row: not null } first, ..] ? Hint(first, model.OnScreen, model.UpdateHint) : Hint(model.Lowest, model.OnScreen, wanted is [{ Row: not null } one] ? one.Words : "", model.UpdateHint);
+        var front = model.InFront;
+        // Said once, although the icon can be about that account too.
+        var news = string.Join("\n", new[] { model.UpdateHint, model.InFrontText }.Where(t => t.Length > 0));
+        icon.Text = model.HasSeveralIcons && wanted is [{ Row: not null } first, ..] ? Hint(first, model.OnScreen, news) : Hint(front is null ? model.Lowest : model.Lowest.Where(r => r != front), model.OnScreen, wanted is [{ Row: not null } one] && (one.Row != front || model.Settings.TrayLimit.Length > 0) ? one.Words : "", news);
         if (model.Scene is not null) icon.Text = Phrase.Of("OmniGraft demo");
         Draw(icon, wanted.FirstOrDefault());
         for (var i = 0; i < more.Length; i++)
@@ -268,6 +272,8 @@ internal sealed class Tray : IDisposable
                     break;
                 case TrayItem.Accounts:
                     Line();
+                    // Also while the accounts are hidden, as it was chosen by itself.
+                    if (model.InFrontText is { Length: > 0 } front) items.Add(new Forms.ToolStripMenuItem(front) { Enabled = false });
                     if (model.LoadError.Length > 0) items.Add(new Forms.ToolStripMenuItem(Phrase.Of("The account list can’t be read")) { Enabled = false });
                     if (has) AddAccounts(items, model);
                     Line();
@@ -312,6 +318,7 @@ internal sealed class Tray : IDisposable
     {
         model.PropertyChanged -= LookForUpdate;
         model.UsageShown -= Update;
+        model.InFrontChanged -= Update;
         telling?.Cancel();
         icon.ContextMenuStrip?.Dispose();
         foreach (var each in more.Prepend(icon))

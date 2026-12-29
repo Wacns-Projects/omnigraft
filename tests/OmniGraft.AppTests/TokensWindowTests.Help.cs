@@ -234,7 +234,7 @@ public sealed partial class TokensWindowTests
     public void The_credits_name_everything_that_the_notices_do()
     {
         var parts = LegalText.Credits();
-        Assert.Equal(["Claude Graft", "Codex Account Switcher", "Velopack", "ZstdSharp and Zstandard", "Whisper.net and whisper.cpp", "Microsoft Visual C++ Runtime", ".NET", "NuGet packages"], parts.Where(p => p.Part == LegalPart.Heading).Select(p => p.Text));
+        Assert.Equal(["Claude Graft", "Codex Account Switcher", "Velopack", "ZstdSharp and Zstandard", "Microsoft Edge WebView2", "Whisper.net and whisper.cpp", "Microsoft Visual C++ Runtime", ".NET", "NuGet packages"], parts.Where(p => p.Part == LegalPart.Heading).Select(p => p.Text));
         Assert.Contains((LegalPart.Terms, "Copyright (c) 2026 Aaditya Vitthal More"), parts);
         Assert.Contains(parts, p => p.Part == LegalPart.Item && p.Text.StartsWith("Velopack, version "));
         Assert.DoesNotContain(parts, p => p.Text.Contains("```") || p.Text.Contains('|') || p.Text.Contains("]("));
@@ -435,7 +435,7 @@ public sealed partial class TokensWindowTests
         while (!File.Exists(Path.Combine(folder!.FullName, "OmniGraft.slnx"))) folder = folder.Parent;
         var its = Directory.GetFiles(Path.Combine(folder.FullName, "src", "OmniGraft.App"), "*.xaml")
             .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "x:Name=\"(\\w+)\" local:Messages.Announces=\"True\"").Select(m => $"{Path.GetFileNameWithoutExtension(f)}.{m.Groups[1].Value}"));
-        Assert.Equal(["ExportAccountsDialog.Note", "SettingsPage.FrontState", "SettingsPage.NoticesProblem", "SettingsPage.QuietState", "SettingsPage.TerminalState", "TrayAccountsDialog.State"], its.Order());
+        Assert.Equal(["DictationBox.NamesProblem", "DictationBox.PastProblem", "DictationBox.ShortcutsProblem", "ExportAccountsDialog.Note", "SettingsPage.FrontState", "SettingsPage.MessageSummary", "SettingsPage.NoticesProblem", "SettingsPage.QuietState", "SettingsPage.TerminalState", "TrayAccountsDialog.State"], its.Order());
     }
 
     [Fact]

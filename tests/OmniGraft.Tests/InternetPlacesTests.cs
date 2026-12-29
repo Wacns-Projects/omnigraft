@@ -15,7 +15,7 @@ public sealed class InternetPlacesTests
         // OnThisPc and OneTimeAddress know no address but that of this PC itself, for Kimi's own web page.
         Assert.All(Connections.OfItself(Core), c => Assert.Matches(@"^(Internet|OnThisPc|OneTimeAddress)\.", c));
         var (all, stoppable) = Connections.Clients(Core);
-        Assert.Equal(["HealthSources.cctor", "Releases.cctor", "ServiceStatus.cctor", "Usage.cctor"], all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")));
+        Assert.Equal(["ClaudeInstall.Client", "CommandNews.cctor", "HealthSources.cctor", "MessageSender.cctor", "Releases.cctor", "ServiceStatus.cctor", "Usage.cctor"], all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")));
         Assert.Equal(all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")), stoppable);
         Assert.Empty(Connections.OfItself(typeof(WatchView).Assembly));
         Assert.Empty(Connections.Clients(typeof(WatchView).Assembly).All);
@@ -29,10 +29,10 @@ public sealed class InternetPlacesTests
     [Fact]
     public void Every_program_that_is_started_is_known()
     {
-        // Accounts and terminals that the person opens, the version of a command, their own program for limits, and Linux on this PC. Only the sixth is for something that OmniGraft reads by itself.
-        Assert.Equal("Commands.Ask, ConsoleHelper.Start, Launcher.Leave, Launcher.Start, LimitCommand.RunAsync, Usage.WithCommandAsync, Wsl.Ask", string.Join(", ", Connections.Starts(Core)));
+        // A newer Claude that the person asked for, one setting of Windows that needs an administrator, accounts and terminals that the person opens, the version of a command, their own program for limits, and Linux on this PC. Only the eighth is for something that OmniGraft reads by itself.
+        Assert.Equal("ClaudeInstall.RunAsync, ClaudePolicy.RunAsAdministratorAsync, Commands.Ask, ConsoleHelper.Start, Launcher.Leave, Launcher.Start, LimitCommand.RunAsync, Usage.WithCommandAsync, Wsl.Ask", string.Join(", ", Connections.Starts(Core)));
         // The first two read limits. The others send a message, move a conversation or sign in, which the person asked for.
-        Assert.Equal("Usage.AskAntigravityAsync, Usage.AskCodexAsync, Usage.RunCodexAsync, Usage.SignInToCodexAsync, Usage.WithCodexAsync", string.Join(", ", Connections.Uses(Core, "WithCommandAsync")));
+        Assert.Equal("Usage.AskAntigravityAsync, Usage.AskCodexAsync, Usage.RunCodexAsync, Usage.SignInByCommandAsync, Usage.SignInToCodexAsync, Usage.WithCodexAsync", string.Join(", ", Connections.Uses(Core, "WithCommandAsync")));
         Assert.Empty(Connections.Starts(typeof(WatchView).Assembly));
     }
 }

@@ -1,0 +1,45 @@
+<Window x:Class="OmniGraft.App.ClaudeLinkDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="Claude link" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <ResourceDictionary Source="Styles.xaml" />
+  </Window.Resources>
+  <DockPanel x:Name="Root" Background="Transparent">
+    <WrapPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="24,12,16,20">
+      <Button x:Name="PassButton" Click="PassOn" IsDefault="True" IsEnabled="False" Style="{DynamicResource AccentButtonStyle}" MinWidth="96" Margin="0,4,8,4">
+        <!-- The accent style doesn't read "_" as a shortcut key by itself. -->
+        <AccessText Text="_Continue there" />
+      </Button>
+      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" MinWidth="96" Margin="0,4,8,4" />
+    </WrapPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="24,16,24,0">
+        <TextBlock x:Name="Question" Text="Which Claude did you start this in?" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
+        <TextBlock x:Name="Intro" Text="Your browser has an answer for Claude, such as a sign-in. More than one Claude can have asked for it, and the link doesn’t say which." TextWrapping="Wrap" Margin="0,8,0,0" />
+        <local:CautionText Text="Choose only the window you came from. Another one could be signed in to the wrong account." Margin="0,12,0,0" />
+        <ItemsControl x:Name="Choices" Focusable="False" Margin="0,12,0,0" AutomationProperties.Name="Which Claude did you start this in?" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Once">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type local:AccountRow}">
+              <RadioButton GroupName="Claude" Checked="Choose" Margin="0,4" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Origin}">
+                <DockPanel>
+                  <local:AccountMark Side="24" DockPanel.Dock="Left" Margin="4,0,12,0" VerticalAlignment="Center" />
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Origin}" Style="{StaticResource Quiet}" Visibility="{Binding Origin, Converter={StaticResource HasText}}" />
+                  </StackPanel>
+                </DockPanel>
+              </RadioButton>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel x:Name="HiddenPart" Margin="0,12,0,0" Visibility="Collapsed">
+          <TextBlock Text="The names of your accounts are hidden. Show them here to choose." TextWrapping="Wrap" />
+          <Button x:Name="ShowButton" Content="_Show names" Click="ShowNames" Margin="0,8,0,0" />
+        </StackPanel>
+        <TextBlock Text="If you cancel, nothing is passed on, and you can start again in Claude." Style="{StaticResource Quiet}" Margin="0,8,0,0" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

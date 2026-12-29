@@ -1,0 +1,61 @@
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.Tests;
+
+public sealed class ClaudeLinksTests
+{
+    private static readonly Apps.Desktop App = new(@"C:\Apps\AnthropicClaude\claude.exe", null);
+    private static Account Extra(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = $@"C:\made up\{name}\data", HomeDir = $@"C:\made up\{name}\home" };
+
+    [Theory]
+    [InlineData("claude://login/google-auth?code=made-up")]
+    [InlineData("claude:login/google-auth?code=made-up")]
+    [InlineData("CLAUDE://claude.ai/magic-link#made-up")]
+    [InlineData("claude://claude.com/sso-callback?a=b")]
+    [InlineData("claude://claude.ai/mcp-auth-callback?a=b")]
+    // Written in another way it still is one.
+    [InlineData("claude://claude.ai/x/../%6Dagic-link?a=b")]
+    [InlineData("claude://claude.ai/%256Dagic-link/")]
+    [InlineData("claude://claude.ai//SSO-Callback")]
+    public void An_answer_that_a_window_waits_for_is_told_from_other_links(string link) => Assert.Equal(ClaudeLinkKind.FromWindow, ClaudeLinks.KindOf(link));
+
+    [Theory]
+    [InlineData("claude://claude.ai/chat/11111111-1111-1111-1111-111111111111")]
+    [InlineData("claude://claude.ai/new?q=magic-link")]
+    [InlineData("claude://code/new")]
+    public void Any_other_link_is_an_ordinary_one(string link) => Assert.Equal(ClaudeLinkKind.Ordinary, ClaudeLinks.KindOf(link));
+
+    [Fact]
+    public void Nothing_that_could_begin_an_option_is_a_link()
+    {
+        foreach (var bad in new[] { "", "claude:", "https://claude.ai/login", "--user-data-dir=x", "claude://a b", "claude://a\"--b", "claude://a\\b", "claude://a\nb", "claude://a\u00A0b", "claude://" + new string('a', 20_000) })
+            Assert.Equal(ClaudeLinkKind.Invalid, ClaudeLinks.KindOf(bad));
+    }
+
+    [Fact]
+    public void The_link_goes_last_and_after_the_mark_that_ends_the_options()
+    {
+        const string link = "claude://login/google-auth?code=made-up&x=%22";
+        var plan = Launcher.WithLink(Launcher.DesktopPlan(Extra("work"), new(App.Exe, "Claude_x!Claude")), link);
+        Assert.Equal([@"--user-data-dir=C:\made up\work\data", "--", link], plan.Arguments);
+        Assert.Equal($@"""--user-data-dir=C:\made up\work\data"" -- {link}", Launcher.ActivationArguments(plan));
+        Assert.Equal(["--", link], Launcher.WithLink(Launcher.DesktopPlan(Account.Default(Provider.Claude), App), link).Arguments);
+        Assert.Empty(Launcher.WithLink(Launcher.DesktopPlan(Account.Default(Provider.Claude), App), null).Arguments);
+        var refused = Assert.Throws<GraftException>(() => Launcher.WithLink(Launcher.DesktopPlan(Extra("work"), App), "claude://secret code"));
+        Assert.DoesNotContain("secret", refused.Message);
+    }
+
+    [Fact]
+    public void Only_open_extra_accounts_can_have_asked()
+    {
+        List<Running.Entry> open =
+        [
+            new(1, App.Exe, $"\"{App.Exe}\""), new(2, App.Exe, $@"""{App.Exe}"" ""--user-data-dir=C:\made up\work\data"""), new(3, App.Exe, $@"""{App.Exe}"" --type=renderer ""--user-data-dir=C:\made up\closed\data"""),
+        ];
+        Account[] all = [Account.Default(Provider.Claude), Extra("work"), Extra("closed"), Extra("other") with { Provider = Provider.ChatGpt }];
+        var waiting = Assert.Single(ClaudeLinks.WhoCanWait(all, open, App));
+        Assert.Equal(("work", 2), (waiting.Account.Name, waiting.Id));
+        Assert.Empty(ClaudeLinks.WhoCanWait(all, open, null));
+    }
+}

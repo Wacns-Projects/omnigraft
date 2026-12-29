@@ -38,6 +38,7 @@ internal partial class AccountsPage : AppPage
         Unloaded += (_, _) => Drag.Cancel();
         SizeChanged += (_, _) => Fit();
         Pane.Leave += () => Choose(null);
+        Pane.Restarts += r => End([r], restarts: true, [], gently: true);
         FilterButton.Checked += (_, _) => FilterPart.Visibility = Visibility.Visible;
         FilterButton.Unchecked += (_, _) => { FilterPart.Visibility = Visibility.Collapsed; ShowFilters(); };
         ShowFilters();
@@ -76,12 +77,13 @@ internal partial class AccountsPage : AppPage
     [
         new(SeveralWork.Open, "\uE756", _ => Phrase.Of("Open _terminal as this account"), r => r.OpensApart && !r.IsInTerminal, async r => await model.OpenTerminalAsync(r)),
         new(SeveralWork.Open, "\uE838", _ => Phrase.Of("Open terminal in _another folder…"), r => r.OpensApart && !r.PageIsOn, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
-        new(SeveralWork.Open, "\uE774", r => r.BrowserAction, r => r.OpensApart && AppParts.HasPage(r.Provider), OpenBrowser),
+        new(SeveralWork.Open, "\uE774", r => r.BrowserAction, r => r.OpensApart && AppParts.HasPage(r.Provider), r => OpenBrowser(r)),
+        new(SeveralWork.Open, "\uE753", _ => Phrase.Of("Chats, pro_jects and artifacts online…"), r => OnlinePages.CanHave(r.Account), OpenOnline),
         new(SeveralWork.Open, "\uE774", r => r.PageAction, r => r.HasOwnPage, async r => await model.OpenPageAsync(r)),
         new(SeveralWork.Open, "\uE71A", _ => Phrase.Of("Stop we_b page…"), r => r.PageIsOn, async r => { if (QuestionBox.Asks(Host, MainModel.StopPageQuestion(r), image: MessageBoxImage.Question)) await model.StopPageAsync(r); }),
         new(SeveralWork.Open, "\uE8B7", _ => Phrase.Of("Show _folder"), _ => true, async r => await model.DoAsync(b => b.ShowFolder(r.Account), null, Phrase.Of("The folder couldn’t be opened."))),
         // Every letter of it is taken.
-        new(SeveralWork.Open, "\uE777", _ => Phrase.Of("Restart…"), r => r.CanQuit, r => End([r], restarts: true, [])),
+        new(SeveralWork.Open, "\uE777", _ => Phrase.Of("Restart…"), r => r.CanQuit, r => End([r], restarts: true, [], gently: r.CanRestartOld)),
         new(SeveralWork.Open, "\uE711", _ => Phrase.Of("_Close…"), r => r.CanClose, r => End([r], restarts: false, [])),
         new(SeveralWork.Open, "\uE7E8", _ => Phrase.Of("_Quit…"), r => r.CanQuit, async r => { if (AccountTray.Confirm(Host, r)) await model.QuitAsync(r); }),
         new(SeveralWork.Limits, "\uE72C", _ => Phrase.Of("Refr_esh usage"), r => r.ChecksUsage, async r => await model.RefreshOneAsync(r)),
@@ -95,15 +97,20 @@ internal partial class AccountsPage : AppPage
         new(ActionGroup.Arrange, "\uE74A", _ => Phrase.Of("Move _up"), r => r.ShowsMove, async r => await MoveAsync(r, up: true)) { Keys = KeyCombination.InWords("Alt+Up") },
         new(ActionGroup.Arrange, "\uE74B", _ => Phrase.Of("Move do_wn"), r => r.ShowsMove, async r => await MoveAsync(r, up: false)) { Keys = KeyCombination.InWords("Alt+Down") },
         new(ActionGroup.Arrange, "\uE8E5", _ => Phrase.Of("Create _desktop shortcut"), r => r.OpensApart, async r => await model.DoAsync(b => b.CreateShortcut(r.Account), () => Phrase.Of($"A shortcut to “{r.Name}” is on your desktop."), Phrase.Of("The shortcut couldn’t be created."))),
-        new(SeveralWork.Remove, "\uE74D", _ => Phrase.Of("_Remove…"), r => r.IsExtra, r => { if (HiddenNames.MayShowReal(Host)) new RemoveDialog(Host, model, r).ShowDialog(); }) { IsLast = true },
+        new(SeveralWork.Remove, "\uE74D", _ => Phrase.Of("_Remove…"), r => r.IsExtra, r => { if (!HiddenNames.MayShowReal(Host)) return; OnlineWindow.CloseOf(r.Account); new RemoveDialog(Host, model, r).ShowDialog(); }) { IsLast = true },
     ];
 
-    private async void OpenBrowser(AccountRow row)
+    private async void OpenBrowser(AccountRow row, string? page = null)
     {
         string? problem = null;
         // The first time, the person should know what the folder will hold.
-        if (model.HasBrowser(row) && (problem = await model.OpenBrowserAsync(row)) is null) return;
-        new BrowserDialog(Host, model, row, problem).ShowDialog();
+        if (model.HasBrowser(row) && (problem = await model.OpenBrowserAsync(row, page)) is null) return;
+        new BrowserDialog(Host, model, row, problem, page).ShowDialog();
+    }
+
+    private void OpenOnline(AccountRow row)
+    {
+        if (HiddenNames.MayShowReal(Host) && Host is { } host) OnlineWindow.Show(host, model, row, page => OpenBrowser(row, page));
     }
 
     /// How wide the list has to be for the bars to stand beside the names. In English that is known. The words of other languages are measured, so that none is cut.
@@ -375,6 +382,9 @@ internal partial class AccountsPage : AppPage
             if (Equals(text.Tag, answer)) MainWindow.Announce(row == chosen && !text.IsVisible ? Pane.Saying(answer) ?? text : text);
         });
     }
+
+    private async void InstallClaude(object sender, RoutedEventArgs e) => await model.ClaudeInstaller.RunAsync(question => QuestionBox.Asks(Host, question, image: MessageBoxImage.Question));
+    private void StopInstallingClaude(object sender, RoutedEventArgs e) => model.ClaudeInstaller.Stop();
 
     private async void ShowFaultPage(object sender, RoutedEventArgs e)
     {

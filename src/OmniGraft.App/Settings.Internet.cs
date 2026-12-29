@@ -68,11 +68,12 @@ internal sealed partial class Settings
     /// The text of the file for the undo of a restore or a reset. A password isn't kept a second time, and after the undo it has to be typed again.
     internal static string? WithoutPassword(string? text)
     {
-        if (text?.Contains(nameof(ProxyPassword), StringComparison.Ordinal) != true) return text;
+        string[] secrets = [nameof(ProxyPassword), nameof(MessageSecret)];
+        if (text is null || !secrets.Any(s => text.Contains(s, StringComparison.Ordinal))) return text;
         try
         {
             if (JsonNode.Parse(text) is not JsonObject its) return text;
-            if (its[nameof(ProxyPassword)] is JsonValue saved && (!saved.TryGetValue(out string? value) || value.Length > 0)) its[nameof(ProxyPassword)] = "-";
+            foreach (var name in secrets) if (its[name] is JsonValue saved && (!saved.TryGetValue(out string? value) || value.Length > 0)) its[name] = "-";
             return its.ToJsonString(Json);
         }
         catch (Exception e) when (e is JsonException or ArgumentException) { return null; }

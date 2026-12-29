@@ -13,7 +13,7 @@ internal static class LowUsage
     /// Less than this could be a rounding difference between two readings.
     private const double TrulyBack = 5;
 
-    private const string UsedUpMark = "|used up", TooFastMark = "|too fast", MuchLeftMark = "|much left", SavedResetMark = "|saved reset", EarlyMark = "|early", LessMark = "|worth less", MoreMark = "|worth more", LevelMark = "|below ";
+    private const string UsedUpMark = "|used up", TooFastMark = "|too fast", MuchLeftMark = "|much left", SavedResetMark = "|saved reset", SignInMark = "|sign-in", EarlyMark = "|early", LessMark = "|worth less", MoreMark = "|worth more", LevelMark = "|below ";
     private static readonly int[] Percentages = Levels.Choices.SelectMany(Levels.Of).Distinct().ToArray();
 
     public static UsageAlert? Check(Settings settings, string account, Limit limit, DateTimeOffset now, IReadOnlyList<int>? levels = null, bool isStopped = false)
@@ -50,6 +50,12 @@ internal static class LowUsage
     public static bool Expires(Settings settings, string account, SavedResets? saved, DateTimeOffset now) =>
         settings.AlertBeforeExpiry && saved is { Count: > 0, FirstExpires: { } end } && end > now && end - now <= BeforeExpiry
         && Tell(settings, account + SavedResetMark, new("", 0, end), now);
+
+    internal static readonly TimeSpan BeforeSignInEnds = TimeSpan.FromDays(3);
+
+    /// Whether to say that a sign-in ends soon: once for each date.
+    public static bool SignInEnds(Settings settings, string account, DateTimeOffset end, DateTimeOffset now) =>
+        settings.AlertBeforeSignInEnds && end > now && end - now <= BeforeSignInEnds && Tell(settings, account + SignInMark, new("", 0, end), now);
 
     /// Whether to say that a limit reset early: once for each window, however many entries saw it.
     public static bool ResetEarly(Settings settings, string account, string limit, EarlyReset early, DateTimeOffset now) =>
@@ -96,7 +102,7 @@ internal static class LowUsage
     /// Before there were several levels, a mark didn't say which one it was for. It was the one in Settings.
     public static void MoveMarks(Settings settings)
     {
-        string[] others = [UsedUpMark, TooFastMark, MuchLeftMark, SavedResetMark, EarlyMark, LessMark, MoreMark];
+        string[] others = [UsedUpMark, TooFastMark, MuchLeftMark, SavedResetMark, SignInMark, EarlyMark, LessMark, MoreMark];
         foreach (var (key, resets) in settings.Alerted.Where(a => !others.Any(a.Key.EndsWith) && !a.Key[Math.Max(a.Key.LastIndexOf('|'), 0)..].StartsWith(LevelMark, StringComparison.Ordinal)).ToList())
         {
             settings.Alerted.Remove(key);

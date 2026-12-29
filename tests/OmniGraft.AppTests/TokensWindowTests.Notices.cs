@@ -298,7 +298,7 @@ public sealed partial class TokensWindowTests
         await Idle(window);
         var cards = Inside<SettingCard>(page.Notifications).ToList();
         Assert.Equal(["About limits", "Which apps", "When they come", "How they look and sound", "Past notifications", "More"], cards.Select(c => c.Heading));
-        Assert.Equal([9, 3, 3, 3, 2, 2], cards.Select(c => c.Items.OfType<UIElement>().Count(l => l.Visibility == Visibility.Visible)));
+        Assert.Equal([10, 3, 3, 3, 2, 3], cards.Select(c => c.Items.OfType<UIElement>().Count(l => l.Visibility == Visibility.Visible)));
         // Each note is short, and what it says about the line stands alone in the search.
         Assert.All(cards, c => Assert.InRange(c.Note.Split(". ").Length, 1, 2));
         Assert.Equal("When they come", page.Find("quiet hours")[0].Setting.Heading);
@@ -310,7 +310,7 @@ public sealed partial class TokensWindowTests
         foreach (var (name, value) in new (string, Func<bool>)[]
         {
             ("Tell me when a limit is used up", () => s.AlertWhenUsedUp), ("Tell me when an account can be used again", () => s.AlertWhenBack), ("Tell me when I use a limit too fast", () => s.AlertWhenTooFast),
-            ("Tell me when much is left shortly before a reset", () => s.AlertWhenMuchLeft), ("Tell me 2 days before a saved reset of ChatGPT expires", () => s.AlertBeforeExpiry),
+            ("Tell me when much is left shortly before a reset", () => s.AlertWhenMuchLeft), ("Tell me 2 days before a saved reset of ChatGPT expires", () => s.AlertBeforeExpiry), ("Tell me 3 days before a sign-in to Claude Code ends", () => s.AlertBeforeSignInEnds),
             ("Tell me when a limit resets before its time", () => s.AlertWhenResetEarly), ("Tell me when one percent of a limit seems to buy less or more", () => s.AlertWhenWorthChanges),
             ("Tell me about Claude", () => s.MutedApps.Contains(Provider.Claude)), ("Tell me about ChatGPT", () => s.MutedApps.Contains(Provider.ChatGpt)), ("Tell me about Antigravity", () => s.MutedApps.Contains(Provider.Antigravity)),
             ("Hold notifications back in quiet hours", () => s.QuietAtNight), ("Hold limit notifications back while I use OmniGraft", () => s.QuietInFront), ("Hide details in notifications", () => s.HideDetails),

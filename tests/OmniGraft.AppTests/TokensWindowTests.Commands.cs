@@ -139,6 +139,94 @@ public sealed partial class TokensWindowTests
         button.RaiseEvent(new(ButtonBase.ClickEvent));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2.25)]
+    public void A_missing_command_is_installed_after_a_question_that_shows_the_line(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new FakeBackend { Commands = { [Provider.Claude] = [SecondClaude] } };
+            var (installed, asked, agrees) = (new List<Provider>(), new List<string>(), false);
+            var terminal = new TaskCompletionSource();
+            backend.InstallingCommand = app => { installed.Add(app); return terminal.Task; };
+            var model = new MainModel(backend, () => AppTests.Now);
+            var dialog = ShowCommands(model);
+            dialog.Confirm = q => { asked.Add(q); return agrees; };
+            Button? Install() => Inside<Button>(dialog).SingleOrDefault(b => b.IsVisible && AutomationProperties.GetName(b) == "Install codex");
+            await UntilIdle(dialog, () => Install() is not null);
+            void Press() { Install()!.Focus(); Install()!.RaiseEvent(new(ButtonBase.ClickEvent)); }
+            Press();
+            Assert.Contains($"\n\n{Commands.InstallRuns(Provider.ChatGpt)}\n\n", Assert.Single(asked));
+            Assert.Empty(installed);
+            agrees = true;
+            Press();
+            await UntilIdle(dialog, () => installed.Count == 1);
+            Assert.False(Install()!.IsEnabled);
+            Assert.True(Shows(dialog, "Running in a terminal. Close it when it is done."));
+            // The window can be closed meanwhile, and shows the same when it is opened again.
+            dialog.Close();
+            dialog = ShowCommands(model);
+            dialog.Confirm = _ => true;
+            await UntilIdle(dialog, () => Shows(dialog, "Running in a terminal. Close it when it is done."));
+            terminal.SetResult();
+            await UntilIdle(dialog, () => Shows(dialog, "codex still isn’t here. The installation failed or was stopped."));
+            Assert.True(Install()!.IsEnabled);
+
+            terminal = new();
+            Press();
+            backend.Commands[Provider.ChatGpt] = [new(Provider.ChatGpt, @"C:\own\codex.exe", CommandSource.Maker) { IsOnPath = true, WindowsUses = true, OmniGraftUses = true, Version = "0.180.0" }];
+            terminal.SetResult();
+            await UntilIdle(dialog, () => Shows(dialog, "codex is installed. Open a new terminal to use it there."));
+            Assert.Null(Install());
+            Assert.Equal("Update codex in C:\\own\\codex.exe", AutomationProperties.GetName((Button)FocusManager.GetFocusedElement(dialog)));
+
+            backend.InstallingCommand = _ => throw new GraftException("No terminal.");
+            var kimi = Inside<Button>(dialog).Single(b => b.IsVisible && AutomationProperties.GetName(b) == "Install kimi");
+            kimi.RaiseEvent(new(ButtonBase.ClickEvent));
+            await UntilIdle(dialog, () => Shows(dialog, "No terminal."));
+            dialog.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Fact]
+    public void A_newer_version_is_told_at_the_copy_it_is_for() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { Commands = { [Provider.Claude] = [FirstClaude, SecondClaude] }, NewerCommands = { [FirstClaude.File] = "2.1.9" } };
+        var dialog = ShowCommands(new MainModel(backend, () => AppTests.Now));
+        await UntilIdle(dialog, () => Shows(dialog, "Version 2.1.9 is out."));
+        Assert.EndsWith("A newer version is out for 1 copy.", ((TextBlock)dialog.FindName("Summary")).Text);
+        Assert.False(((TextBlock)dialog.FindName("VersionState")).IsVisible);
+        // Once it is that version, nothing is said any more, and nobody is asked again.
+        backend.Updating = _ => Task.CompletedTask;
+        backend.Commands[Provider.Claude] = [FirstClaude with { Version = "2.1.9" }, SecondClaude];
+        PressUpdate(dialog, FirstClaude);
+        await UntilIdle(dialog, () => Shows(dialog, "Updated from 2.1.0 to 2.1.9."));
+        Assert.False(Shows(dialog, "Version 2.1.9 is out."));
+        Assert.DoesNotContain("newer version", ((TextBlock)dialog.FindName("Summary")).Text);
+        Assert.Equal(1, backend.NewerAsked);
+        dialog.Close();
+
+        backend.MakersAnswer = false;
+        dialog = ShowCommands(new MainModel(backend, () => AppTests.Now));
+        await UntilIdle(dialog, () => Shows(dialog, "For some copies, OmniGraft couldn’t find out whether a newer version is out."));
+        dialog.Close();
+    });
+
+    [Fact]
+    public void Offline_nobody_is_asked_for_newer_versions() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { Commands = { [Provider.Claude] = [FirstClaude] }, NewerCommands = { [FirstClaude.File] = "2.1.9" } };
+        var model = new MainModel(backend, () => AppTests.Now) { StaysOffline = true };
+        var dialog = ShowCommands(model);
+        await UntilIdle(dialog, () => Inside<TextBlock>(dialog).Any(t => t.IsVisible && t.Text.StartsWith("Newer versions weren’t looked for.")));
+        Assert.Equal(0, backend.NewerAsked);
+        dialog.Close();
+    });
+
     [Fact]
     public void Commands_keep_the_keyboard_at_the_button_after_an_update() => OnWindowThread(async () =>
     {

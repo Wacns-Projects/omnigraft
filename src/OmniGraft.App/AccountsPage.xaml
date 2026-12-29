@@ -280,9 +280,22 @@
         <TextBlock Text="{Binding Missing}" Style="{StaticResource Quiet}" Margin="2,0,0,8"
                    Visibility="{Binding Missing, Converter={StaticResource HasText}}" />
         <TextBlock Text="{Binding Version}" Style="{StaticResource Quiet}" Margin="2,-4,0,8" HorizontalAlignment="Left"
-                   ToolTip="{local:Said 'Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them.'}"
+                   ToolTip="{Binding VersionTip}"
                    Visibility="{Binding Version, Converter={StaticResource HasText}}" />
+        <WrapPanel x:Name="InstallLine" DataContext="{Binding Installer}" Margin="2,-4,0,8" Visibility="{Binding IsOffered, Converter={StaticResource Shown}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+          <TextBlock Style="{StaticResource Quiet}" Margin="0,0,12,0" Visibility="{Binding CanBegin, Converter={StaticResource Shown}, FallbackValue=Collapsed}">
+            <Hyperlink x:Name="InstallLink" Click="InstallClaude" AutomationProperties.Name="{local:Said 'Look for a newer version of Claude'}"><Run Text="{local:Said 'Look for a newer version'}" /></Hyperlink>
+          </TextBlock>
+          <TextBlock x:Name="InstallText" Text="{Binding Text}" local:Messages.SaysAgain="True" local:Messages.IsMessage="True" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,0,12,0" VerticalAlignment="Center"
+                     Visibility="{Binding Text, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
+          <Button x:Name="InstallStop" Content="{local:Said Stop}" Click="StopInstallingClaude" AutomationProperties.Name="{local:Said 'Stop updating Claude'}" Visibility="{Binding CanStop, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+        </WrapPanel>
         <local:ClaudeUpdateNote DataContext="{Binding Updates}" />
+        <WrapPanel x:Name="OldLine" Margin="2,-4,0,4" Visibility="{Binding OldNote, Converter={StaticResource HasText}}">
+          <TextBlock x:Name="OldText" Text="{Binding OldNote}" local:Messages.IsMessage="True" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,4" />
+          <Button x:Name="OldButton" Content="{local:Said Restart…}" Click="RestartOld" Margin="0,0,8,4" AutomationProperties.Name="{Binding RestartOldSpoken}"
+                  Visibility="{Binding CanRestartOld, Converter={StaticResource Shown}}" />
+        </WrapPanel>
         <TextBlock Text="{Binding Together}" Style="{StaticResource Quiet}" Margin="2,-4,0,8"
                    Visibility="{Binding Together, Converter={StaticResource HasText}}" />
         <Border x:Name="Frame" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"

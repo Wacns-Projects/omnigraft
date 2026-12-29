@@ -103,13 +103,19 @@ public sealed partial class TokensWindowTests
     public void Edge_panel_stands_beside_the_taskbar_and_on_the_nearest_screen_while_its_own_is_gone()
     {
         var (main, other) = (Made(0, 0, 1920, 1080), Made(1920, -200, 2560, 1440, 1.5));
-        Assert.Equal((0, 366), EdgePlace.At(main, false, 64, 300));
-        Assert.Equal((1856, 366), EdgePlace.At(main, true, 64, 300));
+        Assert.Equal((0, 366), EdgePlace.At(main, MiniForm.LeftEdge, 64, 300));
+        Assert.Equal((1856, 366), EdgePlace.At(main, MiniForm.RightEdge, 64, 300));
+        Assert.Equal((810, 0), EdgePlace.At(main, MiniForm.TopEdge, 300, 64));
+        // Above the taskbar.
+        Assert.Equal((810, 968), EdgePlace.At(main, MiniForm.BottomEdge, 300, 64));
+        Assert.Equal((3050, -200), EdgePlace.At(other, MiniForm.TopEdge, 300, 64));
         // A taskbar at that edge.
-        Assert.Equal(60, EdgePlace.At(Made(0, 0, 1920, 1080, taskbarLeft: 60, taskbarBottom: 0), false, 64, 300).Left);
+        Assert.Equal(60, EdgePlace.At(Made(0, 0, 1920, 1080, taskbarLeft: 60, taskbarBottom: 0), MiniForm.LeftEdge, 64, 300).Left);
         // Higher than the screen, it begins at the top.
-        Assert.Equal(0, EdgePlace.At(main, false, 64, 3000).Top);
+        Assert.Equal(0, EdgePlace.At(main, MiniForm.LeftEdge, 64, 3000).Top);
+        Assert.Equal(0, EdgePlace.At(main, MiniForm.BottomEdge, 3000, 64).Left);
         Assert.Equal(1392 / 1.5 - 24, EdgePlace.MostHeight(other));
+        Assert.Equal(2560 / 1.5 - 24, EdgePlace.MostWidth(other));
 
         var spot = EdgePlace.SpotOf(other);
         Assert.Equal(other, EdgePlace.ScreenFor([main, other], spot));
@@ -732,9 +738,10 @@ public sealed partial class TokensWindowTests
         var folder = Directory.CreateTempSubdirectory("omnigraft-edge-").FullName;
         try
         {
-            File.WriteAllText(Path.Combine(folder, "settings.json"), """{"MiniForm": 9, "MiniScreen": {"Left": 5000000, "Top": 0}, "MiniSlides": true}""");
+            File.WriteAllText(Path.Combine(folder, "settings.json"), """{"MiniForm": 9, "MiniScreen": {"Left": 5000000, "Top": 0}, "MiniSlides": true, "MiniRingSize": 7, "MiniRingLook": -1}""");
             var settings = OmniGraft.App.Settings.Load(folder);
             Assert.Equal((MiniForm.Window, null, true), (settings.MiniForm, settings.MiniScreen, settings.MiniSlides));
+            Assert.Equal((RingSize.Medium, RingLook.Figures), (settings.MiniRingSize, settings.MiniRingLook));
         }
         finally { Directory.Delete(folder, true); }
     }

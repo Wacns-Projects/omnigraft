@@ -14,7 +14,7 @@ public static class AppParts
     /// Records whose conversations are shown.
     public static bool HasConversations(Provider app) => app is Provider.Claude or Provider.ChatGpt or Provider.Antigravity or Provider.Kimi or Provider.Grok;
     /// Sessions that are shown while they run.
-    public static bool ShowsSessions(Provider app) => HasSessions(app) || IsOnlyCommand(app);
+    public static bool ShowsSessions(Provider app) => HasSessions(app) || IsOnlyCommand(app) || app == Provider.Antigravity;
     /// Sessions that OmniGraft can also be asked by, and records that can be added from another folder.
     public static bool HasSessions(Provider app) => app is Provider.Claude or Provider.ChatGpt;
     /// A line at the bottom of its terminal that can show the limits.
@@ -24,12 +24,12 @@ public static class AppParts
     /// Records whose tokens are counted.
     public static bool HasTokens(Provider app) => app is Provider.Claude or Provider.ChatGpt or Provider.Antigravity or Provider.Kimi or Provider.Grok;
     /// An account can be signed in by the app's command, in a terminal.
-    public static bool SignsInByCommand(Provider app) => app is Provider.Claude or Provider.ChatGpt || IsOnlyCommand(app);
+    public static bool SignsInByCommand(Provider app) => app is Provider.Claude or Provider.ChatGpt or Provider.Antigravity || IsOnlyCommand(app);
 
     /// A conversation of one account can be continued with the sign-in of another.
     public static bool CanResumeAsAnother(Provider app) => app == Provider.Claude;
     /// Its sign-in can be done from our window, with the person's browser.
-    public static bool SignsInHere(Provider app) => app == Provider.ChatGpt;
+    public static bool SignsInHere(Provider app) => !IsOnlyCommand(app);
     /// A data folder that the person made for a second account can be used where it is. The others keep an account in two folders, one of the app and one of the command, and in an extra account those are OmniGraft's.
     public static bool CanUseFolder(Provider app) => IsOnlyCommand(app);
     /// Each conversation is in files of its own that OmniGraft knows enough of to keep a copy, delete and restore it, and take it to another PC. Antigravity has all in databases it goes on writing to.

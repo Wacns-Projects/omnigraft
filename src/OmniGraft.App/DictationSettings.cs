@@ -3,7 +3,7 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>What the person chose about dictation. Neither sound nor words are ever part of it.</summary>
+/// <summary>What the person chose about dictation. Neither sound nor what was said is ever part of it.</summary>
 internal sealed class DictationSettings
 {
     /// Keys with a use of their own while others are held are left out: a letter or Space would be typed when Ctrl is let go first, and Windows keeps F12.
@@ -20,7 +20,19 @@ internal sealed class DictationSettings
     public string Key { get; set; } = "F9";
     public string Language { get; set; } = OfWindows();
     public string Model { get; set; } = SpeechModel.All[0].Id;
+    /// Types in English what is said in another language. Whisper does that by itself.
+    public bool ToEnglish { get; set; }
+    /// The key is pressed to begin and again to end, so the hands are free between.
+    public bool HandsFree { get; set; }
     public bool AlsoCopy { get; set; }
+    public bool Tidy { get; set; }
+    /// One on each line, as OwnWords reads them.
+    public string Names { get; set; } = "";
+    public string Shortcuts { get; set; } = "";
+    /// Off until the person wants it, as others who use the PC could read what was said.
+    public bool KeepPast { get; set; }
+    public static readonly int[] DayChoices = [7, 30, 90, 365];
+    public int PastDays { get; set; } = 30;
 
     public static DictationSettings Checked(DictationSettings? saved)
     {
@@ -28,8 +40,12 @@ internal sealed class DictationSettings
         if (!Keys.Any(k => k.Name == saved.Key)) saved.Key = "F9";
         if (!SpeechModel.All.Any(m => m.Id == saved.Model)) saved.Model = SpeechModel.All[0].Id;
         if (!Known.Contains(saved.Language)) saved.Language = OfWindows();
+        (saved.Names, saved.Shortcuts) = (Cut(saved.Names), Cut(saved.Shortcuts));
+        if (!DayChoices.Contains(saved.PastDays)) saved.PastDays = 30;
         return saved;
     }
+
+    internal static string Cut(string? lines) => lines is null ? "" : lines.Length <= OwnWords.Longest ? lines : lines[..OwnWords.Longest];
 
     private static string OfWindows()
     {

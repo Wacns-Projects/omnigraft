@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -9,6 +10,16 @@ public static class ClaudeGraft
     public sealed record Profile(string Name, string DataDir)
     {
         public bool FromEmail => SentNames.TellsEmail(Name);
+    }
+
+    /// What the ID starts with that it gives to a profile's windows.
+    internal const string WindowId = "ClaudeGraft.Profile.";
+
+    internal static bool IsRunning()
+    {
+        var found = Process.GetProcessesByName("ClaudeGraft");
+        foreach (var process in found) process.Dispose();
+        return found.Length > 0;
     }
 
     private sealed record Entry(string? Name, string? Folder);

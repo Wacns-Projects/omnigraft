@@ -27,6 +27,8 @@
     <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.md" LogicalName="THIRD-PARTY-NOTICES.md" />
     <InternalsVisibleTo Include="OmniGraft.AppTests" />
     <PackageReference Include="Velopack" Version="1.2.161" />
+    <!-- Shows the pages of claude.ai. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <!-- Recognises speech. -->
     <PackageReference Include="Whisper.net" Version="1.9.6" />
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.6" />

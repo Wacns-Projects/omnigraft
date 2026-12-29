@@ -117,6 +117,7 @@ internal sealed class Session
         // A look takes longer than seeing that Claude Code changed something, which is worth one at once.
         var signal = new SessionSignal();
         Every(TimeSpan.FromSeconds(1), async () => { if (model.SignalAccounts is { Count: > 0 } all && await Task.Run(() => signal.HasChanged(all))) await model.AgentAlerts.LookAsync(); });
+        Every(TimeSpan.FromSeconds(1), model.LookInFrontAsync);
         model.MessageShown += () => { if (!window.ShowsMessages) tray.Tell("OmniGraft", model.Message, words: model.MessageWords); };
         model.UpdateAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.UpdateStatus, words: model.UpdateWords); };
 
@@ -171,6 +172,11 @@ internal sealed class Session
             window.ShowAccount(row);
             window.Accounts.Pane.TakeKeyboard();
         }, () => { Show(); window.ShowMiniSettings(); });
+        WidgetWindow.Follow(model, () => quitting, row =>
+        {
+            Show();
+            if (row is null) window.GoTo(Place.Accounts); else window.ShowAccount(row);
+        }, () => { Show(); window.ShowMiniSettings(); if (WindowFamily.CanBeUsed(WindowFamily.Handle(window))) new WidgetsDialog(model) { Owner = window }.ShowDialog(); });
         loaded = model.LoadAsync();
         _ = Start(noWindow, minimized);
         if (began is not null) _ = TellAsync(began);
@@ -182,6 +188,11 @@ internal sealed class Session
             model.Asks.Changed += ShowQuestion;
             DictationBar.Follow(model.Dictation);
             model.Dictation.Stays = () => Pace.Of(model.Settings).SpeechStays;
+            model.Dictation.Past = new PastDictations(AccountStore.DefaultRoot);
+            _ = model.Dictation.TrimPastAsync();
+            var hourly = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+            hourly.Tick += (_, _) => _ = model.Dictation.TrimPastAsync();
+            hourly.Start();
             model.Dictation.Start(new DictationDesk(), new Microphone(new WaveCalls()), new Recogniser(), new SpeechModels(Path.Combine(AccountStore.DefaultRoot, "speech")));
             app.Exit += (_, _) => model.Dictation.Dispose();
             var instance = HookFile.InstanceOf(AccountStore.DefaultRoot);

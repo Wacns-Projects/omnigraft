@@ -87,6 +87,8 @@ internal partial class BackupBox : UserControl
 
     private async void EraseAll(object sender, RoutedEventArgs e)
     {
+        // They use folders that are to go.
+        OnlineWindow.CloseOf(null);
         if (await Model!.LookAtEraseAsync() is { } look)
         {
             var goes = false;

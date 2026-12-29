@@ -193,6 +193,17 @@ public sealed partial class BackupsTests
         Assert.All(SettingsBackup.Changes(mine, its), c => Assert.Equal("Dictation", c.Group));
     }
 
+    [Fact]
+    public void Own_words_and_the_choice_to_keep_dictations_are_taken_over_and_shown()
+    {
+        Settings mine = new() { Dictation = new() { Language = "de", Names = "OmniGraft\r\nJane", Shortcuts = "a = b" } };
+        var its = SettingsBackup.Restored(mine, new() { ["Dictation"] = new JsonObject { ["Names"] = "OmniGraft\nOther", ["Shortcuts"] = "a = b\nc = d", ["Tidy"] = true, ["KeepPast"] = true, ["PastDays"] = 7 } }, []);
+        Assert.Equal(("OmniGraft\nOther", "a = b\nc = d", true, true, 7), (its.Dictation.Names, its.Dictation.Shortcuts, its.Dictation.Tidy, its.Dictation.KeepPast, its.Dictation.PastDays));
+        // How many go is said, and never which.
+        Assert.Equal(["Off → On", "Off → On", "30 days → 7 days", "Changed, and 1 of yours goes", "Changed"], SettingsBackup.Changes(mine, its).Select(c => c.Text));
+        Assert.Equal((30, "OmniGraft\r\nJane"), SettingsBackup.Restored(mine, new() { ["Dictation"] = new JsonObject { ["PastDays"] = 8, ["Names"] = 5 } }, []).Dictation is var kept ? (kept.PastDays, kept.Names) : default);
+    }
+
     /// Windows renames no folder in which one of them has a file open.
     [Fact]
     public async Task Our_own_readers_leave_before_an_account_goes()

@@ -9,9 +9,9 @@ public static partial class Erase
     /// What OmniGraft writes in each of its folders. Another program can have a folder of the same name when OMNIGRAFT_HOME leads to one that isn't OmniGraft's alone.
     private static readonly Dictionary<string, Regex> Inside = new Dictionary<string, string>
     {
-        ["history"] = $@"{App}-[0-9a-f]{{16}}\.jsonl", ["tokens"] = $@"{App}-[0-9a-f]{{16}}\.bin(\.damaged)?", ["checks"] = $@"({App}|sign-in)-[0-9a-f]{{16}}\.(txt|last\.json)",
+        ["history"] = $@"{App}-[0-9a-f]{{16}}\.jsonl", ["tokens"] = $@"{App}-[0-9a-f]{{16}}\.bin(\.damaged)?", ["checks"] = $@"({App}|sign-in)-[0-9a-f]{{16}}(-second)?\.(txt|last\.json)",
         ["hooks"] = @"[0-9a-f]{16}(\.codex|\.say)?\.(json|backup)", ["speech"] = @"ggml-[\w.-]+\.bin(\.part)?", ["icons"] = $@"{App}-[a-z0-9_-]{{1,40}}\.ico", ["kept"] = $"{App}-[0-9a-f]{{16}}",
-        ["deleted"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["exports"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["short-commands-old"] = @"[0-9a-f]{32}\.exe",
+        ["deleted"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["exports"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["short-commands-old"] = @"[0-9a-f]{32}\.exe", [OnlinePages.FolderName] = App,
         [Backups] = @"\d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.omnigraft-backup|undo\.json|found damaged\.json|taken back\.json|erasing\.json|(more-)?list was missing\.txt|((more-)?(accounts|defaults)|tags|marks) before erasing \d{8}-\d{6}\.json",
     }.ToDictionary(p => p.Key, p => new Regex($"^({p.Value})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), StringComparer.OrdinalIgnoreCase);
 
@@ -49,7 +49,7 @@ public static partial class Erase
         {
             if (item.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
             var name = Unfinished().Replace(item.Name, "");
-            if (Inside.TryGetValue(folder, out var names)) return names.IsMatch(name) && (item is DirectoryInfo) == (folder.ToLowerInvariant() is "kept" || folder.ToLowerInvariant() is "deleted" or "exports" && !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
+            if (Inside.TryGetValue(folder, out var names)) return names.IsMatch(name) && (item is DirectoryInfo) == (folder.ToLowerInvariant() is "kept" or OnlinePages.FolderName || folder.ToLowerInvariant() is "deleted" or "exports" && !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
             return item is FileInfo && (words ??= new ShortCommands(store).OwnFiles()).Contains(name);
         }
     }

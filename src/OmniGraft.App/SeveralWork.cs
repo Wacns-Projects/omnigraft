@@ -97,14 +97,15 @@ internal sealed class SeveralWork(MainModel model) : Observable
     }
 
     /// Closes them, or restarts them, after one question about all. Stays are open accounts that the app can't close, which the question tells.
-    public async Task EndAsync(IReadOnlyList<AccountRow> rows, bool restarts, Func<string, bool> confirms, IReadOnlyList<AccountRow>? stays = null)
+    /// Gently leaves one open that doesn't close by itself, whatever app it is.
+    public async Task EndAsync(IReadOnlyList<AccountRow> rows, bool restarts, Func<string, bool> confirms, IReadOnlyList<AccountRow>? stays = null, bool gently = false)
     {
         static string Looks() => Phrase.Of("Looking for agents at work…");
         if (!Begin(Open, rows, Looks)) return;
         One = rows is [var only] ? only : null;
         SayOwn(Looks);
         var agreed = false;
-        try { agreed = confirms(Question(rows, restarts, await model.SessionsAsync(rows), stays ?? [])); }
+        try { agreed = confirms(Question(rows, restarts, await model.SessionsAsync(rows), stays ?? [], gently)); }
         finally
         {
             if (!agreed)
@@ -119,10 +120,10 @@ internal sealed class SeveralWork(MainModel model) : Observable
         SayOwn(() => Goes(work, 0, 1));
         // As they were before the first one closes.
         var together = model.AllRows.Where(r => r.IsOpen == true).Select(r => r.Account).ToList();
-        await GoOnAsync(Open, rows, work, restarts ? r => model.RestartOneAsync(r, together, Wait) : model.CloseOneAsync);
+        await GoOnAsync(Open, rows, work, restarts ? r => model.RestartOneAsync(r, together, Wait, gently) : model.CloseOneAsync);
     }
 
-    internal static string Question(IReadOnlyList<AccountRow> rows, bool restarts, int sessions, IReadOnlyList<AccountRow> stays)
+    internal static string Question(IReadOnlyList<AccountRow> rows, bool restarts, int sessions, IReadOnlyList<AccountRow> stays, bool gently = false)
     {
         var one = rows.Count == 1;
         var text = one ? restarts ? Phrase.Of($"Restart {rows[0].FullName}?") : Phrase.Of($"Close {rows[0].FullName}?")
@@ -137,8 +138,9 @@ internal sealed class SeveralWork(MainModel model) : Observable
         // A ChatGPT is stopped then, as one that is signed out doesn't answer at all.
         var isAsked = rows.Where(r => r.Provider != Provider.ChatGpt).Select(r => Providers.Label(r.Provider)).Distinct().ToList();
         List<string> stubborn = [];
-        if (rows.Any(r => r.Provider == Provider.ChatGpt)) stubborn.Add(Phrase.Of(one ? "If it doesn’t answer within 10 seconds, it is stopped by force." : "A ChatGPT that doesn’t answer within 10 seconds is stopped by force."));
-        if (restarts && isAsked.Count > 0)
+        if (gently) text += "\n\n" + Phrase.Of(one ? "If it doesn’t close, it stays open as it is. It is never stopped by force." : "One that doesn’t close stays open as it is. None is stopped by force.");
+        else if (rows.Any(r => r.Provider == Provider.ChatGpt)) stubborn.Add(Phrase.Of(one ? "If it doesn’t answer within 10 seconds, it is stopped by force." : "A ChatGPT that doesn’t answer within 10 seconds is stopped by force."));
+        if (restarts && !gently && isAsked.Count > 0)
         {
             var apps = isAsked.Aggregate((some, app) => Phrase.Of($"{some} or {app}"));
             stubborn.Add(one ? Phrase.Of("If it doesn’t close, it isn’t started again.") : stubborn.Count == 0 ? Phrase.Of("One that doesn’t close isn’t started again.")

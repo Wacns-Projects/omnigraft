@@ -20,6 +20,9 @@ public sealed class TooSoonException(string message, DateTimeOffset until, bool 
 public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
 {
     internal string Root => root;
+    /// The same for the other sign-in of the entries of Claude, which can be another person's.
+    internal ReadGate Second => new(root, now) { IsSecond = true };
+    internal bool IsSecond { get; private init; }
     internal DateTimeOffset Now => now();
     private static readonly TimeSpan AtMostEvery = TimeSpan.FromMinutes(1), LongestWait = TimeSpan.FromDays(1);
     private readonly Func<DateTimeOffset> now = now ?? (() => DateTimeOffset.UtcNow);
@@ -35,7 +38,7 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
 
     private static string Code(Account account) => $"{TokenRecords.Hash(account.DataDir is { } folder ? Files.Full(folder).ToLowerInvariant() : Account.DefaultName):x16}";
     internal string PathOf(Account account) => PathOf(account, Code(account));
-    private string PathOf(Account account, string code) => Path.Combine(root, "checks", $"{Providers.Key(account.Provider)}-{code}.txt");
+    private string PathOf(Account account, string code) => Path.Combine(root, "checks", $"{Providers.Key(account.Provider)}-{code}{(IsSecond ? "-second" : "")}.txt");
     private string SharedPath(Account account, string whose) => PathOf(account, CodeOf(whose));
     /// Stands for SignIn.Allowance wherever something is saved about it.
     public static string CodeOf(string whose) => $"{TokenRecords.Hash(whose):x16}";
@@ -74,6 +77,18 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
             throw new GraftException(Phrase.Of($"Usage wasn't read, because the time of the check couldn't be saved in {Path.Combine(root, "checks")}."));
         }
         finally { foreach (var file in files) file.Dispose(); }
+    }
+
+    /// Throws while the service has asked to be left alone, and takes nothing.
+    internal void RequireNoWait(Account account)
+    {
+        try
+        {
+            if (!File.Exists(PathOf(account))) return;
+            using var file = Files.Retry(() => Open(PathOf(account)));
+            if (Saved(file) is { ServiceAsked: true } held && held.Until > now()) throw TooSoon(account, held);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw TooSoon(account, new(now(), AtMostEvery, false, 0)); }
     }
 
     /// Which of the entries signed in to one account to read it with: the one that worked last, or the next one if that didn't.
@@ -126,7 +141,7 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
     /// For a new account in a folder that a removed one had.
     internal void Forget(Account account)
     {
-        try { Files.Retry(() => { File.Delete(PathOf(account)); return true; }); }
+        try { Files.Retry(() => { File.Delete(PathOf(account)); File.Delete(Second.PathOf(account)); return true; }); }
         catch (DirectoryNotFoundException) { }
         ForgetAnswer(account, null);
     }

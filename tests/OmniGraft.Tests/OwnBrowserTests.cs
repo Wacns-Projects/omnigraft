@@ -38,6 +38,16 @@ public sealed class OwnBrowserTests : IDisposable
     }
 
     [Fact]
+    public void A_page_of_the_site_can_be_opened_too()
+    {
+        var plans = new List<LaunchPlan>();
+        foreach (var page in new[] { "artifacts", "projects", "chats" }) OwnBrowser.Open(_store, _store.All().FirstOrDefault(a => a.Name == "pages") ?? _store.Add(Provider.Claude, "pages"), [Edge], _ => false, plans.Add, page);
+        Assert.Equal(["https://claude.ai/artifacts", "https://claude.ai/projects", "https://claude.ai/recents"], plans.Select(p => p.Arguments[^1]));
+        Assert.Empty(OwnBrowser.Pages(Provider.ChatGpt));
+        Assert.Throws<ArgumentException>(() => OwnBrowser.Plan(new() { Provider = Provider.ChatGpt, Name = "x", DataDir = _temp.At("a"), HomeDir = _temp.At("b") }, Edge, "artifacts"));
+    }
+
+    [Fact]
     public async Task AStandInIsStartedWithTheseArguments()
     {
         var program = _temp.File("@>\"%~dp0given.txt\" echo %*\r\n", "stand-in.cmd");
