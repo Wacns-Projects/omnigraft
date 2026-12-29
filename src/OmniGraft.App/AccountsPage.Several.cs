@@ -52,7 +52,7 @@ internal partial class AccountsPage
         SeveralButton.Click += (_, _) => { if (SeveralButton.IsChecked == true) StartPicking(); else StopPicking(); };
         model.PropertyChanged += (_, _) => { Prune(); ShowSeveral(); };
         model.Polled += ShowSeveral;
-        model.Several.PropertyChanged += (_, _) => ShowSeveral();
+        model.Several.PropertyChanged += (_, _) => { ShowSeveral(); oldIn?.OldChanged(); };
         model.Several.Ended += TellEnd;
         ShowSeveral();
     }
@@ -207,6 +207,15 @@ internal partial class AccountsPage
     private void TellEnd(Func<string> answer)
     {
         ShowSeveral();
+        if (oldIn is { } group)
+        {
+            oldIn = null;
+            group.RestartSays = answer;
+            _ = ForgetOldAsync(group, answer);
+            if (IsVisible) { MainWindow.Tell(this, answer()); return; }
+            model.Say(answer, model.Several.HasFailed);
+            return;
+        }
         if (IsVisible && IsPicking)
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if ((SeveralPane.IsVisible ? SeveralPane.Saying(model.Several.Newest) : PickAnswer) is { } text) MainWindow.Announce(text); KeepAge(AnswerAge); });
@@ -218,7 +227,7 @@ internal partial class AccountsPage
     }
 
     /// The question is about these, whatever is chosen when it is answered.
-    private void End(IReadOnlyList<AccountRow> rows, bool restarts, IReadOnlyList<AccountRow>? stays = null)
+    private void End(IReadOnlyList<AccountRow> rows, bool restarts, IReadOnlyList<AccountRow>? stays = null, bool gently = false)
     {
         // From the details of one account, whose buttons stay on.
         if (!model.Several.IsIdle && rows is [var one])
@@ -231,7 +240,40 @@ internal partial class AccountsPage
             return;
         }
         _ = model.Several.EndAsync(rows, restarts, question => QuestionBox.Asks(Host, question, image: MessageBoxImage.Question),
-            stays ?? [.. (Picked.Count > 0 ? Picked : model.AllRows).Where(r => r.IsOpen == true && r.Account.IsDefault)]);
+            stays ?? [.. (Picked.Count > 0 ? Picked : model.AllRows).Where(r => r.IsOpen == true && r.Account.IsDefault)], gently);
+    }
+
+    /// The group whose line has the button that was pressed. What comes of it stands there, unless it is about one account only, which has it itself.
+    private AppGroup? oldIn;
+
+    /// Restarts just those that an update of the app left open in the version before it. None is stopped by force.
+    private async void RestartOld(object sender, RoutedEventArgs e)
+    {
+        var group = (AppGroup)((FrameworkElement)sender).DataContext;
+        if (group.OldToRestart is not { Count: > 0 } rows) return;
+        if (!model.Several.IsIdle)
+        {
+            _ = ForgetOldAsync(group, group.RestartSays = () => Phrase.Of("OmniGraft is still at work on other accounts. Try again when it is done."));
+            return;
+        }
+        oldIn = rows.Count > 1 ? group : null;
+        if (oldIn is not null) group.RestartSays = () => model.Several.Doing;
+        group.IsRestarting = true;
+        try { await model.Several.EndAsync(rows, restarts: true, question => QuestionBox.Asks(Host, question, image: MessageBoxImage.Question), group.OldToLeave, gently: true); }
+        finally
+        {
+            // A No leaves no answer.
+            if (oldIn == group || rows.Count == 1) group.RestartSays = () => "";
+            oldIn = null;
+            group.IsRestarting = false;
+        }
+    }
+
+    /// The answer goes after five minutes, as that about an update of Claude does.
+    private static async Task ForgetOldAsync(AppGroup group, Func<string> answer)
+    {
+        await Task.Delay(TimeSpan.FromMinutes(5));
+        if (group.RestartSays == answer) group.RestartSays = () => "";
     }
 
     /// Every account that is open, also those that a search or filter leaves out and those of hidden apps, as the question names them.

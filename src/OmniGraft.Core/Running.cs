@@ -225,6 +225,19 @@ public static class Running
         return windows.Count > 0;
     }
 
+    /// Asks the app to end, also one without a window, and says whether it has. It is never stopped.
+    public static bool AskToEnd(Account account, TimeSpan wait)
+    {
+        if (Find(account) is not { } id) return true;
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            return AskToEnd(id, StartOf(process), wait);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return true; } // It has ended.
+        catch (Win32Exception) { return false; } // It runs as administrator.
+    }
+
     /// Asks a program to end, and says whether it has. It is never stopped, and another one that got its number is left alone.
     public static bool AskToEnd(int id, DateTimeOffset started, TimeSpan wait)
     {

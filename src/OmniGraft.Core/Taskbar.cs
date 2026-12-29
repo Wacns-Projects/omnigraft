@@ -36,11 +36,14 @@ public static class Taskbar
         return windows.Count > 0;
     }
 
-    internal static void Dress(nint window, Account account, string launcherExe, string root, bool again = false, Action? pause = null)
+    internal static void Dress(nint window, Account account, string launcherExe, string root, bool again = false, Action? pause = null,
+        Func<bool>? claudeGraftRuns = null)
     {
         var id = Read(window, AppId);
-        // Another tool, such as Claude Graft, has already given it one.
-        if (id is not null && !id.StartsWith(Ours, StringComparison.Ordinal)) return;
+        // Another tool has already given it one. Claude Graft does so without asking whether there was one, and leaves it behind when it ends,
+        // so the account's own pin would open a window that shows as Claude Graft's. While it runs it has the say, or the button would go back and forth.
+        if (id is not null && !id.StartsWith(Ours, StringComparison.Ordinal)
+            && !(id.StartsWith(ClaudeGraft.WindowId, StringComparison.Ordinal) && !(claudeGraftRuns ?? ClaudeGraft.IsRunning)())) return;
         var command = $"\"{launcherExe}\" {Shortcuts.ArgumentsFor(account)}";
         if (!again && id == IdOf(account) && Read(window, RelaunchCommand) == command) return;
         var icon = AccountIcon.For(account, root) ?? launcherExe;

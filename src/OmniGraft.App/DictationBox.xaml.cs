@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Threading;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -14,6 +15,7 @@ internal partial class DictationBox : UserControl
     {
         InitializeComponent();
         Languages.Dress(this);
+        DataContextChanged += (_, _) => { if (DataContext is Dictation its) its.ConfirmsDays = text => QuestionBox.Asks(Window.GetWindow(this), text, Phrase.Of("Past dictations")); };
         // The key may be free by now.
         IsVisibleChanged += (_, _) => { if (!IsVisible) return; said = StateText.Text; (DataContext as Dictation)?.Renew(); };
         // It goes with the words, and would take the keyboard along.
@@ -36,6 +38,8 @@ internal partial class DictationBox : UserControl
         AppPage.GiveKeyboard(TakeKeyButton);
         MainWindow.Announce(KeyText);
     }
+
+    private void ShowPast(object sender, RoutedEventArgs e) { if (Window.GetWindow(this) is { } window) DictationsDialog.Open(window, (Dictation)DataContext); }
 
     private void CopyWords(object sender, RoutedEventArgs e)
     {

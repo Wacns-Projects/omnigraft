@@ -41,6 +41,22 @@ internal static class MiniLimits
     /// The accounts whose limits can be shown and chosen now, those that share an entry too.
     public static HashSet<string> There(MainModel model) => Listed(model).SelectMany(r => Keys(model, r)).ToHashSet();
 
+    /// The line that shows the limits of this account, which can be another one that is signed in to the same.
+    internal static AccountRow? RowOf(MainModel model, string account) => Listed(model).FirstOrDefault(r => Keys(model, r).Contains(account));
+    internal static IReadOnlyList<AccountRow> Shown(MainModel model) => [.. Listed(model)];
+    internal static (string Note, string Details) NoteOf(AccountRow row, DateTimeOffset now) => Note(row, row.HasLimits, [], now);
+
+    /// Whatever was chosen for the mini window.
+    internal static IReadOnlyList<MiniAccount> Lowests(MainModel model) =>
+    [
+        .. from row in Listed(model)
+           where row.SignIn is not { SignedIn: false }
+           let lowest = Lowest(row)
+           let note = Note(row, lowest is not null, [], model.Now)
+           where lowest is not null || note.Note.Length > 0
+           select new MiniAccount(row.Account.Provider, row.Letter, row.Colour, NameOf(row), lowest is null ? [] : [lowest], note.Note, note.Details),
+    ];
+
     /// Choices for an account that was removed, is hidden or isn't checked don't count, but are kept in case it comes back.
     private static List<MiniLimit> Picked(MainModel model)
     {

@@ -30,7 +30,7 @@ public sealed class OwnFilesTests : IDisposable
     /// What must stay, whatever is asked for.
     private List<string> Precious() =>
     [
-        Put(1, "accounts.json"), Put(1, "settings.json"), Put(1, "subscriptions.json"), Put(1, "conversations.json"), Put(1, "harmless.json"), Put(1, "marks.json"), Put(1, "projects.json"), Put(1, "short-commands.json"), Put(1, "short-commands", "work.exe"), Put(1, "short-commands-old", "work.exe"), Put(1, "sync.json"), Put(1, "limits.json"), Put(1, "notices.jsonl"), Put(1, "tokens.json"),
+        Put(1, "accounts.json"), Put(1, "settings.json"), Put(1, "subscriptions.json"), Put(1, "conversations.json"), Put(1, "harmless.json"), Put(1, "marks.json"), Put(1, "projects.json"), Put(1, "short-commands.json"), Put(1, "short-commands", "work.exe"), Put(1, "short-commands-old", "work.exe"), Put(1, "sync.json"), Put(1, "limits.json"), Put(1, "notices.jsonl"), Put(1, "dictations.jsonl"), Put(1, "tokens.json"),
         Put(1, "tokens", "a.bin"), Put(1, "tokens", "a.bin.damaged"), Put(1, "history", "a.txt"), Put(1, "hooks", "a.json"), Put(1, "checks", "a.last.json"), Put(1, "icons", "a.ico"), Put(1, "speech", "model.bin"),
         Put(1, "kept", "a", "chat.jsonl"), Put(1, "deleted", "a", "chat.jsonl"), Put(1, "exports", "a", "chats", "c.jsonl"), Put(1, "profiles", "claude", "work", "home", ".credentials.json"),
         // Like a leftover, but where conversations and accounts are, or without the mark of one.
@@ -74,7 +74,7 @@ public sealed class OwnFilesTests : IDisposable
 
     [Theory]
     [InlineData(OwnKind.Kept)] [InlineData(OwnKind.Deleted)] [InlineData(OwnKind.Exports)] [InlineData(OwnKind.Counts)]
-    [InlineData(OwnKind.Lists)] [InlineData(OwnKind.Backups)] [InlineData(OwnKind.Speech)] [InlineData(OwnKind.Other)] [InlineData(OwnKind.Unmatched)] [InlineData(OwnKind.Notices)]
+    [InlineData(OwnKind.Lists)] [InlineData(OwnKind.Backups)] [InlineData(OwnKind.Speech)] [InlineData(OwnKind.Other)] [InlineData(OwnKind.Unmatched)] [InlineData(OwnKind.Notices)] [InlineData(OwnKind.Dictations)]
     public void Any_other_kind_is_refused_as_a_whole(OwnKind kind)
     {
         var all = Precious().Append(Put(1, "usage-log.txt")).ToList();
@@ -84,7 +84,7 @@ public sealed class OwnFilesTests : IDisposable
 
     [Theory]
     [InlineData(OwnKind.Lists, "tokens.json")] [InlineData(OwnKind.Lists, "accounts.json")] [InlineData(OwnKind.Counts, "tokens", "a.bin")] [InlineData(OwnKind.Counts, "history", "a.txt")]
-    [InlineData(OwnKind.Logs, "log.txt")] [InlineData(OwnKind.Logs, "log.old.txt")] [InlineData(OwnKind.Other, "log.txt.bak")] [InlineData(OwnKind.Other, "limits.json")] [InlineData(OwnKind.Unmatched, "profiles", "claude", "work", "home", "a.json")] [InlineData(OwnKind.Unmatched, "profiles", "claude", "usage-log.txt")]
+    [InlineData(OwnKind.Dictations, "dictations.jsonl")] [InlineData(OwnKind.Logs, "log.txt")] [InlineData(OwnKind.Logs, "log.old.txt")] [InlineData(OwnKind.Other, "log.txt.bak")] [InlineData(OwnKind.Other, "limits.json")] [InlineData(OwnKind.Unmatched, "profiles", "claude", "work", "home", "a.json")] [InlineData(OwnKind.Unmatched, "profiles", "claude", "usage-log.txt")]
     public void A_file_is_of_the_kind_whose_description_is_true_for_it(OwnKind kind, params string[] names) => Assert.Equal(kind, OwnFiles.KindOf(names, DateTime.UtcNow.AddDays(-3), DateTime.UtcNow));
 
     [Fact]

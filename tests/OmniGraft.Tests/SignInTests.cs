@@ -144,6 +144,17 @@ public sealed class SignInTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{"claudeAiOauth":{"refreshTokenExpiresAt":1796904000000}}""", 1796904000000)]
+    [InlineData("""{"claudeAiOauth":{"refreshTokenExpiresAt":"soon"}}""", null)]
+    [InlineData("""{"claudeAiOauth":{"refreshTokenExpiresAt":0}}""", null)]
+    [InlineData("""{"claudeAiOauth":{}}""", null)]
+    public void Claude_Code_says_when_its_sign_in_ends(string command, long? end)
+    {
+        Write(".credentials.json", command);
+        Assert.Equal(end, Read(Provider.Claude).Ends?.ToUnixTimeMilliseconds());
+    }
+
+    [Theory]
     [InlineData(@".gemini\oauth_token", true)]
     [InlineData(@".gemini\one\two\example-OAuth-Token.json", true)]
     [InlineData(@".gemini\one\two\three\oauth-token", null)]

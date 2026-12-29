@@ -12,7 +12,7 @@
   <StackPanel>
     <local:SettingCard Heading="Dictation"
                        Note="This is new, and was tried only with English computer voices, not with a microphone. You can speak for up to 2 minutes at a time. Stay where you are until you see the words: not every program tells OmniGraft that you went to another tab, chat or box. Words that couldn’t be typed can be copied from the bar that shows them, or here.">
-      <local:SettingLine Text="_Type what I say while I hold a key" Note="Hold the key, speak, let go, and the words are typed where the cursor is" IsEnabled="{Binding CanTurnOn}">
+      <local:SettingLine Text="_Type what I say" Words="hold a key speak voice" Note="Hold the key, speak, let go, and the words are typed where the cursor is" IsEnabled="{Binding CanTurnOn}">
         <CheckBox x:Name="OnBox" Style="{StaticResource Switch}" IsChecked="{Binding On}" />
         <local:SettingLine.Below>
           <StackPanel>
@@ -46,7 +46,7 @@
       </local:SettingLine>
     </local:SettingCard>
     <local:SettingCard Heading="Key and language">
-      <local:SettingLine Text="_Key to hold" Note="While dictation is ready, no other program gets this key">
+      <local:SettingLine Text="_Key" Note="While dictation is ready, no other program gets this key">
         <ComboBox x:Name="KeyChoice" Style="{StaticResource Choice}" ItemsSource="{Binding Keys, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Key}" />
         <local:SettingLine.Below>
           <StackPanel Margin="0,8,0,0" Visibility="{Binding IsKeyUsed, Converter={StaticResource Shown}}">
@@ -55,12 +55,62 @@
           </StackPanel>
         </local:SettingLine.Below>
       </local:SettingLine>
+      <local:SettingLine Text="_Hands-free" Words="toggle press once hold" Note="Press the key to begin and again to end, instead of holding it. Escape cancels.">
+        <CheckBox x:Name="HandsFreeBox" Style="{StaticResource Switch}" IsChecked="{Binding HandsFree}" />
+      </local:SettingLine>
       <local:SettingLine Text="_Language I speak" Note="Only English has been tried so far">
         <ComboBox x:Name="LanguageChoice" Style="{StaticResource Choice}" ItemsSource="{Binding Languages, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Language}" />
       </local:SettingLine>
+      <local:SettingLine Text="Type it in _English" Words="translate translation" Note="Translates on your PC what you say in another language. The accurate model does this better. It hasn’t been tried yet." Visibility="{Binding CanTranslate, Converter={StaticResource Shown}}">
+        <CheckBox x:Name="EnglishBox" Style="{StaticResource Switch}" IsChecked="{Binding ToEnglish}" />
+      </local:SettingLine>
+    </local:SettingCard>
+    <local:SettingCard Heading="Your words" Note="All of this is done on your PC, before the words are typed.">
+      <local:SettingLine Text="Tidy _up the words" Words="filler um uh clean punctuation capitals" Note="Leaves out sounds such as “um”, and corrects spaces and the first capital. No other word is changed.">
+        <CheckBox x:Name="TidyBox" Style="{StaticResource Switch}" IsChecked="{Binding Tidies}" />
+      </local:SettingLine>
+      <local:SettingLine Text="_Names and words" Words="dictionary vocabulary spelling correct replace" Note="One on each line, as you write it. If one is heard wrongly, put that in front: cloud code = Claude Code" Control="{Binding ElementName=NamesBox}">
+        <local:SettingLine.Below>
+          <StackPanel Visibility="{Binding ShowsWords, Converter={StaticResource Shown}}">
+            <TextBox x:Name="NamesBox" Margin="0,8,0,4" Text="{local:Typed Names}" AcceptsReturn="True" MinLines="2" MaxLines="6" MaxLength="10000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Names and words, one on each line" />
+            <TextBlock x:Name="NamesProblem" local:Messages.Announces="True" Text="{Binding NamesProblem}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,4" AutomationProperties.LiveSetting="Polite" Visibility="{Binding NamesProblem, Converter={StaticResource HasText}}" />
+          </StackPanel>
+        </local:SettingLine.Below>
+      </local:SettingLine>
+      <local:SettingLine Text="_Spoken shortcuts" Words="snippets text blocks expand replace" Note="Say a few words and something else is typed. One on each line, with = between them: my address = 12 Example Street" Control="{Binding ElementName=ShortcutsBox}">
+        <local:SettingLine.Below>
+          <StackPanel Visibility="{Binding ShowsWords, Converter={StaticResource Shown}}">
+            <TextBox x:Name="ShortcutsBox" Margin="0,8,0,4" Text="{local:Typed Shortcuts}" AcceptsReturn="True" MinLines="2" MaxLines="6" MaxLength="10000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Spoken shortcuts, one on each line" />
+            <TextBlock x:Name="ShortcutsProblem" local:Messages.Announces="True" Text="{Binding ShortcutsProblem}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,4" AutomationProperties.LiveSetting="Polite" Visibility="{Binding ShortcutsProblem, Converter={StaticResource HasText}}" />
+          </StackPanel>
+        </local:SettingLine.Below>
+      </local:SettingLine>
+      <local:SettingLine Text="Your lists are out of sight" Note="They can have names in them, and names are hidden now. They still work." Visibility="{Binding HidesWords, Converter={StaticResource Shown}}" />
+      <local:SettingLine Text="Tr_y it without speaking" Words="test preview" Note="Type something as you would say it, to see what your choices make of it" Control="{Binding ElementName=TryBox}" Visibility="{Binding ShowsWords, Converter={StaticResource Shown}}">
+        <local:SettingLine.Below>
+          <StackPanel>
+            <TextBox x:Name="TryBox" Margin="0,8,0,4" Text="{Binding Tried, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000" AutomationProperties.Name="Try it without speaking" />
+            <TextBlock x:Name="TryText" Text="{Binding TriedAs}" TextWrapping="Wrap" Margin="0,2,0,4" AutomationProperties.LiveSetting="Polite" Visibility="{Binding TriedAs, Converter={StaticResource HasText}}" />
+          </StackPanel>
+        </local:SettingLine.Below>
+      </local:SettingLine>
+    </local:SettingCard>
+    <local:SettingCard x:Name="PastCard" Heading="Past dictations" Note="At most 1,000, as plain text in a file on this PC. Whoever can use your Windows account can read them. Not every program tells OmniGraft that a box is for a password, and a terminal never does, so don’t dictate passwords there.">
+      <local:SettingLine Text="Keep what _I dictate" Words="history save remember log privacy" Note="Off until you turn it on. Never what you speak into a box that is known to be for a password.">
+        <CheckBox x:Name="PastSwitch" Style="{StaticResource Switch}" IsChecked="{Binding KeepsPast}" AutomationProperties.HelpText="{Binding Note, ElementName=PastCard}" />
+        <local:SettingLine.Below>
+          <TextBlock x:Name="PastProblem" local:Messages.Announces="True" Text="{Binding PastProblem}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding PastProblem, Converter={StaticResource HasText}}" />
+        </local:SettingLine.Below>
+      </local:SettingLine>
+      <local:SettingLine Text="Keep it _for" Words="delete days limit" Note="Older ones are deleted by themselves within an hour while OmniGraft runs, also after you turn this off">
+        <ComboBox x:Name="DaysChoice" Style="{StaticResource Choice}" ItemsSource="{Binding DayChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding PastDays}" />
+      </local:SettingLine>
+      <local:SettingLine Text="Look back at dictations" Words="history copy delete clear statistics words a minute" Note="To copy one again or delete them, and to see how fast you speak">
+        <Button x:Name="PastButton" Content="Show…" Click="ShowPast" MinWidth="96" AutomationProperties.Name="Show past dictations" />
+      </local:SettingLine>
     </local:SettingCard>
     <local:SettingCard Heading="Clipboard and privacy"
-                       Note="The microphone chosen in Windows is on only while you hold the key. Speech is recognised on this PC, and OmniGraft neither saves nor sends the sound or the words. Nothing is typed into a box that is known to be for a password, but not every program tells OmniGraft, so don’t dictate there.">
+                       Note="The microphone chosen in Windows is on only while you dictate. Speech is recognised on this PC, and OmniGraft neither saves nor sends the sound. The words are saved only if you turn on Keep what I dictate, and never sent. Nothing is typed into a box that is known to be for a password, but not every program tells OmniGraft, so don’t dictate there.">
       <local:SettingLine Text="Also leave the words on the _clipboard" Note="This replaces what was there. Windows keeps them out of its clipboard history.">
         <CheckBox x:Name="CopyBox" Style="{StaticResource Switch}" IsChecked="{Binding AlsoCopy}" />
       </local:SettingLine>

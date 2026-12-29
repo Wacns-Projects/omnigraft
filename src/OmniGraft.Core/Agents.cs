@@ -51,7 +51,7 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
 /// <summary>The programs that use an account of Codex, and those of them that run sessions.</summary>
 internal sealed record CodexUsers(IReadOnlyList<int> All, IReadOnlyList<int> Running);
 
-/// <summary>Looks at which sessions of Claude Code, Codex, Kimi and Grok are open. It only reads what the tools write by themselves, and asks nothing of them.
+/// <summary>Looks at which sessions of Claude Code, Codex, Antigravity, Kimi and Grok are open. It only reads what the tools write by themselves, and asks nothing of them.
 /// Claude Code has a small file for each. Codex has none, so its sessions are told from the ends of its records. When one waits is
 /// said only by the title that Codex gives its terminal. Used by one thread at a time.</summary>
 public sealed partial class AgentWatch
@@ -120,7 +120,7 @@ public sealed partial class AgentWatch
             if (!AppParts.ShowsSessions(account.Provider) || !seen.Add(key)) continue;
             try
             {
-                var its = account.Provider switch { Provider.Claude => OfClaude(account, accounts, cancel).ToList(), Provider.ChatGpt => OfCodex(account, starts, cancel), _ => OfKimiOrGrok(account, cancel) };
+                var its = account.Provider switch { Provider.Claude => OfClaude(account, accounts, cancel).ToList(), Provider.ChatGpt => OfCodex(account, starts, cancel), Provider.Antigravity => OfAntigravity(account, cancel), _ => OfKimiOrGrok(account, cancel) };
                 last[key] = (now(), its);
                 found.AddRange(its);
             }

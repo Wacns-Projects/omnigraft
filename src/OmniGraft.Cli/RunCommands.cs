@@ -38,7 +38,7 @@ internal static class RunCommands
         static string Name(AgentState state) => state switch { AgentState.Waiting => "waiting", AgentState.Working => "working", AgentState.Idle => "finished", _ => "unknown" };
         if (input.Has("--json"))
             WriteJson(agents.Select(a => new { app = Providers.Key(a.Home.Provider), name = a.Home.Name, id = a.Id, state = Name(a.State), waitingFor = a.WaitingFor, since = a.Since, title = a.Chat?.Title ?? "", folder = a.Folder, cachedUntil = a.Cache is { } cache && cache.IsKept(DateTimeOffset.Now) ? cache.Until : (DateTimeOffset?)null, lastStep = a.Steps.LastOrDefault() ?? "" }));
-        else if (agents.Count == 0) Console.WriteLine("No session of Claude Code, Codex, Kimi or Grok is open.");
+        else if (agents.Count == 0) Console.WriteLine("No session of Claude Code, Codex, Antigravity, Kimi or Grok is open.");
         else WriteTable(["APP", "NAME", "STATE", "SINCE", "CONVERSATION"], agents.Select(a => new[] { Providers.Label(a.Home.Provider), a.Home.Name, Name(a.State), a.Since?.ToLocalTime().ToString("g") ?? "-", a.Chat?.Title is { Length: > 0 } title ? title : a.Id }));
         return 0;
     }
@@ -162,19 +162,19 @@ internal static class RunCommands
             case Provider.Kimi or Provider.Grok: return Launcher.Run(account, KimiGrok.SignInWith(account.Provider, region));
             case Provider.Claude:
                 Console.WriteLine($"This signs in the claude command. The desktop app has its own sign-in: run '{Command("open", account)}'.");
-                return Launcher.Run(account, ["auth", "login"]);
+                return Launcher.Run(account, Usage.SignInArguments(account.Provider));
             default:
-                Console.WriteLine("Antigravity has no separate sign-in command.");
-                Console.WriteLine($"Run '{Command("open", account)}' and sign in inside the app, or run '{Command("run", account)}' and sign in when it asks.");
-                return 0;
+                Console.WriteLine($"This signs in the agy command. The desktop app can ask for its own sign-in: run '{Command("open", account)}'.");
+                return Launcher.Run(account, Usage.SignInArguments(account.Provider));
         }
     }
 
     public static int Web(Input input)
     {
         var account = Chosen(input);
-        var isNew = !OwnBrowser.Has(account);
-        var browser = OwnBrowser.Open(Store(), account);
+        var (isNew, page, pages) = (!OwnBrowser.Has(account), input.Words.Length > 2 ? input.Words[2].ToLowerInvariant() : null, OwnBrowser.Pages(account.Provider).Select(p => p.Key).ToList());
+        if (page is not null && !pages.Contains(page)) throw new UsageError(pages.Count == 0 ? $"OmniGraft opens only the first page for {Providers.Label(account.Provider)}." : $"The page can be {string.Join(", ", pages[..^1])} or {pages[^1]}.");
+        var browser = OwnBrowser.Open(Store(), account, page);
         Console.WriteLine($"Opening {OwnBrowser.Site(account.Provider).Name} as {Title(account)} in {browser}.");
         if (!isNew) return 0;
         Console.WriteLine($"Sign in there once yourself. It is apart from your usual browser and keeps its data in {OwnBrowser.FolderOf(account)}.");

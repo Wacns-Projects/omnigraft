@@ -57,7 +57,7 @@ internal partial class EraseDialog : Window
         }
         if (look.LeftFolders > 0) yield return new(Phrase.Count(look.LeftFolders, $"1 folder of a removed account", $"{Numbers.Count(look.LeftFolders):count} folders of removed accounts"), Phrase.Of("With the sign-ins and conversations that are still in them."));
         if (look.Conversations > 0) yield return new(Phrase.Count(look.Conversations, $"1 file with kept or deleted conversations", $"{Numbers.Count(look.Conversations):count} files with kept, deleted or exported conversations"), Phrase.Of("They can be the only copies."));
-        yield return new(Phrase.Of("OmniGraft’s own files"), Phrase.Of("Settings, the list of accounts, tags, notes, subscriptions, history of limits and tokens, backups, and models for dictation.")
+        yield return new(Phrase.Of("OmniGraft’s own files"), Phrase.Of("Settings, the list of accounts, tags, notes, subscriptions, history of limits and tokens, backups, past dictations, and models for dictation.")
             + (look.OwnNames.Count > 0 ? " " + Phrase.Of($"You chose the folder yourself, so look whether another program has files with these names in it: {string.Join(Phrase.Comma, look.OwnNames)}.") : ""));
     }
 

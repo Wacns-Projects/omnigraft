@@ -33,14 +33,21 @@ public static partial class Erase
     internal static readonly IReadOnlySet<string> Items = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", "subscriptions.json",
-        "conversations.json", HarmlessSecrets.FileName, "limits.json", "tokens.json", "sync.json", "notices.jsonl", LeftWatch.FileName, StoppedWatch.FileName, "usage-log.txt", "usage-log.old.txt", ProblemLog.FileName, ProblemLog.OldName, "hooks left behind.txt", "wallpaper.jpg",
-        NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", "kept", "deleted", "exports", "short-commands", "short-commands-old",
+        "conversations.json", HarmlessSecrets.FileName, "limits.json", "tokens.json", "sync.json", "notices.jsonl", PastDictations.FileName, LeftWatch.FileName, StoppedWatch.FileName, CommandNews.FileName, ClaudeStop.FileName, "usage-log.txt", "usage-log.old.txt", ProblemLog.FileName, ProblemLog.OldName, "hooks left behind.txt", "wallpaper.jpg",
+        NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", "kept", "deleted", "exports", OnlinePages.FolderName, "short-commands", "short-commands-old",
     };
     internal const string Aside = "erased OmniGraft files", Backups = "backups";
 
     /// <summary>What is asked of Windows. Works says why a folder can't go because a command runs in it, and Bin why the Recycle Bin wouldn't take something. Tests have their own.</summary>
     internal sealed record Asks(Func<Account, bool> Runs, Func<string, string?> Works, Func<string, string?> Bin, Func<string, BinState> Room)
     {
+        /// Whether Claude's setting for updates is one of ours.
+        public Func<string, bool> StopsClaude { get; init; } = root =>
+        {
+            try { return ClaudePolicy.OfThisPerson() is { } policy && new ClaudeStop(policy, root).Look() is ClaudeStopState.Stopped or ClaudeStopState.Overruled; }
+            catch (GraftException) { return true; }
+        };
+
         public static Asks Windows()
         {
             var running = new RunningCommands.OneLook();
@@ -70,6 +77,8 @@ public static partial class Erase
         try { (accounts, left) = (store.Saved(), store.LeftFolders()); }
         catch (GraftException e) { blocks.Add(new(null, e.Message)); }
         if (EraseWork.WhyNot(store.Root) is { } unfinished) blocks.Add(new(null, unfinished));
+        // Without its file, nobody could take the setting away here any more.
+        if (File.Exists(Path.Combine(store.Root, ClaudeStop.FileName)) && asks.StopsClaude(store.Root)) blocks.Add(new(null, Phrase.Of("OmniGraft keeps Claude from updating itself. Turn that off first, under Settings > Accounts and files.")));
         foreach (var account in accounts)
             if ((InUse(store, account, accounts, asks) ?? (FolderOf(account) is { } folder ? Trouble(folder, account) : null)) is { } why) blocks.Add(new(account, why));
         foreach (var folder in left)

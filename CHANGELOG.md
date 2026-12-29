@@ -2,6 +2,40 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.47
+
+**Claude**
+
+- **Chats, projects and artifacts online…** in the menu of a Claude account opens claude.ai in a window of OmniGraft. You sign in once for each account, then list, search, share, rename and delete there on the site’s own pages. OmniGraft reads nothing from the page. Google often refuses its sign-in in such a window; going on with your email address works.
+- **Look for a newer version** under Claude on the **Accounts** page gets the newest Claude from Anthropic and installs it. It asks first, closes your open accounts without force and opens them again afterwards.
+- Accounts that are still open in an older version of Claude or ChatGPT say so, and **Restart…** is for just those.
+- **Update Claude only when I ask**, in **Settings > Accounts and files**, stops Claude from updating itself in the middle of a task. Windows asks for an administrator, and security fixes wait too.
+- After an update of the older `.exe` version of Claude, your accounts are opened again too.
+- **Ask which Claude a browser sign-in is for**, in **Settings > Accounts and files**: a sign-in with Google, a company or an emailed link then reaches the right account. Off at first.
+- The details of a Claude account say whose the app’s sign-in and that of Claude Code are. When they are of different people or organizations, they show the limits of both.
+- Fixed: a taskbar button of an account could open the shortcut of Claude Graft instead of OmniGraft’s.
+
+**Commands and agents**
+
+- **Sign in to Claude Code…** and **Sign in to agy…** no longer need a terminal. You only see the page in your browser.
+- You are told 3 days before your sign-in to Claude Code ends.
+- A missing command has a button **Install…**, and OmniGraft says when a newer version of a command is out.
+- **Agents** also lists the open sessions of Antigravity’s command `agy`: which work, are done or wait for you. Those of the Antigravity app aren’t listed.
+
+**Limits on your screen and phone**
+
+- **Widgets on the desktop**, in **Settings > Look**: the lowest limits, one account, a single figure or the past of a limit, behind all other windows.
+- The panel with rings can also stand at the top or bottom edge, in three sizes, with figures or without.
+- **Name the account in front**, in **Settings > Look > By the clock**: the icon’s hint and menu begin with the account whose window you are using. The icon can show that account too.
+- **Send limit notifications to a messaging service**, in **Settings > Notifications > More**: ntfy, Telegram, Discord or Slack. Off until you set one up.
+
+**Dictation**
+
+- **Names and words** corrects how names are written, **Spoken shortcuts** types a longer text for a few words, and **Tidy up the words** leaves out “um”.
+- **Hands-free**: press the key once to begin and again to end.
+- **Type it in English** translates on your PC what you say in another language. It hasn’t been tried yet with a person speaking.
+- **Keep what I dictate** saves past dictations on your PC, to copy one again or to see how fast you speak. Off at first.
+
 ## 0.7.46
 
 - Fixed: OmniGraft’s check of Antigravity’s limits could open Google’s sign-in page every 10 minutes, for example after a while without internet, although you were still signed in. The check can no longer open anything, except with an `agy` installed through Scoop or Chocolatey. The figures come back by themselves once the connection does.

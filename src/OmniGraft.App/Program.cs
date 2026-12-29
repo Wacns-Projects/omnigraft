@@ -20,12 +20,13 @@ internal static class Program
             Languages.StartFrom(AccountStore.DefaultRoot);
             return Fail(Phrase.Of("This link can’t be opened."), false);
         }
+        if (ClaudeLinkStart.IsAsked(args)) return ClaudeLinkStart.Run(args);
         // Setup starts the app with its own options, which end the process here.
         if (!args.Contains("--demo"))
             VelopackApp.Build().OnAfterInstallFastCallback(_ => SetUpShorts())
                 // The new version is asked just before the updater turns to the shortcuts.
                 .OnAfterUpdateFastCallback(_ => Shortcuts.Shield(Environment.ProcessPath!))
-                .OnBeforeUninstallFastCallback(_ => { Shortcuts.Unshield(Environment.ProcessPath!); RemoveHooks(); RemoveShorts(); ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
+                .OnBeforeUninstallFastCallback(_ => { Shortcuts.Unshield(Environment.ProcessPath!); RemoveHooks(); RemoveShorts(); ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); ClaudeLinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
 
         // Before anything makes a text. The demo knows nothing of the settings, and takes its language from the options.
         if (!args.Contains("--demo")) Languages.StartFrom(AccountStore.DefaultRoot);

@@ -37,6 +37,63 @@ public sealed partial class TokensWindowTests
         Assert.True(model.HasBrowser(row));
     });
 
+    [Fact]
+    public void What_an_account_has_online_is_in_a_window_of_its_own() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend();
+        var model = new MainModel(backend, () => AppTests.Now);
+        await model.LoadAsync();
+        var row = model.Rows.First(r => r.Name == "work");
+        List<string?> outside = [];
+        var window = new OnlineWindow(model, row, outside.Add) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        window.Show();
+        var buttons = ((Panel)window.FindName("Pages")).Children.OfType<ToggleButton>().ToList();
+        Assert.Equal(["Chats", "Projects", "Artifacts", "Usage and limits"], buttons.Select(b => (string)b.Content));
+        var problem = (TextBlock)window.FindName("Problem");
+        for (var i = 0; !problem.IsVisible; i++) { Assert.True(i < 1000); await Task.Delay(5); }
+        Assert.Equal(("No page in a test.", "work"), (problem.Text, Assert.Single(backend.OnlineFolders)));
+        buttons[1].RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.Equal([false, true, false, false], buttons.Select(b => b.IsChecked));
+        ((Button)window.FindName("OutButton")).RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.Equal(["projects"], outside);
+        // Its folder can't go while the page uses it.
+        OnlineWindow.CloseOf(row.Account);
+        Assert.False(window.IsVisible);
+        model.Settings.Offline = true;
+        window = new OnlineWindow(model, row, outside.Add) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        window.Show();
+        await window.Started;
+        Assert.Contains("stay offline", ((TextBlock)window.FindName("Problem")).Text);
+        Assert.Single(backend.OnlineFolders);
+        window.Close();
+    });
+
+    /// On a PC of GitHub only: the real site in the real window, signed in as nobody.
+    [Fact]
+    public void The_real_site_comes_up() => OnWindowThread(async () =>
+    {
+        if (Environment.GetEnvironmentVariable("OMNIGRAFT_TRIAL") != "online") return;
+        var store = new AccountStore(Environment.GetEnvironmentVariable("OMNIGRAFT_HOME")!);
+        var model = new MainModel(new LiveBackend());
+        await model.LoadAsync();
+        foreach (var account in new[] { store.Add(Provider.Claude, "trial"), Account.Default(Provider.Claude) })
+        {
+            var folder = OnlinePages.FolderOf(store, account);
+            var window = new OnlineWindow(model, new AccountRow(account, true), _ => { });
+            List<string> came = [];
+            window.Came += (at, isFine) => came.Add($"{at.Host}{at.AbsolutePath} {isFine}");
+            window.Show();
+            await window.Started;
+            for (var i = 0; came.Count == 0 && i < 200; i++) await Task.Delay(100);
+            await Task.Delay(8000);
+            Console.WriteLine($"TRIAL online {account.IsDefault}: {string.Join(", ", came)}; at {((TextBlock)window.FindName("Place")).Text}; problem '{((TextBlock)window.FindName("Problem")).Text}'; hint '{((TextBlock)window.FindName("Hint")).Text}'");
+            window.Close();
+            var tries = 0;
+            for (; Directory.Exists(folder) && tries < 100; tries++) { try { Directory.Delete(folder, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await Task.Delay(100); } }
+            Console.WriteLine($"TRIAL folder gone {!Directory.Exists(folder)} after {tries} tries");
+        }
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

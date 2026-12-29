@@ -64,6 +64,7 @@ internal static class SettingsBackup
         new(nameof(Settings.Clock), OfLook, () => Phrase.Of("Show times in"), In),
         new(nameof(Settings.NumberForm), OfLook, () => Phrase.Of("Show numbers as"), FormOf),
         new(nameof(Settings.TrayShows), OfLook, () => Phrase.Of("Icon by the clock shows"), Tray),
+        new(nameof(Settings.NameInFront), OfLook, () => Phrase.Of("Name the account in front")),
         new(nameof(Settings.TrayStyle), OfLook, () => Phrase.Of("Form of the icon by the clock")),
         new(nameof(Settings.TrayLimit), OfLook, () => Phrase.Of("Limit at the icon by the clock"), _ => ""),
         new(nameof(Settings.TrayAccounts), OfLook, () => Phrase.Of("Accounts with an icon by the clock"), _ => ""),
@@ -75,6 +76,8 @@ internal static class SettingsBackup
         new(nameof(Settings.MiniForm), OfLook, () => Phrase.Of("Show the mini window as")),
         new(nameof(Settings.MiniOnTop), OfLook, () => Phrase.Of("Mini window above others")),
         new(nameof(Settings.MiniLimits), OfLook, () => Phrase.Of("Limits in the mini window")),
+        new(nameof(Settings.MiniRingSize), OfLook, () => Phrase.Of("Size of the rings")),
+        new(nameof(Settings.MiniRingLook), OfLook, () => Phrase.Of("Show at the edge")),
         new(nameof(Settings.MiniSlides), OfLook, () => Phrase.Of("Rings slide away")),
         new(nameof(Settings.MiniScreen), OfLook, () => Phrase.Of("Screen of the rings"), _ => "", Travels: false),
         new(nameof(Settings.Layout), OfLook, () => Phrase.Of("Show accounts as")),
@@ -106,6 +109,7 @@ internal static class SettingsBackup
         new(nameof(Settings.AlertWhenTooFast), OfNotices, () => Phrase.Of("Tell me when I use a limit too fast")),
         new(nameof(Settings.AlertWhenMuchLeft), OfNotices, () => Phrase.Of("Tell me when much is left shortly before a reset")),
         new(nameof(Settings.AlertBeforeExpiry), OfNotices, () => Phrase.Of("Tell me before a saved reset expires")),
+        new(nameof(Settings.AlertBeforeSignInEnds), OfNotices, () => Phrase.Of("Tell me before a sign-in ends")),
         new(nameof(Settings.AlertWhenResetEarly), OfNotices, () => Phrase.Of("Tell me when a limit resets before its time")),
         new(nameof(Settings.AlertWhenWorthChanges), OfNotices, () => Phrase.Of("Tell me when one percent of a limit seems to buy less or more")),
         new(nameof(Settings.MutedApps), OfNotices, () => Phrase.Of("Apps without notifications")),
@@ -121,6 +125,11 @@ internal static class SettingsBackup
         new(nameof(Settings.RunsCommand), OfNotices, () => Phrase.Of("Run a program on a limit event"), Travels: false),
         new(nameof(Settings.CommandProgram), OfNotices, () => Phrase.Of("Your own program"), _ => "", Travels: false),
         new(nameof(Settings.CommandArguments), OfNotices, () => Phrase.Of("Options of your own program"), _ => "", Travels: false),
+        new(nameof(Settings.SendsMessages), OfNotices, () => Phrase.Of("Send limit notifications to a messaging service"), Travels: false),
+        new(nameof(Settings.MessageService), OfNotices, () => Phrase.Of("Messaging service"), v => MainModel.NameOf((MessageService)v!), Travels: false),
+        new(nameof(Settings.MessageServer), OfNotices, () => Phrase.Of("Server of ntfy"), _ => "", Travels: false),
+        new(nameof(Settings.MessageChat), OfNotices, () => Phrase.Of("Chat in Telegram"), _ => "", Travels: false),
+        new(nameof(Settings.MessageSecret), OfNotices, () => Phrase.Of("Topic, token or webhook of the messaging service"), _ => "", Travels: false),
         new(nameof(Settings.ShowConversations), OfChats, () => Phrase.Of("Show conversations")),
         new(nameof(Settings.KeepOldChats), OfChats, () => Phrase.Of("Keep copies of conversations before Claude Code deletes them")),
         new(nameof(Settings.GroupChats), OfChats, () => Phrase.Of("Groups in the list of conversations")),
@@ -164,9 +173,9 @@ internal static class SettingsBackup
     ];
 
     /// What OmniGraft notes for itself. It is no choice, so it is in no backup and no reset touches it.
-    internal static readonly IReadOnlyList<string> Notes = [nameof(Settings.MadeByCommand), nameof(Settings.StartAnswered), nameof(Settings.Held), nameof(Settings.Alerted), nameof(Settings.CalendarId), nameof(Settings.BudgetTold), nameof(Settings.Installing), nameof(Settings.QuietTried), nameof(Settings.RemindOf), nameof(Settings.RemindSince), nameof(Settings.Finished), nameof(Settings.NewsSeen), nameof(Settings.ShowsGuide), nameof(Settings.ToldAboutTray), nameof(Settings.UpdatesChecked), nameof(Settings.FoundVersion), nameof(Settings.FoundWithTests), nameof(Settings.SkippedVersion), nameof(Settings.WindowPlace), nameof(Settings.MiniPlace), nameof(Settings.LastPage), nameof(Settings.OutPages), nameof(Settings.PagePlaces), nameof(Settings.Listed)];
+    internal static readonly IReadOnlyList<string> Notes = [nameof(Settings.MadeByCommand), nameof(Settings.StartAnswered), nameof(Settings.Held), nameof(Settings.Alerted), nameof(Settings.CalendarId), nameof(Settings.BudgetTold), nameof(Settings.Installing), nameof(Settings.QuietTried), nameof(Settings.RemindOf), nameof(Settings.RemindSince), nameof(Settings.Finished), nameof(Settings.NewsSeen), nameof(Settings.ShowsGuide), nameof(Settings.ToldAboutTray), nameof(Settings.UpdatesChecked), nameof(Settings.FoundVersion), nameof(Settings.FoundWithTests), nameof(Settings.SkippedVersion), nameof(Settings.WindowPlace), nameof(Settings.MiniPlace), nameof(Settings.DeskWidgets), nameof(Settings.LastPage), nameof(Settings.OutPages), nameof(Settings.PagePlaces), nameof(Settings.Listed)];
 
-    private static string Tray(object? value) => value switch { "" => Phrase.Of("The logo"), Settings.LowestLimit => Phrase.Of("The lowest limit"), Settings.SeveralAccounts => Phrase.Of("Several accounts"), _ => Phrase.Of("One account") };
+    private static string Tray(object? value) => value switch { "" => Phrase.Of("The logo"), Settings.LowestLimit => Phrase.Of("The lowest limit"), Settings.SeveralAccounts => Phrase.Of("Several accounts"), Settings.InFront => Phrase.Of("The account in front"), _ => Phrase.Of("One account") };
 
     /// Stands before the id of an account, where the settings have its folder.
     private const string Marked = "account:";
@@ -219,6 +228,13 @@ internal static class SettingsBackup
         T? Of<T>(string name) => saved[name] is JsonValue value && value.TryGetValue(out T? read) ? read : default;
         its.On = Of<bool?>(nameof(its.On)) ?? its.On;
         its.AlsoCopy = Of<bool?>(nameof(its.AlsoCopy)) ?? its.AlsoCopy;
+        its.Tidy = Of<bool?>(nameof(its.Tidy)) ?? its.Tidy;
+        its.HandsFree = Of<bool?>(nameof(its.HandsFree)) ?? its.HandsFree;
+        its.ToEnglish = Of<bool?>(nameof(its.ToEnglish)) ?? its.ToEnglish;
+        its.KeepPast = Of<bool?>(nameof(its.KeepPast)) ?? its.KeepPast;
+        if (Of<int?>(nameof(its.PastDays)) is { } days && DictationSettings.DayChoices.Contains(days)) its.PastDays = days;
+        if (Of<string>(nameof(its.Names)) is { } names) its.Names = DictationSettings.Cut(names);
+        if (Of<string>(nameof(its.Shortcuts)) is { } shortcuts) its.Shortcuts = DictationSettings.Cut(shortcuts);
         if (Of<string>(nameof(its.Key)) is { } key && DictationSettings.Keys.Any(k => k.Name == key)) its.Key = key;
         if (Of<string>(nameof(its.Language)) is { } language && DictationSettings.Languages.Any(l => l.Key == language)) its.Language = language;
         if (Of<string>(nameof(its.Model)) is { } model && SpeechModel.All.Any(m => m.Id == model)) its.Model = model;
@@ -226,9 +242,20 @@ internal static class SettingsBackup
 
     private static IReadOnlyList<(string Name, Func<DictationSettings, string> Say)> InDictation =>
     [
-        (Phrase.Of("Type what I say while I hold a key"), d => Phrase.Of(d.On ? "On" : "Off")), (Phrase.Of("Fast or accurate"), d => SpeechModel.All.First(m => m.Id == d.Model).Name), (Phrase.Of("Key to hold"), d => KeyCombination.InWords(d.Key)),
+        (Phrase.Of("Type what I say"), d => Phrase.Of(d.On ? "On" : "Off")), (Phrase.Of("Fast or accurate"), d => SpeechModel.All.First(m => m.Id == d.Model).Name), (Phrase.Of("Key"), d => KeyCombination.InWords(d.Key)),
         (Phrase.Of("Language I speak"), d => DictationSettings.Languages.First(l => l.Key == d.Language).Value), (Phrase.Of("Also leave the words on the clipboard"), d => Phrase.Of(d.AlsoCopy ? "On" : "Off")),
+        (Phrase.Of("Hands-free"), d => Phrase.Of(d.HandsFree ? "On" : "Off")), (Phrase.Of("Type it in English"), d => Phrase.Of(d.ToEnglish ? "On" : "Off")),
+        (Phrase.Of("Tidy up the words"), d => Phrase.Of(d.Tidy ? "On" : "Off")),
+        (Phrase.Of("Keep what I dictate"), d => Phrase.Of(d.KeepPast ? "On" : "Off")), (Phrase.Of("Keep it for"), d => Dictation.DaysInWords(d.PastDays)),
     ];
+
+    /// The lists of own words. They can be long, so only that they change is said, and how many lines the person has now and wouldn't have any more.
+    private static IEnumerable<(string Name, string Text)> OwnWordsIn(DictationSettings from, DictationSettings to)
+    {
+        foreach (var (name, was, then) in new[] { (Phrase.Of("Names and words"), from.Names, to.Names), (Phrase.Of("Spoken shortcuts"), from.Shortcuts, to.Shortcuts) })
+            if (was != then) yield return (name, Lines(was).Except(Lines(then)).Count() is > 0 and var n ? Phrase.Count(n, $"Changed, and 1 of yours goes", $"Changed, and {Numbers.Count(n):count} of yours go") : Phrase.Of("Changed"));
+        static string[] Lines(string its) => its.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
 
     /// A sound or picture of the person's own. The file stays on this PC, so the backup says nothing about that choice.
     private static bool NamesFile(Known known, Settings settings) => known.Property switch
@@ -269,7 +296,7 @@ internal static class SettingsBackup
     {
         var (a, b) = (from.ToJson(), to.ToJson());
         return [.. All.Where(k => !JsonNode.DeepEquals(a[k.Property], b[k.Property])).SelectMany(k => k.Property == nameof(Settings.Dictation)
-            ? InDictation.Where(d => d.Say(from.Dictation) != d.Say(to.Dictation)).Select(d => new SettingChange(k.Group, d.Name, Phrase.Of($"{d.Say(from.Dictation)} → {d.Say(to.Dictation)}")))
+            ? InDictation.Where(d => d.Say(from.Dictation) != d.Say(to.Dictation)).Select(d => new SettingChange(k.Group, d.Name, Phrase.Of($"{d.Say(from.Dictation)} → {d.Say(to.Dictation)}"))).Concat(OwnWordsIn(from.Dictation, to.Dictation).Select(w => new SettingChange(k.Group, w.Name, w.Text)))
             : [new SettingChange(k.Group, k.Name, Say(k, from) is { Length: > 0 } was && Say(k, to) is { Length: > 0 } then && was != then ? Phrase.Of($"{was} → {then}") : Lost(k, from, to))])];
     }
 
@@ -296,6 +323,9 @@ internal static class SettingsBackup
         PanelGrouping.App => Phrase.Of("App"), PanelGrouping.Tag => Phrase.Of("Tag"), PanelGrouping.Nothing => Phrase.Of("Nothing"),
         PanelSize.Roomy => Phrase.Of("Roomy"), PanelSize.Compact => Phrase.Of("Compact"),
         MiniForm.Window => Phrase.Of("Window", "the mini window"), MiniForm.LeftEdge => Phrase.Of("Left edge"), MiniForm.RightEdge => Phrase.Of("Right edge"),
+        MiniForm.TopEdge => Phrase.Of("Top edge"), MiniForm.BottomEdge => Phrase.Of("Bottom edge"),
+        RingSize.Small => Phrase.Of("Small", "rings"), RingSize.Medium => Phrase.Of("Medium", "rings"), RingSize.Large => Phrase.Of("Large", "rings"),
+        RingLook.Figures => Phrase.Of("Rings with figures"), RingLook.RingsOnly => Phrase.Of("Rings only"),
         Layout.Full => Phrase.Of("Full", "the list of accounts"), Layout.Lines => Phrase.Of("Lines", "the list of accounts"), Layout.FoldPlenty => Phrase.Of("Fold plenty", "the list of accounts"), Layout.Cards => Phrase.Of("Cards"),
         SortBy.MyOrder => Phrase.Of("My order"), SortBy.LeastLeft => Phrase.Of("Least left"), SortBy.MostLeft => Phrase.Of("Most left"), SortBy.SoonestReset => Phrase.Of("Soonest reset"),
         SortBy.Plan => Phrase.Of("Plan", "an order"), SortBy.OpenFirst => Phrase.Of("Open first"),
@@ -304,7 +334,7 @@ internal static class SettingsBackup
     };
 
     /// Not a folder: a word of the settings, every account, or an app's own account.
-    private static bool IsWord(string key) => key is "" or Settings.LowestLimit or Settings.SeveralAccounts || Enum.GetValues<Provider>().Any(p => key == Figures.KeyOf(Account.Default(p)));
+    private static bool IsWord(string key) => key is "" or Settings.LowestLimit or Settings.SeveralAccounts or Settings.InFront || Enum.GetValues<Provider>().Any(p => key == Figures.KeyOf(Account.Default(p)));
 
     /// A number that isn't offered was corrected when it was read, which isn't what the backup says.
     private static bool IsFit(JsonNode? value, Type type, object? read)

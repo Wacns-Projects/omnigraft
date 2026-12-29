@@ -21,11 +21,18 @@ public static class OwnBrowser
         _ => throw new GraftException(Phrase.Of($"OmniGraft can’t open a web page as an account of {Providers.Label(provider)} yet.")),
     };
 
+    /// Pages of the site that list what an account has online. The person looks and searches there, on Anthropic's own pages.
+    public static IReadOnlyList<(string Key, string Address)> Pages(Provider provider) => provider == Provider.Claude
+        ? [("chats", "https://claude.ai/recents"), ("projects", "https://claude.ai/projects"), ("artifacts", "https://claude.ai/artifacts"), ("usage", "https://claude.ai/settings/usage")] : [];
+
+    private static string AddressOf(Account account, string? page) => page is null ? Site(account.Provider).Url
+        : Pages(account.Provider).Where(p => p.Key == page).Select(p => p.Address).FirstOrDefault() ?? throw new ArgumentException("No such page.", nameof(page));
+
     /// Beside the account's other folders: the home folder is open to the commands of Codex, and the data folder can belong to another tool.
     public static string FolderOf(Account account) => Path.Combine(Path.GetDirectoryName(Files.Full(account.HomeDir!))!, FolderName);
 
     /// Beside a folder that the person made is no place of ours.
-    private static bool CanHave(Account account) => account is { IsDefault: false, LimitsOnly: false, IsPlace: false, IsExport: false, IsPersonsFolder: false };
+    internal static bool CanHave(Account account) => account is { IsDefault: false, LimitsOnly: false, IsPlace: false, IsExport: false, IsPersonsFolder: false };
 
     /// Whether it was opened before, so that there may be a web sign-in.
     public static bool Has(Account account) => CanHave(account) && Directory.Exists(FolderOf(account));
@@ -64,13 +71,13 @@ public static class OwnBrowser
             ?? throw new GraftException(Phrase.Of($"The policies of this PC give {installed.Select(b => b.Name).Aggregate((some, one) => Phrase.Of($"{some} and {one}"))} one data folder for everything, so an account can’t have its own."));
     }
 
-    public static LaunchPlan Plan(Account account, Browser browser) => new(browser.Exe,
-        ["--user-data-dir=" + Path.Combine(FolderOf(account), browser.Key), "--no-first-run", "--no-default-browser-check", Site(account.Provider).Url], Launcher.Clean());
+    public static LaunchPlan Plan(Account account, Browser browser, string? page = null) => new(browser.Exe,
+        ["--user-data-dir=" + Path.Combine(FolderOf(account), browser.Key), "--no-first-run", "--no-default-browser-check", AddressOf(account, page)], Launcher.Clean());
 
     /// Opens the page, in a new tab when that browser is open already. Hands back the browser's name.
-    public static string Open(AccountStore store, Account account) => Open(store, account, Installed(), HasFixedFolder, Launcher.StartAndLeave);
+    public static string Open(AccountStore store, Account account, string? page = null) => Open(store, account, Installed(), HasFixedFolder, Launcher.StartAndLeave, page);
 
-    internal static string Open(AccountStore store, Account account, IReadOnlyList<Browser> installed, Func<Browser, bool> hasFixedFolder, Action<LaunchPlan> start)
+    internal static string Open(AccountStore store, Account account, IReadOnlyList<Browser> installed, Func<Browser, bool> hasFixedFolder, Action<LaunchPlan> start, string? page = null)
     {
         account.RefuseIfOnlyRead();
         if (!CanHave(account)) throw new GraftException(Phrase.Of("The default account has no browser of its own. Use your usual browser for it."));
@@ -90,7 +97,7 @@ public static class OwnBrowser
                 Directory.CreateDirectory(data);
                 CodexSandbox.Protect(store.Root);
                 if (isNew) SkipLogonCheck(data);
-                start(Plan(account, browser));
+                start(Plan(account, browser, page));
                 opened = true;
             }
             catch (Exception e)
@@ -106,7 +113,7 @@ public static class OwnBrowser
 
     /// In a new folder, both browsers try to sign in to Windows with an empty password, to see whether the person has one. Windows counts that as a
     /// failed sign-in, and some PCs lock the person out after a few. So a new folder says that there is a password, as of now.
-    private static void SkipLogonCheck(string data)
+    internal static void SkipLogonCheck(string data)
     {
         // Microseconds since 1601, as the browsers count.
         var now = DateTime.UtcNow.ToFileTimeUtc() / 10;

@@ -4,7 +4,7 @@ namespace OmniGraft.App;
 
 /// <summary>Notices when an update of Claude closes the accounts that are open, opens the extra ones again, and says so under the Claude heading.
 /// Used from the UI thread only.</summary>
-internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, Func<bool> wanted, Func<Account, AccountRow?> rowOf, CancellationToken quitting) : Observable
+internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, Func<bool> wanted, Func<Account, AccountRow?> rowOf, CancellationToken quitting) : Observable
 {
     private static readonly TimeSpan LooksEvery = TimeSpan.FromSeconds(3), OpensWithin = TimeSpan.FromSeconds(30), StaysFor = TimeSpan.FromMinutes(5);
 
@@ -61,8 +61,7 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
     public void See(IReadOnlyList<OpenAccount> found, int look)
     {
         var runs = found.Where(o => o.Main is not null).Select(o => new ClaudeRun(o.Account, o.Main!)).ToList();
-        // An update of the .exe version closes nothing.
-        foreach (var run in runs) if (run.Main.Version is not null && known.Add(run.Main)) _ = FollowAsync(run);
+        foreach (var run in runs) if ((run.Main.Version ?? run.Main.SetUp) is not null && known.Add(run.Main)) _ = FollowAsync(run);
         foreach (var run in runs)
             if (!starts.TryGetValue(run.Account.DataDir ?? "", out var last) || last.Main.Started < run.Main.Started) starts[run.Account.DataDir ?? ""] = run;
         // Windows can take its time, and by then a later look may have been answered.
@@ -86,7 +85,11 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
         try
         {
             if (await backend.EndOf(run.Main, stop.Token) is not { } at || stop.IsCancellationRequested) return;
-            exits.Add(new(run.Account, run.Main.Version, at, asked.Remove(run.Main)));
+            var exit = new ClaudeExit(run.Account, run.Main.Version, at, asked.Remove(run.Main));
+            if (run.Main.SetUp is null) exits.Add(exit);
+            // The main one comes back by itself.
+            else if (!exit.Asked && !run.Account.IsDefault) setUps.Add(new(exit, run.Main, [.. open.Select(r => r.Account)]));
+            else return;
             if (Settled.IsCompleted) Settled = SettleAsync();
         }
         catch (OperationCanceledException) { }
@@ -101,10 +104,10 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
 
     private async Task SettleAsync()
     {
-        try { while (exits.Count > 0) await SettleOneAsync(); }
+        try { while (exits.Count + setUps.Count > 0) await (exits.Count > 0 ? SettleOneAsync() : SettleSetUpAsync()); }
         catch (OperationCanceledException) { }
         // Nobody asked for this, and what it couldn't find out is no reason to open anything.
-        catch (Exception) { exits.Clear(); }
+        catch (Exception) { exits.Clear(); setUps.Clear(); }
     }
 
     private async Task SettleOneAsync()
@@ -186,7 +189,7 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
     }
 
     private List<Account> Accounts() => [Account.Default(Provider.Claude), .. followed.Where(r => !r.Account.IsDefault).Select(r => r.Account)
-        .Concat(exits.Where(e => !e.Account.IsDefault).Select(e => e.Account)).Concat(closed).DistinctBy(a => a.DataDir).Select(a => rowOf(a)?.Account ?? a)];
+        .Concat(exits.Where(e => !e.Account.IsDefault).Select(e => e.Account)).Concat(setUps.Select(s => s.Exit.Account)).Concat(closed).DistinctBy(a => a.DataDir).Select(a => rowOf(a)?.Account ?? a)];
 
     /// Opens them, and waits until they are there. Those that were just open together may be so again. Beside any other one there can be a question,
     /// which is asked only when the person is here, by hand. Otherwise the account stays closed.

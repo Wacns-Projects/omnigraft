@@ -12,8 +12,8 @@ This page is made from OmniGraft's code, and a test compares the two. To change 
 |---|---|---|---|---|---|
 | Open the desktop app as an account | Yes | Yes | Yes | No | No |
 | Run the command as an account | Yes | Yes | Yes | Yes | Yes |
-| Sign in from OmniGraft | Yes | Yes | No | Yes | Yes |
-| Sign in without a terminal, in your browser | No | Yes | No | No | No |
+| Sign in from OmniGraft | Yes | Yes | Yes | Yes | Yes |
+| Sign in without a terminal, in your browser | Yes | Yes | Yes | No | No |
 | Use a folder you already have as an account | No | No | No | Yes | Yes |
 | Open the web page in a browser of the account's own | Yes | Yes | Yes | No | No |
 | Choose what a terminal may do without asking | Yes | Yes | No | Yes | Yes |
@@ -22,9 +22,7 @@ This page is made from OmniGraft's code, and a test compares the two. To change 
 Why not:
 
 - **Open the desktop app as an account**, Kimi and Grok: It isn't known yet whether its desktop app can run once for each account without mixing them. The command opens in a terminal instead.
-- **Sign in from OmniGraft**, Antigravity: Its command has no separate sign-in. Open the account and sign in there.
-- **Sign in without a terminal, in your browser**, Claude, Kimi and Grok: The sign-in runs in a terminal that OmniGraft opens.
-- **Sign in without a terminal, in your browser**, Antigravity: Open the account and sign in there.
+- **Sign in without a terminal, in your browser**, Kimi and Grok: The sign-in runs in a terminal that OmniGraft opens.
 - **Use a folder you already have as an account**, Claude: Its app and its command have a folder each. Profiles of Claude Graft can be imported, and the limits of a sign-in in another folder can be shown.
 - **Use a folder you already have as an account**, ChatGPT and Antigravity: Its app and its command have a folder each, and OmniGraft makes both.
 - **Open the web page in a browser of the account's own**, Kimi and Grok: OmniGraft can't open its maker's web page for its accounts yet.
@@ -60,7 +58,7 @@ Why not:
 | Delete one and bring it back | Yes | Yes | No | Yes | Yes |
 | Copy one to another account | Yes | Yes | No | Yes | No |
 | Keep copies of them, and take them to another PC | Yes | Yes | No | No | No |
-| Show running sessions, and tell when one waits or is done | Yes | Yes | No | Yes | Yes |
+| Show running sessions, and tell when one waits or is done | Yes | Yes | Yes | Yes | Yes |
 | Answer an agent and send it a message from OmniGraft | Yes | Yes | No | No | No |
 
 Why not:
@@ -75,6 +73,4 @@ Why not:
 - **Copy one to another account**, Grok: It writes the ID of a conversation into many of its files, and can have it at xAI too.
 - **Keep copies of them, and take them to another PC**, Antigravity: It has all conversations in databases that it goes on writing to.
 - **Keep copies of them, and take them to another PC**, Kimi and Grok: It isn't known yet how to do that without harming what it keeps.
-- **Show running sessions, and tell when one waits or is done**, Antigravity: OmniGraft doesn't know yet how to tell whether its sessions work, wait or are done.
-- **Answer an agent and send it a message from OmniGraft**, Antigravity: OmniGraft can't read its running sessions yet.
-- **Answer an agent and send it a message from OmniGraft**, Kimi and Grok: It has no official way for another program to answer or to send a message in a session that is open.
+- **Answer an agent and send it a message from OmniGraft**, Antigravity, Kimi and Grok: It has no official way for another program to answer or to send a message in a session that is open.

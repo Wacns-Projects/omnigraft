@@ -10,10 +10,11 @@ internal partial class BrowserDialog : Window
 {
     private readonly MainModel model;
     private readonly AccountRow row;
+    private readonly string? page;
 
-    public BrowserDialog(Window? owner, MainModel model, AccountRow row, string? problem = null)
+    public BrowserDialog(Window? owner, MainModel model, AccountRow row, string? problem = null, string? page = null)
     {
-        (this.model, this.row) = (model, row);
+        (this.model, this.row, this.page) = (model, row, page);
         InitializeComponent();
         Languages.Dress(this);
         Owner = owner;
@@ -36,7 +37,7 @@ internal partial class BrowserDialog : Window
     private async void AcceptClick(object sender, RoutedEventArgs e)
     {
         Accept.IsEnabled = false;
-        var problem = await model.OpenBrowserAsync(row);
+        var problem = await model.OpenBrowserAsync(row, page);
         Accept.IsEnabled = true;
         if (problem is null) Close();
         else Fail(problem);

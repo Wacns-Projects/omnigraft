@@ -120,7 +120,7 @@ internal sealed class PastNoticesModel(MainModel model) : Observable
         }
     }
 
-    private static string DayOf(DateTimeOffset at, DateTimeOffset now) => (now.Date - Wording.Here(at, now).Date).Days switch { 0 => Phrase.Of("Today"), 1 => Phrase.Of("Yesterday"), _ => Wording.Day(at, now) };
+    internal static string DayOf(DateTimeOffset at, DateTimeOffset now) => (now.Date - Wording.Here(at, now).Date).Days switch { 0 => Phrase.Of("Today"), 1 => Phrase.Of("Yesterday"), _ => Wording.Day(at, now) };
 
     /// Where the notification itself would lead, or why that isn't there any more.
     public async Task<(Action<MainWindow>? Go, string Answer)> LeadAsync(PastNotice notice)

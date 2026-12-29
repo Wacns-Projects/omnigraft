@@ -6,7 +6,7 @@ using Xunit;
 namespace OmniGraft.AppTests;
 
 /// <summary>Accounts that an update of Claude closed. "default" is the main one, "work" and "new" are extra ones.</summary>
-public sealed class ClaudeUpdatesTests
+public sealed partial class ClaudeUpdatesTests
 {
     private static readonly Version Old = new(19, 39161, 7, 0), New = new(19, 56994, 1, 0);
 

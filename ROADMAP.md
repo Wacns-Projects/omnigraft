@@ -101,6 +101,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.44 | Kimi and Grok catch up, and closer looks | Done |
 | 0.7.45 | Calm taskbar during an update | Done |
 | 0.7.46 | No sign-in pages out of nowhere | Done |
+| 0.7.47 | Closer to Claude, and limits anywhere on the screen | Done |
 | 0.8 | The app itself, your accounts and closer looks | 54 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
@@ -113,7 +114,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.17 | A gateway for other models and tools | 16 |
 | 0.18 | Phone, browser and servers | 16 |
 | 0.19 | Desktop extras | 12 |
-| – | Parked | 28 |
+| – | Parked | 8 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
 
@@ -744,6 +745,28 @@ Tried with made-up accounts only so far, not with real ones.
 
 - [x] **Reading limits never opens a sign-in page**: When Antigravity can’t renew its saved sign-in, such as without internet, the check of its limits no longer makes it open the browser, except with a command from Scoop or Chocolatey. It says what to do, and tries again later.
 
+## 0.7.47: Closer to Claude, and limits anywhere on the screen
+
+- [x] **Chats, projects and artifacts online**: Opens claude.ai in a window of OmniGraft for each account, with a sign-in of its own. There you list, search, share, rename and delete them on the site's own pages.
+- [x] **Sign in to Claude Code and Antigravity's command without a terminal**: Runs their own sign-in, and you only see the page in your browser.
+- [x] **Send a browser sign-in to the right Claude window**: Asks which Claude a sign-in with Google, a company or an emailed link is meant for. Off at first.
+- [x] **Both sign-ins of one Claude entry**: Says whose account the Claude app and Claude Code use, and shows the limits of both when they differ.
+- [x] **Install a newer Claude with one button**: Downloads and checks it, closes the open accounts without force, installs it and opens them again.
+- [x] **Say which open accounts still run an old version**: Marks them after an update of Claude or ChatGPT, and offers to restart just those.
+- [x] **Update Claude only when I ask**: Stops Claude from updating itself in the middle of a task, with the setting that Anthropic has for organisations.
+- [x] **Reopen accounts after an update of the `.exe` version**: The same as before for the older install of Claude.
+- [x] **Install a missing command with a button**: Runs the maker's own installer after a question, and says when a newer version of a command is out.
+- [x] **Working agents of Antigravity**: Lists the open sessions of its command `agy`, with whether each works, waits for you or is done.
+- [x] **Own words and clean-up in dictation**: Corrects names, puts in longer texts for a few spoken words, and leaves out “um”.
+- [x] **Hands-free dictation, and into English**: Press the key once instead of holding it. What you say in another language can be typed in English, translated on your PC.
+- [x] **Dictation history**: Keeps past dictations to copy again, with simple statistics. Off at first.
+- [x] **Alert before a sign-in expires**: Tells 3 days before the sign-in to Claude Code ends. The others don't say when theirs does.
+- [x] **Alerts by message service**: Sends limit notifications to ntfy, Telegram, Discord or Slack.
+- [x] **The account in front at the icon by the clock**: Names the account whose window you are using and shows its limits.
+- [x] **More places and sizes for the edge panel**: Puts the rings also at the top or bottom edge, in three sizes, with or without figures.
+- [x] **Desktop widgets**: Puts the lowest limits, one account, a single figure or the past of a limit on the desktop, behind all windows.
+- [x] **Shortcuts beside those of Claude Graft**: A taskbar button of an account opens OmniGraft's shortcut again and no longer the one of Claude Graft.
+
 ## 0.8: The app itself, your accounts and closer looks
 
 ### The app itself
@@ -1039,38 +1062,15 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 
 ## Parked
 
-These were planned for 0.5, 0.6 and 0.8 and won’t be built for now. They have no version. To ask for one, open an
+These have no version. The first five were planned for 0.5 and 0.6. Most of each came with 0.7.47, and what is left can't be built well today, for the reason that stands beside it. To ask for one, open an
 [issue](https://github.com/Wacns-Projects/omnigraft/issues).
 
-### Claude extras
+### Waiting for a way
 
-- [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
-- [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done. Needs a trial first in a terminal where someone is signed in to it.
-- [ ] **Both sign-ins of one Claude entry** *(partly there)*: Shows the limits of the Claude app's and Claude Code's account side by side when they differ, and says whose account Claude Code uses. Needs a second request for each entry, or a file OmniGraft doesn't read today.
-- [ ] **Send a browser sign-in to the right Claude window** *(partly there)*: Makes Google, company and link sign-ins return to the extra account that asked. So far OmniGraft only advises the emailed code.
-- [ ] **Sign in inside a window of our own**: Opens the provider's sign-in page in the account manager's own window.
-- [ ] **Install a newer Claude with one button**: Installs a version that Claude has downloaded, or gets a new one. All accounts have to close for it, so it needs a trial on a separate PC first.
-- [ ] **Say which open accounts still run an old version** *(partly there)*: After an update of an app, marks the open accounts that still run the old version and offers to restart just those.
-- [ ] **Update Claude only when I ask**: Stops Claude from updating itself in the middle of a task.
-- [ ] **Reopen accounts after an update of the `.exe` version**: The same for the older install of Claude, which updates in another way.
-- [ ] **Install a missing command with a button**: Runs the maker's own installer instead of showing the line to copy, and says when a newer version of a command is out.
-- [ ] **State of the claude.ai sign-in** *(partly there)*: Shows for each account whether its own browser is signed in to claude.ai, and lets you choose the organisation.
-- [ ] **All accounts' artifacts in one list**: Lists and searches the artifacts of every account, and opens them or copies their link.
-- [ ] **Share artifacts with people or groups**: Changes who can open an artifact and invites a saved group of people with chosen roles.
-- [ ] **Rename, copy, delete or export artifacts**: Manages your own artifacts and saves them as Word, PDF, Markdown or web files.
-- [ ] **All accounts' projects in one list**: Lists and filters the claude.ai projects of every account, including the new beta ones.
-- [ ] **Search and list claude.ai chats of all accounts**: Shows recent chats and searches the online chats of every account at once, with filters.
-- [ ] **Own words and clean-up in dictation**: Corrects names, adds spoken shortcuts and can tidy or translate the text.
-- [ ] **Dictation through a Claude account** *(partly there)*: Recognises speech through a Claude account instead of on the PC, shows the words while you speak, and has a hands-free mode.
-- [ ] **Dictation history**: Keeps past dictations to copy again, with simple statistics.
-
-### Widgets and smarter alerts
-
-- [ ] **Alert before a sign-in expires**: Warns ahead of an account's sign-in running out. The apps renew short ones themselves, so only for a real end.
-- [ ] **Alerts by message service**: Sends limit alerts through a messaging service.
-- [ ] **The account in front at the icon by the clock** *(partly there)*: Names the account whose window you are using now and shows its limits, at the icon or beside the clock. So far only the title of the conversation in front shows there.
-- [ ] **More places and sizes for the edge panel**: Puts the rings at the top or bottom edge, and gives them their own size and look.
-- [ ] **Desktop widgets**: Adds system widgets for limits, accounts, history or a single figure.
+- [ ] **Artifacts, projects and chats of all accounts in one list** *(partly there)*: Lists and searches them for all accounts at once, shares with a saved group of people, and saves artifacts as Word or PDF. So far each account has a window with the site's own pages. One list would need private requests to claude.ai with your saved web sign-in.
+- [ ] **State of the claude.ai sign-in** *(partly there)*: Shows in the list whether an account is signed in to claude.ai. OmniGraft would have to read that from the page or its cookies, which it doesn't do.
+- [ ] **Sign in to the apps inside a window of our own** *(partly there)*: So far only for claude.ai. Google refuses its sign-in inside other programs, and Anthropic doesn't let other programs offer theirs, so the apps and commands use your browser.
+- [ ] **Dictation through a Claude account**: Recognises speech through a Claude account instead of on the PC, and shows the words while you speak. Only a private service of Anthropic could do it.
 - [ ] **Service status of Antigravity**: Needs a public status page of Google that covers personal accounts. Today's cover only its edition for enterprises.
 
 ### Languages

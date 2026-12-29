@@ -53,6 +53,7 @@ internal sealed partial class Settings
     public bool AlertWhenTooFast { get; set; }
     public bool AlertWhenMuchLeft { get; set; }
     public bool AlertBeforeExpiry { get; set; }
+    public bool AlertBeforeSignInEnds { get; set; } = true;
     public bool AlertWhenResetEarly { get; set; }
     public bool AlertWhenWorthChanges { get; set; }
     /// The sound of the other notifications: "" for that of Windows, Silent, or one of WindowsSounds.
@@ -200,6 +201,9 @@ internal sealed partial class Settings
     /// What the icon by the clock shows: "" for the logo, LowestLimit, one account's key, or SeveralAccounts.
     public string TrayShows { get; set; } = "";
     public const string SeveralAccounts = "several";
+    public const string InFront = "front";
+    /// Begins the text at the icon and its menu with the account whose window is in front.
+    public bool NameInFront { get; set; }
     public TrayStyle TrayStyle { get; set; }
     /// The service's own name of the limit it shows, or "" for the one with the least left.
     public string TrayLimit { get; set; } = "";
@@ -209,11 +213,15 @@ internal sealed partial class Settings
     public bool ShowMini { get; set; }
     public bool MiniOnTop { get; set; } = true;
     public MiniPlace? MiniPlace { get; set; }
+    /// Only for this PC, like the places of windows.
+    public List<DeskWidget> DeskWidgets { get; set; } = [];
     public List<MiniLimit> MiniLimits { get; set; } = [];
     /// As rings at the edge: at which one, a place on the screen that was chosen, and whether they slide away. No place stands for the main screen.
     public MiniForm MiniForm { get; set; }
     public ScreenSpot? MiniScreen { get; set; }
     public bool MiniSlides { get; set; }
+    public RingSize MiniRingSize { get; set; }
+    public RingLook MiniRingLook { get; set; }
     /// Shows usage from any program, such as Ctrl+Shift+U. "" for off.
     public string UsageKey { get; set; } = "";
     /// Shows the window from any program, or hides it. "" for off.
@@ -314,8 +322,13 @@ internal sealed partial class Settings
         settings.Limits = (settings.Limits ?? []).Where(l => l is { Name.Length: > 0 }).DistinctBy(l => (l.App, l.Name)).ToList();
         settings.MiniLimits = (settings.MiniLimits ?? []).Where(l => l is { Account.Length: > 0, Limit.Length: > 0 }).Distinct().ToList();
         if (settings.MiniPlace is { IsUsable: false }) settings.MiniPlace = null;
+        settings.DeskWidgets = [.. (settings.DeskWidgets ?? []).Where(w => w is { IsUsable: true }).DistinctBy(w => w.Id).Take(App.DeskWidgets.Most)];
         if (settings.MiniScreen is { IsUsable: false }) settings.MiniScreen = null;
+        if (!Enum.IsDefined(settings.MessageService)) settings.MessageService = MessageService.Ntfy;
+        (settings.MessageServer, settings.MessageChat, settings.MessageSecret) = (settings.MessageServer ?? "", settings.MessageChat ?? "", settings.MessageSecret ?? "");
         if (!Enum.IsDefined(settings.MiniForm)) settings.MiniForm = MiniForm.Window;
+        if (!Enum.IsDefined(settings.MiniRingSize)) settings.MiniRingSize = RingSize.Medium;
+        if (!Enum.IsDefined(settings.MiniRingLook)) settings.MiniRingLook = RingLook.Figures;
         if (settings.WindowPlace is { IsUsable: false }) settings.WindowPlace = null;
         settings.LastPage ??= "";
         if (settings.OpenOn is { IsUsable: false }) settings.OpenOn = null;

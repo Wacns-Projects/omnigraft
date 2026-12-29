@@ -53,7 +53,9 @@ public sealed partial class TokensWindowTests
             try
             {
                 // Before its first window, after which a thread can't move any more. .NET makes one of its own when a thread begins as STA, so it becomes that here.
-                if (Hidden.Value == 0 || !SetThreadDesktop(Hidden.Value)) throw new System.ComponentModel.Win32Exception();
+                // A page of WebView2 is drawn by a program of its own, which can't reach the hidden desktop. Only GitHub's PC shows it.
+                var isSeen = Environment.GetEnvironmentVariable("OMNIGRAFT_TRIAL") == "online" && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+                if (!isSeen && (Hidden.Value == 0 || !SetThreadDesktop(Hidden.Value))) throw new System.ComponentModel.Win32Exception();
                 Thread.CurrentThread.SetApartmentState(ApartmentState.Unknown);
                 Thread.CurrentThread.SetApartmentState(ApartmentState.STA);
             }
@@ -768,7 +770,7 @@ public sealed partial class TokensWindowTests
             Assert.Equal([Provider.ChatGpt, Provider.Antigravity, Provider.Kimi, Provider.Grok, Provider.Claude], model.Settings.AppOrder);
             Assert.Equal(["Show ChatGPT", "Show Antigravity", "Show Kimi", "Show Grok", "Show Claude"], Inside<CheckBox>(list).Select(AutomationProperties.GetName));
             Assert.Equal(["C_hatGPT", "Antigra_vity", "Ki_mi", "_Grok", "_Claude"], Inside<AccessText>(list).Select(t => t.Text));
-            Assert.StartsWith("ChatGPT", ((Choice<string>)((ComboBox)window.FindName("TrayChoice")).Items[2]).Value);
+            Assert.StartsWith("ChatGPT", ((Choice<string>)((ComboBox)window.FindName("TrayChoice")).Items[3]).Value);
             Assert.All(Inside<Button>(list), b => Assert.InRange(b.TransformToAncestor(list).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight)).Right, 1, list.ActualWidth + 0.5));
             window.Close();
         }

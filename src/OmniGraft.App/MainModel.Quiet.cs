@@ -62,9 +62,9 @@ internal sealed partial class MainModel
     internal T Watched<T>(T its, Func<T, bool> isAtWork) { atWork.Add(() => isAtWork(its)); return its; }
 
     /// Everything that a restart would cut off, or that OmniGraft would forget by it. Whatever is built later and sends, starts or waits for something by itself belongs here too.
-    internal bool IsAtWork => !ShowsList || !Several.IsIdle || Several.IsQuitting || backup?.IsAtWork == true || Storage.IsBusy || Health.IsRunning
+    internal bool IsAtWork => !ShowsList || ClaudeInstaller.IsBusy || !Several.IsIdle || Several.IsQuitting || backup?.IsAtWork == true || Storage.IsBusy || Health.IsRunning
         || Dictation.IsDownloading || Dictation.CanCancel || Dictation.HasWords
-        || opening > 0 || AllRows.Any(r => r.SigningIn || r.Reading || r.Busy) || OldChats.IsAtWork || !running.IsCompleted || commandUpdates.Values.Any(u => !u.Ended.IsCompleted)
+        || opening > 0 || AllRows.Any(r => r.SigningIn || r.Reading || r.Busy) || OldChats.IsAtWork || !running.IsCompleted || !sending.IsCompleted || commandUpdates.Values.Any(u => !u.Ended.IsCompleted)
         || !ClaudeUpdates.IsIdle || !ClaudeUpdates.Settled.IsCompleted || ClaudeUpdates.HasWaiting || ClaudeUpdates.CanOpenAgain || ClaudeUpdates.HasStray
         || Asks.Current is not null || messages.All.Any(t => t.IsInUse)
         // Each is only in memory: a web page of Kimi, which ends with OmniGraft, hours of keeping the PC awake, what is told once the quiet hours are over, what a notification left out, and what isn't saved yet.

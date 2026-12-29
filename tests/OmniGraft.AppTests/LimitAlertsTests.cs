@@ -225,6 +225,27 @@ public sealed class LimitAlertsTests
         Assert.Equal([true, false, true], new[] { Saved(5, 2), Saved(5, 2), Saved(30) }.Select(s => LowUsage.Expires(settings, "a", s, Now)));
     }
 
+    [Fact]
+    public async Task A_sign_in_that_ends_soon_is_told_once_for_each_date()
+    {
+        var model = await Loaded();
+        var row = model.Rows.Single(r => r.Name == "work");
+        // The limits of the account are told as well.
+        List<string> Ends() => told.Where(t => t.StartsWith("A sign-in")).ToList();
+        backend.SignInEnds = clock.Now.AddDays(4);
+        async Task Look() { await model.RefreshOneAsync(row); }
+        await Look();
+        Assert.Equal((0, ""), (Ends().Count, row.SignInEndText));
+        backend.SignInEnds = clock.Now.AddDays(2);
+        await Look();
+        await Look();
+        Assert.StartsWith($"A sign-in to Claude Code ends soon: work: It ends ", Assert.Single(Ends()));
+        Assert.StartsWith("The sign-in to Claude Code ends ", row.SignInEndText);
+        backend.SignInEnds = clock.Now.AddHours(-1);
+        await Look();
+        Assert.Equal((1, "The sign-in to Claude Code has ended. Sign in again to use it."), (Ends().Count, row.SignInEndText));
+    }
+
     [Theory]
     [InlineData(22, 7, 23, true)]
     [InlineData(22, 7, 6.99, true)]

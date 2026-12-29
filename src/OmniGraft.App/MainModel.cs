@@ -64,11 +64,12 @@ internal sealed partial class MainModel : Observable
         Subscriptions.Changed += ShowSubscriptions;
         Sync = MadeSync();
         UsageKey = new(Settings, SaveSettings);
+        ClaudeInstaller = new(backend, this, quitting.Token);
         ClaudeUpdates = new(backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => ClaudeUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question), IsHeldBack = () => backup?.HoldsChecks == true };
         ClaudeUpdates.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeUpdates.Text)) Changed(nameof(ShowsUpdateOnTop)); };
-        Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = p == Provider.Claude ? ClaudeUpdates : null }));
+        Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = p == Provider.Claude ? ClaudeUpdates : null, Installer = p == Provider.Claude ? ClaudeInstaller : null }));
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
-        Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = TakesDictationKey, WhyOffline = () => WhyOffline, HasIcon = () => ShowsTrayIcon };
+        Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = TakesDictationKey, WhyOffline = () => WhyOffline, HasIcon = () => ShowsTrayIcon, Now = this.now, MayKeep = () => backup?.IsErasing != true, MayTrim = () => !Settings.AreNotOwn };
         StartKeys();
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now, IsMuted = a => Mutes(a.Home.Provider), IsQuiet = () => Quiet.IsOn, UnseenBefore = Settings.Finished };
@@ -160,6 +161,7 @@ internal sealed partial class MainModel : Observable
 
     public ObservableCollection<AppGroup> Groups { get; }
     public ClaudeUpdates ClaudeUpdates { get; }
+    public ClaudeInstaller ClaudeInstaller { get; }
     public Faults Faults { get; }
     /// Whether what came of an update of Claude has its place in the list now.
     public bool ShowsClaudeUpdate => ShowsList && Groups.First(g => g.Provider == Provider.Claude).ShowsGroup;
@@ -315,11 +317,11 @@ internal sealed partial class MainModel : Observable
     public string? TrayShows { get => Settings.TrayShows; set { if (value is not null) Choose(() => Settings.TrayShows = value); } }
     public IReadOnlyList<Choice<string>> TrayChoices =>
     [
-        new("", Phrase.Of("The OmniGraft logo")), new(Settings.LowestLimit, Phrase.Of("The account with the least left")),
+        new("", Phrase.Of("The OmniGraft logo")), new(Settings.LowestLimit, Phrase.Of("The account with the least left")), new(Settings.InFront, Phrase.Of("The account in front")),
         .. Rows.Where(r => r.HasReadableLimits || Key(r.Account) == Settings.TrayShows).Select(r => new Choice<string>(Key(r.Account), r.FullName)),
         new(Settings.SeveralAccounts, Phrase.Of("Several accounts, an icon each")),
         // Removed, or its app isn't installed just now. Without an entry the box would be blank.
-        .. Settings.TrayShows is not ("" or Settings.LowestLimit or Settings.SeveralAccounts) and var key && Rows.All(r => Key(r.Account) != key)
+        .. Settings.TrayShows is not ("" or Settings.LowestLimit or Settings.SeveralAccounts or Settings.InFront) and var key && Rows.All(r => Key(r.Account) != key)
             ? [new Choice<string>(key, Phrase.Of("An account that isn’t listed"))] : Array.Empty<Choice<string>>(),
     ];
 
@@ -390,6 +392,7 @@ internal sealed partial class MainModel : Observable
             foreach (var row in group.Rows.Where(r => !r.WrittenFrom.Equals(r.Written))) ShowLimits(row);
             Listing.Rank(group.Rows, Settings, now());
             group.Match(search.Trim(), filter, tag);
+            if (group.Provider == Provider.Claude) ShowSignIns(group.Rows);
             Listing.Pair(group.Rows, Settings);
             group.Together = Listing.Together(group.Rows, Settings);
             group.Arrange(!LeavesOut, Settings.Sort);
@@ -534,6 +537,12 @@ internal sealed partial class MainModel : Observable
     /// Checks which accounts are open, and whether anyone has signed in since.
     public Task PollAsync() => TryPollAsync();
 
+    private bool StopsClaude()
+    {
+        try { return backend.ClaudeStop() == ClaudeStopState.Stopped; }
+        catch (GraftException) { return false; }
+    }
+
     private async Task<bool> TryPollAsync()
     {
         if (polling || !ShowsList) return false;
@@ -542,8 +551,12 @@ internal sealed partial class MainModel : Observable
         {
             var rows = AllRows.ToList();
             var accounts = rows.Select(r => r.Account).ToList();
-            var claude = await Task.Run(backend.ClaudeVersions);
-            Groups.First(g => g.Provider == Provider.Claude).Version = Wording.Version(claude);
+            var (claude, stops) = await Task.Run(() => (backend.ClaudeVersions(), StopsClaude()));
+            var its = Groups.First(g => g.Provider == Provider.Claude);
+            (its.Version, its.VersionTip) = Wording.Version(claude) is { Length: > 0 } version && stops
+                ? ($"{version} {Phrase.Of("Its own updates are turned off here.")}", Phrase.Of("Security fixes wait too. Turn its updates on again under Settings > Accounts and files. OmniGraft doesn’t ask any server for new versions of it."))
+                : (Wording.Version(claude), Phrase.Of("Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them."));
+            await ClaudeInstaller.LookAsync();
             var look = ClaudeUpdates.BeginLook();
             var open = await Task.Run(() => backend.OpenAccounts(accounts));
             ClaudeUpdates.See(open, look);
@@ -552,7 +565,9 @@ internal sealed partial class MainModel : Observable
                 var found = open.FirstOrDefault(o => o.Account.Provider == row.Account.Provider && o.Account.DataDir == row.Account.DataDir);
                 row.IsHidden = found?.Hidden == true;
                 row.IsOpen = found is not null;
+                row.Old = found?.Old;
             }
+            foreach (var group in Groups) group.OldChanged();
             if (filter == Filter.Open || Settings.Sort == SortBy.OpenFirst) Arrange();
             Polled?.Invoke();
             // Not awaited: a slow answer would hold up the next check of what is open.

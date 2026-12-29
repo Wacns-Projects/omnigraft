@@ -30,7 +30,7 @@ public static class ClaudeApp
         try
         {
             using var process = Process.GetProcessById(entry.Id);
-            return new(entry.Id, Running.StartOf(process), Apps.PackageOf(entry.Exe) is { } package ? Apps.PackageVersion(package) : null);
+            return new(entry.Id, Running.StartOf(process), Apps.PackageOf(entry.Exe) is { } package ? Apps.PackageVersion(package) : null) { SetUp = Apps.PackageOf(entry.Exe) is null ? OldRun.OfSetUp(entry.Exe) : null };
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
     }

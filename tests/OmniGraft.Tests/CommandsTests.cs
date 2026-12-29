@@ -184,6 +184,23 @@ public sealed class CommandsTests : IDisposable
         Assert.Contains("| iex\"]", Run(Commands.Updating(copy, _temp.At("node"))));
     }
 
+    [Theory]
+    [InlineData(Provider.ChatGpt)]
+    [InlineData(Provider.Claude)]
+    [InlineData(Provider.Antigravity)]
+    [InlineData(Provider.Kimi)]
+    [InlineData(Provider.Grok)]
+    public void An_installation_hands_PowerShell_the_line_of_the_maker(Provider app)
+    {
+        _temp.File("@echo ran [%*]", "node", "powershell.cmd");
+        var line = Commands.InstallRuns(app);
+        Assert.Contains(Commands.InstallLine(app), line);
+        var start = Commands.Installing(app, _temp.At("node"));
+        // What the question shows is what runs.
+        Assert.Equal($"/d /s /c \"{line} & echo. & pause\"", start.Arguments);
+        Assert.Contains($"ran [{line["powershell ".Length..]}]", Run(start));
+    }
+
     private static string Run(ProcessStartInfo start)
     {
         (start.CreateNoWindow, start.RedirectStandardOutput, start.RedirectStandardInput) = (true, true, true);

@@ -112,7 +112,7 @@ internal partial class NameDialog : Window
         return problem;
     }
 
-    private bool SignsIn => InTerminal && Chosen.Installed || AppParts.SignsInHere(Chosen.Provider) && model!.CanSignIn;
+    private bool SignsIn => InTerminal && Chosen.Installed || Chosen.Provider == Provider.ChatGpt && model!.CanSignIn;
     private bool InTerminal => !AppParts.HasDesktop(Chosen.Provider);
 
     private AppGroup Chosen => (AppGroup)((ComboBoxItem)AppChoice.SelectedItem).Tag;

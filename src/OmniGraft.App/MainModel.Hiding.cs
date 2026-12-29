@@ -46,7 +46,10 @@ internal sealed partial class MainModel
             foreach (var row in AllRows) row.NamesChanged();
             NoticesProblem = HiddenNames.Said(NoticesProblem, NotAdded);
             ClaudeUpdates.NamesChanged();
+            ClaudeInstaller.NamesChanged();
+            foreach (var group in Groups) group.OldChanged();
             Storage.NamesChanged();
+            Dictation.NamesChanged();
             Backup.Again();
             Health.NamesChanged();
             foreach (var ask in Asks.All) ask.NamesChanged();

@@ -246,7 +246,7 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
-    public void Claude_Code_signs_in_in_a_terminal() => OnWindowThread(async () =>
+    public void Claude_Code_signs_in_in_the_browser_or_in_a_terminal() => OnWindowThread(async () =>
     {
         var its = new SignInTry();
         its.Backend.Antigravity = true;
@@ -254,10 +254,20 @@ public sealed partial class TokensWindowTests
         await its.Model.RefreshAsync();
         AccountRow Of(Provider app, string name) => its.Model.AllRows.Single(r => r.Account.Provider == app && r.Name == name);
         Assert.Equal(("_Sign in to Claude Code…", "_Sign in again…", "_Sign in…"), (Of(Provider.Claude, "work").SignInAction, its.Row("old").SignInAction, its.Row("fresh").SignInAction));
-        Assert.Equal((true, true, false, false), (Of(Provider.Claude, "work").SignsIn, its.Row("fresh").SignsIn, Of(Provider.Claude, "Default").SignsIn, Of(Provider.Antigravity, "agy").SignsIn));
+        Assert.Equal((true, true, false, true), (Of(Provider.Claude, "work").SignsIn, its.Row("fresh").SignsIn, Of(Provider.Claude, "Default").SignsIn, Of(Provider.Antigravity, "agy").SignsIn));
         var signIn = new BrowserSignIn(its.Model, Of(Provider.Claude, "work"), its.Copied.Add);
+        Assert.Contains("on its maker’s own page in your browser", signIn.Intro);
+        Assert.Equal((true, false, true, "Cancel"), (signIn.HasMain, signIn.HasCopy, signIn.HasSwitch, signIn.CloseText));
+        // The command opens the page itself.
+        its.Backend.SigningIn = async (account, _, show, cancel) => { show.Report(new(new("https://claude.ai/oauth"), null) { IsOpened = true }); await its.End.Task.WaitAsync(cancel); };
+        var opening = signIn.OpenAsync();
+        await Came(() => signIn.Status.StartsWith("Waiting"));
+        Assert.Equal((0, false), (its.Backend.Pages.Count, signIn.HasCopy));
+        await signIn.SwitchAsync();
+        await opening;
         Assert.Contains("can’t see how the sign-in ends", signIn.Intro);
-        Assert.Equal((true, false, false, "Close"), (signIn.HasMain, signIn.HasCopy, signIn.HasSwitch, signIn.CloseText));
+        Assert.Equal("The sign-in will be in a terminal.", signIn.Status);
+        Assert.Equal((true, false, true, "Close"), (signIn.HasMain, signIn.HasCopy, signIn.HasSwitch, signIn.CloseText));
         Assert.Empty(its.Backend.CommandSignIns);
         await signIn.OpenAsync();
         Assert.Equal("work", Assert.Single(its.Backend.CommandSignIns));

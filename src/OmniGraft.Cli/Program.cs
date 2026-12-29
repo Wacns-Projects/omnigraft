@@ -155,7 +155,7 @@ static async Task<int> Dispatch(string[] args)
             if (project.Has("--json")) { WriteJson(AccountCommands.ProjectList(Store(), project)); return 0; }
             return Say(AccountCommands.Project(Store(), project, Environment.CurrentDirectory));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
-        case "web": return Web(Read(rest, "omnigraft web <app> <name>", 2, 2));
+        case "web": return Web(Read(rest, "omnigraft web <app> <name> [chats | projects | artifacts | usage]", 2, 3));
         case "hooks": return Hooks(Read(rest, "omnigraft hooks [remove]", 0, 1));
         case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
         case "stopped": return Stopped(Read(rest, StoppedCommands.Usage, 0, 0, "--json"));

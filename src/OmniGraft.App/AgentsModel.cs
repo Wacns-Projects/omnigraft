@@ -90,13 +90,13 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public ObservableCollection<AgentRow> Rows { get; } = [];
     public AgentRow? Selected { get; set { Set(ref field, value); ShowChosen(); } }
     public bool CanGo => Selected is { IsGone: false };
-    /// A program of Codex or Grok can have several sessions, so ending it could end more than the chosen one.
+    /// A program of Codex, Antigravity or Grok can have several sessions, so ending it could end more than the chosen one.
     public bool CanStop => Selected?.Agent is { Process: > 0, Started: not null };
     public bool CanOpen => Selected?.Agent.Chat is not null;
     /// How many are in each state. What went wrong stays until the next thing is tried.
     public string Status { get; private set => Set(ref field, value); } = Phrase.Of("Looking…");
     public string Problem { get; private set => Set(ref field, value); } = "";
-    public string EmptyText => looked && Rows.Count == 0 ? Phrase.Of("No session of Claude Code, Codex, Kimi or Grok is open. Those you start show here by themselves.") : "";
+    public string EmptyText => looked && Rows.Count == 0 ? Phrase.Of("No session of Claude Code, Codex, Antigravity, Kimi or Grok is open. Those you start show here by themselves.") : "";
     /// Raised when the number in a state changed, but not for the first look.
     public event Action? Told;
     /// Before and after the rows change, which takes the keyboard away from one that moves.
@@ -246,6 +246,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     /// Said in place of the box, where the app has no official way in.
     public string NoMessages => Selected?.Agent.Home.Provider switch
     {
+        Provider.Antigravity => Phrase.Of("Antigravity has no official way to send a message to an open session or to answer its questions from outside. Write or answer in its own window."),
         Provider.Kimi => Phrase.Of("Kimi has no official way to send a message to an open session or to answer its questions from outside. Write or answer in its own window."),
         Provider.Grok => Phrase.Of("Grok has no official way to send a message to an open session or to answer its questions from outside. Write or answer in its own window."),
         _ => "",

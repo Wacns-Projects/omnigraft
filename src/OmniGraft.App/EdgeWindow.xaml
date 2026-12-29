@@ -30,14 +30,28 @@
         </Setter>
       </Style>
       <DataTemplate DataType="{x:Type local:EdgeLine}">
-        <StackPanel>
+        <StackPanel Orientation="{Binding Look.Along}">
           <!-- Between two apps, which the colours of the squares alone would have to tell. -->
-          <Rectangle Height="1" Margin="8,4" Fill="{DynamicResource DividerStrokeColorDefaultBrush}" Visibility="{Binding Ring.StartsApp, Converter={StaticResource Shown}}" />
-          <Button x:Name="Cell" Style="{StaticResource Cell}" Width="56" Padding="0" Click="ShowAccount" MouseEnter="CellEntered" GotKeyboardFocus="CellFocused"
+          <Rectangle Fill="{DynamicResource DividerStrokeColorDefaultBrush}" Visibility="{Binding Ring.StartsApp, Converter={StaticResource Shown}}">
+            <Rectangle.Style>
+              <Style TargetType="Rectangle">
+                <Setter Property="Height" Value="1" />
+                <Setter Property="Margin" Value="8,4" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Look.IsFlat}" Value="True">
+                    <Setter Property="Height" Value="Auto" />
+                    <Setter Property="Width" Value="1" />
+                    <Setter Property="Margin" Value="4,8" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Rectangle.Style>
+          </Rectangle>
+          <Button x:Name="Cell" Style="{StaticResource Cell}" Width="{Binding Look.Width}" Padding="0" Click="ShowAccount" MouseEnter="CellEntered" GotKeyboardFocus="CellFocused"
                   AutomationProperties.Name="{Binding Ring.Spoken}" AutomationProperties.HelpText="{local:Said 'Shows it in OmniGraft'}">
             <StackPanel Margin="0,6,0,4">
-              <Grid Width="40" Height="40" HorizontalAlignment="Center">
-                <local:Ring Value="{Binding Ring.Arc}" Thickness="4" Track="{DynamicResource BarTrackBrush}">
+              <Grid Width="{Binding Look.Ring}" Height="{Binding Look.Ring}" HorizontalAlignment="Center">
+                <local:Ring Value="{Binding Ring.Arc}" Thickness="{Binding Look.Thickness}" Track="{DynamicResource BarTrackBrush}">
                   <local:Ring.Style>
                     <Style TargetType="local:Ring">
                       <Setter Property="Fill" Value="{DynamicResource LimitFineBrush}" />
@@ -62,12 +76,28 @@
                     </Style>
                   </local:Ring.Style>
                 </local:Ring>
-                <local:AccountMark DataContext="{Binding Ring}" Side="20" HasApp="{Binding HasApp}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasApp, Converter={StaticResource Shown}}" />
+                <local:AccountMark DataContext="{Binding Ring}" Side="{Binding DataContext.Look.Mark, RelativeSource={RelativeSource AncestorType=Button}}" HasApp="{Binding HasApp}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasApp, Converter={StaticResource Shown}}" />
+                <!-- Where no figure says it. -->
+                <Border x:Name="SignAlone" Width="18" Height="18" CornerRadius="9" Margin="0,0,-4,-4" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Look.HasFigure}" Value="True">
+                          <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Ring.SignAlone}" Value="">
+                          <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Border.Style>
+                  <TextBlock Text="{Binding Ring.SignAlone}" Style="{StaticResource Glyph}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
               </Grid>
-              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0" Visibility="{Binding Look.HasFigure, Converter={StaticResource Shown}}">
                 <TextBlock Text="{Binding Ring.Sign}" Style="{StaticResource Glyph}" FontSize="11" Margin="0,0,3,0" VerticalAlignment="Center" Visibility="{Binding Ring.Sign, Converter={StaticResource HasText}}">
                 </TextBlock>
-                <TextBlock x:Name="Figure" Text="{Binding Ring.Figure}" FontSize="12">
+                <TextBlock x:Name="Figure" Text="{Binding Ring.Figure}" FontSize="{Binding Look.Font}">
                   <TextBlock.Style>
                     <Style TargetType="TextBlock">
                       <Style.Triggers>
@@ -92,6 +122,8 @@
           </Button>
         </StackPanel>
       </DataTemplate>
+      <ItemsPanelTemplate x:Key="Tall"><StackPanel /></ItemsPanelTemplate>
+      <ItemsPanelTemplate x:Key="Flat"><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
       <Style x:Key="More" TargetType="Button" BasedOn="{StaticResource Cell}">
         <Setter Property="MinHeight" Value="24" />
         <Setter Property="FontSize" Value="12" />
@@ -104,7 +136,7 @@
       <Border.RenderTransform><TranslateTransform x:Name="Shift" /></Border.RenderTransform>
       <DockPanel>
         <!-- What is done with the panel itself. -->
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+        <StackPanel x:Name="Buttons" DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4,0,0">
           <Button x:Name="ChooseButton" Style="{StaticResource Cell}" Click="Choose" Width="28" Height="28" ToolTip="Settings of the rings" AutomationProperties.Name="Settings of the rings">
             <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" />
           </Button>
@@ -114,17 +146,17 @@
         </StackPanel>
         <Button x:Name="Above" DockPanel.Dock="Top" Style="{StaticResource More}" Click="PageUp" Visibility="Collapsed" />
         <Button x:Name="Below" DockPanel.Dock="Bottom" Style="{StaticResource More}" Click="PageDown" Visibility="Collapsed" />
-        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False" ScrollChanged="Scrolled">
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False" ScrollChanged="Scrolled" PreviewMouseWheel="Wheel">
           <ItemsControl x:Name="List" Focusable="False" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained" AutomationProperties.Name="Accounts" />
         </ScrollViewer>
       </DockPanel>
     </Border>
     <!-- All that is left on screen while the panel is away. -->
-    <Button x:Name="Handle" Width="12" Height="72" VerticalAlignment="Center" Visibility="Collapsed" Focusable="False" Click="HandlePressed" MouseEnter="HandleEntered" MouseLeave="HandleLeft" AutomationProperties.Name="Show the usage rings">
+    <Button x:Name="Handle" Visibility="Collapsed" Focusable="False" Click="HandlePressed" MouseEnter="HandleEntered" MouseLeave="HandleLeft" AutomationProperties.Name="Show the usage rings">
       <Button.Template>
         <ControlTemplate TargetType="Button">
           <Border x:Name="Back" CornerRadius="{Binding CornerRadius, ElementName=Panel}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}" BorderThickness="{Binding BorderThickness, ElementName=Panel}">
-            <Rectangle Width="3" Height="32" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource BarTrackBrush}" />
+            <Rectangle x:Name="Grip" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource BarTrackBrush}" />
           </Border>
         </ControlTemplate>
       </Button.Template>

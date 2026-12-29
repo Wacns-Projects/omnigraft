@@ -15,7 +15,7 @@ Windows 10 or 11, 64-bit. Choose the file that ends in `win-x64-Setup.exe`, or `
 </picture>
 
 - **Several accounts at once.** Open the normal desktop apps, or the `claude`, `codex`, `agy`, `kimi` and `grok` commands, as the account you choose. Of Kimi and Grok, only the command.
-- **One place for your services.** Search the past conversations of Claude, ChatGPT, Antigravity, Kimi and Grok, and see what the tokens would cost. For all but Antigravity, also see which sessions wait for you.
+- **One place for your services.** Search the past conversations of Claude, ChatGPT, Antigravity, Kimi and Grok, and see what the tokens would cost. Also see which sessions wait for you.
 - **Nothing goes to us.** You need no OmniGraft account. [Privacy](#privacy) lists what it reads and what it connects to.
 
 > [!IMPORTANT]
@@ -150,7 +150,7 @@ letters, digits, `-` and `_`.
 | `omnigraft secrets` | Looks for keys and passwords left in conversations, on this PC alone, and shows them masked. Add `--json` for other programs. Returns 3 when it found something |
 | `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
 | `omnigraft hooks` | Shows for which accounts Claude Code or Codex can be answered in OmniGraft, or Claude Code sent messages. `omnigraft hooks remove` takes the entries for that out of their settings everywhere |
-| `omnigraft web claude work` | Opens claude.ai in a browser only for that account |
+| `omnigraft web claude work artifacts` | Opens claude.ai in a browser only for that account, here at its artifacts. `chats`, `projects` and `usage` work too |
 | `omnigraft shortcut chatgpt work` | Puts a shortcut on your desktop |
 | `omnigraft rename chatgpt work client` | Renames an account |
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |
@@ -224,12 +224,15 @@ letters, digits, `-` and `_`.
 **Updates of Claude**
 - See which version of Claude is installed.
 - Have your accounts opened again when Claude updated itself and closed them.
+- Install a newer Claude with one button, which closes your accounts and opens them again, or stop Claude from updating itself.
 
 **The commands**
 - Find every copy of `claude`, `codex`, `agy`, `kimi` and `grok` on the PC, see which one Windows uses, and update it in a terminal.
+- Install one that is missing, and see when a newer version is out.
 
 **The web**
 - Open claude.ai or chatgpt.com as one of your added accounts, in your Edge or Chrome with a profile only for it.
+- See the chats, projects and artifacts of each Claude account on claude.ai in OmniGraft's own window.
 
 **Conversations**
 - List the past conversations of Claude Code, Codex, Antigravity, Kimi Code and Grok Build on this PC in one list, by date, project or app.
@@ -347,6 +350,8 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   nowhere and doesn't keep the password.
 - If you choose a program of your own under **Settings > Notifications**, OmniGraft starts it each time it tells you something about a limit,
   and hands it the name of the account and the figures. What it does with them is up to that program.
+- If you set up a messaging service there, each notification about a limit also goes to it, with the name you gave the account: `ntfy.sh` or your own ntfy server,
+  `api.telegram.org`, `discord.com` or `hooks.slack.com`. It is off until you set one up.
 - **Settings > Windows and updates > Stay offline** stops every connection below that OmniGraft makes itself, and the reading of limits. There you can also choose a
   proxy. Its password is encrypted for your Windows account and is in no backup.
 - To check for updates, the installed app asks GitHub for this project's releases. As
@@ -357,10 +362,13 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   maker sees your IP address. This is on at first. Turn it off under **Settings > Limits > Faults of the services**.
   The health check asks the first two pages and GitHub once each time you start it, to see whether the internet works.
   `omnigraft status` also reads them, each time you run it, whatever is chosen there.
+- **Look for a newer version** of Claude asks `claude.ai` and downloads from `downloads.claude.ai`, only when you choose it. **Chats, projects and artifacts online…** shows claude.ai itself
+  in a window, where you sign in once for each account. OmniGraft reads nothing from that page.
+- While **Settings > Windows and updates > Commands…** is open, it asks the makers of the commands you have which version is out, at most once a day each.
 - **Dictation** is off until you turn it on. It needs a speech model, a file of 60 or 190 MB, which OmniGraft downloads from
   `huggingface.co` only when you choose **Download**. That site, and any server it hands the download on to, sees your IP address, as with any download, and nothing about you or your
-  accounts is added. The microphone is on only while you hold the key. Sound and words stay in memory on this PC: they are never sent, saved or
-  logged. The words are typed into the program in front, and go to the clipboard only if you ask.
+  accounts is added. The microphone is on only while you dictate. Sound and words stay on this PC: they are never sent or logged, and the words
+  are saved only if you turn on **Keep what I dictate**. The words are typed into the program in front, and go to the clipboard only if you ask.
 - To count tokens, it reads the records that Claude Code, Codex, Antigravity, Kimi Code and Grok Build keep on this PC.
   It saves only times, model names, project folders and numbers, never text from a chat,
   in `.omnigraft\tokens`. It looks in the folders of your accounts and in those you add under **Usage and cost > More > Other folders**, only

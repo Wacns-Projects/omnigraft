@@ -76,6 +76,14 @@ msgstr ""
 msgid "Close details"
 msgstr ""
 
+#. It is a button.
+#: AccountPane.xaml
+#: AccountsPage.Several.cs
+#: AccountsPage.xaml
+#: AccountsPage.xaml.cs
+msgid "Restart…"
+msgstr ""
+
 #. It is a heading.
 #: AccountPane.xaml
 #: MiniLimitsDialog.xaml
@@ -103,6 +111,7 @@ msgstr ""
 #: HandOverDialog.xaml
 #: SubscriptionDialog.xaml
 #: TokensPage.xaml
+#: WidgetsDialog.xaml
 msgid "Account"
 msgstr ""
 
@@ -118,11 +127,6 @@ msgstr ""
 #: Rows.cs
 msgctxt "an account"
 msgid "Open"
-msgstr ""
-
-#: AccountsPage.Several.cs
-#: AccountsPage.xaml.cs
-msgid "Restart…"
 msgstr ""
 
 #: AccountsPage.Several.cs
@@ -238,7 +242,24 @@ msgid "Fault"
 msgstr ""
 
 #: AccountsPage.xaml
-msgid "Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them."
+msgid "Look for a newer version of Claude"
+msgstr ""
+
+#. It is a name.
+#: AccountsPage.xaml
+msgid "Look for a newer version"
+msgstr ""
+
+#. It is a button.
+#: AccountsPage.xaml
+#: ChatsPage.xaml
+#: HealthModel.cs
+#: SecretsModel.cs
+msgid "Stop"
+msgstr ""
+
+#: AccountsPage.xaml
+msgid "Stop updating Claude"
 msgstr ""
 
 #. It is a name.
@@ -450,6 +471,7 @@ msgstr ""
 
 #. It is a heading.
 #: AccountsPage.xaml.cs
+#: DeskWidgets.cs
 #: EdgeWindow.xaml
 #: HowTo.cs
 #: KeyList.cs
@@ -469,6 +491,10 @@ msgstr ""
 
 #: AccountsPage.xaml.cs
 msgid "Open terminal in another folder…"
+msgstr ""
+
+#: AccountsPage.xaml.cs
+msgid "Chats, projects and artifacts online…"
 msgstr ""
 
 #: AccountsPage.xaml.cs
@@ -622,6 +648,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ActivityYear.cs
+#: Dictation.Past.cs
 #: Recap.cs
 msgid "1 day"
 msgid_plural "{count} days"
@@ -752,7 +779,7 @@ msgid "Looking…"
 msgstr ""
 
 #: AgentsModel.cs
-msgid "No session of Claude Code, Codex, Kimi or Grok is open. Those you start show here by themselves."
+msgid "No session of Claude Code, Codex, Antigravity, Kimi or Grok is open. Those you start show here by themselves."
 msgstr ""
 
 #: AgentsModel.cs
@@ -829,6 +856,10 @@ msgstr ""
 
 #: AgentsModel.cs
 msgid "Codex starts on it when its turn is over, with the rights this session has. It uses this account."
+msgstr ""
+
+#: AgentsModel.cs
+msgid "Antigravity has no official way to send a message to an open session or to answer its questions from outside. Write or answer in its own window."
 msgstr ""
 
 #: AgentsModel.cs
@@ -945,6 +976,7 @@ msgstr ""
 
 #: AgentsModel.cs
 #: AskModel.cs
+#: MessageServiceDialog.xaml.cs
 msgid "Sending…"
 msgstr ""
 
@@ -999,6 +1031,7 @@ msgstr ""
 
 #. {0}: time.Minutes
 #: AgentsModel.cs
+#: DictationsModel.cs
 msgid "{0} min"
 msgstr ""
 
@@ -1082,7 +1115,7 @@ msgstr ""
 
 #. It is a name.
 #: AgentsPage.xaml
-msgid "In a terminal with several tabs, choose the tab yourself. That Codex waits for you is read from the title of its terminal, so it isn’t known in the ChatGPT app. A permission that Grok needs shows after half a minute, because until then Grok may decide by itself. Sessions of Antigravity aren’t listed yet."
+msgid "In a terminal with several tabs, choose the tab yourself. That Codex waits for you is read from the title of its terminal, so it isn’t known in the ChatGPT app. A permission that Grok needs shows after half a minute, because until then Grok may decide by itself. Of Antigravity, the sessions of its command in a terminal are listed, not those of its app."
 msgstr ""
 
 #: AgentsPage.xaml
@@ -1223,6 +1256,7 @@ msgstr ""
 #: CommandsDialog.xaml
 #: Covered.cs
 #: DictationBar.xaml
+#: DictationsDialog.xaml
 #: ExportAccountsDialog.xaml
 #: GuideBox.xaml
 #: HandOverDialog.xaml
@@ -1246,6 +1280,7 @@ msgstr ""
 #: StoppedDialog.xaml
 #: TrayAccountsDialog.xaml
 #: TrayMenuDialog.xaml
+#: WidgetsDialog.xaml
 msgid "Close"
 msgstr ""
 
@@ -1455,6 +1490,7 @@ msgstr ""
 
 #: AnswersDialog.xaml.cs
 #: MainModel.Alerts.cs
+#: MainModel.Messages.cs
 msgid "On."
 msgstr ""
 
@@ -1934,6 +1970,7 @@ msgstr ""
 
 #. It is a name.
 #: AskUsageDialog.xaml
+#: MessageServiceDialog.xaml
 msgid "What is sent"
 msgstr ""
 
@@ -1941,6 +1978,7 @@ msgstr ""
 #: AskUsageDialog.xaml
 #: DictationBar.xaml
 #: DictationBox.xaml
+#: DictationsDialog.xaml
 #: ExportAccountsDialog.xaml
 #: ReportDialog.xaml
 #: StatusLineDialog.xaml
@@ -1999,6 +2037,7 @@ msgstr ""
 #: AskUsageDialog.xaml.cs
 #: ChatWindow.xaml.cs
 #: CommandsDialog.xaml.cs
+#: Dictation.Past.cs
 #: ReportDialog.xaml.cs
 #: SharePictureDialog.xaml.cs
 #: StatusLineDialog.xaml.cs
@@ -2007,6 +2046,7 @@ msgstr ""
 
 #: AskUsageDialog.xaml.cs
 #: CommandsDialog.xaml.cs
+#: Dictation.Past.cs
 #: Dictation.cs
 #: ExportAccountsDialog.xaml.cs
 #: Messages.cs
@@ -2061,6 +2101,10 @@ msgstr[1] ""
 msgid "OmniGraft couldn’t take its entry out of {0}."
 msgstr ""
 
+#: Backend.Claude.cs
+msgid "The demo changes nothing in Windows."
+msgstr ""
+
 #: Backend.cs
 msgid "An agent waits for you"
 msgstr ""
@@ -2085,6 +2129,7 @@ msgid "Stop it first, then remove the account."
 msgstr ""
 
 #: Backend.cs
+#: ClaudeInstaller.cs
 msgid "The terminal didn’t open."
 msgstr ""
 
@@ -2877,11 +2922,13 @@ msgstr ""
 #: BrowserDialog.xaml
 #: BrowserSignIn.cs
 #: CachesDialog.xaml
+#: ClaudeLinkDialog.xaml
 #: DetailsDialog.xaml
 #: Dictation.cs
 #: EraseDialog.xaml
 #: FolderDialog.xaml
 #: KeysDialog.xaml.cs
+#: MessageServiceDialog.xaml
 #: NameDialog.xaml
 #: ProxyDialog.xaml
 #: RemoveDialog.xaml
@@ -2921,6 +2968,10 @@ msgid "The sign-in didn’t work."
 msgstr ""
 
 #: BrowserSignIn.cs
+msgid "The command finished the sign-in, but there is none in this account’s folder. Try again in a terminal."
+msgstr ""
+
+#: BrowserSignIn.cs
 msgid "Codex finished the sign-in, but there is none in this account’s folder. Open the account and sign in inside the ChatGPT window."
 msgstr ""
 
@@ -2956,11 +3007,6 @@ msgstr ""
 
 #. {0}: row.Name
 #: BrowserSignIn.cs
-msgid "Sign in to Claude Code as “{0}”"
-msgstr ""
-
-#. {0}: row.Name
-#: BrowserSignIn.cs
 msgid "Sign in to “{0}”"
 msgstr ""
 
@@ -2988,12 +3034,18 @@ msgstr ""
 msgid "The sign-in that {0} already has on this PC isn’t copied, as two copies would sign each other out. It stays as it is."
 msgstr ""
 
+#. {0}: Command
 #: BrowserSignIn.cs
-msgid "A terminal opens and signs in Claude Code for this account. The Claude app has a sign-in of its own: open the account for that."
+msgid "A terminal opens and signs in {0} for this account."
 msgstr ""
 
 #: BrowserSignIn.cs
 msgid "If the browser doesn’t come back, copy the link from the terminal and paste the code there. OmniGraft can’t see how the sign-in ends, or whether it is for the same person as before."
+msgstr ""
+
+#. {0}: Command
+#: BrowserSignIn.cs
+msgid "{0} signs in for this account, on its maker’s own page in your browser. OmniGraft doesn’t see your password."
 msgstr ""
 
 #: BrowserSignIn.cs
@@ -3002,6 +3054,11 @@ msgstr ""
 
 #: BrowserSignIn.cs
 msgid "The name, chats and settings of this account stay. The old sign-in stays until the new one is finished."
+msgstr ""
+
+#. {0}: Providers.Label(App)
+#: BrowserSignIn.cs
+msgid "The {0} app has a sign-in of its own: open the account for that."
 msgstr ""
 
 #. {0}: step.Address
@@ -3054,6 +3111,10 @@ msgid "Use the browser instead"
 msgstr ""
 
 #: BrowserSignIn.cs
+msgid "Use a terminal instead"
+msgstr ""
+
+#: BrowserSignIn.cs
 msgid "Use a code instead"
 msgstr ""
 
@@ -3080,6 +3141,14 @@ msgstr ""
 #. {0}: SiteOf(region)
 #: BrowserSignIn.cs
 msgid "The sign-in will be at {0}."
+msgstr ""
+
+#: BrowserSignIn.cs
+msgid "The sign-in will be in a terminal."
+msgstr ""
+
+#: BrowserSignIn.cs
+msgid "The sign-in will be in your browser."
 msgstr ""
 
 #: BrowserSignIn.cs
@@ -3948,6 +4017,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ChatsModel.cs
+#: SettingsPage.ClaudeStop.cs
 msgid "Done."
 msgstr ""
 
@@ -4343,6 +4413,7 @@ msgstr ""
 #. It is a button.
 #: ChatsPage.xaml
 #: ChatsPage.xaml.cs
+#: DictationsDialog.xaml
 #: StorageBox.xaml
 msgid "Delete…"
 msgstr ""
@@ -4442,13 +4513,6 @@ msgstr ""
 #: PanelBox.xaml
 #: SettingsBackup.cs
 msgid "App"
-msgstr ""
-
-#. It is a button.
-#: ChatsPage.xaml
-#: HealthModel.cs
-#: SecretsModel.cs
-msgid "Stop"
 msgstr ""
 
 #: ChatsPage.xaml
@@ -5244,6 +5308,261 @@ msgstr ""
 msgid "Saved."
 msgstr ""
 
+#: ClaudeInstaller.cs
+#: DemoBackend.cs
+msgid "The demo installs nothing."
+msgstr ""
+
+#: ClaudeInstaller.cs
+msgid "Looking for a newer Claude…"
+msgstr ""
+
+#: ClaudeInstaller.cs
+msgid "The version of Claude on this PC can’t be read, so nothing was changed."
+msgstr ""
+
+#: ClaudeInstaller.cs
+msgid "This is the newest version."
+msgstr ""
+
+#. {0}: version
+#: ClaudeInstaller.cs
+msgid "Downloading Claude {0}…"
+msgstr ""
+
+#. {0}: version
+#. {1}: p
+#: ClaudeInstaller.cs
+msgid "Downloading Claude {0}: {1}%"
+msgstr ""
+
+#: ClaudeInstaller.cs
+msgid "Stopped. Nothing was changed."
+msgstr ""
+
+#: ClaudeInstaller.cs
+msgid "Claude couldn’t be updated."
+msgstr ""
+
+#: ClaudeInstaller.cs
+msgid "Closing Claude…"
+msgstr ""
+
+#. {0}: version
+#: ClaudeInstaller.cs
+msgid "Installing Claude {0}…"
+msgstr ""
+
+#: ClaudeInstaller.cs
+msgid "The newer version wasn’t installed."
+msgstr ""
+
+#: ClaudeInstaller.cs
+msgid "Opening your accounts again…"
+msgstr ""
+
+#. {0}: stays.FullName
+#: ClaudeInstaller.cs
+msgid "{0} is still open and may be asking you something, so nothing was installed. Check its window, then try again."
+msgstr ""
+
+#. {0}: version
+#: ClaudeInstaller.cs
+msgid "Claude {0} is installed."
+msgstr ""
+
+#. {0}: MainModel.Listed([.. left.Select(r => r.Name)])
+#: ClaudeInstaller.cs
+#: ClaudeUpdates.cs
+msgid "{0} is still closed."
+msgid_plural "{0} are still closed."
+msgstr[0] ""
+msgstr[1] ""
+
+#. {0}: version
+#: ClaudeInstaller.cs
+msgid "Install Claude {0}?"
+msgstr ""
+
+#: ClaudeInstaller.cs
+msgid "It is downloaded now. Something was opened or began since you were asked."
+msgstr ""
+
+#: ClaudeInstaller.cs
+msgid "It is downloaded from Anthropic first. That can take a few minutes, and you can go on working."
+msgstr ""
+
+#. {0}: MainModel.Listed([.. open.Select(r => r.Name)])
+#: ClaudeInstaller.cs
+msgid "Then {0} is closed, and opened again afterwards. A message that you haven’t sent yet can be lost."
+msgid_plural "Then {0} are closed, and opened again afterwards. A message that you haven’t sent yet can be lost."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ClaudeInstaller.cs
+msgid "1 agent is at work or waits for an answer there. What runs in the app stops."
+msgid_plural "{count} agents are at work or wait for an answer there. What runs in the app stops."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ClaudeInstaller.cs
+msgid "Windows can ask for an administrator."
+msgstr ""
+
+#. It is a heading.
+#: ClaudeLinkDialog.xaml
+msgid "Claude link"
+msgstr ""
+
+#: ClaudeLinkDialog.xaml
+msgid "Continue there"
+msgstr ""
+
+#. It is a name.
+#: ClaudeLinkDialog.xaml
+msgid "Which Claude did you start this in?"
+msgstr ""
+
+#. It is a name.
+#: ClaudeLinkDialog.xaml
+msgid "Your browser has an answer for Claude, such as a sign-in. More than one Claude can have asked for it, and the link doesn’t say which."
+msgstr ""
+
+#: ClaudeLinkDialog.xaml
+msgid "Choose only the window you came from. Another one could be signed in to the wrong account."
+msgstr ""
+
+#. It is a name.
+#: ClaudeLinkDialog.xaml
+msgid "The names of your accounts are hidden. Show them here to choose."
+msgstr ""
+
+#. It is a button.
+#: ClaudeLinkDialog.xaml
+msgid "Show names"
+msgstr ""
+
+#. It is a name.
+#: ClaudeLinkDialog.xaml
+msgid "If you cancel, nothing is passed on, and you can start again in Claude."
+msgstr ""
+
+#: ClaudeLinkStart.cs
+#: Launcher.cs
+#: Program.cs
+msgid "This link can’t be opened."
+msgstr ""
+
+#: ClaudeLinkStart.cs
+msgid "The link couldn’t be passed on to Claude. Start again in the Claude window you came from."
+msgstr ""
+
+#: ClaudeLinkStart.cs
+msgid "That Claude was closed meanwhile, so nothing was passed on. Open it and start again there."
+msgstr ""
+
+#: ClaudeLinkType.cs
+msgid "Another copy of OmniGraft takes these links already. Turn this off there first."
+msgstr ""
+
+#. {0}: who
+#: ClaudeSignIns.cs
+msgid "Claude app: {0}"
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgid "The Claude app"
+msgstr ""
+
+#. {0}: who
+#: ClaudeSignIns.cs
+msgid "Claude Code: {0}"
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgctxt "a heading"
+msgid "Claude Code"
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgid "Claude app: not signed in"
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgid "Claude app: its saved sign-in can’t be read"
+msgstr ""
+
+#. {0}: app
+#: ClaudeSignIns.cs
+msgid "Claude app: signed in, {0}"
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgid "Claude app: signed in"
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgid "Claude Code: not signed in"
+msgstr ""
+
+#. {0}: command
+#: ClaudeSignIns.cs
+msgid "Claude Code: signed in, {0}"
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgid "Claude Code: signed in"
+msgstr ""
+
+#. {0}: its.Organisations
+#: ClaudeSignIns.cs
+msgid "The app has sign-ins for {0} organizations. Choose the one it uses in Claude’s own menu."
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgid "The app’s saved key has run out. Opening Claude renews it."
+msgstr ""
+
+#. {0}: same.Name
+#: ClaudeSignIns.cs
+msgctxt "inside a sentence"
+msgid "same organization as “{0}”"
+msgstr ""
+
+#. {0}: name
+#: ClaudeSignIns.cs
+msgctxt "inside a sentence"
+msgid "organization “{0}”"
+msgstr ""
+
+#. {0}: holder.Name
+#: ClaudeSignIns.cs
+#: SameAccount.cs
+msgid "Same account as “{0}”."
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgid "Its limits are read with the next refresh."
+msgstr ""
+
+#. {0}: Wording.At(read.Value, now())
+#: ClaudeSignIns.cs
+#: MainModel.Figures.cs
+#: MainModel.Reading.cs
+#: MiniLimits.cs
+msgid "As of {0}"
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgid "Claude took too long to answer."
+msgstr ""
+
+#: ClaudeSignIns.cs
+#: MainModel.Reading.cs
+#: Rows.cs
+msgid "Usage couldn’t be read."
+msgstr ""
+
 #. It is a button.
 #: ClaudeUpdateNote.xaml
 msgid "Open again"
@@ -5304,13 +5623,6 @@ msgstr ""
 #: ClaudeUpdates.cs
 msgid "{0} is open again."
 msgid_plural "{0} are open again."
-msgstr[0] ""
-msgstr[1] ""
-
-#. {0}: Named(closed)
-#: ClaudeUpdates.cs
-msgid "{0} is still closed."
-msgid_plural "{0} are still closed."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -5584,12 +5896,17 @@ msgstr ""
 
 #. It is a name.
 #: CommandsDialog.xaml
-msgid "OmniGraft looks on this PC only, so it can’t say whether a newer version is out. It updates a command only when you ask for it here, and never removes one. Copies from the installers of Anthropic, Google, Moonshot AI and xAI usually update themselves too."
+msgid "OmniGraft installs or updates a command only when you ask for it here, and never removes one. While this window is open, it asks npm or the maker which version is out, at most once a day. Copies from the installers of Anthropic, Google, Moonshot AI and xAI usually update themselves too."
 msgstr ""
 
 #. It is a name.
 #: CommandsDialog.xaml
 msgid "Looking on this PC…"
+msgstr ""
+
+#. It is a button.
+#: CommandsDialog.xaml
+msgid "Install…"
 msgstr ""
 
 #. It is a button.
@@ -5743,7 +6060,12 @@ msgstr ""
 #. {0}: Commands.Maker(app)
 #. {1}: Name
 #: CommandsDialog.xaml.cs
-msgid "This is {0}’s own command. Paste it into PowerShell. It downloads {1} and installs it."
+msgid "This is {0}’s own command. It downloads {1} and installs it. OmniGraft can run it in a terminal, or you can paste it into PowerShell."
+msgstr ""
+
+#. {0}: Name
+#: CommandsDialog.xaml.cs
+msgid "Install {0}"
 msgstr ""
 
 #. {0}: Name
@@ -5762,9 +6084,28 @@ msgstr ""
 msgid "Open {0}’s page about {1}"
 msgstr ""
 
+#. {0}: its
+#: CommandsDialog.xaml.cs
+msgid "Version {0} is out."
+msgstr ""
+
 #: CommandsDialog.xaml.cs
 #: DemoBackend.Help.cs
 msgid "The demo opens no browser."
+msgstr ""
+
+#: CommandsDialog.xaml.cs
+msgid "A newer version is out for 1 copy."
+msgid_plural "A newer version is out for {count} copies."
+msgstr[0] ""
+msgstr[1] ""
+
+#: CommandsDialog.xaml.cs
+msgid "Newer versions weren’t looked for."
+msgstr ""
+
+#: CommandsDialog.xaml.cs
+msgid "For some copies, OmniGraft couldn’t find out whether a newer version is out."
 msgstr ""
 
 #. {0}: part.Name
@@ -5799,6 +6140,16 @@ msgstr ""
 msgid "Running in a terminal. Close it when it is done."
 msgstr ""
 
+#. {0}: part.Name
+#: CommandsDialog.xaml.cs
+msgid "{0} still isn’t here. The installation failed or was stopped."
+msgstr ""
+
+#. {0}: part.Name
+#: CommandsDialog.xaml.cs
+msgid "{0} is installed. Open a new terminal to use it there."
+msgstr ""
+
 #: CommandsDialog.xaml.cs
 msgid "The copy that was updated isn’t there any more."
 msgstr ""
@@ -5826,6 +6177,7 @@ msgstr ""
 #: CommandsDialog.xaml.cs
 #: MainModel.Help.cs
 #: NewsWindow.xaml.cs
+#: OnlineWindow.xaml.cs
 #: ReportDialog.xaml.cs
 #: SettingsPage.Search.cs
 msgid "The page couldn’t be opened."
@@ -5838,6 +6190,17 @@ msgstr ""
 
 #: CommandsDialog.xaml.cs
 msgid "A terminal opens and runs this:"
+msgstr ""
+
+#. {0}: name
+#: CommandsDialog.xaml.cs
+msgid "Install {0}?"
+msgstr ""
+
+#. {0}: maker
+#. {1}: name
+#: CommandsDialog.xaml.cs
+msgid "{0}’s own installer then downloads {1} and installs it for your Windows account. It can add its folder to your PATH, the list of folders that terminals search."
 msgstr ""
 
 #: Covered.cs
@@ -5996,6 +6359,10 @@ msgid "The demo has no conversation to continue."
 msgstr ""
 
 #: DemoBackend.cs
+msgid "The demo doesn’t open a web page."
+msgstr ""
+
+#: DemoBackend.cs
 msgid "The demo doesn’t open a browser."
 msgstr ""
 
@@ -6056,6 +6423,7 @@ msgstr ""
 #. {1}: Wording.Within(left, false)
 #: DemoBackend.Notices.cs
 #: MainModel.Alerts.cs
+#: MainModel.Messages.cs
 msgid "{0} limit, {1}."
 msgstr ""
 
@@ -6103,6 +6471,7 @@ msgstr ""
 #. {0}: Providers.Label(Provider.Claude)
 #: DemoBackend.Notices.cs
 #: MainModel.Alerts.cs
+#: MainModel.Messages.cs
 msgid "{0} usage is low"
 msgstr ""
 
@@ -6285,6 +6654,57 @@ msgstr ""
 msgid "Demo: {0}. Everything here is made up, and nothing changes your accounts."
 msgstr ""
 
+#: DeskWidgets.cs
+msgid "Account not shown"
+msgstr ""
+
+#: DeskWidgets.cs
+#: MiniLimits.cs
+msgid "Loading…"
+msgstr ""
+
+#: DeskWidgets.cs
+msgid "This account isn’t in OmniGraft’s list now."
+msgstr ""
+
+#: DeskWidgets.cs
+msgid "No limits yet."
+msgstr ""
+
+#: DeskWidgets.cs
+msgid "This limit isn’t there now."
+msgstr ""
+
+#: DeskWidgets.cs
+msgid "All limits of one account"
+msgstr ""
+
+#: DeskWidgets.cs
+msgid "One limit as a large figure"
+msgstr ""
+
+#: DeskWidgets.cs
+msgid "The past of one limit"
+msgstr ""
+
+#: DeskWidgets.cs
+msgid "The lowest limit of each account"
+msgstr ""
+
+#: DeskWidgets.cs
+msgctxt "of a limit"
+msgid "past"
+msgstr ""
+
+#: DeskWidgets.cs
+msgctxt "of a limit"
+msgid "figure"
+msgstr ""
+
+#: DeskWidgets.cs
+msgid "all limits"
+msgstr ""
+
 #. It is a name.
 #: DetailsDialog.xaml
 msgid "In the list"
@@ -6374,6 +6794,7 @@ msgstr ""
 
 #. It is a button.
 #: DetailsDialog.xaml
+#: MessageServiceDialog.xaml
 #: NameDialog.xaml.cs
 #: ProxyDialog.xaml
 #: SeveralDialog.xaml
@@ -6414,6 +6835,7 @@ msgstr ""
 #: RemoveDialog.xaml
 #: ShortDialog.xaml
 #: SyncBox.xaml
+#: WidgetsDialog.xaml
 msgid "Remove"
 msgstr ""
 
@@ -6496,6 +6918,11 @@ msgstr ""
 
 #. {0}: KeyShown
 #: Dictation.cs
+msgid "Ready. Press {0}, speak, then press it again."
+msgstr ""
+
+#. {0}: KeyShown
+#: Dictation.cs
 msgid "Ready. Hold {0}, speak, then let go."
 msgstr ""
 
@@ -6531,6 +6958,11 @@ msgstr ""
 
 #. {0}: KeyShown
 #: Dictation.cs
+msgid "Press {0} again when you have finished"
+msgstr ""
+
+#. {0}: KeyShown
+#: Dictation.cs
 msgid "Let go of {0} when you have finished"
 msgstr ""
 
@@ -6552,6 +6984,10 @@ msgstr ""
 
 #: Dictation.cs
 msgid "The words are on the clipboard."
+msgstr ""
+
+#: Dictation.cs
+msgid "Still writing the last words. Press the key again when they are there."
 msgstr ""
 
 #. {0}: KeyShown
@@ -6601,11 +7037,20 @@ msgstr ""
 
 #. {0}: KeyShown
 #: Dictation.cs
+msgid "Press {0}, speak, and press it again when you have finished."
+msgstr ""
+
+#. {0}: KeyShown
+#: Dictation.cs
 msgid "Hold {0} while you speak, and let go when you have finished."
 msgstr ""
 
 #: Dictation.cs
 msgid "Nothing was heard. Check in Windows’ settings that the right microphone is chosen, that it isn’t muted, and that desktop apps may use it."
+msgstr ""
+
+#: Dictation.cs
+msgid "2 minutes are over. Writing…"
 msgstr ""
 
 #. {0}: KeyShown
@@ -6679,6 +7124,69 @@ msgstr ""
 msgid "Another program uses {0} too, so dictation can’t have it."
 msgstr ""
 
+#: Dictation.Past.cs
+msgid "1 year"
+msgstr ""
+
+#: Dictation.Past.cs
+msgid "The last dictation couldn’t be kept."
+msgstr ""
+
+#: Dictation.Past.cs
+msgid "Old dictations couldn’t be deleted."
+msgstr ""
+
+#: Dictation.Past.cs
+msgid "The past dictations couldn’t be read."
+msgstr ""
+
+#: Dictation.Past.cs
+msgid "Nothing is copied in the demo."
+msgstr ""
+
+#: Dictation.Past.cs
+msgid "Please send me the notes from this morning’s meeting before lunch."
+msgstr ""
+
+#: Dictation.Past.cs
+msgid "Add a test for the case where the file is empty. Then run all of them again and tell me which ones fail, but don’t change anything else yet."
+msgstr ""
+
+#: Dictation.Past.cs
+msgid "Thanks, that works for me."
+msgstr ""
+
+#: Dictation.Past.cs
+msgid "The second picture should be a little smaller, and the text below it can stay as it is for now."
+msgstr ""
+
+#. {0}: DaysInWords(days)
+#: Dictation.Past.cs
+msgid "Keep dictations for {0}?"
+msgstr ""
+
+#: Dictation.Past.cs
+msgid "1 of them is older and is deleted now. This can’t be undone."
+msgid_plural "{count} of them are older and are deleted now. This can’t be undone."
+msgstr[0] ""
+msgstr[1] ""
+
+#. {0}: numbers
+#: Dictation.Words.cs
+msgid "Line {0} isn’t used. It needs words on both sides of the = sign."
+msgid_plural "{count} lines aren’t used: {0}. Each needs words on both sides of the = sign."
+msgstr[0] ""
+msgstr[1] ""
+
+#. {0}: worded
+#: Dictation.Words.cs
+msgid "Typed as: {0}"
+msgstr ""
+
+#: Dictation.Words.cs
+msgid "Nothing is typed for this."
+msgstr ""
+
 #. It is a heading.
 #: DictationBar.xaml
 msgid "OmniGraft dictation"
@@ -6719,7 +7227,12 @@ msgstr ""
 #. It is a name.
 #: DictationBox.xaml
 #: SettingsBackup.cs
-msgid "Type what I say while I hold a key"
+msgid "Type what I say"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: DictationBox.xaml
+msgid "hold a key speak voice"
 msgstr ""
 
 #: DictationBox.xaml
@@ -6773,11 +7286,26 @@ msgstr ""
 #. It is a name.
 #: DictationBox.xaml
 #: SettingsBackup.cs
-msgid "Key to hold"
+msgid "Key"
 msgstr ""
 
 #: DictationBox.xaml
 msgid "While dictation is ready, no other program gets this key"
+msgstr ""
+
+#. It is a name.
+#: DictationBox.xaml
+#: SettingsBackup.cs
+msgid "Hands-free"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: DictationBox.xaml
+msgid "toggle press once hold"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "Press the key to begin and again to end, instead of holding it. Escape cancels."
 msgstr ""
 
 #. It is a name.
@@ -6790,13 +7318,182 @@ msgstr ""
 msgid "Only English has been tried so far"
 msgstr ""
 
+#. It is a name.
+#: DictationBox.xaml
+#: SettingsBackup.cs
+msgid "Type it in English"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: DictationBox.xaml
+msgid "translate translation"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "Translates on your PC what you say in another language. The accurate model does this better. It hasn’t been tried yet."
+msgstr ""
+
+#. It is a heading.
+#: DictationBox.xaml
+msgid "Your words"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "All of this is done on your PC, before the words are typed."
+msgstr ""
+
+#. It is a name.
+#: DictationBox.xaml
+#: SettingsBackup.cs
+msgid "Tidy up the words"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: DictationBox.xaml
+msgid "filler um uh clean punctuation capitals"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "Leaves out sounds such as “um”, and corrects spaces and the first capital. No other word is changed."
+msgstr ""
+
+#. It is a name.
+#: DictationBox.xaml
+#: SettingsBackup.cs
+msgid "Names and words"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: DictationBox.xaml
+msgid "dictionary vocabulary spelling correct replace"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "One on each line, as you write it. If one is heard wrongly, put that in front: cloud code = Claude Code"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "Names and words, one on each line"
+msgstr ""
+
+#. It is a name.
+#: DictationBox.xaml
+#: SettingsBackup.cs
+msgid "Spoken shortcuts"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: DictationBox.xaml
+msgid "snippets text blocks expand replace"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "Say a few words and something else is typed. One on each line, with = between them: my address = 12 Example Street"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "Spoken shortcuts, one on each line"
+msgstr ""
+
+#. It is a name.
+#: DictationBox.xaml
+msgid "Your lists are out of sight"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "They can have names in them, and names are hidden now. They still work."
+msgstr ""
+
+#. It is a name.
+#: DictationBox.xaml
+msgid "Try it without speaking"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: DictationBox.xaml
+msgid "test preview"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "Type something as you would say it, to see what your choices make of it"
+msgstr ""
+
+#. It is a heading.
+#: DictationBox.xaml
+#: DictationBox.xaml.cs
+#: DictationsDialog.xaml
+#: PaletteLines.cs
+#: StorageModel.cs
+msgid "Past dictations"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "At most 1,000, as plain text in a file on this PC. Whoever can use your Windows account can read them. Not every program tells OmniGraft that a box is for a password, and a terminal never does, so don’t dictate passwords there."
+msgstr ""
+
+#. It is a name.
+#: DictationBox.xaml
+#: SettingsBackup.cs
+msgid "Keep what I dictate"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: DictationBox.xaml
+msgid "history save remember log privacy"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "Off until you turn it on. Never what you speak into a box that is known to be for a password."
+msgstr ""
+
+#. It is a name.
+#: DictationBox.xaml
+#: SettingsBackup.cs
+msgid "Keep it for"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: DictationBox.xaml
+msgid "delete days limit"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "Older ones are deleted by themselves within an hour while OmniGraft runs, also after you turn this off"
+msgstr ""
+
+#. It is a name.
+#: DictationBox.xaml
+msgid "Look back at dictations"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: DictationBox.xaml
+msgid "history copy delete clear statistics words a minute"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "To copy one again or delete them, and to see how fast you speak"
+msgstr ""
+
+#. It is a button.
+#: DictationBox.xaml
+#: SettingsPage.xaml
+#: StorageBox.xaml
+#: SyncBox.xaml
+msgid "Show…"
+msgstr ""
+
+#: DictationBox.xaml
+msgid "Show past dictations"
+msgstr ""
+
 #. It is a heading.
 #: DictationBox.xaml
 msgid "Clipboard and privacy"
 msgstr ""
 
 #: DictationBox.xaml
-msgid "The microphone chosen in Windows is on only while you hold the key. Speech is recognised on this PC, and OmniGraft neither saves nor sends the sound or the words. Nothing is typed into a box that is known to be for a password, but not every program tells OmniGraft, so don’t dictate there."
+msgid "The microphone chosen in Windows is on only while you dictate. Speech is recognised on this PC, and OmniGraft neither saves nor sends the sound. The words are saved only if you turn on Keep what I dictate, and never sent. Nothing is typed into a box that is known to be for a password, but not every program tells OmniGraft, so don’t dictate there."
 msgstr ""
 
 #. It is a name.
@@ -6809,8 +7506,110 @@ msgstr ""
 msgid "This replaces what was there. Windows keeps them out of its clipboard history."
 msgstr ""
 
+#. It is a button.
+#: DictationsDialog.xaml
+msgid "Delete all…"
+msgstr ""
+
+#. It is a name.
+#: DictationsDialog.xaml
+msgid "Words"
+msgstr ""
+
+#. It is a name.
+#: DictationsDialog.xaml
+msgid "Time spoken"
+msgstr ""
+
+#. It is a name.
+#: DictationsDialog.xaml
+msgid "Words a minute"
+msgstr ""
+
+#: DictationsDialog.xaml
+msgid "Enter copies the words"
+msgstr ""
+
+#: DictationsDialog.xaml.cs
+msgid "Delete this dictation from the list?"
+msgstr ""
+
+#: DictationsDialog.xaml.cs
+msgid "Delete the dictation from this list?"
+msgid_plural "Delete all {count} dictations from this list?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: DictationsDialog.xaml.cs
+#: PastNoticesModel.cs
+msgid "Delete the list? It is damaged and can’t be read."
+msgstr ""
+
+#: DictationsDialog.xaml.cs
+msgid "Nothing could be deleted."
+msgstr ""
+
+#: DictationsDialog.xaml.cs
+msgid "Deleted."
+msgstr ""
+
+#: DictationsDialog.xaml.cs
+msgid "This can’t be undone."
+msgstr ""
+
+#. {0}: (int)Math.Round(sum.Spoken.TotalSeconds)
+#: DictationsModel.cs
+msgid "{0} s"
+msgstr ""
+
+#. {0}: Dictation.DaysInWords(dictation.PastDays ?? 0)
+#: DictationsModel.cs
+msgid "1 dictation, on this PC only. It is deleted {0} after you spoke it."
+msgid_plural "{count} dictations, on this PC only. Each is deleted {0} after you spoke it."
+msgstr[0] ""
+msgstr[1] ""
+
+#: DictationsModel.cs
+#: PastNoticesModel.cs
+msgid "A part of the list was damaged and is left out."
+msgstr ""
+
+#: DictationsModel.cs
+msgid "New dictations aren’t added, because this is turned off in Settings."
+msgstr ""
+
+#: DictationsModel.cs
+#: PastNoticesModel.cs
+msgid "The list can’t be shown"
+msgstr ""
+
+#: DictationsModel.cs
+msgid "The list is damaged"
+msgstr ""
+
+#: DictationsModel.cs
+msgid "Nothing in it can be read. Delete all… removes it."
+msgstr ""
+
+#: DictationsModel.cs
+msgid "No dictations yet"
+msgstr ""
+
+#: DictationsModel.cs
+msgid "What you dictate from now on is listed here."
+msgstr ""
+
+#: DictationsModel.cs
+msgid "Dictations aren’t kept"
+msgstr ""
+
+#: DictationsModel.cs
+msgid "Settings › Dictation has the switch for it."
+msgstr ""
+
 #: EdgeRings.cs
 #: Rows.cs
+#: WidgetWindow.xaml.cs
 msgid "Used up"
 msgstr ""
 
@@ -6890,8 +7689,20 @@ msgid "Slide away. Rest the mouse on the handle to bring it back"
 msgstr ""
 
 #: EdgeWindow.xaml.cs
+msgid "1 more account on the left"
+msgid_plural "{count} more accounts on the left"
+msgstr[0] ""
+msgstr[1] ""
+
+#: EdgeWindow.xaml.cs
 msgid "1 more account above"
 msgid_plural "{count} more accounts above"
+msgstr[0] ""
+msgstr[1] ""
+
+#: EdgeWindow.xaml.cs
+msgid "1 more account on the right"
+msgid_plural "{count} more accounts on the right"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -7062,7 +7873,7 @@ msgid "They can be the only copies."
 msgstr ""
 
 #: EraseDialog.xaml.cs
-msgid "Settings, the list of accounts, tags, notes, subscriptions, history of limits and tokens, backups, and models for dictation."
+msgid "Settings, the list of accounts, tags, notes, subscriptions, history of limits and tokens, backups, past dictations, and models for dictation."
 msgstr ""
 
 #. {0}: string.Join(Phrase.Comma, look.OwnNames)
@@ -9124,6 +9935,7 @@ msgstr ""
 #. It is a name.
 #: LimitDetail.cs
 #: LimitWindow.xaml
+#: WidgetWindow.xaml
 msgid "Now"
 msgstr ""
 
@@ -9545,6 +10357,7 @@ msgstr ""
 
 #. It is a choice.
 #: LimitLookBox.xaml
+#: OnlineWindow.xaml.cs
 #: TokensPage.xaml
 msgid "Projects"
 msgstr ""
@@ -9557,6 +10370,7 @@ msgstr ""
 
 #. It is a choice.
 #: LimitLookBox.xaml
+#: OnlineWindow.xaml.cs
 msgid "Chats"
 msgstr ""
 
@@ -9730,6 +10544,7 @@ msgstr ""
 
 #. It is a name.
 #: LimitWindow.xaml
+#: WidgetsDialog.xaml
 msgid "Limit"
 msgstr ""
 
@@ -9834,6 +10649,7 @@ msgid "Spreadsheet file (*.csv)"
 msgstr ""
 
 #: LimitWindow.xaml.cs
+#: WidgetWindow.xaml.cs
 msgid "Chart of past limits."
 msgstr ""
 
@@ -10289,6 +11105,7 @@ msgstr[1] ""
 
 #. It is a name.
 #: MainModel.Alerts.cs
+#: MainModel.Messages.cs
 #: SettingStyles.xaml
 #: SettingsBackup.cs
 msgid "Off"
@@ -10338,6 +11155,10 @@ msgstr ""
 
 #: MainModel.Backup.cs
 msgid "Waits until Storage is done."
+msgstr ""
+
+#: MainModel.Backup.cs
+msgid "Waits until Claude is updated."
 msgstr ""
 
 #: MainModel.Backup.cs
@@ -10396,6 +11217,39 @@ msgstr ""
 
 #: MainModel.Changes.cs
 msgid "A new plan or steady use elsewhere would look the same."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+msgid "Only an installed OmniGraft can take these links."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+msgid "Windows didn’t take the change."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+msgid "Only an installed OmniGraft can do this."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+msgid "Off. Windows may ask once what opens Claude’s links. Choose Claude then."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+msgid "On. Windows gives Claude’s links to OmniGraft."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+msgid "One step is left, which only you can do: choose OmniGraft for CLAUDE in Default apps of Windows. Until then the links go to Claude as before."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+msgid "Look in Default apps of Windows whether OmniGraft is chosen for CLAUDE. Only then do the links come here."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+#: MainModel.Help.cs
+msgid "The settings of Windows couldn’t be opened."
 msgstr ""
 
 #: MainModel.Colours.cs
@@ -10673,6 +11527,11 @@ msgid "The account with the least left"
 msgstr ""
 
 #: MainModel.cs
+#: SettingsBackup.cs
+msgid "The account in front"
+msgstr ""
+
+#: MainModel.cs
 msgid "Several accounts, an icon each"
 msgstr ""
 
@@ -10703,7 +11562,19 @@ msgid "The account list can’t be read."
 msgstr ""
 
 #: MainModel.cs
+msgid "Security fixes wait too. Turn its updates on again under Settings > Accounts and files. OmniGraft doesn’t ask any server for new versions of it."
+msgstr ""
+
+#: MainModel.cs
+msgid "Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them."
+msgstr ""
+
+#: MainModel.cs
 msgid "Offline."
+msgstr ""
+
+#: MainModel.cs
+msgid "Its own updates are turned off here."
 msgstr ""
 
 #: MainModel.Edge.cs
@@ -10718,15 +11589,44 @@ msgstr ""
 msgid "Rings at the right edge"
 msgstr ""
 
-#: MainModel.Figures.cs
-msgid "The history couldn’t be cleared."
+#: MainModel.Edge.cs
+msgid "Rings at the top edge"
 msgstr ""
 
-#. {0}: Wording.At(read, now())
+#: MainModel.Edge.cs
+msgid "Rings at the bottom edge"
+msgstr ""
+
+#: MainModel.Edge.cs
+#: SettingsBackup.cs
+msgctxt "rings"
+msgid "Small"
+msgstr ""
+
+#: MainModel.Edge.cs
+#: SettingsBackup.cs
+msgctxt "rings"
+msgid "Medium"
+msgstr ""
+
+#: MainModel.Edge.cs
+#: SettingsBackup.cs
+msgctxt "rings"
+msgid "Large"
+msgstr ""
+
+#: MainModel.Edge.cs
+#: SettingsBackup.cs
+msgid "Rings with figures"
+msgstr ""
+
+#: MainModel.Edge.cs
+#: SettingsBackup.cs
+msgid "Rings only"
+msgstr ""
+
 #: MainModel.Figures.cs
-#: MainModel.Reading.cs
-#: MiniLimits.cs
-msgid "As of {0}"
+msgid "The history couldn’t be cleared."
 msgstr ""
 
 #. {0}: Wording.At(read, now())
@@ -10770,6 +11670,16 @@ msgstr ""
 #. {0}: shown
 #: MainModel.Folder.cs
 msgid "Added “{0}”. Its folder stays where it is. Choose “Sign in” in its menu next."
+msgstr ""
+
+#. {0}: row.TrayTextWithApp
+#: MainModel.Front.cs
+msgid "In front: {0}"
+msgstr ""
+
+#. {0}: row.TrayTextWithApp
+#: MainModel.Front.cs
+msgid "Last in front: {0}"
 msgstr ""
 
 #: MainModel.Guide.cs
@@ -10924,10 +11834,6 @@ msgstr ""
 
 #: MainModel.Guide.cs
 msgid "The demo couldn’t be opened."
-msgstr ""
-
-#: MainModel.Help.cs
-msgid "The settings of Windows couldn’t be opened."
 msgstr ""
 
 #: MainModel.Internet.cs
@@ -11221,6 +12127,54 @@ msgstr ""
 msgid "Example {0}"
 msgstr ""
 
+#. {0}: target.Host
+#: MainModel.Messages.cs
+msgid "On, to {0}."
+msgstr ""
+
+#: MainModel.Messages.cs
+msgid "Nothing is sent while OmniGraft stays offline."
+msgstr ""
+
+#: MainModel.Messages.cs
+msgid "What lets OmniGraft write there can’t be read on this PC. Type it again."
+msgstr ""
+
+#: MainModel.Messages.cs
+msgid "There is news about an account."
+msgstr ""
+
+#. {0}: ClockTime.Text(time)
+#: MainModel.Messages.cs
+msgid "The last one was sent at {0}."
+msgstr ""
+
+#: MainModel.Messages.cs
+msgid "It couldn’t be sent."
+msgstr ""
+
+#. {0}: ClockTime.Text(time)
+#. {1}: problem
+#: MainModel.Messages.cs
+msgid "The last one, at {0}, wasn’t sent: {1}"
+msgstr ""
+
+#. {0}: title
+#: MainModel.Messages.cs
+msgid "Test: {0}"
+msgstr ""
+
+#. {0}: target.Host
+#. {1}: ClockTime.Text(now())
+#: MainModel.Messages.cs
+msgid "Sent to {0} at {1}. Look whether it arrived."
+msgstr ""
+
+#: MainModel.Messages.cs
+msgctxt "a made-up name of an account"
+msgid "work"
+msgstr ""
+
 #: MainModel.Notices.cs
 msgid "There is news for you. Click to see it."
 msgstr ""
@@ -11473,11 +12427,6 @@ msgstr ""
 msgid "{0} took too long to answer."
 msgstr ""
 
-#: MainModel.Reading.cs
-#: Rows.cs
-msgid "Usage couldn’t be read."
-msgstr ""
-
 #. {0}: app
 #. {1}: Wording.When(at + wait, at)
 #: MainModel.Reading.cs
@@ -11648,6 +12597,10 @@ msgid "OmniGraft quits as soon as the account it is erasing is in the Recycle Bi
 msgstr ""
 
 #: MainModel.Several.cs
+msgid "OmniGraft quits as soon as Claude is updated and your accounts are open again."
+msgstr ""
+
+#: MainModel.Several.cs
 msgid "OmniGraft quits as soon as Kimi’s web page has ended."
 msgstr ""
 
@@ -11780,6 +12733,22 @@ msgstr ""
 
 #: MainModel.Short.cs
 msgid "This folder is tied to another account by now, so nothing was changed."
+msgstr ""
+
+#. {0}: Apps.ProgramName(account.Provider)
+#: MainModel.SignInEnds.cs
+msgid "A sign-in to {0} ends soon"
+msgstr ""
+
+#. {0}: Apps.ProgramName(row.Account.Provider)
+#: MainModel.SignInEnds.cs
+msgid "The sign-in to {0} has ended. Sign in again to use it."
+msgstr ""
+
+#. {0}: Apps.ProgramName(row.Account.Provider)
+#. {1}: Wording.When(end, now())
+#: MainModel.SignInEnds.cs
+msgid "The sign-in to {0} ends {1}, unless it is used before."
 msgstr ""
 
 #: MainModel.Stopped.cs
@@ -12243,6 +13212,17 @@ msgstr ""
 msgid "Your accounts stay open."
 msgstr ""
 
+#: MainModel.Widgets.cs
+msgctxt "widgets"
+msgid "1 on the desktop"
+msgid_plural "{count} on the desktop"
+msgstr[0] ""
+msgstr[1] ""
+
+#: MainModel.Widgets.cs
+msgid "Small windows behind all others. None yet"
+msgstr ""
+
 #: MainModel.Window.cs
 msgid "Closing the window quits OmniGraft, with or without it"
 msgstr ""
@@ -12525,6 +13505,127 @@ msgstr ""
 msgid "Copied: {0}"
 msgstr ""
 
+#. It is a heading.
+#: MessageServiceDialog.xaml
+msgid "Limit notifications to a messaging service"
+msgstr ""
+
+#. It is a name.
+#: MessageServiceDialog.xaml
+msgid "Each notification about a limit that OmniGraft shows on this PC can also go to a service that reaches your phone. It works while OmniGraft runs. In quiet hours nothing is sent; what was held back goes out when it is shown."
+msgstr ""
+
+#: MessageServiceDialog.xaml
+msgid "What stands under “What is sent” then leaves this PC. The service can read and keep it, and so can everybody who follows the same topic, chat or channel."
+msgstr ""
+
+#. It is a heading.
+#: MessageServiceDialog.xaml
+#: SettingsBackup.cs
+msgid "Messaging service"
+msgstr ""
+
+#. It is a name.
+#: MessageServiceDialog.xaml
+msgid "Send limit notifications"
+msgstr ""
+
+#. It is a name.
+#: MessageServiceDialog.xaml
+msgid "Service"
+msgstr ""
+
+#. It is a name.
+#: MessageServiceDialog.xaml
+msgid "Server"
+msgstr ""
+
+#: MessageServiceDialog.xaml
+msgid "Leave it as it is, or use a server of your own. Only https"
+msgstr ""
+
+#. It is a button.
+#: MessageServiceDialog.xaml
+msgid "Forget what is saved"
+msgstr ""
+
+#. It is a name.
+#: MessageServiceDialog.xaml
+msgid "Chat"
+msgstr ""
+
+#: MessageServiceDialog.xaml
+msgid "Its number, or @ and the name of a public channel. Write to your bot once first, as it can’t begin a chat by itself"
+msgstr ""
+
+#: MessageServiceDialog.xaml
+msgid "Nothing else: no sign-in and no conversation. An account has the name that you see in OmniGraft. With “Hide names and emails” on, accounts have neutral names here too, and with “Hide details in notifications” on, it only says that there is news."
+msgstr ""
+
+#. It is a name.
+#: MessageServiceDialog.xaml
+msgid "Test it now"
+msgstr ""
+
+#: MessageServiceDialog.xaml
+msgid "Sends this example once, also while it is off"
+msgstr ""
+
+#. It is a button.
+#: MessageServiceDialog.xaml
+msgid "Send a test"
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+msgid "Token of the bot"
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+msgid "BotFather in Telegram makes a bot of your own and gives you its token"
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+msgid "Address of the webhook"
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+msgid "In Discord: Edit channel, Integrations, Webhooks, Copy webhook URL"
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+msgid "In Slack: an app of your own with an incoming webhook for one channel"
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+msgid "Topic"
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+msgid "Make up one that nobody guesses, and follow it in the ntfy app. Whoever knows it can read along"
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+#: ProxyDialog.xaml.cs
+msgid "One is saved, and isn’t shown. Leave the box empty to keep it."
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+msgid "It is encrypted for your Windows account, and is in no backup."
+msgstr ""
+
+#. {0}: host
+#: MessageServiceDialog.xaml.cs
+msgid "It goes to {0}, and looks like this:"
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+msgid "It looks like this:"
+msgstr ""
+
+#: MessageServiceDialog.xaml.cs
+msgid "The saved topic is only for the server from before. Type it again."
+msgstr ""
+
 #. It is a button.
 #: MessageStrip.xaml
 msgid "Dismiss"
@@ -12557,10 +13658,6 @@ msgstr ""
 
 #: MiniLimits.cs
 msgid "The limits chosen for this window aren’t there now."
-msgstr ""
-
-#: MiniLimits.cs
-msgid "Loading…"
 msgstr ""
 
 #: MiniLimits.cs
@@ -12787,6 +13884,53 @@ msgstr[1] ""
 
 #: OldChats.cs
 msgid "Copies couldn’t be made."
+msgstr ""
+
+#: OnlineWindow.xaml
+msgid "Back"
+msgstr ""
+
+#: OnlineWindow.xaml
+msgid "Load again"
+msgstr ""
+
+#. It is a button.
+#: OnlineWindow.xaml
+msgid "Open in browser"
+msgstr ""
+
+#. {0}: row.Name
+#. {1}: name
+#: OnlineWindow.xaml.cs
+msgid "{0} on {1}"
+msgstr ""
+
+#: OnlineWindow.xaml.cs
+msgid "Sign in here once. OmniGraft’s folder for this account then holds a live web sign-in, so whoever can use your Windows account can open these pages."
+msgstr ""
+
+#: OnlineWindow.xaml.cs
+msgid "The page couldn’t be loaded. Check your connection, then load it again."
+msgstr ""
+
+#: OnlineWindow.xaml.cs
+msgid "The page has stopped. Close this window and open it again."
+msgstr ""
+
+#: OnlineWindow.xaml.cs
+msgid "This needs Microsoft’s WebView2, which is missing on this PC. Use “Open in browser” instead."
+msgstr ""
+
+#: OnlineWindow.xaml.cs
+msgid "Sign in here once. Google often refuses its sign-in in a window like this. Going on with your email address works."
+msgstr ""
+
+#: OnlineWindow.xaml.cs
+msgid "Artifacts"
+msgstr ""
+
+#: OnlineWindow.xaml.cs
+msgid "Usage and limits"
 msgstr ""
 
 #. {0}: option
@@ -13162,6 +14306,11 @@ msgctxt "words to search for"
 msgid "clipboard speech"
 msgstr ""
 
+#: PaletteLines.cs
+msgctxt "words to search for"
+msgid "history earlier spoken words copy statistics"
+msgstr ""
+
 #. It is a heading.
 #: PaletteLines.cs
 #: PastNoticesDialog.xaml
@@ -13410,10 +14559,6 @@ msgid "An account that was removed"
 msgstr ""
 
 #: PastNoticesModel.cs
-msgid "Delete the list? It is damaged and can’t be read."
-msgstr ""
-
-#: PastNoticesModel.cs
 msgid "Delete the notification that is left out because of its date?"
 msgid_plural "Delete the {count} notifications that are left out because of their date?"
 msgstr[0] ""
@@ -13440,10 +14585,6 @@ msgid "Reading the list…"
 msgstr ""
 
 #: PastNoticesModel.cs
-msgid "A part of the list was damaged and is left out."
-msgstr ""
-
-#: PastNoticesModel.cs
 msgid "New notifications aren’t added, because the list is turned off in Settings."
 msgstr ""
 
@@ -13452,10 +14593,6 @@ msgid "1 is left out because of its date. Clear list… deletes it."
 msgid_plural "{count} are left out because of their date. Clear list… deletes them."
 msgstr[0] ""
 msgstr[1] ""
-
-#: PastNoticesModel.cs
-msgid "The list can’t be shown"
-msgstr ""
 
 #: PastNoticesModel.cs
 msgid "No notifications yet"
@@ -13877,10 +15014,6 @@ msgid "Nothing has changed yet."
 msgstr ""
 
 #: Program.cs
-msgid "This link can’t be opened."
-msgstr ""
-
-#: Program.cs
 msgid "OmniGraft is already running as administrator. Quit it in its settings, under Windows and updates, then open it again."
 msgstr ""
 
@@ -13968,10 +15101,6 @@ msgid "The saved one can’t be read on this PC. Type it again, or remove it."
 msgstr ""
 
 #: ProxyDialog.xaml.cs
-msgid "One is saved, and isn’t shown. Leave the box empty to keep it."
-msgstr ""
-
-#: ProxyDialog.xaml.cs
 msgid "Can be left empty"
 msgstr ""
 
@@ -14013,6 +15142,15 @@ msgstr ""
 #. {0}: Wording.When(At, now)
 #: QuietHours.cs
 msgid "The first expires {0}."
+msgstr ""
+
+#: QuietHours.cs
+msgid "It has ended since, if you didn’t use it."
+msgstr ""
+
+#. {0}: Wording.When(At, now)
+#: QuietHours.cs
+msgid "It ends {0}, unless you use it before."
 msgstr ""
 
 #. {0}: Wording.Due(At, now)
@@ -14710,6 +15848,30 @@ msgstr ""
 msgid "Low: {0}"
 msgstr ""
 
+#: Rows.cs
+msgctxt "a state"
+msgid "older version"
+msgstr ""
+
+#. {0}: old.Runs
+#. {1}: old.Installed
+#: Rows.cs
+msgid "Still runs version {0}. Version {1} is installed."
+msgstr ""
+
+#: Rows.cs
+msgid "Restart it to use that one."
+msgstr ""
+
+#: Rows.cs
+msgid "Close and open it in its own window to use that one."
+msgstr ""
+
+#. {0}: FullName
+#: Rows.cs
+msgid "Restart {0} in the installed version"
+msgstr ""
+
 #. {0}: FullName
 #: Rows.cs
 msgid "Choose {0}"
@@ -14797,6 +15959,10 @@ msgstr ""
 
 #: Rows.cs
 msgid "Sign in to Claude Code…"
+msgstr ""
+
+#: Rows.cs
+msgid "Sign in to agy…"
 msgstr ""
 
 #: Rows.cs
@@ -14910,6 +16076,28 @@ msgstr ""
 msgid "Accounts here are of {0} in a terminal. Its command {1} wasn’t found on this PC."
 msgstr ""
 
+#. {0}: MainModel.Listed([.. Old.Select(r => r.Name)])
+#. {1}: Label
+#: Rows.cs
+msgid "{0} is still open in an older version of {1}."
+msgid_plural "{0} are still open in an older version of {1}."
+msgstr[0] ""
+msgstr[1] ""
+
+#: Rows.cs
+msgid "Close and open it in its own window to use the new one."
+msgstr ""
+
+#. {0}: OldToLeave[0].Name
+#: Rows.cs
+msgid "Close “{0}” in its own window."
+msgstr ""
+
+#. {0}: Label
+#: Rows.cs
+msgid "Restart the accounts that are open in an older version of {0}"
+msgstr ""
+
 #. {0}: ServiceStatus.MakerOf(Provider)
 #. {1}: FaultPage
 #: Rows.cs
@@ -14919,11 +16107,6 @@ msgstr ""
 #. {0}: names
 #: SameAccount.cs
 msgid "Uses the same allowance as {0}."
-msgstr ""
-
-#. {0}: shown.Name
-#: SameAccount.cs
-msgid "Same account as “{0}”."
 msgstr ""
 
 #. {0}: names
@@ -15502,6 +16685,12 @@ msgstr ""
 msgid "Icon by the clock shows"
 msgstr ""
 
+#. It is a name.
+#: SettingsBackup.cs
+#: SettingsPage.xaml
+msgid "Name the account in front"
+msgstr ""
+
 #: SettingsBackup.cs
 msgid "Form of the icon by the clock"
 msgstr ""
@@ -15546,6 +16735,18 @@ msgstr ""
 
 #: SettingsBackup.cs
 msgid "Mini window above others"
+msgstr ""
+
+#. It is a name.
+#: SettingsBackup.cs
+#: SettingsPage.xaml
+msgid "Size of the rings"
+msgstr ""
+
+#. It is a name.
+#: SettingsBackup.cs
+#: SettingsPage.xaml
+msgid "Show at the edge"
 msgstr ""
 
 #: SettingsBackup.cs
@@ -15704,6 +16905,10 @@ msgstr ""
 msgid "Tell me before a saved reset expires"
 msgstr ""
 
+#: SettingsBackup.cs
+msgid "Tell me before a sign-in ends"
+msgstr ""
+
 #. It is a name.
 #: SettingsBackup.cs
 #: SettingsPage.xaml
@@ -15772,6 +16977,24 @@ msgstr ""
 
 #: SettingsBackup.cs
 msgid "Options of your own program"
+msgstr ""
+
+#. It is a name.
+#: SettingsBackup.cs
+#: SettingsPage.xaml
+msgid "Send limit notifications to a messaging service"
+msgstr ""
+
+#: SettingsBackup.cs
+msgid "Server of ntfy"
+msgstr ""
+
+#: SettingsBackup.cs
+msgid "Chat in Telegram"
+msgstr ""
+
+#: SettingsBackup.cs
+msgid "Topic, token or webhook of the messaging service"
 msgstr ""
 
 #. It is a name.
@@ -15955,21 +17178,21 @@ msgstr ""
 msgid "One account"
 msgstr ""
 
-#. {0}: d.Say(from.Dictation)
-#. {1}: d.Say(to.Dictation)
-#: SettingsBackup.cs
-msgid "{0} → {1}"
-msgstr ""
-
-#: SettingsBackup.cs
-msgid "Changed"
-msgstr ""
-
 #: SettingsBackup.cs
 msgid "Changed, and 1 of yours goes"
 msgid_plural "Changed, and {count} of yours go"
 msgstr[0] ""
 msgstr[1] ""
+
+#: SettingsBackup.cs
+msgid "Changed"
+msgstr ""
+
+#. {0}: d.Say(from.Dictation)
+#. {1}: d.Say(to.Dictation)
+#: SettingsBackup.cs
+msgid "{0} → {1}"
+msgstr ""
 
 #: SettingsBackup.cs
 msgctxt "the icon by the clock"
@@ -16005,6 +17228,14 @@ msgstr ""
 
 #: SettingsBackup.cs
 msgid "Right edge"
+msgstr ""
+
+#: SettingsBackup.cs
+msgid "Top edge"
+msgstr ""
+
+#: SettingsBackup.cs
+msgid "Bottom edge"
 msgstr ""
 
 #: SettingsBackup.cs
@@ -16049,6 +17280,76 @@ msgstr ""
 #: SettingsBackup.cs
 msgctxt "a kind of group"
 msgid "Date"
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Let it update again…"
+msgstr ""
+
+#. It is a button.
+#: SettingsPage.ClaudeStop.cs
+#: SettingsPage.xaml
+msgid "Stop its updates…"
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "This copy of OmniGraft has a folder of its own, so it leaves the settings of Claude alone."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Claude is told not to update by itself. To update it, choose “Look for a newer version” under Claude on the Accounts page."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Set here, but this PC has settings of its own for Claude, and those count instead."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Your organisation or another program has settings for Claude on this PC, so OmniGraft changes nothing there."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Windows asks for an administrator now. You can take it back here at any time, in the same way."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Nothing was changed, as Windows didn’t get its yes."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Done. Claude may update itself again."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "It couldn’t be changed."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Stop Claude from updating itself?"
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Security fixes come with updates. While they are stopped, you get them only when you let Claude update again."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "OmniGraft adds one value to your settings in Windows, the one that Anthropic has for organisations:"
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "It counts for all your accounts of Claude for Windows. While it is there, Claude can also hide its choice of early versions and say that your organisation manages it."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Let Claude update itself again?"
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "OmniGraft takes away the value it added to your settings in Windows, and nothing else:"
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Windows asks for an administrator now."
 msgstr ""
 
 #. {0}: text
@@ -16261,21 +17562,44 @@ msgstr ""
 
 #. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
 #: SettingsPage.xaml
+msgid "tray active current window using now focus"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "The text at the icon and its menu begin with the account whose app you use, and what it has left. In a terminal, only while the conversation on screen is named too"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
 msgid "mini small window widget overlay always on top floating"
 msgstr ""
 
 #. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
 #: SettingsPage.xaml
-msgid "edge panel ring circle gauge side sidebar dock"
+msgid "edge panel ring circle gauge side sidebar dock top bottom"
 msgstr ""
 
 #: SettingsPage.xaml
-msgid "At the edge, each account has a ring for its lowest limit"
+msgid "At an edge, each account has a ring for its lowest limit"
 msgstr ""
 
 #. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
 #: SettingsPage.xaml
 msgid "monitor display"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "rings figures percent look compact"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "Without figures, a sign on a ring says when a limit is low, used up or old"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "small large bigger smaller edge"
 msgstr ""
 
 #: SettingsPage.xaml
@@ -16284,6 +17608,27 @@ msgstr ""
 
 #: SettingsPage.xaml
 msgid "Choose the limits in the mini window"
+msgstr ""
+
+#. It is a heading.
+#: SettingsPage.xaml
+msgid "Desktop"
+msgstr ""
+
+#. It is a name.
+#: SettingsPage.xaml
+#: WidgetsDialog.xaml
+msgid "Widgets on the desktop"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "widget gadget background figure chart history"
+msgstr ""
+
+#: SettingsPage.xaml
+#: WidgetWindow.xaml
+msgid "Choose the widgets on the desktop"
 msgstr ""
 
 #. It is a choice.
@@ -16553,6 +17898,20 @@ msgstr ""
 msgid "Tell me 2 days before a saved reset of ChatGPT expires"
 msgstr ""
 
+#. It is a name.
+#: SettingsPage.xaml
+msgid "Tell me 3 days before a sign-in to Claude Code ends"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "Claude Code renews one that you use. The other commands don’t say when theirs ends."
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "expire login expiry"
+msgstr ""
+
 #: SettingsPage.xaml
 msgid "Once two readings in a row show it. Not for Antigravity, which doesn’t name the plan, or with Claude Code’s own sign-in."
 msgstr ""
@@ -16732,13 +18091,6 @@ msgstr ""
 msgid "Also at those that were held back"
 msgstr ""
 
-#. It is a button.
-#: SettingsPage.xaml
-#: StorageBox.xaml
-#: SyncBox.xaml
-msgid "Show…"
-msgstr ""
-
 #: SettingsPage.xaml
 msgid "Show past notifications"
 msgstr ""
@@ -16765,6 +18117,24 @@ msgstr ""
 
 #: SettingsPage.xaml
 msgid "Program of your own to run on a limit event"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "phone push ntfy telegram discord slack webhook message mobile"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "Reaches your phone through ntfy, Telegram, Discord or Slack"
+msgstr ""
+
+#. It is a button.
+#: SettingsPage.xaml
+msgid "Service…"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "Messaging service for limit notifications"
 msgstr ""
 
 #. It is a name.
@@ -16930,6 +18300,24 @@ msgstr ""
 
 #. It is a name.
 #: SettingsPage.xaml
+msgid "Update Claude only when I ask"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "automatic updates stop turn off policy administrator version"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "Security fixes then come later too. Windows asks for an administrator."
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "This uses the setting that Anthropic has for organisations. It counts for all accounts of Claude for Windows, not for the command claude. Your organisation’s own settings are left alone."
+msgstr ""
+
+#. It is a name.
+#: SettingsPage.xaml
 #: SignInsDialog.xaml
 msgid "Claude sign-ins in other folders"
 msgstr ""
@@ -16950,6 +18338,37 @@ msgstr ""
 
 #: SettingsPage.xaml
 msgid "Show limits of Claude sign-ins in other folders"
+msgstr ""
+
+#. It is a name.
+#: SettingsPage.xaml
+msgid "Ask which Claude a browser sign-in is for"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "Signing in with Google, a company or an emailed link ends in the browser, which hands a claude link to Windows. Windows gives it to your usual Claude, whichever window asked. With this on, OmniGraft gets these links, asks which open account you started in, and passes the link on. It never saves, logs or shows one. Links that aren’t an answer to a window go to your usual Claude as before."
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "For sign-ins with Google, a company or an emailed link while several Claudes are open"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "login sso magic link protocol handler default apps wrong window"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "All links of Claude then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Claude in Windows again."
+msgstr ""
+
+#. It is a button.
+#: SettingsPage.xaml
+msgid "Open Default apps"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "Open Default apps in the settings of Windows"
 msgstr ""
 
 #. It is a heading.
@@ -17218,7 +18637,7 @@ msgid "With claude, codex, agy, kimi and grok you use Claude Code, Codex, Antigr
 msgstr ""
 
 #: SettingsPage.xaml
-msgid "See and update them. An update always opens in the Command Prompt."
+msgid "Install, see and update them. That always opens in the Command Prompt."
 msgstr ""
 
 #. It is a button.
@@ -17227,7 +18646,7 @@ msgid "Commands…"
 msgstr ""
 
 #: SettingsPage.xaml
-msgid "See and update the commands of the apps"
+msgid "Install, see and update the commands of the apps"
 msgstr ""
 
 #. It is a name.
@@ -17376,6 +18795,14 @@ msgid "1 agent is at work or waits for an answer in these accounts. What runs in
 msgid_plural "{count} agents are at work or wait for an answer in these accounts. What runs in the app stops. What runs in a terminal goes on."
 msgstr[0] ""
 msgstr[1] ""
+
+#: SeveralWork.cs
+msgid "If it doesn’t close, it stays open as it is. It is never stopped by force."
+msgstr ""
+
+#: SeveralWork.cs
+msgid "One that doesn’t close stays open as it is. None is stopped by force."
+msgstr ""
 
 #: SeveralWork.cs
 msgid "If it doesn’t answer within 10 seconds, it is stopped by force."
@@ -17993,19 +19420,23 @@ msgstr ""
 msgid "huggingface.co answered with error {0}. Try again later."
 msgstr ""
 
+#: ClaudeInstall.cs
 #: SpeechModel.cs
 msgid "The download stopped. Check your connection, then try again."
 msgstr ""
 
+#: ClaudeInstall.cs
 #: SpeechModel.cs
 msgid "This wasn’t the file that OmniGraft expects, so it was deleted. Try again later."
 msgstr ""
 
+#: ClaudeInstall.cs
 #: SpeechModel.cs
 msgid "There isn’t enough room on the disk."
 msgstr ""
 
 #. {0}: (model.Bytes + spare) / 1e6:0
+#: ClaudeInstall.cs
 #: SpeechModel.cs
 msgid "{0} MB have to be free."
 msgstr ""
@@ -19116,6 +20547,10 @@ msgstr ""
 
 #: StorageModel.cs
 msgid "What OmniGraft told you, for about 30 days. You can clear the list in Settings, Notifications."
+msgstr ""
+
+#: StorageModel.cs
+msgid "What you dictated, for as long as you chose. You can delete it in Settings, Dictation."
 msgstr ""
 
 #: StorageModel.cs
@@ -21276,6 +22711,115 @@ msgstr ""
 msgid "The file is too large. It can have up to 50 MB."
 msgstr ""
 
+#. It is a name.
+#: WidgetsDialog.xaml
+msgid "A widget stands on the desktop behind all other windows, and never takes the keyboard. Drag it where you want it. It remembers its place on each screen."
+msgstr ""
+
+#. It is a heading.
+#: WidgetsDialog.xaml
+msgid "Add a widget"
+msgstr ""
+
+#. It is a name.
+#: WidgetsDialog.xaml
+msgid "It shows"
+msgstr ""
+
+#. It is a button.
+#: WidgetsDialog.xaml
+msgid "Add to the desktop"
+msgstr ""
+
+#. It is a heading.
+#: WidgetsDialog.xaml
+msgid "On the desktop"
+msgstr ""
+
+#. {0}: name
+#: WidgetsDialog.xaml.cs
+msgid "Place of the widget: {0}"
+msgstr ""
+
+#. {0}: name
+#: WidgetsDialog.xaml.cs
+msgid "Remove the widget: {0}"
+msgstr ""
+
+#: WidgetsDialog.xaml.cs
+msgid "Where it is now"
+msgstr ""
+
+#: WidgetsDialog.xaml.cs
+msgid "Top left"
+msgstr ""
+
+#: WidgetsDialog.xaml.cs
+msgid "Top right"
+msgstr ""
+
+#: WidgetsDialog.xaml.cs
+msgid "Bottom left"
+msgstr ""
+
+#: WidgetsDialog.xaml.cs
+msgid "Bottom right"
+msgstr ""
+
+#: WidgetsDialog.xaml.cs
+msgid "This account has no limit to show yet. Refresh its usage first."
+msgstr ""
+
+#: WidgetsDialog.xaml.cs
+msgid "There is no account to show yet."
+msgstr ""
+
+#: WidgetsDialog.xaml.cs
+msgid "This widget is on the desktop already."
+msgstr ""
+
+#. {0}: DeskWidgets.Most
+#: WidgetsDialog.xaml.cs
+msgid "There can be at most {0} widgets."
+msgstr ""
+
+#: WidgetsDialog.xaml.cs
+msgid "Added. It is behind your other windows."
+msgstr ""
+
+#: WidgetsDialog.xaml.cs
+msgid "Removed."
+msgstr ""
+
+#. It is a heading.
+#: WidgetWindow.xaml
+msgid "OmniGraft widget"
+msgstr ""
+
+#: WidgetWindow.xaml
+msgid "Choose widgets"
+msgstr ""
+
+#. {0}: DeskWidgets.NameOf(Widget, model)
+#: WidgetWindow.xaml.cs
+msgid "OmniGraft widget: {0}"
+msgstr ""
+
+#: WidgetWindow.xaml.cs
+msgctxt "a limit"
+msgid "used"
+msgstr ""
+
+#: WidgetWindow.xaml.cs
+msgctxt "a limit"
+msgid "left"
+msgstr ""
+
+#: WidgetWindow.xaml.cs
+msgctxt "a limit"
+msgid "low"
+msgstr ""
+
 #: WindowPaint.cs
 msgid "This version of Windows lets nothing shine through, so windows have one colour."
 msgstr ""
@@ -21948,6 +23492,7 @@ msgstr ""
 
 #. {0}: account.Name
 #: AccountStore.cs
+#: OnlinePages.cs
 #: OwnBrowser.cs
 msgid "“{0}” isn’t in the list any more."
 msgstr ""
@@ -22280,6 +23825,11 @@ msgstr ""
 msgid "A message can have 1 to {0} letters."
 msgstr ""
 
+#: Agents.Antigravity.cs
+#: Agents.KimiGrok.cs
+msgid "a permission"
+msgstr ""
+
 #: Agents.cs
 msgid "a permission or an answer, here or in another session"
 msgstr ""
@@ -22295,10 +23845,6 @@ msgstr ""
 
 #: Agents.KimiGrok.cs
 msgid "a permission and an answer"
-msgstr ""
-
-#: Agents.KimiGrok.cs
-msgid "a permission"
 msgstr ""
 
 #: Agents.KimiGrok.cs
@@ -22817,9 +24363,49 @@ msgstr ""
 msgid "Its app doesn’t list this conversation, so it can only be read here."
 msgstr ""
 
+#: ClaudeAccounts.cs
+#: Usage.cs
+msgid "OmniGraft is erasing its data, so no usage is read now. If it isn’t, quit OmniGraft and open it again."
+msgstr ""
+
 #. {0}: file
 #: ClaudeGraft.cs
 msgid "Claude Graft's list, {0}, can't be read. Open Claude Graft to check it, then try again."
+msgstr ""
+
+#: ClaudeInstall.cs
+msgid "Anthropic’s link for the newest Claude leads somewhere that OmniGraft doesn’t know, so nothing was downloaded."
+msgstr ""
+
+#: ClaudeInstall.cs
+msgid "Nothing was installed, as Windows didn’t get its yes."
+msgstr ""
+
+#: ClaudeInstall.cs
+msgid "Windows didn’t install it, as a Claude is still open. Close every Claude, also those of other tools, then try again."
+msgstr ""
+
+#: ClaudeInstall.cs
+msgid "Windows lets only an administrator install this version. Ask the administrator of this PC."
+msgstr ""
+
+#: ClaudeInstall.cs
+msgid "A newer version is installed already."
+msgstr ""
+
+#. {0}: "0x" + other[2..]
+#: ClaudeInstall.cs
+msgid "Windows didn’t install it. Its error is {0}."
+msgstr ""
+
+#: ClaudeInstall.cs
+msgid "Windows didn’t install it, and didn’t say why."
+msgstr ""
+
+#. {0}: host
+#. {1}: (int)code
+#: ClaudeInstall.cs
+msgid "{0} answered with error {1}. Try again later."
 msgstr ""
 
 #: ClaudeMessage.cs
@@ -22844,6 +24430,26 @@ msgstr ""
 
 #: ClaudeMessage.cs
 msgid "Claude Code didn't take the message."
+msgstr ""
+
+#: ClaudeStop.cs
+msgid "Windows didn’t let OmniGraft read the settings of Claude."
+msgstr ""
+
+#: ClaudeStop.cs
+msgid "Something else has settings for Claude there, so nothing was changed."
+msgstr ""
+
+#: ClaudeStop.cs
+msgid "Windows didn’t take the setting. Nothing was changed. On a PC of an organisation, ask its administrator."
+msgstr ""
+
+#: ClaudeStop.cs
+msgid "The setting isn’t there any more, or something else has changed it. Nothing was changed."
+msgstr ""
+
+#: ClaudeStop.cs
+msgid "The setting is still there. Try again, or ask the administrator of this PC."
 msgstr ""
 
 #: CodexConfig.cs
@@ -23113,6 +24719,31 @@ msgstr ""
 msgid "OmniGraft doesn’t know how this copy was installed."
 msgstr ""
 
+#. {0}: Providers.Label(account.Provider)
+#: CommandSignIn.cs
+msgid "The default account is the one you already use, and signing in again here could sign you out of it. Sign in from {0} itself, or add another account."
+msgstr ""
+
+#. {0}: name
+#: CommandSignIn.cs
+msgid "{0} gave no page to sign in on. Update it, then try again, or use a terminal."
+msgstr ""
+
+#. {0}: name
+#: CommandSignIn.cs
+msgid "{0} stopped before the sign-in was finished. Try again, or use a terminal."
+msgstr ""
+
+#. {0}: name
+#: CommandSignIn.cs
+msgid "{0} gave a link that OmniGraft doesn’t know, so it wasn’t opened. Update OmniGraft, or use a terminal."
+msgstr ""
+
+#. {0}: name
+#: CommandSignIn.cs
+msgid "{0} didn’t finish the sign-in. Try again, or use a terminal."
+msgstr ""
+
 #: DeletedChats.cs
 msgid "Another conversation goes on from this one, and would lose its beginning."
 msgstr ""
@@ -23300,6 +24931,10 @@ msgstr ""
 #. {0}: Providers.Label(app)
 #: DeletedChats.cs
 msgid "OmniGraft can't be sure that this conversation is closed in {0}, so nothing was done."
+msgstr ""
+
+#: Erase.cs
+msgid "OmniGraft keeps Claude from updating itself. Turn that off first, under Settings > Accounts and files."
 msgstr ""
 
 #. {0}: earlier.Name
@@ -24441,7 +26076,19 @@ msgid "updates of OmniGraft"
 msgstr ""
 
 #: Internet.cs
+msgid "newer versions of the commands"
+msgstr ""
+
+#: Internet.cs
+msgid "a newer Claude for Windows"
+msgstr ""
+
+#: Internet.cs
 msgid "the speech model"
+msgstr ""
+
+#: Internet.cs
+msgid "limit notifications to a messaging service"
 msgstr ""
 
 #: Internet.cs
@@ -24889,6 +26536,85 @@ msgstr ""
 msgid "After an update of OmniGraft, sessions that were open can’t look anything up any more. In Claude Code, open /mcp and choose Reconnect. Close Codex or the Claude app and open it again."
 msgstr ""
 
+#: MessageServices.cs
+msgid "Type the token of your bot. BotFather in Telegram gives you one."
+msgstr ""
+
+#: MessageServices.cs
+msgid "This is no token of a Telegram bot. It is a number, a colon and a long row of letters."
+msgstr ""
+
+#: MessageServices.cs
+msgid "Type the number of the chat, or the name of a public channel with @ before it."
+msgstr ""
+
+#: MessageServices.cs
+msgid "Paste the address of the webhook."
+msgstr ""
+
+#: MessageServices.cs
+msgid "This is no address of a Discord webhook. It begins with https://discord.com/api/webhooks/."
+msgstr ""
+
+#: MessageServices.cs
+msgid "This is no address of a Slack webhook. It begins with https://hooks.slack.com/services/."
+msgstr ""
+
+#: MessageServices.cs
+msgid "This is no address of an ntfy server. It begins with https:// and has no name or password in it."
+msgstr ""
+
+#: MessageServices.cs
+msgid "Type the topic that your phone follows in ntfy."
+msgstr ""
+
+#: MessageServices.cs
+msgid "A topic has at most 64 signs: letters from A to Z, digits, - and _."
+msgstr ""
+
+#. {0}: target.Host
+#: MessageServices.cs
+msgid "{0} can’t be reached."
+msgstr ""
+
+#. {0}: target.Host
+#: MessageServices.cs
+msgid "{0} didn’t answer in time."
+msgstr ""
+
+#. {0}: target.Host
+#: MessageServices.cs
+msgid "{0} takes no more messages for a while."
+msgstr ""
+
+#. {0}: target.Host
+#: MessageServices.cs
+msgid "{0} answered with another address. OmniGraft doesn’t follow it."
+msgstr ""
+
+#. {0}: (int)code
+#: MessageServices.cs
+msgid "Telegram refused it (code {0}). Check the token and the chat, and write to your bot once, as it can’t begin a chat by itself."
+msgstr ""
+
+#. {0}: target.Host
+#. {1}: (int)code
+#: MessageServices.cs
+msgid "{0} refused it (code {1}). The topic may need a sign-in there, which OmniGraft can’t give."
+msgstr ""
+
+#. {0}: target.Host
+#. {1}: (int)code
+#: MessageServices.cs
+msgid "{0} refused it (code {1}). The webhook may have been deleted."
+msgstr ""
+
+#. {0}: target.Host
+#. {1}: (int)code
+#: MessageServices.cs
+msgid "{0} answered with the code {1}."
+msgstr ""
+
 #: Model.cs
 msgid "You made the folder of this account yourself, so OmniGraft never deletes it. Remove the account without its files, and delete the folder yourself if you want."
 msgstr ""
@@ -24900,6 +26626,23 @@ msgstr ""
 #. {0}: text
 #: Model.cs
 msgid "Unknown app '{0}'. Use claude, chatgpt, antigravity, kimi or grok."
+msgstr ""
+
+#. {0}: Providers.Label(account.Provider)
+#: OnlinePages.cs
+#: OwnBrowser.cs
+msgid "OmniGraft can’t open a web page as an account of {0} yet."
+msgstr ""
+
+#. {0}: folder
+#: OnlinePages.cs
+msgid "{0} isn’t in OmniGraft’s folder, so no page was opened."
+msgstr ""
+
+#. {0}: e.Message
+#: OnlinePages.cs
+#: OwnBrowser.cs
+msgid "The browser’s folder couldn’t be made. {0}"
 msgstr ""
 
 #: OpenSessions.cs
@@ -24956,11 +26699,6 @@ msgstr ""
 msgid "the Google Account page"
 msgstr ""
 
-#. {0}: Providers.Label(provider)
-#: OwnBrowser.cs
-msgid "OmniGraft can’t open a web page as an account of {0} yet."
-msgstr ""
-
 #: OwnBrowser.cs
 msgid "This needs Microsoft Edge or Google Chrome, and neither was found on this PC."
 msgstr ""
@@ -24977,11 +26715,6 @@ msgstr ""
 #. {0}: folder
 #: OwnBrowser.cs
 msgid "{0} isn’t in OmniGraft’s folder, so no browser was opened."
-msgstr ""
-
-#. {0}: e.Message
-#: OwnBrowser.cs
-msgid "The browser’s folder couldn’t be made. {0}"
 msgstr ""
 
 #: ProgramTable.cs
@@ -25922,10 +27655,6 @@ msgstr ""
 #. {0}: Providers.Label(app)
 #: Usage.cs
 msgid "OmniGraft can't read the limits of {0} yet."
-msgstr ""
-
-#: Usage.cs
-msgid "OmniGraft is erasing its data, so no usage is read now. If it isn’t, quit OmniGraft and open it again."
 msgstr ""
 
 #: Usage.cs

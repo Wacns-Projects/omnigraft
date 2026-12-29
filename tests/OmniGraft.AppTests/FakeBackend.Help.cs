@@ -10,6 +10,10 @@ internal sealed partial class FakeBackend
     public Exception? ShowProblem { get; set; }
     private void Note(string what) { if (ShowProblem is { } e) throw e; Shown.Add(what); }
     public void ShowStartupApps() => Note("startup apps");
+    public bool CanTakeClaudeLinks { get; set; } = true;
+    public bool TakesClaudeLinks { get; set { if (ShowProblem is { } e) throw e; field = value; } }
+    public bool? HasClaudeLinks { get; set; } = false;
+    public void ShowDefaultApps() => Note("default apps");
     public void OpenPage(string page) => Note(page);
     public bool FromSetup { get; set; } = true;
     public Func<Checkup> Checking { get; set; } = () => new([], "", false, null, 0, null);

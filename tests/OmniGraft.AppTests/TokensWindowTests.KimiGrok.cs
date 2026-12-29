@@ -427,7 +427,7 @@ public sealed partial class TokensWindowTests
         var (_, window) = await OpenFrame(backend);
         window.GoTo(Place.Agents);
         await Settle(window);
-        Assert.Contains(Inside<TextBlock>(window), t => t.Name == "NoteText" && t.Text.EndsWith("Sessions of Antigravity aren’t listed yet."));
+        Assert.Contains(Inside<TextBlock>(window), t => t.Name == "NoteText" && t.Text.EndsWith("Of Antigravity, the sessions of its command in a terminal are listed, not those of its app."));
         window.GoTo(Place.Accounts);
         await Settle(window);
         // An email is one long word, and would be broken in the middle in a narrow window.

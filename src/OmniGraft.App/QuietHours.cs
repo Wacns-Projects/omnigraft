@@ -2,7 +2,7 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-internal enum HeldKind { Resets, RunsOut, Expires, FirstExpires, WasDue }
+internal enum HeldKind { Resets, RunsOut, Expires, FirstExpires, WasDue, SignInEnds }
 
 /// <summary>A time that a notification names after its text.</summary>
 internal sealed record HeldTime(HeldKind Kind, DateTimeOffset At)
@@ -16,6 +16,7 @@ internal sealed record HeldTime(HeldKind Kind, DateTimeOffset At)
             HeldKind.RunsOut => over ? Phrase.Of($"At that pace, it was to run out about {Wording.At(At, now)}.") : Phrase.Of($"At this pace, it runs out about {Wording.When(At, now)}."),
             HeldKind.Expires => over ? Phrase.Of("It has expired since.") : Phrase.Of($"It expires {Wording.When(At, now)}."),
             HeldKind.FirstExpires => over ? Phrase.Of("The first has expired since.") : Phrase.Of($"The first expires {Wording.When(At, now)}."),
+            HeldKind.SignInEnds => over ? Phrase.Of("It has ended since, if you didn’t use it.") : Phrase.Of($"It ends {Wording.When(At, now)}, unless you use it before."),
             HeldKind.WasDue => Phrase.Of($"The reset was due {Wording.Due(At, now)}."),
             _ => over ? Phrase.Of("It has reset since.") : Wording.Resets(At, now) + ".",
         };
@@ -33,6 +34,8 @@ internal sealed record HeldNotice(DateTimeOffset At, string Title, string Text, 
     OmniGraft.Core.Provider? App = null, string? Name = null, string? Key = null)
 {
     public CameBack? Back { get; init; }
+    /// Only one about a limit goes to a messaging service. That of an agent can name a conversation.
+    public bool IsLimit { get; init; }
     public string Worded(DateTimeOffset now) => string.Join(" ", (Times ?? []).Select(t => t.Text(At, now)).Prepend(Shown));
     /// The text begins with the name of its account, if it has one. It is kept with the real one, as the names may be shown again by then.
     private string Shown => App is { } app && Name is { } name && Text.StartsWith(name + ":", StringComparison.Ordinal) ? HiddenNames.Name(app, name, Key) + Text[name.Length..] : HiddenNames.Notice(Text);
@@ -75,7 +78,7 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
         var quiet = IsOn;
         if (!quiet && !(aboutLimit && IsLooking)) return false;
         var list = keep ? settings.Held : brief;
-        list.Add(new(now(), title, text, times, about, !quiet, app, name, key) { Back = back });
+        list.Add(new(now(), title, text, times, about, !quiet, app, name, key) { Back = back, IsLimit = aboutLimit });
         if (list.Count > Most) list.RemoveAt(0);
         return true;
     }
@@ -87,6 +90,8 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
     public Place NextWasAbout { get; private set; }
     /// What it says came back. Null when it is about several things.
     public CameBack? NextBack { get; private set; }
+    /// Those of them that are about limits.
+    public IReadOnlyList<HeldNotice> NextLimits { get; private set; } = [];
     /// Writes its text again, with the names of accounts as they are by then.
     public Func<string> NextWords { get; private set; } = () => "";
 
@@ -111,6 +116,7 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
         }
         NextWords = () => string.Join("\n", taken.Select(Line));
         NextBack = all.Count == 1 ? all[0].Back : null;
+        NextLimits = [.. taken.Where(h => h.IsLimit)];
         NextWasAbout = taken.Select(h => h.About).Distinct().ToList() is [var one] ? one : Place.Accounts;
         foreach (var held in taken) if (!settings.Held.Remove(held)) brief.Remove(held);
         return (all.Count == 1 ? all[0].Heading : taken.All(h => h.InFront) ? Phrase.Of("While you used OmniGraft") : taken.Any(h => h.InFront) ? Phrase.Of("Held back for you") : Phrase.Of("In your quiet hours"), text);

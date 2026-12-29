@@ -226,7 +226,7 @@ public class ClaudeUpdateTests
         using var self = Process.GetCurrentProcess();
         var main = ClaudeApp.MainOf(new(self.Id, @"C:\Program Files\WindowsApps\Claude_19.9_x64__pzs8sxrjxfjjc\app\claude.exe", ""));
         Assert.Equal(new(self.Id, new(self.StartTime), new(19, 9, 0, 0)), main);
-        Assert.Null(ClaudeApp.MainOf(new(self.Id, @"X:\AnthropicClaude\app-1.2.3\claude.exe", ""))!.Version);
+        Assert.Equal((null, new Version(1, 2, 3, 0)), (ClaudeApp.MainOf(new(self.Id, @"X:\AnthropicClaude\app-1.2.3\claude.exe", ""))!.Version, ClaudeApp.MainOf(new(self.Id, @"X:\AnthropicClaude\app-1.2.3\claude.exe", ""))!.SetUp));
         // It has ended meanwhile.
         Assert.Null(ClaudeApp.MainOf(new(int.MaxValue, @"X:\claude.exe", "")));
     }

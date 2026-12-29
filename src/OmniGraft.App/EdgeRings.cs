@@ -2,8 +2,29 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>How the mini window looks: a small window, or a slim panel with a ring for each account at an edge of the screen.</summary>
-internal enum MiniForm { Window, LeftEdge, RightEdge }
+/// <summary>How the mini window looks: a small window, or a slim panel with a ring for each account at an edge of the screen. Saved as numbers, so new ones come last.</summary>
+internal enum MiniForm { Window, LeftEdge, RightEdge, TopEdge, BottomEdge }
+
+/// <summary>How large the rings are. The first is the original.</summary>
+internal enum RingSize { Medium, Small, Large }
+
+/// <summary>What stands with each ring: its figure under it, or nothing but a sign on it when there is something to know.</summary>
+internal enum RingLook { Figures, RingsOnly }
+
+/// <summary>The measures of one ring and how they stand: side by side at the top and the bottom, below each other at the sides.</summary>
+internal sealed record EdgeLook(RingSize Size, RingLook Look, bool IsFlat)
+{
+    public double Ring => Size switch { RingSize.Small => 32, RingSize.Large => 56, _ => 40 };
+    public double Thickness => Size switch { RingSize.Small => 3, RingSize.Large => 6, _ => 4 };
+    public double Mark => Size switch { RingSize.Small => 16, RingSize.Large => 28, _ => 20 };
+    /// Wide enough for “Used up”.
+    public double Width => HasFigure ? Size switch { RingSize.Small => 48, RingSize.Large => 72, _ => 56 } : Ring + 12;
+    /// Never smaller than the smallest text there is.
+    public double Font => Size == RingSize.Large ? 14 : 12;
+    public bool HasFigure => Look == RingLook.Figures;
+    public System.Windows.Controls.Orientation Along => IsFlat ? System.Windows.Controls.Orientation.Horizontal : System.Windows.Controls.Orientation.Vertical;
+    public static EdgeLook Of(MainModel model) => new(model.MiniRingSize, model.MiniRingLook, model.MiniForm is MiniForm.TopEdge or MiniForm.BottomEdge);
+}
 
 /// <summary>The screen of the rings: which monitor it is, and a place on it in real pixels for when that monitor isn't found.</summary>
 internal sealed record ScreenSpot(int Left, int Top)
@@ -26,6 +47,8 @@ internal sealed record EdgeRing(string Key, Provider? Provider, string Letter, s
 
     /// Beside the figure, so that a state never depends on its colour: the caution sign, or a clock.
     public string Sign => State switch { RingState.Low => "\uE7BA", RingState.Old => "\uE823", _ => "" };
+    /// On the ring itself where no figure stands under it. Without the words “Used up”, that needs a sign too.
+    public string SignAlone => State == RingState.UsedUp ? "\uE7BA" : Sign;
     /// The ends of a ring look alike, so only nothing looks empty and only everything looks full.
     public double Arc => Bar is <= 0 or >= 100 ? Math.Clamp(Bar, 0, 100) : Math.Clamp(Bar, 4, 96);
     public bool HasApp => Provider is not null;
@@ -36,9 +59,10 @@ internal sealed record EdgeRing(string Key, Provider? Provider, string Letter, s
 }
 
 /// <summary>Stays while what it shows changes, so that details that are being read stay open and the keyboard stays where it is.</summary>
-internal sealed class EdgeLine(EdgeRing ring) : Observable
+internal sealed class EdgeLine(EdgeRing ring, EdgeLook look) : Observable
 {
     public EdgeRing Ring { get => ring; set => Set(ref ring, value); }
+    public EdgeLook Look { get => look; set => Set(ref look, value); }
     public override string ToString() => ring.Spoken;
 }
 
@@ -81,10 +105,20 @@ internal static class EdgePlace
         spot is null ? screens[0] : spot.Id is { Length: > 0 } id && screens.FirstOrDefault(s => s.Id == id) is { } same ? same : screens.First(s => s.Whole == new ScreenBox(spot.Left, spot.Top, 1, 1).On([.. screens.Select(x => x.Whole)]));
 
     /// In the middle of the edge, beside a taskbar that stands there.
-    public static (int Left, int Top) At(ScreenNow screen, bool isRight, int width, int height) =>
-        (isRight ? screen.Area.Right - width : screen.Area.Left, screen.Area.Top + Math.Max(0, (screen.Area.Height - height) / 2));
+    public static (int Left, int Top) At(ScreenNow screen, MiniForm edge, int width, int height)
+    {
+        var (area, across, down) = (screen.Area, Math.Max(0, (screen.Area.Width - width) / 2), Math.Max(0, (screen.Area.Height - height) / 2));
+        return edge switch
+        {
+            MiniForm.RightEdge => (area.Right - width, area.Top + down),
+            MiniForm.TopEdge => (area.Left + across, area.Top),
+            MiniForm.BottomEdge => (area.Left + across, area.Bottom - height),
+            _ => (area.Left, area.Top + down),
+        };
+    }
 
     public static double MostHeight(ScreenNow screen) => Math.Max(100, screen.Area.Height / screen.Scale - 2 * Gap);
+    public static double MostWidth(ScreenNow screen) => Math.Max(100, screen.Area.Width / screen.Scale - 2 * Gap);
 
     /// The main screen has no place of its own, so that the panel goes with it.
     public static IReadOnlyList<Choice<ScreenSpot?>> Choices(IReadOnlyList<ScreenNow> screens)

@@ -47,6 +47,8 @@ public sealed class ProblemReportTests
         var before = Now().Text;
         new PastNotices(store.Root).Add([new(Guid.NewGuid(), DateTimeOffset.UtcNow, NoticeKind.Limit, Mail, $"{Path} {Chat}") { App = Token, Account = "jane", Limit = "acme", Held = "secret" }], DateTimeOffset.UtcNow);
         Assert.Contains("jane.doe", File.ReadAllText(temp.At("own", "notices.jsonl")));
+        new PastDictations(store.Root).Add(new(Guid.NewGuid(), DateTimeOffset.UtcNow, $"{Mail} {Chat}", 3), DateTimeOffset.UtcNow, 30);
+        Assert.Contains("jane.doe", File.ReadAllText(temp.At("own", "dictations.jsonl")));
         File.WriteAllText(temp.At("own", "accounts.json"), $"{{ {Token} {Mail}");
         // Of the second file, only that it can't be read.
         Assert.Equal(before.Replace("List of accounts: fine", "List of accounts: can't be read"), Now().Text);

@@ -145,7 +145,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     public string OwnNote => Joined(report is null or { IsWhole: false, Own.Total: 0 } ? IsMeasuring ? "" : Phrase.Of("Not measured yet.") : report.Own.Total == 0 ? Phrase.Of("None were found.")
         : Joined(Phrase.Of($"{Size(report.Own.Total)} in all."), report.CanFreeOwn > 0 ? Phrase.Of($"{Size(report.CanFreeOwn)} of it, logs and leftovers, can be deleted.") : Phrase.Of("There are no logs or leftovers to delete now.")), work is Work.ChoosingOwn or Work.CleaningOwn ? "" : Waits);
     /// For the search of the settings, as the kinds stand only in the list that the button opens.
-    public static string OwnWords => string.Join(' ', Enum.GetValues<OwnKind>().Where(k => k is not (OwnKind.Other or OwnKind.Notices)).SelectMany(k => NameOf(k).Split(' ')).Select(w => w.ToLowerInvariant()).Where(w => w is not ("and" or "of" or "from")).Concat(Phrase.Of("clean up cleanup delete copies temporary model").Split(' ')).Distinct());
+    public static string OwnWords => string.Join(' ', Enum.GetValues<OwnKind>().Where(k => k is not (OwnKind.Other or OwnKind.Notices or OwnKind.Dictations)).SelectMany(k => NameOf(k).Split(' ')).Select(w => w.ToLowerInvariant()).Where(w => w is not ("and" or "of" or "from")).Concat(Phrase.Of("clean up cleanup delete copies temporary model").Split(' ')).Distinct());
     public string OwnState => ownState();
     private void SayOwn(Func<string> its) { ownState = its; Changed(nameof(OwnState)); }
     public string LeftProblem => report?.LeftProblem is { } problem ? Joined(Phrase.Of("Folders of removed accounts can’t be told apart now."), HiddenNames.Said(problem, "")) : "";
@@ -430,7 +430,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     {
         OwnKind.Kept => Phrase.Of("Kept conversations"), OwnKind.Deleted => Phrase.Of("Deleted conversations"), OwnKind.Exports => Phrase.Of("Conversations from exports"), OwnKind.Counts => Phrase.Of("Counted tokens and past limits"),
         OwnKind.Lists => Phrase.Of("Accounts and settings"), OwnKind.Backups => Phrase.Of("Backups of app settings"), OwnKind.Speech => Phrase.Of("Speech model"), OwnKind.Logs => Phrase.Of("Logs"), OwnKind.Leftovers => Phrase.Of("Leftovers"),
-        OwnKind.Unmatched => Phrase.Of("Folders of unknown accounts"), OwnKind.Notices => Phrase.Of("Past notifications"), _ => Phrase.Of("Everything else"),
+        OwnKind.Unmatched => Phrase.Of("Folders of unknown accounts"), OwnKind.Notices => Phrase.Of("Past notifications"), OwnKind.Dictations => Phrase.Of("Past dictations"), _ => Phrase.Of("Everything else"),
     };
 
     /// What it is, and for what can be deleted also what is lost.
@@ -447,6 +447,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         OwnKind.Leftovers => Phrase.Of("Half-written files from when OmniGraft or the PC stopped in the middle, at least a day old. Nothing uses them."),
         OwnKind.Unmatched => Phrase.Of("They couldn’t be matched to the list of accounts, and can hold sign-ins and conversations."),
         OwnKind.Notices => Phrase.Of("What OmniGraft told you, for about 30 days. You can clear the list in Settings, Notifications."),
+        OwnKind.Dictations => Phrase.Of("What you dictated, for as long as you chose. You can delete it in Settings, Dictation."),
         _ => Phrase.Of("Pictures for shortcuts, notes about the last checks, and what OmniGraft doesn’t know."),
     };
 

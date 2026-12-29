@@ -5,9 +5,9 @@ namespace OmniGraft.App;
 
 internal enum DictationStage { Idle, Starting, Listening, Writing, Told }
 
-/// <summary>Types what the person says while they hold a key. Used from the UI thread only. Neither the sound nor the words are written to
-/// a file or a log, and no message of an error has them in it.</summary>
-internal sealed class Dictation(DictationSettings settings, Action save) : Observable, IDisposable
+/// <summary>Types what the person says while they hold a key. Used from the UI thread only. The sound is never written to a file, and the words only
+/// while the person keeps past dictations. Neither gets into a log, and no message of an error has them in it.</summary>
+internal sealed partial class Dictation(DictationSettings settings, Action save) : Observable, IDisposable
 {
     public static string WrongProcessor => Phrase.Of("This PC’s processor isn’t supported. Recognising speech needs one with AVX2.");
     internal static readonly TimeSpan Longest = TimeSpan.FromMinutes(2), Shortest = TimeSpan.FromSeconds(0.3), Look = TimeSpan.FromMilliseconds(30),
@@ -68,6 +68,14 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     public IReadOnlyList<SpeechModel> Models => SpeechModel.All;
     public string? ModelId { get => settings.Model; set { if (value is null) return; settings.Model = value; (modelNote, askedMetered) = ("", false); Chosen(); } }
     public bool AlsoCopy { get => settings.AlsoCopy; set { settings.AlsoCopy = value; Chosen(); } }
+    public bool ToEnglish { get => settings.ToEnglish && CanTranslate; set { settings.ToEnglish = value; Chosen(); } }
+    /// The one of the words that are typed, which can be another than the one that is spoken.
+    private string TypedLanguage => ToEnglish ? "en" : settings.Language;
+    /// English stays as it is.
+    public bool CanTranslate => settings.Language != "en";
+    public bool HandsFree { get => settings.HandsFree; set { settings.HandsFree = value; Chosen(); } }
+    /// Set by the second press.
+    private bool isEnded;
 
     private SpeechModel Model => SpeechModel.All.First(m => m.Id == settings.Model);
     private bool HasModel => models?.IsThere(Model) == true;
@@ -90,7 +98,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         : !HasModel ? Phrase.Of("Not ready yet. Download the speech model first.")
         : IsKeyUsed ? $"{Phrase.Of("Not ready yet.")} {KeyProblem}"
         : !keyWorks ? Phrase.Of($"{KeyShown} is already in use by another program. Choose another key.")
-        : Phrase.Of($"Ready. Hold {KeyShown}, speak, then let go.");
+        : settings.HandsFree ? Phrase.Of($"Ready. Press {KeyShown}, speak, then press it again.") : Phrase.Of($"Ready. Hold {KeyShown}, speak, then let go.");
     /// A check mark when it is ready, and a sign for a notice when something is missing.
     public string StateSign => IsReady ? "\uE73E" : "\uE946";
 
@@ -200,7 +208,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
 
     public DictationStage Stage { get; private set; }
     /// While it listens.
-    public string LetGo => Phrase.Of($"Let go of {KeyShown} when you have finished");
+    public string LetGo => settings.HandsFree ? Phrase.Of($"Press {KeyShown} again when you have finished") : Phrase.Of($"Let go of {KeyShown} when you have finished");
     /// Above the words, if there are any left.
     public string Message { get; private set; } = "";
     /// What couldn't be typed.
@@ -270,8 +278,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         if (current is null && IsForAnother(settings.Key)) return;
         if (current is not null)
         {
-            if (Stage != DictationStage.Writing) return;
-            Show(DictationStage.Writing, isLate ? Late : Phrase.Of($"Still writing the last words. Let go of {KeyShown}, and hold it again when they are there."));
+            if (Stage != DictationStage.Writing) { isEnded = true; return; }
+            Show(DictationStage.Writing, isLate ? Late : settings.HandsFree ? Phrase.Of("Still writing the last words. Press the key again when they are there.") : Phrase.Of($"Still writing the last words. Let go of {KeyShown}, and hold it again when they are there."));
             Told?.Invoke();
             return;
         }
@@ -326,12 +334,12 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
             var spoken = TimeSpan.FromSeconds((double)samples.Length / SpeechText.Rate);
             var isMissing = held - spoken > MayBeMissing;
             if (spoken < Shortest && isMissing) throw new GraftException(Phrase.Of("The microphone stopped before it heard anything. Check that it is connected, then try again."));
-            if (spoken < Shortest) throw new GraftException(Phrase.Of($"Hold {KeyShown} while you speak, and let go when you have finished."));
+            if (spoken < Shortest) throw new GraftException(settings.HandsFree ? Phrase.Of($"Press {KeyShown}, speak, and press it again when you have finished.") : Phrase.Of($"Hold {KeyShown} while you speak, and let go when you have finished."));
             if (SpeechText.IsSilent(samples)) throw new GraftException(Phrase.Of("Nothing was heard. Check in Windows’ settings that the right microphone is chosen, that it isn’t muted, and that desktop apps may use it."));
-            Show(DictationStage.Writing, isFull ? Phrase.Of($"2 minutes are over. Let go of {KeyShown}. Writing…") : Phrase.Of("Writing…"));
-            var text = SpeechText.Clean(await ReadAsync(desk, model, samples, spoken, cancel));
+            Show(DictationStage.Writing, isFull ? settings.HandsFree ? Phrase.Of("2 minutes are over. Writing…") : Phrase.Of($"2 minutes are over. Let go of {KeyShown}. Writing…") : Phrase.Of("Writing…"));
+            var text = Worded(SpeechText.Clean(await ReadAsync(desk, model, samples, spoken, cancel)));
             if (text.Length == 0) throw new GraftException(Phrase.Of("No words were recognised."));
-            await WriteAsync(desk, place, await asked, text, isMissing, cancel);
+            await WriteAsync(desk, place, await asked, text, spoken, isMissing, cancel);
         }
         finally { Array.Clear(samples); }
     }
@@ -342,7 +350,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     /// Hands back the sound, how long the key was held, and whether that was as long as it can be.
     private async Task<(float[] Samples, TimeSpan Held, bool IsFull)> ListenAsync(IDictationDesk desk, Task<TypingBox?> asked, CancellationToken cancel)
     {
-        var key = DictationSettings.Keys.First(k => k.Name == settings.Key).Key;
+        var (key, handsFree) = (Number, settings.HandsFree);
+        isEnded = false;
         var recording = await OpenAsync(cancel);
         float[]? samples = null;
         var held = TimeSpan.Zero;
@@ -350,7 +359,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         try
         {
             Show(DictationStage.Listening);
-            while (desk.IsDown(key) && !cancel.IsCancellationRequested && (held = Clock() - began) < Longest)
+            while ((handsFree ? !isEnded : desk.IsDown(key)) && !cancel.IsCancellationRequested && (held = Clock() - began) < Longest)
             {
                 if (asked is { IsCompletedSuccessfully: true, Result: { } box } && Refusal(box) is not null) break;
                 await Wait(Look, CancellationToken.None);
@@ -392,7 +401,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     private async Task<string> ReadAsync(IDictationDesk desk, string model, float[] samples, TimeSpan spoken, CancellationToken cancel)
     {
         using var read = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        var reading = recogniser!.ReadAsync(model, samples, settings.Language, cancel);
+        var reading = recogniser!.ReadAsync(model, samples, settings.Language, ToEnglish, cancel);
         try
         {
             if (!reading.IsCompleted && await Task.WhenAny(reading, Wait(Patience(spoken), read.Token)) != reading && !cancel.IsCancellationRequested)
@@ -408,12 +417,14 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         finally { read.Cancel(); }
     }
 
-    private async Task WriteAsync(IDictationDesk desk, TypingPlace place, TypingBox? box, string text, bool isMissing, CancellationToken cancel)
+    private async Task WriteAsync(IDictationDesk desk, TypingPlace place, TypingBox? box, string text, TimeSpan spoken, bool isMissing, CancellationToken cancel)
     {
-        var whole = text + SpeechText.After(settings.Language);
+        var whole = text + SpeechText.After(TypedLanguage);
         var (done, problem) = isLate ? (0, Joined(TookLong, Model == SpeechModel.All[0] ? "" : Phrase.Of("The fast speech model in Settings needs less time."))) : await TypeAsync(desk, place, box, whole, cancel);
         var copied = settings.AlsoCopy ? TryCopy(text) : (bool?)null;
         var missing = isMissing ? Missing : "";
+        // Before it is over, so that nothing closes OmniGraft meanwhile.
+        if (MayBeKept(box, done, problem)) await KeepAsync(text, spoken);
         if (problem.Length > 0)
         {
             var some = Phrase.Of(done > 0 ? "These words are missing there:" : "These are the words:");

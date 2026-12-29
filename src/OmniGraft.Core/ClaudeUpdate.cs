@@ -4,8 +4,12 @@ using System.Xml.Linq;
 
 namespace OmniGraft.Core;
 
-/// <summary>The main process of a Claude that is open. Without a version for a Claude that isn't a package, whose updates close nothing.</summary>
-public sealed record ClaudeMain(int Id, DateTimeOffset Started, Version? Version);
+/// <summary>The main process of a Claude that is open. Without a version for a Claude that isn't a package, whose updates Windows knows nothing of.</summary>
+public sealed record ClaudeMain(int Id, DateTimeOffset Started, Version? Version)
+{
+    /// The version of one that its .exe installer put there.
+    public Version? SetUp { get; init; }
+}
 
 public sealed record ClaudeRun(Account Account, ClaudeMain Main);
 

@@ -70,6 +70,27 @@ public sealed class TaskbarTests : IDisposable
     }
 
     [Fact]
+    public void A_name_that_Claude_Graft_left_behind_is_replaced_once_it_has_ended()
+    {
+        var window = CreateWindowEx(0, "STATIC", "test", 0, 0, 0, 10, 10, 0, 0, 0, 0);
+        try
+        {
+            var account = Made("work");
+            Taskbar.Write(window, (5, "ClaudeGraft.Profile.Claude-Work"), (3, "marked"));
+            Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root, claudeGraftRuns: () => true);
+            Assert.Equal(("ClaudeGraft.Profile.Claude-Work", "marked"), (Taskbar.Read(window, 5), Taskbar.Read(window, 3)));
+            Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root, claudeGraftRuns: () => false);
+            Assert.Equal(Taskbar.IdOf(account), Taskbar.Read(window, 5));
+            Assert.NotEqual("marked", Taskbar.Read(window, 3));
+            // Once is enough, or the button would flicker.
+            Taskbar.Write(window, (3, "marked"));
+            Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root, claudeGraftRuns: () => false);
+            Assert.Equal("marked", Taskbar.Read(window, 3));
+        }
+        finally { DestroyWindow(window); }
+    }
+
+    [Fact]
     public void AnIconHasEverySizeAndEachNameItsOwnFile()
     {
         var file = AccountIcon.Make(Made("work"), Exe, Path.Combine(_root, "icons"))!;

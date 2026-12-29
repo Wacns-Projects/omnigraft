@@ -149,21 +149,40 @@ internal sealed partial class MainModel
     }
 
     public Task<IReadOnlyList<CommandCopy>> FindCommandsAsync(Provider app) => Task.Run(() => backend.FindCommands(app));
-    private readonly Dictionary<Provider, (CommandCopy Copy, Task<string> Ended)> commandUpdates = [];
+    /// Null for the answer while offline, when nobody is asked.
+    public async Task<(IReadOnlyDictionary<string, string> Newer, bool Complete)?> NewerCommandsAsync(IReadOnlyList<CommandCopy> copies) =>
+        IsOffline ? null : await Task.Run(() => backend.NewerCommandsAsync(copies));
+    /// Without a copy it is an installation.
+    private readonly Dictionary<Provider, (CommandCopy? Copy, Task<string> Ended)> commandUpdates = [];
     /// The update that still runs in a terminal. The window it was started from may be closed by now.
-    public (CommandCopy Copy, Task<string> Ended)? CommandUpdate(Provider app) => commandUpdates.TryGetValue(app, out var its) && !its.Ended.IsCompleted ? its : null;
+    public (CommandCopy? Copy, Task<string> Ended)? CommandUpdate(Provider app) => commandUpdates.TryGetValue(app, out var its) && !its.Ended.IsCompleted ? its : null;
     /// Ends when the person closes the terminal. Hands back why it didn't open, or "".
     public Task<string> UpdateCommandAsync(CommandCopy copy)
     {
         // Two at once could get in each other's way.
         if (CommandUpdate(copy.App) is { } running) return running.Ended;
-        var ended = RunCommandUpdateAsync(copy);
+        var ended = RunInTerminalAsync(() => backend.UpdateCommandAsync(copy));
         commandUpdates[copy.App] = (copy, ended);
         return ended;
     }
-    private async Task<string> RunCommandUpdateAsync(CommandCopy copy)
+    /// The same with the maker's installer. An app of which only the command is known is in the list once it is there.
+    public Task<string> InstallCommandAsync(Provider app)
     {
-        try { await Task.Run(() => backend.UpdateCommandAsync(copy)); return ""; }
+        if (CommandUpdate(app) is { } running) return running.Ended;
+        var ended = InstallAsync();
+        commandUpdates[app] = (null, ended);
+        return ended;
+
+        async Task<string> InstallAsync()
+        {
+            var problem = await RunInTerminalAsync(() => backend.InstallCommandAsync(app));
+            if (problem.Length == 0) await LoadAsync();
+            return problem;
+        }
+    }
+    private static async Task<string> RunInTerminalAsync(Func<Task> run)
+    {
+        try { await Task.Run(run); return ""; }
         catch (Exception e) { return Problem.Describe(e, Phrase.Of("The terminal couldn’t be opened.")); }
     }
 
@@ -302,15 +321,21 @@ internal sealed partial class MainModel
 
     public bool HasBrowser(AccountRow row) => backend.HasBrowser(row.Account);
 
+    public (string Folder, bool IsNew) OnlineFolder(Account account)
+    {
+        RefuseWhileErasing(account);
+        return backend.OnlineFolder(account);
+    }
+
     public bool HasWebSignIn(AccountRow row) => backend.HasWebSignIn(row.Account);
 
     /// Returns what is wrong, or nothing. What was opened is said beside the account.
-    public async Task<string?> OpenBrowserAsync(AccountRow row)
+    public async Task<string?> OpenBrowserAsync(AccountRow row, string? page = null)
     {
         try
         {
             RefuseWhileErasing(row.Account);
-            var browser = await Task.Run(() => backend.OpenBrowser(row.Account));
+            var browser = await Task.Run(() => backend.OpenBrowser(row.Account, page));
             if (row.Asked != Asking)
             {
                 row.SayOpened(() => Phrase.Of($"Opened {OwnBrowser.Site(row.Account.Provider).Name} in {browser}."));

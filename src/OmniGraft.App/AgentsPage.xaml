@@ -97,7 +97,7 @@
         </DockPanel>
       </StackPanel>
       <StackPanel x:Name="NoteHere" DockPanel.Dock="Bottom" Margin="26,8,24,16">
-        <TextBlock x:Name="NoteText" Text="In a terminal with several tabs, choose the tab yourself. That Codex waits for you is read from the title of its terminal, so it isn’t known in the ChatGPT app. A permission that Grok needs shows after half a minute, because until then Grok may decide by itself. Sessions of Antigravity aren’t listed yet." Style="{StaticResource Quiet}" />
+        <TextBlock x:Name="NoteText" Text="In a terminal with several tabs, choose the tab yourself. That Codex waits for you is read from the title of its terminal, so it isn’t known in the ChatGPT app. A permission that Grok needs shows after half a minute, because until then Grok may decide by itself. Of Antigravity, the sessions of its command in a terminal are listed, not those of its app." Style="{StaticResource Quiet}" />
       </StackPanel>
       <Grid>
         <!-- Straight in this panel, because only a list with an end makes just the rows that are on screen. -->

@@ -57,11 +57,11 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { model.ForgetStartAnswers(); ShowTrayChoices(); ShowScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.Sound.LookAsync(); _ = model.Terminal.LookAsync(); _ = LookForOmniGraftAsync(); return; }
+            if (IsVisible) { model.ForgetStartAnswers(); ShowTrayChoices(); ShowScreens(); model.LookAtStart(); model.LookAtClaudeLinks(); _ = model.LookForCommandAsync(); _ = model.Sound.LookAsync(); _ = model.Terminal.LookAsync(); _ = LookForOmniGraftAsync(); _ = LookAtClaudeStopAsync(); return; }
             Keep();
         };
         // The person comes back from the settings of Windows. Nobody tells what was changed there.
-        void Look(object? sender, EventArgs e) { if (IsVisible) model.LookAtStart(); }
+        void Look(object? sender, EventArgs e) { if (IsVisible) { model.LookAtStart(); model.LookAtClaudeLinks(); } }
         Loaded += (_, _) => { if (Host is { } window) { window.Activated -= Look; window.Activated += Look; } };
         var wasBlocked = model.StartIsBlocked;
         model.PropertyChanged += (_, e) =>
@@ -180,6 +180,8 @@ internal partial class SettingsPage : AppPage
     private void ShowLevels(object sender, RoutedEventArgs e) => new LevelsDialog(model) { Owner = Host }.ShowDialog();
     private void ShowNotices(object sender, RoutedEventArgs e) { if (Host is MainWindow window) window.ShowNotices(); else new PastNoticesDialog(model) { Owner = Host }.ShowDialog(); }
     private void ShowCommand(object sender, RoutedEventArgs e) => new CommandDialog(model) { Owner = Host }.ShowDialog();
+    private void ChooseWidgets(object sender, RoutedEventArgs e) => new WidgetsDialog(model) { Owner = Host }.ShowDialog();
+    private void ShowService(object sender, RoutedEventArgs e) => new MessageServiceDialog(Host, model).ShowDialog();
     private void TrySound(object sender, RoutedEventArgs e) => model.Sound.Try();
 
     private void ShowAnswers(object sender, RoutedEventArgs e) => new AnswersDialog(model) { Owner = Host }.ShowDialog();
@@ -282,6 +284,12 @@ internal partial class SettingsPage : AppPage
     {
         await model.ShowStartupAppsAsync();
         if (model.StartAnswer.Length > 0) MainWindow.Announce(StartupText);
+    }
+
+    private async void ShowDefaultApps(object sender, RoutedEventArgs e)
+    {
+        await model.ShowDefaultAppsAsync();
+        if (model.ClaudeLinkAnswer.Length > 0) MainWindow.Announce(LinkAnswer);
     }
 
     /// The next step of a finding in the health check.

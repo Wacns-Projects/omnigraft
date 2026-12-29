@@ -12,6 +12,8 @@ public sealed class SignInStep(Uri page, string? code)
     /// The page without anything secret that may follow in its address.
     public string Address => page.Host + page.AbsolutePath.TrimEnd('/');
     public string? Code => code;
+    /// The command has opened the page itself, and only the page it opened brings the answer back.
+    public bool IsOpened { get; init; }
 }
 
 /// <summary>Signs a ChatGPT account in through Codex's app server, with the methods OpenAI documents for apps that use it

@@ -81,6 +81,14 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public Account Account { get => account; set { (account, tags) = (value, null); Changed(""); } }
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
     public bool? IsOpen { get => isOpen; set { if (isOpen != value) { isOpen = value; Changed(""); } } }
+    /// Open since before an update of its app, and so in the version before it.
+    public OldRun? Old { get => old; set { if (old != value) { old = value; Changed(""); } } }
+    private OldRun? old;
+    private string OldBrief => old is not null && isOpen == true ? Phrase.Of("older version", "a state") : "";
+    public string OldText => old is null || isOpen != true ? "" : Phrase.Of($"Still runs version {old.Runs}. Version {old.Installed} is installed.")
+        + " " + Phrase.Of(CanQuit ? "Restart it to use that one." : "Close and open it in its own window to use that one.");
+    public bool CanRestartOld => OldText.Length > 0 && CanQuit;
+    public string RestartOldSpoken => Phrase.Of($"Restart {FullName} in the installed version");
     /// Open, but with no window.
     public bool IsHidden { get => isHidden; set { if (isHidden != value) { isHidden = value; Changed(""); } } }
     public SignIn? SignIn { get => signIn; set { if (signIn != value) { signIn = value; Changed(""); } } }
@@ -281,7 +289,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     /// Under it, when the person chose one.
     public string? Colour => account.Colour;
     /// Under the name in the list. All else about the account is beside the list.
-    public string Brief => string.Join(Phrase.Comma, new[] { isOpen == true ? State : "", signIn?.SignedIn == true && PlanText.Length > 0 ? PlanText : Identity }.Where(t => t.Length > 0));
+    public string Brief => string.Join(Phrase.Comma, new[] { isOpen == true ? State : "", OldBrief, signIn?.SignedIn == true && PlanText.Length > 0 ? PlanText : Identity }.Where(t => t.Length > 0));
     public string AppAndState => string.Join(Phrase.Comma, new[] { App, State }.Where(t => t.Length > 0));
     /// Shown beside the list.
     public bool IsChosen { get => isChosen; set => Set(ref isChosen, value); }
@@ -314,6 +322,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public string State => account.LimitsOnly || IsInTerminal ? PageIsOn ? Phrase.Of("Web page on") : "" : isOpen switch { true when isHidden => Phrase.Of("Open, hidden"), true => Phrase.Of("Open", "a state"), false => Phrase.Of("Closed", "a state"), null => "" };
     public bool ShowsOpen => isOpen == true;
     public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? UsageReport.TeamPlan(plan) ? Phrase.Of($"{plan} plan, team account") : Phrase.Of($"{plan} plan") : "";
+    public string SignInEndText { get => signInEnd; set => Set(ref signInEnd, value); }
+    private string signInEnd = "";
     public string PaidText => signIn?.SignedIn != false ? paid : "";
     /// Tags and notes often say who it is.
     public IReadOnlyList<string> Tags => HiddenNames.Hides ? [] : tags ??= account.Tags;
@@ -332,11 +342,10 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     /// False for a folder of another tool, of which only the limits are shown.
     public bool CanOpen => !account.LimitsOnly;
     public bool OpensApart => IsExtra && CanOpen;
-    /// Antigravity has no sign-in outside its own window.
     public bool SignsIn => OpensApart && AppParts.SignsInByCommand(account.Provider);
     /// In a window of OmniGraft and not in a terminal.
     public bool CanSignInHere => OpensApart && AppParts.SignsInHere(account.Provider);
-    public string SignInAction => account.Provider == Provider.Claude ? Phrase.Of("_Sign in to Claude Code…") : signIn?.SignedIn == true ? Phrase.Of("_Sign in again…") : Phrase.Of("_Sign in…");
+    public string SignInAction => account.Provider == Provider.Claude ? Phrase.Of("_Sign in to Claude Code…") : account.Provider == Provider.Antigravity ? Phrase.Of("_Sign in to agy…") : signIn?.SignedIn == true ? Phrase.Of("_Sign in again…") : Phrase.Of("_Sign in…");
     public string BrowserAction => Phrase.Of($"O_pen {OwnBrowser.Site(account.Provider).Name} as this account");
 
     public bool Matches(string search) => search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
@@ -351,7 +360,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public bool Closes { get; set; }
     public string ActionSpoken => !busy ? PanelActionSpoken : Closes ? Phrase.Of($"Closing… {FullName}") : Phrase.Of($"Opening… {FullName}");
     public string MenuSpoken => Phrase.Of($"More for {FullName}");
-    public string Spoken => string.Join(Phrase.Comma, new[] { FullName, Badge, string.Join(Phrase.Comma, Tags), Origin, State, Identity, PlanText, PaidText, Subscribed, Note, SharedText, ReadWith }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(Phrase.Comma, new[] { FullName, Badge, string.Join(Phrase.Comma, Tags), Origin, State, OldBrief, Identity, PlanText, PaidText, SignInEndText, Subscribed, Note, SharedText, ReadWith }.Where(t => t.Length > 0));
 
     /// What a screen reader calls the item in the list.
     public override string ToString() => Spoken;
@@ -464,10 +473,32 @@ internal sealed class AppGroup(Provider provider) : Observable
     public string Together { get => together; set => Set(ref together, value); }
     /// Which version of the app is here. Only Claude has this line.
     public string Version { get => version; set => Set(ref version, value); }
+    public string VersionTip { get => versionTip; set => Set(ref versionTip, value); }
+    private string versionTip = "";
+    /// Which open accounts still run the version before an update, and how a restart of just those goes.
+    public string OldNote => Restarting.Length > 0 ? Restarting : Old is not { Count: > 0 } ? ""
+        : Phrase.Count(Old.Count, $"{MainModel.Listed([.. Old.Select(r => r.Name)])} is still open in an older version of {Label}.", $"{MainModel.Listed([.. Old.Select(r => r.Name)])} are still open in an older version of {Label}.")
+            + (OldToLeave.Count == 0 ? "" : " " + (OldToRestart.Count == 0 ? Phrase.Of("Close and open it in its own window to use the new one.") : Phrase.Of($"Close “{OldToLeave[0].Name}” in its own window.")));
+    private IReadOnlyList<AccountRow> Old => [.. Rows.Where(r => r.OldText.Length > 0)];
+    public IReadOnlyList<AccountRow> OldToRestart => [.. Old.Where(r => r.CanQuit)];
+    public IReadOnlyList<AccountRow> OldToLeave => [.. Old.Where(r => !r.CanQuit)];
+    public bool CanRestartOld => OldToRestart.Count > 0 && !IsRestarting;
+    public string RestartOldSpoken => Phrase.Of($"Restart the accounts that are open in an older version of {Label}");
+    /// From the question until it is answered or done, and what came of it. Asked for whenever it is read, as it can have a name in it.
+    public Func<string> RestartSays { get; set { field = value; OldChanged(); } } = () => "";
+    private string Restarting => RestartSays();
+    public bool IsRestarting { get; set { field = value; OldChanged(); } }
+    public void OldChanged()
+    {
+        Changed(nameof(OldNote));
+        Changed(nameof(CanRestartOld));
+    }
     /// What the maker's status page reports, or "".
     public string Fault { get => fault; set => Set(ref fault, value); }
     public string FaultPage => ServiceStatus.PageOf(Provider) is { } page ? new Uri(page).Host : "";
     public string FaultPageSpoken => Phrase.Of($"Open the status page of {ServiceStatus.MakerOf(Provider)}, {FaultPage}");
+    /// Looks for a newer version and installs it. Only Claude has it.
+    public ClaudeInstaller? Installer { get; init; }
     /// What came of an update of the app. Only Claude has it.
     public ClaudeUpdates? Updates
     {

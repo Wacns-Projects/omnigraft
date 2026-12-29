@@ -17,8 +17,8 @@ public static class AppTable
     [
         Of(Accounts, "Open the desktop app as an account", AppParts.HasDesktop, _ => "It isn't known yet whether its desktop app can run once for each account without mixing them. The command opens in a terminal instead."),
         Of(Accounts, "Run the command as an account", p => Apps.CliName(p).Length > 0, _ => "It has no command."),
-        Of(Accounts, "Sign in from OmniGraft", AppParts.SignsInByCommand, _ => "Its command has no separate sign-in. Open the account and sign in there."),
-        Of(Accounts, "Sign in without a terminal, in your browser", AppParts.SignsInHere, p => AppParts.SignsInByCommand(p) ? "The sign-in runs in a terminal that OmniGraft opens." : "Open the account and sign in there."),
+        Of(Accounts, "Sign in from OmniGraft", AppParts.SignsInByCommand, _ => "Open the account and sign in there."),
+        Of(Accounts, "Sign in without a terminal, in your browser", AppParts.SignsInHere, _ => "The sign-in runs in a terminal that OmniGraft opens."),
         Of(Accounts, "Use a folder you already have as an account", AppParts.CanUseFolder, p => p == Provider.Claude ? "Its app and its command have a folder each. Profiles of Claude Graft can be imported, and the limits of a sign-in in another folder can be shown."
             : "Its app and its command have a folder each, and OmniGraft makes both."),
         Of(Accounts, "Open the web page in a browser of the account's own", AppParts.HasPage, _ => "OmniGraft can't open its maker's web page for its accounts yet."),

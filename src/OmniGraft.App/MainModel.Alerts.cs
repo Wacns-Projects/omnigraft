@@ -66,6 +66,7 @@ internal sealed partial class MainModel
         Changed(nameof(QuietState));
         Changed(nameof(FrontState));
         Raise(title, Quiet.NextWords, Quiet.NextWasAbout, back: Quiet.NextBack);
+        SendToService(Quiet.NextLimits);
     }
 
     /// The marks, and what is held back, are saved together, so that nothing is told twice or lost after a restart.
@@ -103,6 +104,7 @@ internal sealed partial class MainModel
         var why = muted ? HeldBy.Muted : told.Count == shown.Count ? null : Quiet.IsOn ? HeldBy.QuietHours : HeldBy.InFront;
         Remember(() => [.. told.Select(t => Past(t.Notice, t.What, listed, why))]);
         foreach (var notice in shown) Raise(notice.Title, () => notice.Worded(notice.At), notice.About, notice.About == Place.Usage ? Undetailed.Usage : Undetailed.Account, notice.Back);
+        SendToService(shown);
         if (!Settings.RunsCommand || told.Count + more.Count == 0) return;
         // Here and not at each program: one that isn't there fails at once, before the next one is in the queue.
         if (running.IsCompleted) failed = false;

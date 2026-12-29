@@ -25,6 +25,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       stopped.json                        which stopped sessions you took off the list, for 7 days
       history\                            past limits of each account, in percent, for 90 days
       notices.jsonl                       the last notifications, for about 30 days and at most 200, unless you turn that off
+      dictations.jsonl                    what you dictated, for as long as you chose and at most 1,000, only if you turn that on
       log.txt, log.old.txt                the log for problems, up to 1 MB together, unless you turn it off
       tokens.json                         your own prices, currency, budget and folders, and whether tokens are counted
       sync.json                           the folder for the same settings on several PCs, what each choice was last, and what was told about it until you dismiss it, only if you turn that on
@@ -39,6 +40,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
       profiles\<app>\<name>\browser       the web browser's data, only after you opened the account's web page
+      online\claude                       the same for claude.ai in OmniGraft's window, as the default account of Claude
 
 Set the `OMNIGRAFT_HOME` environment variable to keep all of this somewhere else.
 
@@ -122,11 +124,13 @@ OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not 
 
 **Settings > Windows and updates > Commands…** looks for `claude`, `codex`, `agy`, `kimi` and `grok` in the folders of the `PATH` and in the places their makers install them to.
 It tells from a copy's place and files how it was installed, and offers only the update that belongs to that: the command's own, npm's or WinGet's.
-The update runs in a terminal that you can read, after a question. OmniGraft removes no copy and doesn't run an install; it shows the line for that, to copy.
+The update runs in a terminal that you can read, after a question. OmniGraft removes no copy; it shows the line for that, to copy.
+**Install…** for a missing command works the same way: the question shows the line that runs, which is the maker's own, and a terminal runs it with the rights you have. Then OmniGraft looks again and says whether the command is there. A terminal that was open before may not find it yet.
 Kimi and Grok aren't updated while a session of them is open on this PC, whichever copy it uses: OmniGraft says so beside the button and starts nothing. It goes by the file that a program was started from, so another program called `kimi` or `agent` is no reason. When Windows doesn't say the file, such as of one that runs as administrator, nothing is updated either, and you get the line to run yourself.
 Grok can leave a server running in the background after its last session. Its own update deals with that. WinGet and npm would fail at the file in use, and WinGet could leave you without the command, so there OmniGraft says how to end the server first. For the others, the question says to close open sessions first.
 What Kimi's own updater downloads is put in place only when `kimi` starts next, so until then the old version is shown. By their public source of December 2026, neither `kimi upgrade` nor `grok update` renews a sign-in. Both read who is signed in for the maker's own statistics.
-It doesn't ask any server whether a newer version is out. Copies inside WSL, an editor or the apps aren't listed.
+**Whether a newer version is out** is asked only while that window is open, for the copies you have, and each address at most once a day (after no answer, once an hour). A copy from npm is compared with what npm has, one from the maker's installer with the small public file that this installer reads itself, as those can differ. For a copy from WinGet or inside an app OmniGraft can't tell, and says nothing. Only the address is sent: no sign-in, and nothing about you, your accounts or your version. What came back is kept in `command-versions.json`. **Stay offline** stops it.
+Copies inside WSL, an editor or the apps aren't listed.
 
 ## The terminal
 
@@ -188,6 +192,16 @@ The app keeps its own sign-in, so signing in or out in one doesn't change the ot
   Without it the browser would try an empty one to find out. Windows counts that as a failed sign-in, and some PCs lock you out after a few.
 - The default account has no such browser, because your usual one is for it.
 
+### Your chats, projects and artifacts in OmniGraft
+
+**Chats, projects and artifacts online…** under **…** beside an account of Claude opens claude.ai in a window of OmniGraft, with buttons for its pages. They are the site's own pages, so you search, rename, share, publish and delete there as in a browser.
+
+- **You sign in there once for each account**, on the site's own page. This sign-in is apart from those of the app, of Claude Code and of the account's own browser. Google often refuses its sign-in in windows like this one; going on with your email address works.
+- **OmniGraft doesn't look into the page.** It runs nothing in it, reads nothing from it, and makes no requests of its own to claude.ai. It only knows the address, to show whose page it is. So it can't tell whether you are signed in, and can't put the artifacts of several accounts into one list.
+- **The sign-in is a live one.** It is in `browser\inside` in the account's folder, or in `online\claude` for the default account. Whoever can use your Windows account can open these pages. It is left out of exports, and goes when you remove the account together with its files or erase everything.
+- Links that lead elsewhere open in your usual browser. **Open in browser** shows the same page in the account's own browser.
+- It needs Microsoft's WebView2, which is part of Windows 11. It uses the proxy that you chose for OmniGraft, and doesn't open while **Stay offline** is on. A page that is open already goes on.
+
 ## Signing in from OmniGraft
 
 **ChatGPT.** **Sign in…** under **…** beside an added account asks Codex's own app server for a sign-in (`account/login/start`, which OpenAI documents), with the
@@ -200,10 +214,11 @@ account's folder. Codex gives a link to ChatGPT's page, or a page and a short co
   says when they differ. If one of them isn't known, it says nothing about that.
 - Codes may have to be allowed first in ChatGPT's security settings, or by the admin of a workspace.
 
-**Claude.** **Sign in to Claude Code…** opens a terminal with `omnigraft login claude <name>`, which runs Claude Code's official sign-in. OmniGraft can't see how that ends.
-The Claude app has its own sign-in: open the account and sign in there.
+**Claude and Antigravity.** **Sign in to Claude Code…** and **Sign in to agy…** run the command's own sign-in, `claude auth login` or `agy login`, without a terminal. You sign in on the maker's page in your browser, and the command saves the login itself. OmniGraft sees neither your password nor the login, and says how it ended.
 
-**Antigravity** has no sign-in from OmniGraft. Open the account.
+- Claude Code opens the page by itself. For Antigravity, OmniGraft opens it in your usual browser, only when it is a page of `accounts.google.com`.
+- **Use a terminal instead** runs the same command in a terminal, for when the browser doesn't come back and shows a code to paste. OmniGraft can't see how that ends.
+- The apps have a sign-in of their own: open the account and sign in there.
 
 **Kimi and Grok.** **Sign in…** opens a terminal with `omnigraft login`, which runs `kimi login` or `grok login --device-auth`. The list shows by itself when that is done.
 An account of Kimi belongs to kimi.ai or kimi.com. The window says which one is used and lets you change it, because Kimi would only guess in a new folder. In a terminal it is `omnigraft login kimi <name> --region global` or `mainland-cn`.
@@ -273,10 +288,42 @@ From that log it uses only the time, the kind of entry and whether it is about C
 - When an account that wasn't open before lists the same conversations, it opens nothing and offers **Open again** instead.
 - What came of it stands under the heading of Claude, or over the list while Claude is hidden.
 - If your main account opened although it was closed before, you can close it there. Claude is asked to close and never ended by force.
-- It works only while OmniGraft is running, and not for the older `.exe` install of Claude. Work and terminals inside Claude don't come back.
+- The older `.exe` install of Claude is different: an update there ends only the account in which you chose to restart, and then opens your main Claude. OmniGraft reads in the log that Claude's updater keeps in `%LOCALAPPDATA%\AnthropicClaude` whether it waited for just that program, and opens the account again. The other accounts go on in the old version, see below.
+- It works only while OmniGraft is running. Work and terminals inside Claude don't come back.
 - Turn it off under **Settings > Accounts and files**.
 
 The version under the Claude heading comes from Windows' list of installed apps. OmniGraft asks no server for it.
+
+### Install a newer Claude
+
+**Look for a newer version** under Claude on the **Accounts** page asks Anthropic which version is the newest, only when you choose it. If there is a newer one, OmniGraft asks before it does anything, and names the accounts that will be closed.
+
+- **It downloads first**, from `downloads.claude.ai`, while you go on working. **Stop** ends that and deletes the file. OmniGraft goes on only when the package has the name and publisher of the Claude you have and the version that was offered. Windows checks its signature.
+- **Then each open account is asked to close.** None is stopped by force. If one stays open, for example because it asks you something, nothing is installed. A message that you haven't sent can be lost, and what runs in the app stops.
+- **Afterwards the same accounts are opened again**, also when the installation failed.
+- Windows can ask for an administrator. If it refuses, OmniGraft says why.
+- The older `.exe` version is updated by WinGet in a terminal that you see.
+
+### Update Claude only when you ask
+
+**Settings > Accounts and files > Update Claude only when I ask** is off at first. **Stop its updates…** uses the setting that Anthropic documents for organisations, [`disableAutoUpdates`](https://support.claude.com/en/articles/12622667-enterprise-configuration-for-claude-desktop).
+
+- **Security fixes wait too.** Turn it on only if you update Claude yourself from time to time, with **Look for a newer version** on the **Accounts** page.
+- **Windows asks for an administrator**, because nobody else may write there. OmniGraft asks you first and shows what it adds: the value `disableAutoUpdates` = 1 in `HKEY_CURRENT_USER\Software\Policies\Claude`. That is for your Windows account only, and for all your accounts of Claude in it.
+- **Nothing of anybody else is changed.** If your organisation or another program has set anything for Claude, for you or for the whole PC, OmniGraft writes nothing and says so. If the PC gets such settings later, they count and yours doesn't, as Claude then looks at nothing else.
+- **Let it update again…** takes away just this value, and the place for it if OmniGraft made it. OmniGraft remembers that in `claude-updates.json` on this PC. Neither a backup nor the file for another PC has it.
+- By Anthropic's description, a Claude with any setting of this kind doesn't offer its choice of early versions.
+- **Before you erase everything or uninstall OmniGraft**, let Claude update again. Erasing refuses until then. The uninstaller doesn't look, and the value would stay. An administrator can also take it away with the registry editor.
+- It is about Claude for Windows. The command `claude` has its own updates.
+
+### Accounts that still run an older version
+
+An app that is open during an update can go on in its old version until it is closed. OmniGraft compares the folder an open account was started from with the installed version.
+If it is older, the account says so in the list and in its details, and a line under the heading of the app names all of them, with **Restart…** for just these.
+
+- It asks first and names them. Each app is only asked to close. One that doesn't close stays open as it is, and isn't started again. None is stopped by force.
+- The app's own account can't be closed by OmniGraft, so you close and open it in its own window.
+- This works for Claude and ChatGPT. The installer of Antigravity puts a new version into the same folder, so there OmniGraft can't tell and says nothing.
 
 ## Updates of OmniGraft
 
@@ -518,6 +565,7 @@ finish, so that a sign-in it is renewing is not lost.
   Otherwise it isn't told and only stays in the past notifications. After a start it waits until OmniGraft has looked at the sign-in. **Open** follows the same rule, and the notification goes when it isn't true any more.
 - **Too fast** means that, at the pace since the window began, the limit would run out well before its reset. Nothing is said in the first tenth of a window or while more than 80% is left.
   **Much left** means at least half of a weekly or longer limit on its last day. **A saved reset of ChatGPT** is told 2 days before it expires.
+- **When a sign-in to Claude Code ends** is told 3 days before, once for each date, and stands in the details of the account until you sign in again. Claude Code writes that date beside its sign-in and moves it on when it renews one that is used. OmniGraft only reads the date and renews nothing. The apps and the other commands don't say when theirs ends.
 - **Which apps** may tell you something: notifications can be turned off for Claude, ChatGPT or Antigravity, and for Kimi and Grok if they are on this PC. That mutes the app and goes before all other choices, also the levels of its accounts, which stay as they are for later.
   Nothing is shown or heard about its limits, its agents and the warnings about them, or updates that closed it, and nothing comes afterwards. While the list of past notifications is on, what you missed is in it. While it is off, that is lost.
   What was held back before the app was muted isn't told either, unless the app is on again by then. In the past notifications it keeps the reason why it was held back. The window with a question of an agent still opens, without a sound,
@@ -551,16 +599,23 @@ The **mini window** shows figures that were read anyway and never asks a service
 if there are others. Its place, size and limits are in `settings.json`. When the screen it was on is gone, it moves to the nearest one and goes back once the screen is there again. The time of a reset
 stands beside a limit when the window is wide enough, and otherwise under the mouse.
 
-Instead of a small window, it can be a **slim panel with rings** at the left or right edge of a screen (**Settings > Look > Show the mini window as**). There is only one of the two at a time, and both show the same accounts and limits.
+Instead of a small window, it can be a **slim panel with rings** at the left, right, top or bottom edge of a screen (**Settings > Look > Show the mini window as**). The rings come in three sizes, with figures or without; without them, a sign on the ring says that a limit is low or used up, or a figure is old. There is only one of the two at a time, and both show the same accounts and limits.
 Each account has a ring for the lowest of its limits there. The details beside it have all of its limits, and a click shows the account in OmniGraft.
 While names are hidden, the rings and their details say "Claude 2" too, also when they are open at that moment. The note in the details, such as why there are no limits, can be copied like every message. The menu for that closes when you click elsewhere: while it is open, OmniGraft asks Windows whether a mouse button was pressed and which window is in front, and nothing more.
 
 - **It never takes the keyboard by itself.** It isn't in the taskbar or in Alt+Tab. **Go to the rings** in the Ctrl+K list and in the menu of the icon by the clock gives it the keyboard, and Escape gives it back. If you hide **Mini window** from that menu, **Go to the rings** goes with it, unless you took the key of the list away.
-- **It can slide away** with the arrow at its lower end. A small handle stays at the edge, and the panel comes back while the mouse rests on it. Without animations in Windows, it comes and goes at once.
+- **It can slide away** with the arrow at its end. A small handle stays at the edge, and the panel comes back while the mouse rests on it. Without animations in Windows, it comes and goes at once.
 - **It is gone while a program fills its screen,** such as a film, a game or a presentation. To see that, OmniGraft asks Windows once a second for the place and kind of the windows on screen, but not for their titles or what they show.
   A small window that stays on top doesn’t bring it back. An ordinary window in front of the film does, also one of OmniGraft, as you work there then.
 - **The chosen screen** is kept in `settings.json` by the path that Windows gives the monitor, so it is found again when you move it or plug it in again, and with a place on it in case that path is another one then. While it is gone, the panel stands on the nearest one. The main screen is kept as “the main one”, whichever that is.
-- The panel stands beside a taskbar at the same edge. When the screen is too low for all accounts, it scrolls and says how many more there are.
+- The panel stands beside a taskbar at the same edge. When there isn't room for all accounts, it scrolls and says how many more there are.
+
+**Widgets** stand on the desktop behind all other windows (**Settings > Look > Widgets on the desktop**). There is none until you add one, and there can be 20: the lowest limit of each account, all limits of one account, one limit as a large figure, or the past of one limit as a chart.
+
+- They show what was read anyway. They aren't in the taskbar or in Alt+Tab, and never take the keyboard. A click shows the account in OmniGraft.
+- Drag one to move it, or put it beside a corner in the dialog, which also works with the keyboard. It remembers its place on each screen by the path that Windows gives the monitor. While that screen is gone, it stands on the main one.
+- They are part of OmniGraft, not of Windows' own widget board, which takes only apps from a package. **Win+D** puts the desktop above them.
+- Which ones there are is kept in `settings.json` for this PC only. They aren't in a backup and aren't kept the same on several PCs.
 
 There are two **shortcut keys** for every program, both off until you choose one: one shows your usage (**Settings > Look**), the other shows OmniGraft's window and hides it again when it is in front (**Settings > Windows and updates**). The second never ends OmniGraft, whatever closing the window does.
 If a dialog or a question is open, the window is minimized with it instead, so that nothing in it is lost, and comes back with it. The list of an agent’s helpers is hidden and shown with the window. Pressed in the box where it was just chosen, the key already works.
@@ -637,6 +692,12 @@ A right-click on the icon by the clock opens a menu. Under **Settings > Look > B
 
 The order and what is hidden are in `settings.json`. A line that a later version adds appears after the one it follows originally.
 
+### The account in front
+
+**Settings > Look > By the clock > Name the account in front** puts the account whose window you are using, and what it has left, in the first line of the icon's hint and in its menu. The icon itself can show that account too: choose **The account in front** as what the icon shows. Both are off at first.
+
+While one of them is on, OmniGraft asks Windows about once a second which window is in front. Only for a window of Claude, ChatGPT or Antigravity does it look which account that app was started for. It doesn't read titles or contents, and keeps nothing. A session in a terminal counts too while **Settings > Agents > Name the conversation on screen at the icon by the clock** is on. When another program comes in front, the last account stays, as “Last in front”.
+
 ### The panel by the clock
 
 Under **Settings > Look > By the clock** you choose what the accounts in the panel stand under, and its size. This changes only the panel, and a search or **Show** in the window changes nothing in it.
@@ -685,6 +746,22 @@ Microsoft doesn't describe the value. OmniGraft says something only when it is t
 
 Some things work only while OmniGraft runs: alerts about limits, news from agents, daily backups, copies of conversations and dictation. While one of them is on and **Start with Windows** is off, its line in Settings offers to turn that on. Each asks until you answer, and never again after **No, thanks**. Turning **Start with Windows** off yourself also counts as an answer for what is on then. The answers are in `settings.json`.
 
+### Limit notifications to a messaging service
+
+**Settings > Notifications > More > Send limit notifications to a messaging service** sends each notification about a limit also to your phone or a channel. It is off until you set it up, and works while OmniGraft runs.
+
+| Service | What it needs |
+|---|---|
+| **ntfy** | A topic that you make up, and `https://ntfy.sh` or a server of your own. Whoever knows the topic can read along, so make it hard to guess. A topic that needs a sign-in doesn't work |
+| **Telegram** | The token of a bot of your own, from BotFather, and the number of the chat. Write to the bot once first |
+| **Discord**, **Slack** | The address of an incoming webhook of a channel |
+
+- **What is sent:** the title and the text of the notification, such as “Claude usage is low” and “work: 5-hour limit, 9% left. Resets 13:00.” Nothing else: no sign-in and no conversation. An account has the name that you see in OmniGraft, which is an email address if you named it so. The dialog shows it before you save, and **Send a test** sends a made-up one.
+- **When:** when the notification is shown on this PC. In quiet hours nothing is sent, and what was held back goes out when it is shown. Apps that you muted aren't sent. **Stay offline** stops all of it, and what couldn't be sent isn't sent later.
+- **With hidden names** it says “Claude 2” there too, and with **Hide details in notifications** only that there is news about an account.
+- **What the service gets:** besides the message, your IP address, as with any connection. It can keep the message, and so can everybody in the chat or channel.
+- **The topic, token or webhook** is encrypted for your Windows account, together with the service and server it is for. It isn't shown again, and is in no backup, message or log. The connection is always encrypted (`https`), and OmniGraft never follows a service to another address.
+
 ### Staying offline and the proxy
 
 **Settings > Windows and updates > Internet** has one switch and one proxy for everything that OmniGraft itself asks the internet for:
@@ -696,12 +773,16 @@ Some things work only while OmniGraft runs: alerts about limits, news from agent
 | The limit of Grok | nowhere: it is in a file that Grok has written |
 | Faults of the services | `status.claude.com`, `status.openai.com`, `status.moonshot.cn`, `status.x.ai` |
 | Updates of OmniGraft | `github.com`, `api.github.com` and where GitHub hands downloads on to |
+| Newer versions of the commands | `registry.npmjs.org`, `downloads.claude.ai`, `releases.openai.com`, `antigravity-cli-auto-updater-974169037036.us-central1.run.app`, `code.kimi.ai`, `x.ai` |
+| A newer Claude, only when you look for one | `claude.ai`, `downloads.claude.ai` |
+| Your pages of claude.ai, only while their window is open | `claude.ai` and whatever that site uses, as in a browser |
 | The speech model | `huggingface.co` and where it hands the download on to |
+| Limit notifications to a messaging service, only the one you set up | `ntfy.sh` or your own ntfy server, `api.telegram.org`, `discord.com` or `hooks.slack.com` |
 | The health check and the test of the connection | `status.claude.com`, `status.openai.com`, `github.com` |
 
-Prices, exchange rates and figures of the past need no internet. OmniGraft has no webhooks.
+Prices, exchange rates and figures of the past need no internet. OmniGraft can send to a webhook of Discord or Slack that you give it, and receives none.
 
-- **Stay offline** stops all of it, also `codex` and `agy` when OmniGraft starts them to read limits, a download that is under way, and the `omnigraft` command. Old figures stay with their age, and what waits says why. Nothing counts as a failure. What you start yourself still connects: accounts, sign-ins, terminals, the browser, answers to agents and updates of the commands. A version that is already downloaded can still be installed until you close OmniGraft; after that it has to be found on GitHub again. A download of an update that the switch stopped goes on once OmniGraft is online again, unless you cancel it, skip that version, or choose meanwhile that nothing is looked for or downloaded by itself. If you had chosen to install it, it is only downloaded then, and waits for you to restart, unless updates install by themselves. Nothing is [installed by itself](#updates-of-omnigraft) while offline, and no notification offers a version that would have to be downloaded first.
+- **Stay offline** stops all of it, also `codex` and `agy` when OmniGraft starts them to read limits, a download that is under way, and the `omnigraft` command. Old figures stay with their age, and what waits says why. Nothing counts as a failure. What you start yourself still connects: accounts, sign-ins, terminals, the browser, answers to agents, and installing or updating a command. A version that is already downloaded can still be installed until you close OmniGraft; after that it has to be found on GitHub again. A download of an update that the switch stopped goes on once OmniGraft is online again, unless you cancel it, skip that version, or choose meanwhile that nothing is looked for or downloaded by itself. If you had chosen to install it, it is only downloaded then, and waits for you to restart, unless updates install by themselves. Nothing is [installed by itself](#updates-of-omnigraft) while offline, and no notification offers a version that would have to be downloaded first.
 - **If your settings can't be read when OmniGraft starts**, nobody knows whether it may connect, so it doesn't. It looks at the file again and goes on as you chose as soon as it can be read. A file that is gone for a moment then says nothing either. If the file is damaged, OmniGraft and the `omnigraft` command stay offline until you turn the switch off, also after a new start: the new file then has `"Offline": null`, which stands for not chosen. No backup or reset makes a choice of that, and a restore only when **Stay offline** was on in the backup.
 - **Proxy: Same as Windows** is how it is without a choice, and includes the variables `HTTPS_PROXY` and `ALL_PROXY`. **No proxy** goes past both. **My own** takes an address with a port, for `http://` or `socks5://`, and names of sites that are reached without it; `*.example.com` stands for all below it. While your own proxy can't be used as it is set, nothing is read: OmniGraft never goes past it by itself.
 - **What doesn't use it:** `codex` and `agy`, which have proxy settings of their own, and all that you open.
@@ -923,6 +1004,39 @@ If another tool later copies one sign-in into two of the folders, it is still re
 If your usual Claude Code is later set to use the folder, the entry is left out of the list for as long as that lasts.
 If the folder can't be found, such as on a drive that isn't connected, the last limits and counts stay.
 ChatGPT and Antigravity sign-ins can't be added, because their commands would run in the folder and could change it.
+
+### Both sign-ins of a Claude account
+
+The Claude app and Claude Code sign in apart, so one account in the list can hold two people. Its details say of each whether it is
+signed in, whose it is as far as files on this PC tell, and for how many organizations the app has a sign-in.
+
+- **Whose Claude Code is** comes from `oauthAccount` in its file `.claude.json`: the email address, the name of the organization and two IDs.
+  That file can hold other private things. OmniGraft keeps nothing else of it, and saves, logs and sends nothing of it.
+  Claude Code writes the entry when somebody signs in, so after a sign-in was copied by another tool it can be out of date.
+- **Whose the app is** stands nowhere as a name. OmniGraft compares the IDs in its saved sign-in, as marks that can't be turned back, with what Claude Code of any
+  account in your list says. Only then it can show an email address or an organization. It never reads the cookies of the app, so it can't tell when the app has a sign-in saved but its page asks for a new one.
+- **Which organization the app uses** you choose in Claude's own menu. OmniGraft can't switch it, as that takes private requests to claude.ai.
+- **Limits of both:** when the two are surely of different people or organizations, the details show the limits of both. This is a second question to
+  the same address of Claude, `api.anthropic.com/api/oauth/usage`, with the other saved access token, right after the first was answered. Each of the two is asked at most once a minute. When Claude
+  asks to wait, both wait. A token that has expired isn't used, and none is ever renewed. When another account in the list is read with that sign-in already,
+  its figures are shown and nothing is asked. The second limits are not saved, and don't count for notifications, sums, the history or the icon.
+
+### Browser sign-ins and claude links
+
+Signing in to the Claude app with Google, a company or an emailed link ends in the browser, which hands a `claude:` link to Windows.
+Windows gives it to one program, normally your usual Claude, whichever window asked. With **Settings > Accounts and files > Ask which Claude a browser sign-in is for**
+OmniGraft can stand in between. It is off at first.
+
+- **Turning it on** only offers OmniGraft to Windows, for your user: `Software\Classes\OmniGraft.ClaudeLink`, `Software\OmniGraft\Capabilities` and a line in `Software\RegisteredApplications`, all in
+  `HKEY_CURRENT_USER`. Which program opens the links is your choice alone, and Windows protects it. So choose OmniGraft for CLAUDE in **Default apps**, which a button opens. OmniGraft reads the choice to show it, and never writes it or what Claude has registered.
+- **What happens with a link:** Windows starts a short OmniGraft of its own with it. A link that isn't an answer to a window goes on to your usual Claude. So does every link while no other account is open, or when that can't be told.
+  Otherwise it asks which Claude you started in, with nothing chosen. That account's Claude is then started with the link, and an open window takes it over. If that window was closed meanwhile, or you cancel, nothing is passed on.
+- **What stays secret:** such a link can hold a code that works once. It is never saved, logged, shown or given to the open OmniGraft. Like with any program, Windows has it in the command line of the programs it starts while they run.
+- **Taking it back:** the switch and uninstalling remove all three entries. If you had chosen OmniGraft in Windows, Windows may ask once what opens the links. Choose Claude then.
+- **Wrong choice:** the link of Google's sign-in is made for one window, so another may refuse it. One from an email could sign the wrong account in, so choose only the window you came from.
+
+OmniGraft has no sign-in of its own for the Claude app or Claude Code. [Anthropic doesn't allow](https://code.claude.com/docs/en/legal-and-compliance) other programs to offer that sign-in, and
+[Google blocks it](https://developers.googleblog.com/2021/06/upcoming-security-changes-to-googles-oauth-2.0-authorization-endpoint.html) inside other programs' windows. [The window for claude.ai](#your-chats-projects-and-artifacts-in-omnigraft) shows the site itself, and its sign-in is used for nothing else.
 
 ## Order and tags
 
@@ -1706,7 +1820,7 @@ above it keeps copies. **Copy and save > Keep a copy** does the same for any Cla
 
 ## Agents
 
-**Agents** lists the sessions of Claude Code, Codex, Kimi and Grok that are open now, grouped by what they do, with those that wait for you first. It only reads files the tools write by
+**Agents** lists the sessions of Claude Code, Codex, Antigravity, Kimi and Grok that are open now, grouped by what they do, with those that wait for you first. It only reads files the tools write by
 themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message, and saves nothing of the sessions but [which programs they started](#what-agents-left-running) and [which stopped ones you took off the list](#sessions-that-stopped-in-the-middle). It looks again every two seconds while it is open.
 The menu shows on every page how many wait for you, also when notifications are off. For that OmniGraft looks about every 12 seconds while its window is visible, and not when it is hidden or minimised, when conversations are turned off, or when you hid **Agents** from the menu. Notifications about agents come all the same.
 
@@ -1730,7 +1844,9 @@ The menu shows on every page how many wait for you, also when notifications are 
 - **Grok** lists the sessions it has on a screen in `active_sessions.json`, each with its program. `events.jsonl` beside the conversation says when a turn begins and ends. Grok notes a permission before it knows whether it has to ask you, and its automatic mode has 30 seconds to decide. So such a session counts as waiting only after 35 seconds. That goes for always-approve too, where a hook or a rule can still make Grok ask. If you gave the automatic mode longer in Grok's settings, it can show as waiting too early.
   A question or a plan to approve counts as waiting while the tool that asks it runs. What a helper agent of Grok asks isn't known, as helpers have sessions of their own that aren't in that list.
 - For both, a turn that began before the program that has the session open now is listed as "State unknown", as that program didn't begin it. Grok can run its turns in a program behind the terminals (`--leader`), so a turn that goes on after you opened the session in a new terminal counts as working from its next step on. All this comes from the public source of Kimi Code 2.11.1 and Grok Build 1.0.45 and hasn't been tried with the apps themselves yet.
-- **Antigravity** isn't listed yet. Its list of conversations has a state, but OmniGraft hasn't been tried with one that is at work.
+- **Antigravity:** its command `agy` keeps a file for each open conversation in `.gemini\antigravity-cli\presence` and holds a lock on it until it ends. OmniGraft tries to read the first byte, which fails while the lock is there, and locks nothing itself. The conversation's record, `transcript.jsonl`, says when you asked something and when the last answer came: an answer that asks for no tool, or a step that was stopped or refused, ends the turn.
+  That it waits for a permission is only in the log of that program, `cli-….log` in `log`. OmniGraft takes four kinds of line from there: that the program began, that it asks for a permission, that it was answered, and that a conversation was stopped. The log doesn't say which conversation asks. So nobody is said to wait while one program has several conversations at work, or when two programs began in the same second and share a log.
+  One that has written nothing for an hour in the middle of a turn is listed as "State unknown". The conversations of the Antigravity app aren't listed, because it keeps no such file. This was tried with `agy` 1.5.20.
 
 **Keep the PC awake** asks Windows not to go to sleep by itself: for some hours, or while a session works. OmniGraft then looks every 15 seconds, also when the window
 is closed, and stays on after a restart if you chose **While agents work**. A session that waits for you doesn't keep the PC awake, unless it is one of Codex in the middle of a turn, which may go on working meanwhile, or one of Kimi of which only a helper agent asks (for an hour at most, if it writes nothing). Nor does one that has written nothing for
@@ -1739,10 +1855,10 @@ setting is changed, and Windows ends the request when OmniGraft closes. `powercf
 
 **Go to its window** looks for the terminal that shows the session, or else for the nearest program above it that has a window, such as the Claude app. A tab inside
 a terminal can't be chosen from outside. For Codex it is the terminal of the program that has the session open. When that isn't known, the window is only found when all `codex` programs are in the same one. For a session on Kimi's web page there is no window to find.
-**Stop** ends the program of a session, for Claude Code, and for Kimi in a terminal that has only that session. A program of Codex or Grok can have several sessions, so those are closed in their own window.
+**Stop** ends the program of a session, for Claude Code, and for Kimi in a terminal that has only that session. A program of Codex, Antigravity or Grok can have several sessions, so those are closed in their own window.
 `omnigraft agents` prints the same list. **Agents** is gone when **Settings > Conversations > Show conversations** is off.
 
-**Messages and answers to Kimi and Grok** can't be sent from here, and the window says so for such a session. Neither app has an official way into a session that is open: Kimi refuses a second program while one has the session, its web page needs a sign-in of its own, and its hooks can only watch a permission being asked. Grok would take a message only as a second program that writes to the same conversation, and a hook that answers would need a change in Grok's settings and be called before every tool, not when Grok asks.
+**Messages and answers to Kimi and Grok** can't be sent from here, and the window says so for such a session. Neither app has an official way into a session that is open, and none is known for Antigravity: Kimi refuses a second program while one has the session, its web page needs a sign-in of its own, and its hooks can only watch a permission being asked. Grok would take a message only as a second program that writes to the same conversation, and a hook that answers would need a change in Grok's settings and be called before every tool, not when Grok asks.
 
 ### Messages to Codex
 
@@ -1926,9 +2042,19 @@ Off until you turn it on under **Settings > Dictation**. It is new: it was tried
 - **Key:** Windows tells OmniGraft when the chosen key is pressed, F9 at first. Escape cancels while it listens and writes. Before it types, OmniGraft looks whether Shift, Ctrl, Alt or the Windows key is still
   held, and waits for that. It sees no other key. It is always one key alone, so it can’t be the same as the shortcut key for usage, which needs two of Ctrl, Alt and Shift. Other programs don't get the
   chosen key while dictation is ready. When dictation is off or has no model, they do.
+  With **Hands-free**, you press the key once to begin and again to end, instead of holding it.
   If you gave the key to something in OmniGraft's window, dictation doesn't take it. **Settings > Dictation** then says what the key does, and you choose another one or give it to dictation. If another program has it too, nothing changes and the text says so. As soon as the key is free, dictation uses it.
-- **Microphone:** the one chosen in Windows, open only while the key is held and for 2 minutes at most.
-- **Recognising:** on this PC, with the processor, which needs AVX2 unless it is an ARM one. The model leaves memory after 5 minutes without use, or after 30 seconds in low-resource mode. Sound and words are never written to a file or a log.
+- **Microphone:** the one chosen in Windows, open only while you dictate and for 2 minutes at most.
+- **Recognising:** on this PC, with the processor, which needs AVX2 unless it is an ARM one. The model leaves memory after 5 minutes without use, or after 30 seconds in low-resource mode. Sound is never written to a file, and the words only if you turn on **Keep what I dictate**. Neither gets into a log.
+- **Type it in English** translates what you say in another language, with the same model on this PC. It hasn't been tried yet with a person speaking.
+- **Your words:** all of this is done on this PC by plain rules, without a model or a service, before anything is typed. The three work in this order.
+  - **Tidy up the words**, off at first, leaves out sounds such as “um” and “uh”, corrects spaces, and gives the first word a capital. It knows such sounds for English, German, French, Dutch, Spanish and Italian. What may be a word stays, such as “um” in German or “UM” as a name.
+  - **Names and words** has one on each line. `OmniGraft` corrects the capitals, also when it was heard as “omni graft”. `cloud code = Claude Code` puts the right side in place of what was heard. Only whole words count, nothing is guessed, and what was put in isn't looked at again.
+  - **Spoken shortcuts** has lines such as `my address = 12 Example Street`. Say the left side and the right side is typed. Said alone, it is typed without the full stop that the speech model adds. A shortcut is always one line, as a line break would send a message or run a command.
+  - The lists are part of your settings, and so also of a backup of them. While names are hidden, they are out of sight and still work.
+- **Past dictations:** nothing is kept until you turn on **Keep what I dictate**. Then the words are written to `dictations.jsonl` as plain text, which only your Windows user may read, and so may every program that runs as that user. They are kept for 7, 30 or 90 days or a year, as you choose, and at most 1,000.
+  Older ones are deleted at the start and every hour, also after you turned it off. The list has the words, the time spoken and the words a minute. There you copy one again, or delete one or all. Words in writing without spaces, such as Japanese, aren't counted.
+  Nothing is kept of what you speak into a box that is for a password at any moment while OmniGraft types, or whose program doesn't say in time what it is. A program that says it wrongly can't be recognised, and a password asked for in a terminal never is. The list isn't part of a backup, the same settings on several PCs, the report of a problem or the log. **Erase everything** deletes it.
 - **Typing:** the words are typed as signs into the box that had the keyboard when you pressed the key. OmniGraft types nothing into a box known to be for a password, onto a button, an entry of a list or a page or box that is only for reading, or into a
   window with more rights, such as one that runs as administrator. If you went somewhere else, it stops as far as it can tell. Words that weren't typed are shown to copy.
   Not every program tells what has the keyboard. One that doesn't say that it has no box for text still gets the letters, and may take them as its shortcuts.

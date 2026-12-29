@@ -72,7 +72,7 @@ public static partial class Usage
                 _ => await ReadAntigravityAsync(account, () => Take(null), cancel),
             };
             gate.Answered(account, whose, same, signIn);
-            LastReading.Save(account, saved, report, signIn, gate);
+            if (!gate.IsSecond) LastReading.Save(account, saved, report, signIn, gate);
             return report;
         }
         catch (BusyException e)

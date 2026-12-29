@@ -1,0 +1,64 @@
+<Window x:Class="OmniGraft.App.DictationsDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="Past dictations" ShowInTaskbar="False" ResizeMode="CanResize" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="UsageStyles.xaml" />
+        <ResourceDictionary Source="Talks.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <DataTemplate x:Key="PastDictation" DataType="{x:Type local:DictationRow}">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" Style="{StaticResource Quiet}" Margin="12,2,0,0" />
+          <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+        </DockPanel>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Window.Resources>
+  <DockPanel x:Name="Root" Background="Transparent">
+    <DockPanel DockPanel.Dock="Bottom" MaxWidth="812" Margin="24,8,24,12">
+      <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" IsCancel="True" MinWidth="96" VerticalAlignment="Bottom" Margin="8,4,0,4" />
+      <WrapPanel>
+        <Button x:Name="CopyButton" Content="_Copy" Click="CopyChosen" MinWidth="80" Margin="0,4,8,4" IsEnabled="{Binding HasChosen}" />
+        <Button x:Name="DeleteButton" Content="_Delete…" Click="DeleteChosen" Margin="0,4,8,4" IsEnabled="{Binding HasChosen}" />
+        <Button x:Name="AllButton" Content="Delete _all…" Click="DeleteAll" Margin="0,4,8,4" IsEnabled="{Binding CanDeleteAll}" />
+      </WrapPanel>
+    </DockPanel>
+    <!-- What came of the buttons, right above them. -->
+    <TextBlock x:Name="Answer" DockPanel.Dock="Bottom" Text="{Binding Answer}" TextWrapping="Wrap" MaxWidth="812" Margin="26,8,26,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+    <Grid MaxWidth="860">
+      <DockPanel Visibility="{Binding HasRows, Converter={StaticResource Shown}}">
+        <StackPanel DockPanel.Dock="Top" Margin="26,16,26,4">
+          <WrapPanel Visibility="{Binding HasFigures, Converter={StaticResource Shown}}">
+            <StackPanel Margin="0,0,32,4">
+              <TextBlock Text="Words" Style="{StaticResource Quiet}" />
+              <TextBlock x:Name="WordCount" Text="{Binding WordCount}" Style="{StaticResource Figure}" />
+            </StackPanel>
+            <StackPanel Margin="0,0,32,4">
+              <TextBlock Text="Time spoken" Style="{StaticResource Quiet}" />
+              <TextBlock x:Name="TimeSpoken" Text="{Binding TimeSpoken}" Style="{StaticResource Figure}" />
+            </StackPanel>
+            <StackPanel Margin="0,0,0,4">
+              <TextBlock Text="Words a minute" Style="{StaticResource Quiet}" />
+              <TextBlock x:Name="Speed" Text="{Binding Speed}" Style="{StaticResource Figure}" />
+            </StackPanel>
+          </WrapPanel>
+          <TextBlock Style="{StaticResource Quiet}" Text="{Binding About}" />
+          <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+        </StackPanel>
+        <ListBox x:Name="List" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource PastDictation}" SelectedItem="{Binding Chosen}" Background="Transparent" BorderThickness="0" Padding="0,0,0,12"
+               PreviewKeyDown="ListKey" MouseDoubleClick="RowClicked" TextSearch.TextPath="Text" AutomationProperties.Name="Past dictations" AutomationProperties.HelpText="Enter copies the words"
+               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource TalkItem}" />
+      </DockPanel>
+      <StackPanel Style="{StaticResource Nothing}" Margin="24" VerticalAlignment="Center" Visibility="{Binding EmptyTitle, Converter={StaticResource HasText}}">
+        <TextBlock Text="&#xE720;" Style="{StaticResource Glyph}" FontSize="28" HorizontalAlignment="Center" Margin="0,0,0,12" />
+        <TextBlock x:Name="EmptyTitle" Text="{Binding EmptyTitle}" Style="{StaticResource NothingTitle}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Text="{Binding EmptyHint}" Style="{StaticResource NothingHint}" />
+      </StackPanel>
+    </Grid>
+  </DockPanel>
+</Window>

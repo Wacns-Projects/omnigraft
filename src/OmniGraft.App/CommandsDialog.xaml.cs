@@ -12,7 +12,7 @@ namespace OmniGraft.App;
 /// <summary>One copy of a command, with what can be done about it.</summary>
 internal sealed class CopyLine(CommandCopy copy, bool isOneOfSeveral) : Observable
 {
-    private string answer = "", removeAnswer = "";
+    private string answer = "", removeAnswer = "", newer = "";
     private bool isFree = true;
 
     public CommandCopy Copy => copy;
@@ -34,6 +34,9 @@ internal sealed class CopyLine(CommandCopy copy, bool isOneOfSeveral) : Observab
         // Only worth saying when it isn't the same one.
         copy is { OmniGraftUses: true, WindowsUses: false } ? Phrase.Of("OmniGraft uses this one") : "",
     }.Where(t => t.Length > 0));
+
+    /// Which version is out, when that is a newer one.
+    public string Newer { get => newer; set => Set(ref newer, value); }
 
     public bool CanBeUpdated => copy.UpdateLine is not null;
     public bool IsFree { get => isFree; set => Set(ref isFree, value); }
@@ -59,6 +62,7 @@ internal sealed class CopyLine(CommandCopy copy, bool isOneOfSeveral) : Observab
 internal sealed class CommandPart(Provider app, bool hasOther = false) : Observable
 {
     private string answer = "", note = "";
+    private bool isFree = true;
     private IReadOnlyList<CopyLine>? copies;
 
     public Provider App => app;
@@ -79,8 +83,10 @@ internal sealed class CommandPart(Provider app, bool hasOther = false) : Observa
         : Copies.Count(c => c.IsOneOfSeveral) is > 1 and var count ? Phrase.Count(count, $"{Name}: 1 copy.", $"{Name}: {Numbers.Count(count):count} copies.") : Phrase.Of($"{Name}: installed.");
     /// About an update of a copy that isn't in the list.
     public string Note { get => note; set => Set(ref note, value); }
-    public string InstallText => Phrase.Of($"This is {Commands.Maker(app)}’s own command. Paste it into PowerShell. It downloads {Name} and installs it.");
+    public string InstallText => Phrase.Of($"This is {Commands.Maker(app)}’s own command. It downloads {Name} and installs it. OmniGraft can run it in a terminal, or you can paste it into PowerShell.");
     public string InstallLine => Commands.InstallLine(app);
+    public string InstallButtonSpoken => Phrase.Of($"Install {Name}");
+    public bool IsFree { get => isFree; set => Set(ref isFree, value); }
     public string InstallSpoken => Phrase.Of($"Command that installs {Name}");
     public string CopyInstallSpoken => Phrase.Of($"Copy the command that installs {Name}");
     public string PageSpoken => Phrase.Of($"Open {Commands.Maker(app)}’s page about {Name}");
@@ -90,7 +96,16 @@ internal sealed class CommandPart(Provider app, bool hasOther = false) : Observa
     {
         var several = found.Count(c => c.Source != CommandSource.App) > 1;
         (copies, Problem) = (found.Select(c => new CopyLine(c, several)).ToList(), null);
+        Tell(newer);
         Changed("");
+    }
+    private IReadOnlyDictionary<string, string> newer = new Dictionary<string, string>();
+    /// What is out, by the file of the copy that is older. It is kept for the next look, when a copy that was updated isn't older any more.
+    public void Tell(IReadOnlyDictionary<string, string> found)
+    {
+        newer = found;
+        foreach (var line in Copies)
+            line.Newer = newer.GetValueOrDefault(line.File) is not { } its || !CommandNews.IsNewer(its, line.Copy.Version) ? "" : Phrase.Of($"Version {its} is out.");
     }
     public void Fail(string problem) { Problem = problem; Changed(""); }
 }
@@ -129,17 +144,43 @@ internal partial class CommandsDialog : Window
             if (isClosed) return;
             Summarize();
             Announce(Summary);
+            await LookForNewerAsync();
         };
     }
 
-    private void Summarize() => Summary.Text = string.Join(" ", parts.Select(p => p.Summary));
+    private void Summarize()
+    {
+        var older = parts.SelectMany(p => p.Copies).Count(c => c.Newer.Length > 0);
+        Summary.Text = string.Join(" ", parts.Select(p => p.Summary).Append(older == 0 ? "" : Phrase.Count(older, $"A newer version is out for 1 copy.", $"A newer version is out for {Numbers.Count(older):count} copies.")).Where(t => t.Length > 0));
+    }
+
+    /// Asks which versions are out, for the copies that are here.
+    private async Task LookForNewerAsync()
+    {
+        var copies = parts.SelectMany(p => p.Copies).Select(c => c.Copy).ToList();
+        if (copies.Count == 0) return;
+        (IReadOnlyDictionary<string, string> Newer, bool Complete)? found;
+        try { found = await model.NewerCommandsAsync(copies); }
+        // It is only an extra, and what is on this PC stands there already.
+        catch (Exception e) when (e is not OutOfMemoryException) { found = (new Dictionary<string, string>(), false); }
+        if (isClosed) return;
+        if (found is { } its) foreach (var part in parts) part.Tell(its.Newer);
+        VersionState.Text = found is null ? Phrase.Of("Newer versions weren’t looked for.") + " " + model.WhyOffline : found.Value.Complete ? "" : Phrase.Of("For some copies, OmniGraft couldn’t find out whether a newer version is out.");
+        VersionState.Visibility = VersionState.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var before = Summary.Text;
+        Summarize();
+        // The first sentence was read out already, and nothing new is no news.
+        if (Summary.Text != before) Announce(Summary);
+    }
 
     private async Task FirstLookAsync(CommandPart part)
     {
         // Asked first: one that ends while this looks still has to be answered.
         var running = model.CommandUpdate(part.App);
         await LookAsync(part);
-        if (running is { } its && !isClosed) Follow(part, its.Copy, its.Ended, false);
+        if (running is not { } its || isClosed) return;
+        if (its.Copy is { } copy) Follow(part, copy, its.Ended, false);
+        else FollowInstall(part, its.Ended, false);
     }
 
     private async Task LookAsync(CommandPart part)
@@ -159,6 +200,42 @@ internal partial class CommandsDialog : Window
         };
         var first = copy.App is Provider.Kimi or Provider.Grok ? Phrase.Of($"While a session of {name} is open, it isn’t started.") : Phrase.Of($"Close open sessions of {name} first, or the update may fail.");
         return $"{Phrase.Of($"Update {name}?")}\n\n{Phrase.Of("A terminal opens and runs this:")}\n\n{copy.UpdateLine}\n\n{installs} {first}";
+    }
+
+    internal static string InstallQuestion(Provider app)
+    {
+        var (name, maker) = (Apps.CliName(app), Commands.Maker(app));
+        return $"{Phrase.Of($"Install {name}?")}\n\n{Phrase.Of("A terminal opens and runs this:")}\n\n{Commands.InstallRuns(app)}\n\n{Phrase.Of($"{maker}’s own installer then downloads {name} and installs it for your Windows account. It can add its folder to your PATH, the list of folders that terminals search.")}";
+    }
+
+    private void Install(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        var part = (CommandPart)button.DataContext;
+        var hadKeyboard = FocusManager.GetFocusedElement(this) == button;
+        if (!part.IsFree || !Confirm(InstallQuestion(part.App))) return;
+        FollowInstall(part, model.InstallCommandAsync(part.App), hadKeyboard);
+    }
+
+    /// Shows an installation that runs, and what is here afterwards.
+    private async void FollowInstall(CommandPart part, Task<string> ended, bool hadKeyboard)
+    {
+        // Where the button is, or above the copies once it is gone.
+        void Say(string text) { UpdateLayout(); (part.Answer, part.Note) = part.IsMissing ? (text, "") : ("", text); }
+        part.IsFree = false;
+        Say(Phrase.Of("Running in a terminal. Close it when it is done."));
+        var problem = await ended;
+        if (isClosed) return;
+        if (problem.Length == 0)
+        {
+            await LookAsync(part);
+            if (isClosed) return;
+            Summarize();
+        }
+        part.IsFree = true;
+        Say(problem.Length > 0 ? problem : part.Problem is not null ? "" : part.IsMissing ? Phrase.Of($"{part.Name} still isn’t here. The installation failed or was stopped.")
+            : Phrase.Of($"{part.Name} is installed. Open a new terminal to use it there."));
+        if (hadKeyboard) FindPlace(part.IsMissing ? part : part.Copies.FirstOrDefault());
     }
 
     private void Update(object sender, RoutedEventArgs e)
@@ -205,11 +282,11 @@ internal partial class CommandsDialog : Window
     }
 
     /// The button was off, and may be another one now, which would leave the keyboard nowhere.
-    private void FindPlace(CopyLine? line)
+    private void FindPlace(object? line)
     {
         // Whoever went elsewhere meanwhile stays there.
         if (FocusManager.GetFocusedElement(this) is UIElement { IsVisible: true, IsEnabled: true } held && held != this && (held as FrameworkElement)?.DataContext != line) return;
-        var place = ChatWindow.Parts<Button>(List).FirstOrDefault(b => b.Name == "UpdateButton" && b.DataContext == line) ?? CloseButton;
+        var place = ChatWindow.Parts<Button>(List).FirstOrDefault(b => b.Name is "UpdateButton" or "InstallButton" && b.DataContext == line) ?? CloseButton;
         // Taking the keyboard would bring this window in front of the one in use. It is found there when the person comes back.
         if (IsActive) place.Focus();
         else FocusManager.SetFocusedElement(this, place);

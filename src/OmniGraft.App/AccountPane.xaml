@@ -54,28 +54,41 @@
           <Button x:Name="OpenButton" Content="{Binding Action}" Click="Open" HorizontalAlignment="Stretch" IsEnabled="{Binding Installed}" AutomationProperties.Name="{Binding ActionSpoken}"
                   Visibility="{Binding CanOpen, Converter={StaticResource Shown}}" />
 
+          <TextBlock x:Name="OldText" Text="{Binding OldText}" Style="{StaticResource Quiet}" local:Messages.IsMessage="True" Margin="0,8,0,0" Visibility="{Binding OldText, Converter={StaticResource HasText}}" />
+          <Button x:Name="OldButton" Content="{local:Said Restart…}" Click="Restart" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="{Binding RestartOldSpoken}"
+                  Visibility="{Binding CanRestartOld, Converter={StaticResource Shown}}" />
+
           <StackPanel>
             <TextBlock Text="Limits" local:Languages.About="a heading" Style="{StaticResource PaneHeading}" />
             <!-- Only when the one above the list can’t be seen. -->
             <ContentControl x:Name="BarKey" Focusable="False" />
+            <TextBlock Text="{Binding FirstTitle}" Style="{StaticResource PaneSubheading}" Visibility="{Binding FirstTitle, Converter={StaticResource HasText}}" />
             <ItemsControl ItemsSource="{Binding Limits}" ItemTemplate="{StaticResource CardLimit}" Focusable="False" AutomationProperties.Name="Limits" />
             <TextBlock Text="{Binding Outlook}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding Outlook, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
-            <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding ReadWithAlone}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding ReadWithAlone, Converter={StaticResource HasText}}" />
             <DockPanel Margin="0,4,0,0" Visibility="{Binding ShownNote, Converter={StaticResource HasText}}">
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,2,8,0" VerticalAlignment="Top" local:AppFont.Beside="14" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
                          Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
               <TextBlock Text="{Binding ShownNote}" local:Messages.SaysAgain="True" Style="{StaticResource Quiet}" local:Messages.IsMessage="True" />
             </DockPanel>
+            <!-- The limits of the entry's other sign-in, when that is somebody else's. -->
+            <StackPanel x:Name="SecondGroup" Margin="0,8,0,0" Visibility="{Binding SecondTitle, Converter={StaticResource HasText}}">
+              <TextBlock Text="{Binding SecondTitle}" Style="{StaticResource PaneSubheading}" />
+              <ItemsControl ItemsSource="{Binding SecondLimits}" ItemTemplate="{StaticResource CardLimit}" Focusable="False" AutomationProperties.Name="{Binding SecondTitle}" />
+              <TextBlock Text="{Binding SecondNote}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding SecondNote, Converter={StaticResource HasText}}" />
+            </StackPanel>
             <!-- The answer to Refresh, beside the button. -->
             <TextBlock Text="{Binding LimitNote}" local:Messages.SaysAgain="True" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding LimitNote, Converter={StaticResource HasText}}" />
             <ItemsControl x:Name="LimitLines" Style="{StaticResource Lines}" AutomationProperties.Name="Limits" />
           </StackPanel>
 
           <TextBlock Text="Account" local:Languages.About="a heading" Style="{StaticResource PaneHeading}" />
-          <TextBlock Text="{Binding Identity}" Style="{StaticResource Fact}" />
+          <TextBlock Text="{Binding IdentityAlone}" Style="{StaticResource Fact}" Visibility="{Binding IdentityAlone, Converter={StaticResource HasText}}" />
+          <TextBlock Text="{Binding SignInStates}" Style="{StaticResource Fact}" Visibility="{Binding SignInStates, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding PlanText}" Style="{StaticResource Fact}" Visibility="{Binding PlanText, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding PaidText}" Style="{StaticResource Fact}" Visibility="{Binding PaidText, Converter={StaticResource HasText}}" />
+          <TextBlock Text="{Binding SignInEndText}" Style="{StaticResource Fact}" Visibility="{Binding SignInEndText, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding Subscribed}" Style="{StaticResource Fact}" Visibility="{Binding Subscribed, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding TagText}" Style="{StaticResource Fact}" Visibility="{Binding TagText, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding Note}" Style="{StaticResource Fact}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />

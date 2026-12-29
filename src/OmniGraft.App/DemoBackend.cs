@@ -93,7 +93,9 @@ internal partial class DemoBackend : IBackend
     /// Whether the newest Claude is installed, or was only downloaded.
     public bool IsUpdated { get; init; }
     public ClaudeVersions? ClaudeVersions() => HasNoApps ? null : IsUpdated ? new(Newest) : new(new(19, 39161, 7, 0), Newest);
-    public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).Select(a => new OpenAccount(a, false)).ToList(); }
+    public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).Select(a => new OpenAccount(a, false) { Old = HasOldRuns && a.Provider == Provider.Claude ? new("19.39161.7", "19.56994.1") : null }).ToList(); }
+    /// The accounts of Claude that are open have been so since before its update.
+    public bool HasOldRuns { get; init; }
 
     // Its accounts aren't real, so no update closes them.
     public IReadOnlyList<int> ClaudeProcesses() => [];
@@ -104,10 +106,10 @@ internal partial class DemoBackend : IBackend
 
     public SignIn ReadSignIn(Account a) => a.LimitsOnly ? new(true, null) : Id(a) switch
     {
-        "Claude/default" => new(true, null) { Claude = new(new("you", "a"), null) },
+        "Claude/default" => new(true, null) { Claude = new(new("you", "a"), null), Accounts = new(SavedLogin.Works, SavedLogin.None) { AppWho = "you", AppOrganisation = "own", Organisations = 1 } },
         // Its Claude Code is signed in as the person's own account.
-        "Claude/work" => new(true, null) { Claude = new(new("client", "b"), new(null, "a")) },
-        "Claude/studio" => new(true, null) { Claude = new(null, new(null, "c")) },
+        "Claude/work" => new(true, null) { Claude = new(new("client", "b"), new(null, "a")), Accounts = new(SavedLogin.Works, SavedLogin.Works) { AppWho = "client", AppOrganisation = "studio", Organisations = 1, Owner = new("you@example.com", "you@example.com’s Organization") { Who = "you", OrganisationMark = "own" } } },
+        "Claude/studio" => new(true, null) { Claude = new(null, new(null, "c")), Accounts = new(SavedLogin.None, SavedLogin.Works) { Owner = new("team@studio.example", "Studio") { Who = "team", OrganisationMark = "studio" } } },
         "ChatGpt/default" when IsFirst && !hasSignedIn => new(false, null),
         "ChatGpt/default" or "ChatGpt/laptop" => new(true, "you@example.com") { Allowance = "demo|YOU@EXAMPLE.COM", Paid = new(DateTimeOffset.Now.AddDays(24), DateTimeOffset.Now.AddDays(-1)) },
         "ChatGpt/work" => new(true, "you@work.example") { Paid = new(DateTimeOffset.Now.AddDays(-3), DateTimeOffset.Now.AddDays(-20)) },
@@ -117,6 +119,9 @@ internal partial class DemoBackend : IBackend
         "Kimi/studio" => new(false, null),
         _ => HasMany ? new(true, null) : new(false, null),
     };
+
+    /// Its only entry with two people is given the figures of the first.
+    public Task<UsageReport> ReadOtherUsage(Account a, string source, CancellationToken cancel) => ReadUsage(Account.Default(Provider.Claude), cancel);
 
     public async Task<UsageReport> ReadUsage(Account a, CancellationToken cancel)
     {
@@ -314,6 +319,7 @@ internal partial class DemoBackend : IBackend
     public void Open(Account account) { lock (gate) open.Add(Id(account)); SignInSoon(account); }
     public CloseResult Close(Account account) { lock (gate) open.Remove(Id(account)); return CloseResult.Closed; }
     public void Quit(Account account) => Close(account);
+    public bool AskToEnd(Account account) => Close(account) == CloseResult.Closed;
     public void CreateShortcut(Account account) { }
     public void OpenTerminal(Account account, string? folder = null) 
     {
@@ -353,6 +359,9 @@ internal partial class DemoBackend : IBackend
         _ => [],
     };
     public Task UpdateCommandAsync(CommandCopy copy) => throw new GraftException(Phrase.Of("The demo updates nothing."));
+    public Task InstallCommandAsync(Provider app) => throw new GraftException(Phrase.Of("The demo installs nothing."));
+    public Task<(IReadOnlyDictionary<string, string> Newer, bool Complete)> NewerCommandsAsync(IReadOnlyList<CommandCopy> copies) =>
+        Task.FromResult<(IReadOnlyDictionary<string, string>, bool)>((copies.Where(c => c.Version == "2.1.301").ToDictionary(c => c.File, _ => "2.1.358"), true));
     public ChatResume ResumeOf(Chat chat, string? folder = null) => chat.OnlyRead is { } why ? new(why) : chat.Folder.Length > 0 ? new(null, chat.Folder) { Note = ChatResume.NoteOf(chat) } : ChatResume.Of(chat);
     public string? ResumeCaution(Chat chat) => null;
     public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null) => OpenTerminal(signer ?? chat.Home);
@@ -368,7 +377,8 @@ internal partial class DemoBackend : IBackend
     public void ShowStatusLineFile(Account account) => ShowFolder(account);
     public bool HasBrowser(Account account) => account.Name == "studio";
     public bool HasWebSignIn(Account account) => HasBrowser(account);
-    public string OpenBrowser(Account account) => throw new GraftException(Phrase.Of("The demo doesn’t open a browser."));
+    public (string Folder, bool IsNew) OnlineFolder(Account account) => throw new GraftException(Phrase.Of("The demo doesn’t open a web page."));
+    public string OpenBrowser(Account account, string? page = null) => throw new GraftException(Phrase.Of("The demo doesn’t open a browser."));
     public IReadOnlyDictionary<string, Figures> LoadFigures() => new Dictionary<string, Figures>();
     public void SaveFigures(IReadOnlyDictionary<string, Figures> figures) { }
     private readonly Dictionary<string, List<LimitReading>> history = [];
@@ -437,7 +447,9 @@ internal partial class DemoBackend : IBackend
     private static AccountLink For(Account account) => new(MainModel.Key(account), account.Created);
 
     public Task<int?> RunCommandAsync(string program, string arguments, LimitEvent what, CancellationToken cancel) => Task.FromResult<int?>(0);
-    public Settings LoadSettings() => IsUnread ? Settings.Unread("", isDamaged: false) : settings;
+    public Settings LoadSettings() => IsUnread ? Settings.Unread("", isDamaged: false) : Look ?? settings;
+    /// The look of the real app, for a window that needs nothing else of it.
+    public Settings? Look { get; init; }
     /// Only for the view about it.
     public bool IsUnread { get; init; }
     public void SaveSettings(Settings changed) { }
