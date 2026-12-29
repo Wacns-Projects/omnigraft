@@ -85,6 +85,8 @@ ChatGPT account also has an icon near the clock with the same two choices.
 - **Antigravity:** the `agy` command must be installed, up to date and signed in. For
   an extra account, choose **Refresh usage** once after you sign in. Until then OmniGraft
   may not be able to tell that you did, and does not ask by itself.
+  If it says that the saved sign-in couldn't be used, check the internet connection first. The figures come back
+  by themselves. Sign in again only if the connection works and the message stays.
 
 ## accounts.json can't be read
 

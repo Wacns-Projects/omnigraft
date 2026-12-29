@@ -121,7 +121,7 @@ public static partial class Usage
 
     /// Starts a command with no window, hands it to the caller, and always ends it, if need be after returning.
     private static async Task<T> WithCommandAsync<T>(ProcessStartInfo start, TimeSpan timeout, string app,
-        Func<Process, CancellationToken, Task<T>> use, CancellationToken cancel, TimeSpan? timeToFinish = null, string aim = "report usage", Action<Task<string>>? errors = null, Account? user = null, bool untilItEnds = false)
+        Func<Process, CancellationToken, Task<T>> use, CancellationToken cancel, TimeSpan? timeToFinish = null, string aim = "report usage", Action<Task<string>>? errors = null, Account? user = null, bool untilItEnds = false, Func<StreamReader, Task>? listen = null, bool alone = false)
     {
         start.CreateNoWindow = true;
         start.Environment[RunningCommands.Mark] = "1";
@@ -137,8 +137,10 @@ public static partial class Usage
         try
         {
             process = Process.Start(start) ?? throw new GraftException(Phrase.Of($"The {app} command didn't start."));
+            if (alone) OneProgram.Keep(process);
             // Left unread, a full error pipe would stop the command. What it says may name the account, so it is dropped.
-            if (errors is null) _ = process.StandardError.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
+            if (listen is not null) _ = listen(process.StandardError);
+            else if (errors is null) _ = process.StandardError.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
             else errors(process.StandardError.ReadToEndAsync(CancellationToken.None));
             var answer = await use(process, limit.Token);
             answered = true;

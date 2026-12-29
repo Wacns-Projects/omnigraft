@@ -25769,6 +25769,10 @@ msgid "It is too large."
 msgstr ""
 
 #: Usage.Antigravity.cs
+msgid "Antigravity couldn't use its saved sign-in. Check the internet connection. If that works, open this account and sign in again."
+msgstr ""
+
+#: Usage.Antigravity.cs
 msgid "This version of the Antigravity command can't report usage. Update it, then try again."
 msgstr ""
 

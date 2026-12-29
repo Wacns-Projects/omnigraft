@@ -100,6 +100,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.43 | Going on where work stopped | Done |
 | 0.7.44 | Kimi and Grok catch up, and closer looks | Done |
 | 0.7.45 | Calm taskbar during an update | Done |
+| 0.7.46 | No sign-in pages out of nowhere | Done |
 | 0.8 | The app itself, your accounts and closer looks | 54 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
@@ -738,6 +739,10 @@ Tried with made-up accounts only so far, not with real ones.
 ## 0.7.45: Calm taskbar during an update
 
 - [x] **Nothing moves in the taskbar during an update**: The buttons of open accounts no longer come together, part again and flicker while OmniGraft updates itself.
+
+## 0.7.46: No sign-in pages out of nowhere
+
+- [x] **Reading limits never opens a sign-in page**: When Antigravity can’t renew its saved sign-in, such as without internet, the check of its limits no longer makes it open the browser, except with a command from Scoop or Chocolatey. It says what to do, and tries again later.
 
 ## 0.8: The app itself, your accounts and closer looks
 

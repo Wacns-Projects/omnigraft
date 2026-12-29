@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.46
+
+- Fixed: OmniGraft’s check of Antigravity’s limits could open Google’s sign-in page every 10 minutes, for example after a while without internet, although you were still signed in. The check can no longer open anything, except with an `agy` installed through Scoop or Chocolatey. The figures come back by themselves once the connection does.
+
 ## 0.7.45
 
 - Fixed: during an update of OmniGraft, the taskbar buttons of open accounts came together under one, then parted and flickered. They now stay as they are.
