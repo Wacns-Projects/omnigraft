@@ -405,6 +405,9 @@ They can't read the saved logins.
   `agy` could otherwise start a sign-in. A version of `agy` too old to know the
   command answers it as a question, which uses a little quota, so OmniGraft does not
   ask it again until it is updated or OmniGraft is restarted.
+  When `agy` can't renew its saved sign-in, for example without internet, it opens the browser to sign in anew. From 0.7.46
+  Windows refuses every program that `agy` wants to start during this check, so no page opens. OmniGraft says that the sign-in couldn't be
+  used and asks again at the next check. A copy of `agy` from Scoop or Chocolatey is left out of this, because there a small program has to start the real one.
   Starting `agy`, even only for this, can take back a permission that a conversation in the same home folder waits for, or
   go on with one that was cut short. That was seen with version 1.5.20. So OmniGraft first looks in `.gemini/antigravity-cli`,
   at the state in `conversation_summaries.db` and at the state of each step in `conversations`, and doesn't start `agy` while

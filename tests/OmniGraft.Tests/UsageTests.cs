@@ -212,6 +212,44 @@ public sealed class UsageTests : IDisposable
         Assert.Equal(3, report.Limits.Count);
     }
 
+    /// So it can't open the browser to sign in, which it does by starting another program.
+    [Fact]
+    public async Task Antigravity_cannot_start_another_program_while_it_is_asked()
+    {
+        var (started, tried) = (Path.Combine(_root, "started"), Path.Combine(_root, "tried"));
+        var report = await Usage.AskAntigravityAsync(Script($$"""
+            try { & $env:ComSpec /c "echo x> {{started}}" } catch { [IO.File]::WriteAllText('{{tried}}', 'x') }
+            [Console]::Out.Write('{{AntigravityAnswer.ReplaceLineEndings(" ")}}')
+            """), TimeSpan.FromSeconds(60), () => { }, default);
+        Assert.Equal(3, report.Limits.Count);
+        Assert.True(File.Exists(tried));
+        Assert.False(File.Exists(started));
+    }
+
+    [Fact]
+    public async Task Antigravity_that_wants_a_new_sign_in_is_not_waited_for()
+    {
+        var clock = Stopwatch.StartNew();
+        var error = (await Assert.ThrowsAsync<GraftException>(() => Usage.AskAntigravityAsync(Script("""
+            [Console]::Error.WriteLine('Authentication required. Please visit the URL to log in:')
+            [Console]::Error.WriteLine('  https://example.com/you@example.com')
+            Start-Sleep 90
+            """), TimeSpan.FromSeconds(80), () => { }, default))).Message;
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60));
+        Assert.Contains("internet", error);
+        Assert.DoesNotContain("example.com", error);
+    }
+
+    [Fact]
+    public void Starters_of_package_managers_are_known()
+    {
+        var exe = Path.Combine(_root, "agy.exe");
+        Assert.False(OneProgram.IsStarter(exe));
+        File.WriteAllText(Path.Combine(_root, "agy.shim"), "");
+        Assert.True(OneProgram.IsStarter(exe));
+        Assert.True(OneProgram.IsStarter(@"C:\ProgramData\chocolatey\bin\agy.exe"));
+    }
+
     [Fact]
     public async Task Antigravity_that_answers_a_question_is_not_asked_again_until_it_is_updated()
     {

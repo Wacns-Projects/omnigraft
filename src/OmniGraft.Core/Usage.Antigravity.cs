@@ -34,13 +34,32 @@ public static partial class Usage
         var program = (start.FileName, File.GetLastWriteTimeUtc(start.FileName));
         if (TooOld.ContainsKey(program)) throw CannotReport();
         take();
-        var output = await WithCommandAsync(start, timeout, "Antigravity", async (process, stop) =>
+        var asksToSignIn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var output = await WithCommandAsync<string?>(start, timeout, "Antigravity", async (process, stop) =>
         {
             process.StandardInput.Close();
-            return await process.StandardOutput.ReadToEndAsync(CancellationToken.None).WaitAsync(stop);
-        }, cancel);
+            var answer = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+            // Then it has nothing left to save, so it needn't be waited for.
+            return await Task.WhenAny(answer, asksToSignIn.Task).WaitAsync(stop) == answer ? await answer : null;
+        }, cancel, listen: errors => WaitForSignInAsync(errors, asksToSignIn),
+            // When it can't renew its sign-in, such as without internet, agy opens the browser to sign in anew. Nobody asked for that here.
+            alone: !OneProgram.IsStarter(start.FileName));
+        if (output is null)
+            throw new GraftException(Phrase.Of("Antigravity couldn't use its saved sign-in. Check the internet connection. If that works, open this account and sign in again."));
         if (AnsweredAsQuestion(output)) TooOld[program] = true;
         return ParseAntigravity(output);
+    }
+
+    /// What it says may hold the address to sign in, so it is dropped, but read to the end: a full pipe would stop the command.
+    private static async Task WaitForSignInAsync(StreamReader errors, TaskCompletionSource asksToSignIn)
+    {
+        try
+        {
+            while (await errors.ReadLineAsync() is { } line)
+                if (line.StartsWith("Authentication required", StringComparison.OrdinalIgnoreCase)) asksToSignIn.TrySetResult();
+        }
+        // The command has been ended.
+        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { }
     }
 
     private static bool AnsweredAsQuestion(string output) =>
