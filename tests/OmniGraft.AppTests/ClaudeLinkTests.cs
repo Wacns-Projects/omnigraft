@@ -203,6 +203,28 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_links_of_Claude_are_not_called_done_once_they_go_elsewhere(bool bySwitch) => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { MayOfferClaudeLinks = true };
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        model.AcceptLinks();
+        backend.HasClaudeLinks = true;
+        model.LookAgainAtClaudeLinks();
+        Assert.True(model.LinksAreDone);
+        // In Settings here, or in those of Windows.
+        if (bySwitch) model.TakesClaudeLinks = false; else backend.HasClaudeLinks = false;
+        model.LookAgainAtClaudeLinks();
+        Assert.Equal((false, ""), (model.LinksAreDone, model.LinkCard));
+        // Changed back, it isn't news any more.
+        if (bySwitch) model.TakesClaudeLinks = true; else backend.HasClaudeLinks = true;
+        model.LookAgainAtClaudeLinks();
+        Assert.Equal((false, ""), (model.LinksAreDone, model.LinkCard));
+    });
+
     [Fact]
     public void No_to_the_links_of_Claude_leaves_nothing_behind() => OnWindowThread(async () =>
     {

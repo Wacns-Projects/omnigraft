@@ -52,6 +52,9 @@ internal sealed partial class MainModel
     /// Set up from the card, and now it works. The card says so until it is closed.
     private bool linksAsked, linksDone;
 
+    /// Not once the switch was turned off, or another program was chosen in Windows.
+    private bool AreLinksDone => linksDone && TakesClaudeLinks && AreLinksOurs != false;
+
     public bool CanTakeClaudeLinks { get { try { return backend.CanTakeClaudeLinks; } catch (Exception) { return false; } } }
 
     public bool TakesClaudeLinks
@@ -96,19 +99,20 @@ internal sealed partial class MainModel
     public void LookAtClaudeLinks()
     {
         if (linksAsked && AreLinksOurs == true) { (linksAsked, linksDone) = (false, true); AnswerLinks(); }
+        linksDone = AreLinksDone;
         linksSeen = LinksNow();
         foreach (var name in new[] { nameof(CanTakeClaudeLinks), nameof(TakesClaudeLinks), nameof(ClaudeLinkState), nameof(ClaudeLinkAnswer), nameof(ShowsDefaultApps), nameof(AsksWindows), nameof(LinkCard), nameof(OffersLinks), nameof(LinksAreDone), nameof(CanRefuseLinks) }) Changed(name);
     }
 
     /// The offer on the Accounts page, for whoever has several Claudes. "" for none.
     public string LinkCard => !ShowsList || !AllRows.Any(r => r is { Account.Provider: Provider.Claude, IsExtra: true, OpensApart: true }) ? ""
-        : linksDone ? Phrase.Of("Done. After a sign-in to Claude in the browser, OmniGraft now asks which open account it is for.")
+        : AreLinksDone ? Phrase.Of("Done. After a sign-in to Claude in the browser, OmniGraft now asks which open account it is for.")
         : Settings.LinksAnswered || !CanTakeClaudeLinks || AreLinksOurs != false || !MayOfferLinks ? ""
         : TakesClaudeLinks ? ClaudeLinkState
         : Phrase.Of("Signing in to Claude with Google, a company or an emailed link ends in your usual Claude, whichever account you started in. OmniGraft can ask which account it is for. All links of Claude then go through OmniGraft first.");
-    public bool OffersLinks => !linksDone && !TakesClaudeLinks;
-    public bool LinksAreDone => linksDone;
-    public bool CanRefuseLinks => !linksDone;
+    public bool OffersLinks => !AreLinksDone && !TakesClaudeLinks;
+    public bool LinksAreDone => AreLinksDone;
+    public bool CanRefuseLinks => !AreLinksDone;
     private bool MayOfferLinks { get { try { return backend.MayOfferClaudeLinks; } catch (Exception) { return false; } } }
 
     public void AcceptLinks() { linksAsked = true; TakesClaudeLinks = true; }
