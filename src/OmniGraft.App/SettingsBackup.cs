@@ -144,7 +144,7 @@ internal static class SettingsBackup
         new(nameof(Settings.WarnOfCost), OfAgents, () => Phrase.Of("Warn when an agent costs"), Cost),
         new(nameof(Settings.WarnOfWords), OfAgents, () => Phrase.Of("Words to warn about"), _ => ""),
         new(nameof(Settings.Dictation), OfDictation, () => Phrase.Of("Dictation")),
-        new(nameof(Settings.ReopenAfterUpdate), OfFiles, () => Phrase.Of("Open accounts again after an update of Claude")),
+        new(nameof(Settings.ReopenAfterUpdate), OfFiles, () => Phrase.Of("Open accounts again after an update of their app")),
         new(nameof(Settings.UpdateClaudeQuietly), OfFiles, () => Phrase.Of("Update Claude while nothing is at work"), Travels: false),
         new(nameof(Settings.BackUpDaily), OfBackup, () => Phrase.Of("Back up by itself")),
         new(nameof(Settings.ShowAtSignIn), OfWindows, () => Phrase.Of("Show the window when Windows starts OmniGraft")),

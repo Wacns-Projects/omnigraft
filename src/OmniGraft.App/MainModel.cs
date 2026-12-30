@@ -65,9 +65,10 @@ internal sealed partial class MainModel : Observable
         Sync = MadeSync();
         UsageKey = new(Settings, SaveSettings);
         ClaudeInstaller = new(backend, this, quitting.Token);
-        ClaudeUpdates = new(backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => ClaudeUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question), IsHeldBack = () => backup?.HoldsChecks == true };
-        ClaudeUpdates.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeUpdates.Text)) Changed(nameof(ShowsUpdateOnTop)); };
-        Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = p == Provider.Claude ? ClaudeUpdates : null, Installer = p == Provider.Claude ? ClaudeInstaller : null }));
+        AppUpdates Follower(Provider app) => new(app, backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => AppUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question), IsHeldBack = () => backup?.HoldsChecks == true };
+        Followers = [Follower(Provider.Claude), Follower(Provider.ChatGpt), Follower(Provider.Antigravity)];
+        foreach (var its in Followers) its.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppUpdates.Text)) PlaceUpdates(); };
+        Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = FollowerOf(p), Installer = p == Provider.Claude ? ClaudeInstaller : null }));
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
         Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = TakesDictationKey, WhyOffline = () => WhyOffline, HasIcon = () => ShowsTrayIcon, Now = this.now, MayKeep = () => backup?.IsErasing != true, MayTrim = () => !Settings.AreNotOwn };
         StartKeys();
@@ -160,7 +161,10 @@ internal sealed partial class MainModel : Observable
          }).ToList();
 
     public ObservableCollection<AppGroup> Groups { get; }
-    public ClaudeUpdates ClaudeUpdates { get; }
+    /// Of each app that closes all its accounts for an update.
+    public IReadOnlyList<AppUpdates> Followers { get; }
+    public AppUpdates? FollowerOf(Provider app) => Followers.FirstOrDefault(f => f.App == app);
+    public AppUpdates ClaudeUpdates => Followers[0];
     public ClaudeInstaller ClaudeInstaller { get; }
     public Faults Faults { get; }
     /// Whether what came of an update of Claude has its place in the list now.
@@ -346,7 +350,7 @@ internal sealed partial class MainModel : Observable
     public void ShowUsage()
     {
         ForgetOldAnswer();
-        ClaudeUpdates.ForgetOldAnswer();
+        foreach (var its in Followers) its.ForgetOldAnswer();
         if (refreshNote().Length > 0 && now() - refreshNoted >= ReadAtMostEvery) SayRefresh(Nothing);
         foreach (var row in Rows.Where(r => !r.Reading && now() - r.AskedAt >= ReadAtMostEvery)) (row.Asked, row.AskedAt) = ("", null);
         foreach (var row in Rows.Where(r => now() - r.OpenedAt >= ReadAtMostEvery)) (row.Opened, row.OpenedAt) = ("", null);
@@ -402,7 +406,7 @@ internal sealed partial class MainModel : Observable
         Changed(nameof(CanSort));
         Changed(nameof(ImportCard));
         Changed(nameof(HidesEverything));
-        Changed(nameof(ShowsUpdateOnTop));
+        PlaceUpdates();
         Changed(nameof(CanSearch));
         Changed(nameof(FindsNothing));
     }
@@ -558,9 +562,9 @@ internal sealed partial class MainModel : Observable
                 ? ($"{version} {Phrase.Of("Its own updates are turned off here.")}", UpdateClaudeQuietly ? Phrase.Of("OmniGraft looks for a newer version every 6 hours, and installs it while nothing of Claude is at work.") : Phrase.Of("Security fixes wait too. Turn its updates on again under Settings > Accounts and files. OmniGraft doesn’t ask any server for new versions of it."))
                 : (Wording.Version(claude), Phrase.Of("Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them."));
             await ClaudeInstaller.LookAsync();
-            var look = ClaudeUpdates.BeginLook();
+            var looks = Followers.Select(f => (Of: f, Look: f.BeginLook())).ToList();
             var open = await Task.Run(() => backend.OpenAccounts(accounts));
-            ClaudeUpdates.See(open, look);
+            foreach (var (follower, look) in looks) follower.See(open, look);
             foreach (var row in rows.Where(r => !r.Busy))
             {
                 var found = open.FirstOrDefault(o => o.Account.Provider == row.Account.Provider && o.Account.DataDir == row.Account.DataDir);
@@ -582,18 +586,18 @@ internal sealed partial class MainModel : Observable
         finally { polling = false; }
     }
 
-    private IReadOnlyList<int> claudes = [];
+    private IReadOnlyList<int> followed = [];
 
-    /// While nobody looks at the list, it is asked for seldom. A Claude that opens then has to be known before an update can close it,
-    /// and one without a window isn't noticed otherwise. Called every minute.
-    public async Task NoticeClaudeAsync()
+    /// While nobody looks at the list, it is asked for seldom. An account that opens then has to be known before an update can close it,
+    /// and one without a window isn't noticed otherwise. The warning before an update needs it too. Called every minute.
+    public async Task NoticeOpenAsync()
     {
-        if (!Settings.ReopenAfterUpdate || !ShowsList) return;
+        if (!ShowsList) return;
         try
         {
-            var there = await Task.Run(backend.ClaudeProcesses);
+            var there = await Task.Run(() => Followers.SelectMany(f => backend.AppProcesses(f.App)).ToList());
             // One that failed is tried again a minute later.
-            if (!there.SequenceEqual(claudes) && await TryPollAsync()) claudes = there;
+            if (!there.SequenceEqual(followed) && await TryPollAsync()) followed = there;
         }
         // The next look is a minute away.
         catch (Exception e) when (e is not OutOfMemoryException) { }

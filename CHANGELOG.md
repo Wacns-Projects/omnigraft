@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.50
+
+- **ChatGPT and Antigravity accounts open again after an update.** An update there closes every open account, just as with Claude, and usually only your main one comes back. OmniGraft now opens the others again and says so on the **Accounts** page. If your main account doesn’t come back after an update of Antigravity, you get an **Open again** button instead, because OmniGraft can’t tell then whether you closed the accounts yourself.
+- **A warning before you update.** When an update of ChatGPT or Antigravity waits, at least two of its accounts are open and one is at work, OmniGraft names that account on the **Accounts** page and in one notification. It goes away once the work has finished. You don’t get it while conversations are turned off in the settings.
+- **Settings > Accounts and files > Open my accounts again when an update closed them** now counts for all three apps.
+
 ## 0.7.49
 
 - **Sign-ins of Claude in the right account, set up in two clicks.** Once you have a second Claude account, the **Accounts** page offers to ask which account a sign-in with Google, a company or an emailed link is for. Windows then shows a small window: click **OmniGraft** and **Always**. Until now you had to find a switch in the settings and then CLAUDE in Default apps.

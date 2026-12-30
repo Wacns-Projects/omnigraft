@@ -98,10 +98,15 @@ internal partial class DemoBackend : IBackend
     public bool HasOldRuns { get; init; }
 
     // Its accounts aren't real, so no update closes them.
-    public IReadOnlyList<int> ClaudeProcesses() => [];
-    public Task<DateTimeOffset?> EndOf(ClaudeMain main, CancellationToken cancel) => Task.FromResult<DateTimeOffset?>(null);
-    public IReadOnlyList<DateTimeOffset>? ClaudeInstalls(DateTimeOffset since) => null;
-    public bool AskToEnd(ClaudeMain main) => true;
+    public IReadOnlyList<int> AppProcesses(Provider app) => [];
+    public Version? InstalledVersion(Provider app) => null;
+    /// Whether ChatGPT and Antigravity have an update waiting, while a session of the second account is at work.
+    public bool HasWaiting { get; init { field = value; if (value) open.UnionWith(["ChatGpt/default", "ChatGpt/work"]); } }
+    public Version? WaitingVersion(Provider app) => HasWaiting ? new(2, 43, 1) : null;
+    public bool HasWork(Account account, CancellationToken cancel) => !account.IsDefault;
+    public Task<DateTimeOffset?> EndOf(AppMain main, CancellationToken cancel) => Task.FromResult<DateTimeOffset?>(null);
+    public IReadOnlyList<DateTimeOffset>? Installs(Provider app, DateTimeOffset since) => null;
+    public bool AskToEnd(AppMain main) => true;
     public bool IsLocked => false;
 
     public SignIn ReadSignIn(Account a) => a.LimitsOnly ? new(true, null) : Id(a) switch

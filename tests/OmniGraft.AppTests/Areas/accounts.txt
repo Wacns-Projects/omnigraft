@@ -21,7 +21,7 @@ AccountStore.Left
 RemoveDialog
 MainModel.Order
 SignInsDialog
-ClaudeUpdates
+AppUpdates
 SeveralDialog
 CodexSignIn
 CommandSignIn
@@ -45,8 +45,8 @@ AccountPane
 BrowserDialog
 OnlinePages
 OnlineWindow
-ClaudeUpdateNote
-ClaudeUpdates.SetUp
+AppUpdateNote
+AppUpdates.SetUp
 ClaudeStop
 ClaudePolicy
 SettingsPage.ClaudeStop
@@ -55,7 +55,9 @@ Backend.Claude
 SquirrelRestart
 OldRun
 AccountStore.Changes
-ClaudeUpdate
+OpenApp
+MainModel.Waiting
+AppUpdate
 CodexTurn
 Running
 GuideBox

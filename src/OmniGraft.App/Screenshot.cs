@@ -77,7 +77,7 @@ internal static class Screenshot
         if (view is "guide" or "guide-import") return new(antigravity: false) { IsFirst = true, OffersImport = view == "guide-import" };
         if (view == "guide-none") return DemoScenes.Backend(DemoScenes.Of("no-apps")!);
         if (view == "guide-done") return new DemoBackend().WithGuide();
-        var backend = new DemoBackend { HasNewer = view == "kimi-page" || more.Contains("newer"), HasKimiApp = more.Contains("kimi-app"), BackupOffer = view == "backup-done" ? new(NextKind.Restore, DateTimeOffset.Now.AddMinutes(-1)) : null, EraseIsBlocked = view == "backup-blocked", HasLostFiles = more.Contains("lost"), IsUnread = view == "settings-unread", HasMarks = more.Contains("marks"), HasOldRuns = more.Contains("old-runs"), StopsClaude = more.Contains("claude-stop"), MayOfferClaudeLinks = more.Contains("claude-offer") || more.Contains("claude-half"), TakesClaudeLinks = more.Contains("claude-half"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true || more.Contains("many"), HasUsedUp = more.Contains("used-up"), HasCut = view == "tokens-look-change", HasEarlyReset = view == "tokens-look-early", IsUnpaid = more.Contains("unpaid"), IsNotAllowed = more.Contains("not-allowed"), Downloads = more.Any(m => m.StartsWith("update-waits")), IsUpdated = view is "claude-update" or "claude-closed" || more.Contains("old-runs"), HasFaults = view == "faults", ProxyRefuses = view == "internet-failed", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : view switch { "tab-missing" => "short-path", "tab-other" => "short-other", _ => "" }, StartIsBlocked = view == "start-blocked", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", NewVersion = more.Any(m => m.StartsWith("update")) ? "9.0.0" : null, IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy", Health = view ?? "" };
+        var backend = new DemoBackend { HasNewer = view == "kimi-page" || more.Contains("newer"), HasKimiApp = more.Contains("kimi-app"), BackupOffer = view == "backup-done" ? new(NextKind.Restore, DateTimeOffset.Now.AddMinutes(-1)) : null, EraseIsBlocked = view == "backup-blocked", HasLostFiles = more.Contains("lost"), IsUnread = view == "settings-unread", HasMarks = more.Contains("marks"), HasOldRuns = more.Contains("old-runs"), HasWaiting = more.Contains("waiting"), StopsClaude = more.Contains("claude-stop"), MayOfferClaudeLinks = more.Contains("claude-offer") || more.Contains("claude-half"), TakesClaudeLinks = more.Contains("claude-half"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true || more.Contains("many"), HasUsedUp = more.Contains("used-up"), HasCut = view == "tokens-look-change", HasEarlyReset = view == "tokens-look-early", IsUnpaid = more.Contains("unpaid"), IsNotAllowed = more.Contains("not-allowed"), Downloads = more.Any(m => m.StartsWith("update-waits")), IsUpdated = view is "claude-update" or "claude-closed" || more.Contains("old-runs"), HasFaults = view == "faults", ProxyRefuses = view == "internet-failed", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : view switch { "tab-missing" => "short-path", "tab-other" => "short-other", _ => "" }, StartIsBlocked = view == "start-blocked", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", NewVersion = more.Any(m => m.StartsWith("update")) ? "9.0.0" : null, IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy", Health = view ?? "" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         if (view == "claude-hidden") return Backend("claude-closed");
         backend.HasNotices = view is not ("past-empty" or "past-off");
@@ -91,6 +91,12 @@ internal static class Screenshot
 
     internal static void ShowUpdate(MainModel model, string? view)
     {
+        if (view is "others-closed" or "others-hidden")
+            foreach (var group in model.Groups.Where(g => g.Provider is Provider.ChatGpt or Provider.Antigravity).ToList())
+            {
+                model.FollowerOf(group.Provider)!.Show(new(2, 43, 1), [], [.. group.Rows.Take(2).Select(r => r.Account)], null);
+                if (view == "others-hidden") model.Show(group.Provider, false);
+            }
         if (view is not ("claude-update" or "claude-closed" or "claude-hidden")) return;
         var extra = model.Rows.Where(r => r is { Account.Provider: Provider.Claude, IsExtra: true }).ToList();
         if (view is "claude-closed" or "claude-hidden") model.ClaudeUpdates.Show(DemoBackend.Newest, [], extra.Select(r => r.Account).ToList(), null);
@@ -147,6 +153,7 @@ internal static class Screenshot
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         await model.Faults.LookAsync();
         ShowUpdate(model, view);
+        await model.LookForWaitingAsync();
         model.Scene?.Then?.Invoke(model);
         Example(model, more);
         await ShowNewVersion(model, more);

@@ -80,7 +80,7 @@ internal sealed partial class MainModel
         newsSince = null;
         dropped = 0;
         // The click led to the page of the newest, where some have a place of their own.
-        var there = news[0].Text() is var newest && (newest == UpdateStatus || newest == RefreshState || ShowsList && newest == ClaudeUpdates.Text) ? newest : "";
+        var there = news[0].Text() is var newest && (newest == UpdateStatus || newest == RefreshState || ShowsList && Followers.Any(f => newest == f.Text)) ? newest : "";
         if (there.Length > 0) news.RemoveAll(n => n.Text() == there);
         // A problem that nobody has dismissed stays above the news.
         var problem = !MessageIsError || Message.Length == 0 ? null : words is not null && words == lastSaid.All ? lastSaid.Problem : words ?? Kept(Message, Phrase.Of("There was a problem."));
@@ -173,14 +173,20 @@ internal sealed partial class MainModel
         return !muted && !held;
     }
 
-    /// While Claude is hidden, its group is too, so what came of an update stands over the list.
-    public bool ShowsUpdateOnTop => ShowsList && !ShowsClaudeUpdate && ClaudeUpdates.Text.Length > 0;
-
-    /// Whether to show now that an update closed Claude. Its text names accounts, so it isn't saved.
-    public bool MayTellOfClaudeUpdate()
+    /// While an app is hidden, its group is too, so what came of its update stands over the list.
+    public bool ShowsUpdateOnTop => Followers.Any(StandsOnTop);
+    private bool StandsOnTop(AppUpdates its) => ShowsList && its.Text.Length > 0 && !Groups.First(g => g.Provider == its.App).ShowsGroup;
+    private void PlaceUpdates()
     {
-        var muted = Mutes(Provider.Claude);
-        Remember(new PastNotice(Guid.NewGuid(), now(), NoticeKind.ClaudeUpdate, Phrase.Of("Claude was updated"), Phrase.Of("It was closed for the update.")) { Held = muted ? HeldBy.Muted : null, App = Providers.Key(Provider.Claude) });
+        foreach (var its in Followers) its.IsOnTop = StandsOnTop(its);
+        Changed(nameof(ShowsUpdateOnTop));
+    }
+
+    /// Whether to show now that an update closed the accounts of an app. Its text names accounts, so it isn't saved.
+    public bool MayTellOfUpdate(Provider app)
+    {
+        var muted = Mutes(app);
+        Remember(new PastNotice(Guid.NewGuid(), now(), NoticeKind.ClaudeUpdate, Phrase.Of($"{Providers.Label(app)} was updated"), Phrase.Of("It was closed for the update.")) { Held = muted ? HeldBy.Muted : null, App = Providers.Key(app) });
         return !muted;
     }
 }

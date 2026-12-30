@@ -11,12 +11,12 @@ public class ClaudeUpdateTests
 
     private static Account Extra(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" + name };
     private static DateTimeOffset At(string time) => DateTimeOffset.Parse($"2026-12-20T{time}+03:00");
-    private static ClaudeExit Ended(Account account, string at, Version? version = null) => new(account, version ?? Old, At(at));
-    private static ClaudeRun Runs(Account account, string since) => new(account, new(1, At(since), New));
+    private static AppExit Ended(Account account, string at, Version? version = null) => new(account, version ?? Old, At(at));
+    private static AppRun Runs(Account account, string since) => new(account, new(1, At(since), New));
     private static string Names(IEnumerable<Account> accounts) => string.Join(",", accounts.Select(a => a.Name));
 
-    private static UpdateStep Next(string now, ClaudeExit[] exits, string[]? installs, string? newSince = null, ClaudeRun[]? open = null, Account[]? tried = null, ClaudeRun[]? seen = null) =>
-        ClaudeUpdate.Next(new(exits, installs?.Select(At).ToList(), newSince is null ? Old : New, At(newSince ?? now), open ?? [], tried ?? [], At(now)) { Seen = seen ?? [] });
+    private static UpdateStep Next(string now, AppExit[] exits, string[]? installs, string? newSince = null, AppRun[]? open = null, Account[]? tried = null, AppRun[]? seen = null) =>
+        AppUpdate.Next(new(exits, installs?.Select(At).ToList(), newSince is null ? Old : New, At(newSince ?? now), open ?? [], tried ?? [], At(now)) { Seen = seen ?? [] });
 
     /// The updates that were looked at, by when Windows began to install, which accounts it closed, and when the main one was there again.
     public static TheoryData<string, bool, string, string, string?> Updates => new()
@@ -35,10 +35,10 @@ public class ClaudeUpdateTests
     {
         string Later(string time, double seconds) => At(time).AddSeconds(seconds).ToString("HH:mm:ss.fff");
         var ended = Later(install, 0.4);
-        ClaudeExit[] exits = mainWasOpen ? [Ended(Main, ended), Ended(Work, ended)] : [Ended(Work, ended)];
+        AppExit[] exits = mainWasOpen ? [Ended(Main, ended), Ended(Work, ended)] : [Ended(Work, ended)];
         Assert.Equal(UpdateMove.Wait, Next(ended, exits, []).Move);
         Assert.Equal(UpdateMove.Wait, Next(Later(ended, 1), exits, [install]).Move);
-        ClaudeRun[] open = [Runs(Main, mainThere)];
+        AppRun[] open = [Runs(Main, mainThere)];
         var soon = Next(Later(isNew, 9), exits, [install], isNew, open);
         Assert.Equal((UpdateMove.Wait, false), (soon.Move, soon.IsSettled));
         var step = Next(Later(isNew, 10), exits, [install], isNew, open);
@@ -52,7 +52,7 @@ public class ClaudeUpdateTests
     public void WithoutAnEntryInTheLogThePersonClosedIt()
     {
         // As at a shutdown of Windows too.
-        ClaudeExit[] exits = [Ended(Main, "12:00:00"), Ended(Work, "12:00:00")];
+        AppExit[] exits = [Ended(Main, "12:00:00"), Ended(Work, "12:00:00")];
         Assert.Equal(UpdateMove.Wait, Next("12:00:15", exits, []).Move);
         Assert.Equal(UpdateMove.Nothing, Next("12:00:16", exits, []).Move);
         // Even when a newer version is there.
@@ -82,7 +82,7 @@ public class ClaudeUpdateTests
     public void WhatWasClosedJustBeforeTheUpdateStaysClosed()
     {
         // The person closes one, and then has the main one install the update.
-        ClaudeExit[] exits = [Ended(Work, "11:59:54"), Ended(Main, "12:00:01"), Ended(Home, "12:00:01")];
+        AppExit[] exits = [Ended(Work, "11:59:54"), Ended(Main, "12:00:01"), Ended(Home, "12:00:01")];
         var step = Next("12:00:30", exits, ["12:00:00"], "12:00:10", [Runs(Main, "12:00:12")]);
         Assert.Equal((UpdateMove.Open, "home", "home"), (step.Move, Names(step.Open), Names(step.Closed)));
     }
@@ -93,10 +93,10 @@ public class ClaudeUpdateTests
     [InlineData("asked")]
     public void OneThatCameBackAndWasClosedAgainIsLeftAlone(string how)
     {
-        ClaudeExit[] exits = [Ended(Work, "12:00:00"), Ended(Home, "12:00:00")];
+        AppExit[] exits = [Ended(Work, "12:00:00"), Ended(Home, "12:00:00")];
         // One that OmniGraft was told to close can still be of the old version.
         if (how != "seen") exits = [.. exits, how == "asked" ? Ended(Work, "12:00:50") with { Asked = true } : Ended(Work, "12:00:50", New)];
-        ClaudeRun[] seen = how == "seen" ? [Runs(Work, "12:00:08")] : [];
+        AppRun[] seen = how == "seen" ? [Runs(Work, "12:00:08")] : [];
         var step = Next("12:01:40", exits, ["12:00:00"], "12:00:10", seen: seen);
         Assert.Equal((UpdateMove.Open, "home", "home"), (step.Move, Names(step.Open), Names(step.Closed)));
         step = Next("12:01:40", exits, ["12:00:00"], "12:00:10", [Runs(Home, "12:01:00")], seen: seen);
@@ -110,14 +110,14 @@ public class ClaudeUpdateTests
     public void WhatWasBeforeTheUpdateDoesNotCountAsBack()
     {
         // Closed and opened again by the person, seconds before the update closes it.
-        ClaudeExit[] exits = [Ended(Work, "11:59:50"), Ended(Work, "12:00:00.4")];
+        AppExit[] exits = [Ended(Work, "11:59:50"), Ended(Work, "12:00:00.4")];
         Assert.Equal("work", Names(Next("12:00:20", exits, ["12:00:00"], "12:00:10", seen: [Runs(Work, "11:59:55")]).Open));
     }
 
     [Fact]
     public void AnUpdateThatFailsOpensNothing()
     {
-        ClaudeExit[] exits = [Ended(Work, "12:00:00")];
+        AppExit[] exits = [Ended(Work, "12:00:00")];
         Assert.Equal(UpdateMove.Wait, Next("12:05:00", exits, ["12:00:00"]).Move);
         Assert.Equal(UpdateMove.Nothing, Next("12:05:01", exits, ["12:00:00"]).Move);
         // One that had the new version already was closed for another reason.
@@ -130,7 +130,7 @@ public class ClaudeUpdateTests
     public void VersionsAreComparedAsNumbers()
     {
         UpdateMove From(Version old, Version installed) =>
-            ClaudeUpdate.Next(new([Ended(Work, "12:00:00", old)], [At("12:00:00")], installed, At("12:00:05"), [], [], At("12:00:30"))).Move;
+            AppUpdate.Next(new([Ended(Work, "12:00:00", old)], [At("12:00:00")], installed, At("12:00:05"), [], [], At("12:00:30"))).Move;
         Assert.Equal(UpdateMove.Open, From(new(19, 9, 0, 0), new(19, 10, 0, 0)));
         Assert.Equal(UpdateMove.Wait, From(new(19, 10, 0, 0), new(19, 9, 0, 0)));
     }
@@ -138,7 +138,7 @@ public class ClaudeUpdateTests
     [Fact]
     public void AMainClaudeThatWasOpenGetsTimeToComeBackFirst()
     {
-        ClaudeExit[] exits = [Ended(Main, "12:00:00"), Ended(Work, "12:00:00")];
+        AppExit[] exits = [Ended(Main, "12:00:00"), Ended(Work, "12:00:00")];
         Assert.Equal(UpdateMove.Wait, Next("12:01:39", exits, ["12:00:00"], "12:00:10").Move);
         Assert.Equal(UpdateMove.Open, Next("12:01:40", exits, ["12:00:00"], "12:00:10").Move);
         Assert.Equal(UpdateMove.Open, Next("12:01:10", exits, ["12:00:00"], "12:00:10", [Runs(Main, "12:01:05")]).Move);
@@ -148,7 +148,7 @@ public class ClaudeUpdateTests
     public void AnImportedAccountIsLeftToItsOwnToolFirst()
     {
         var imported = Work with { Imported = true };
-        ClaudeExit[] exits = [Ended(imported, "12:00:00"), Ended(Home, "12:00:00")];
+        AppExit[] exits = [Ended(imported, "12:00:00"), Ended(Home, "12:00:00")];
         Assert.Equal("home", Names(Next("12:00:20", exits, ["12:00:00"], "12:00:10").Open));
         Assert.Equal(UpdateMove.Wait, Next("12:01:39", exits, ["12:00:00"], "12:00:10", tried: [Home]).Move);
         Assert.Equal("work", Names(Next("12:01:40", exits, ["12:00:00"], "12:00:10", tried: [Home]).Open));
@@ -158,7 +158,7 @@ public class ClaudeUpdateTests
     [Fact]
     public void TwoAccountsOpenButNotOneThatIsThereAlready()
     {
-        ClaudeExit[] exits = [Ended(Work, "12:00:00"), Ended(Home, "12:00:03")];
+        AppExit[] exits = [Ended(Work, "12:00:00"), Ended(Home, "12:00:03")];
         Assert.Equal("work,home", Names(Next("12:00:20", exits, ["11:59:58"], "12:00:10").Open));
         var step = Next("12:00:20", exits, ["11:59:58"], "12:00:10", [Runs(Work, "12:00:12")]);
         Assert.Equal(("home", "work,home"), (Names(step.Open), Names(step.Closed)));
@@ -176,7 +176,7 @@ public class ClaudeUpdateTests
     [Fact]
     public void OnlyAMainClaudeThatWasClosedBeforeIsAStrayOne()
     {
-        ClaudeExit[] exits = [Ended(Work, "12:00:00")];
+        AppExit[] exits = [Ended(Work, "12:00:00")];
         // It can still come.
         Assert.Equal((UpdateMove.Wait, true), (Next("12:01:39", exits, ["12:00:00"], "12:00:10", tried: [Work]) is var wait ? wait.Move : default, wait.IsSettled));
         Assert.NotNull(Next("12:01:39", exits, ["12:00:00"], "12:00:10", [Runs(Main, "12:01:20")], [Work]).Stray);
@@ -197,7 +197,7 @@ public class ClaudeUpdateTests
     [InlineData("12:00:01", false, false)]
     public void AMainClaudeThatThePersonClosedJustBeforeIsAStrayOneToo(string mainEnded, bool asked, bool isStray)
     {
-        ClaudeExit[] exits = [Ended(Main, mainEnded) with { Asked = asked }, Ended(Work, "12:00:01")];
+        AppExit[] exits = [Ended(Main, mainEnded) with { Asked = asked }, Ended(Work, "12:00:01")];
         var step = Next("12:00:20", exits, ["12:00:00"], "12:00:10", [Runs(Main, "12:00:12")]);
         Assert.Equal((UpdateMove.Open, "work", isStray), (step.Move, Names(step.Open), step.Stray is not null));
     }
@@ -206,19 +206,24 @@ public class ClaudeUpdateTests
     public void TheLogTellsWhenClaudeIsInstalledAndClosedForIt()
     {
         var at = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero).AddTicks(1234567);
-        Assert.Equal(at, ClaudeUpdate.InstallAt(Entry()));
-        Assert.Equal(at, ClaudeUpdate.InstallAt(Entry(flags: "33")));
+        Assert.Equal(at, AppUpdate.InstallAt(Entry()));
+        Assert.Equal(at, AppUpdate.InstallAt(Entry(flags: "33")));
+        // ChatGPT closes only itself. While it is open, Windows also tries without closing it.
+        const string chatGpt = "OpenAI.Codex_2p2nqsd0c76g0";
+        Assert.Equal(at, AppUpdate.InstallAt(Entry(family: chatGpt, flags: "18496"), Provider.ChatGpt));
+        Assert.Null(AppUpdate.InstallAt(Entry(family: chatGpt, flags: "67127296"), Provider.ChatGpt));
+        Assert.Null(AppUpdate.InstallAt(Entry(), Provider.ChatGpt));
         Assert.All(new[]
         {
             Entry(operation: "1"), Entry(flags: "33554432"), Entry(flags: "0"), Entry(family: "OpenAI.Codex_2p2nqsd0c76g0"), Entry(id: "400"),
             // In another form.
             Entry(operation: "Register"), Entry(flags: "0x1"), Entry(flags: ""), Entry(time: "today"), Entry().Replace("Flags", "Options"), Entry().Replace("Data Name='Path'", "Data"), "<Event", "", "<Event/>",
-        }, xml => Assert.Null(ClaudeUpdate.InstallAt(xml)));
+        }, xml => Assert.Null(AppUpdate.InstallAt(xml)));
     }
 
     [Fact]
     public void TheLogIsAskedOnlyForWhatIsNew() =>
-        Assert.Equal("*[System[EventID=603 and TimeCreated[@SystemTime>='2026-12-20T09:00:00.500Z']]]", ClaudeUpdate.Query(At("12:00:00.500")));
+        Assert.Equal("*[System[EventID=603 and TimeCreated[@SystemTime>='2026-12-20T09:00:00.500Z']]]", AppUpdate.Query(At("12:00:00.500")));
 
     [Fact]
     public void AClaudeIsKnownByItsPackageAndTheTimeItStarted()

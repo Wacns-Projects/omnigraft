@@ -13,7 +13,7 @@ public sealed partial class ClaudeUpdatesTests
     private readonly FakeBackend backend = new() { Claude = new(Old) };
     private readonly Clock clock = new();
     private readonly MainModel model;
-    private readonly Dictionary<ClaudeMain, TaskCompletionSource<DateTimeOffset?>> ends = [];
+    private readonly Dictionary<AppMain, TaskCompletionSource<DateTimeOffset?>> ends = [];
     /// What happens while time passes, by seconds after the update began.
     private readonly List<(double After, Action What)> plan = [];
     private readonly List<(string Name, double After)> launched = [];
@@ -41,7 +41,7 @@ public sealed partial class ClaudeUpdatesTests
         model.ConfirmOpen = _ => throw new InvalidOperationException("It asked.");
     }
 
-    private ClaudeUpdates Updates => model.ClaudeUpdates;
+    private AppUpdates Updates => model.ClaudeUpdates;
 
     private async Task Pass(TimeSpan time, CancellationToken cancel)
     {
@@ -77,7 +77,7 @@ public sealed partial class ClaudeUpdatesTests
     /// The new version is there some seconds after everything was closed.
     private async Task Update(double installed = 5, bool inLog = true)
     {
-        if (inLog) backend.Installs = () => [begun];
+        if (inLog) backend.InstallTimes = () => [begun];
         plan.Add((installed, () => backend.Claude = new(New)));
         foreach (var name in backend.Mains.Keys.ToList()) End(name);
         await Settle();
@@ -102,7 +102,7 @@ public sealed partial class ClaudeUpdatesTests
         Assert.Equal([Updates.Text], told);
         Assert.False(Updates.CanOpenAgain || Updates.HasStray);
         Assert.Same(Updates, model.Groups[0].Updates);
-        Assert.Null(model.Groups[1].Updates);
+        Assert.Null(model.Groups.Single(g => g.Provider == Provider.Kimi).Updates);
         await model.PollAsync();
         Assert.True(model.Rows.Single(r => r.Name == "work").IsOpen);
         clock.Now += TimeSpan.FromMinutes(5);
@@ -232,7 +232,7 @@ public sealed partial class ClaudeUpdatesTests
         // The log can't be read.
         Start("work", Old);
         await model.PollAsync();
-        backend.Installs = () => null;
+        backend.InstallTimes = () => null;
         End("work");
         await Settle();
         Assert.Empty(launched);
@@ -256,7 +256,7 @@ public sealed partial class ClaudeUpdatesTests
     public async Task WhatThePersonClosesHereStaysClosed(bool quit)
     {
         await Opened("work");
-        backend.Installs = () => [begun];
+        backend.InstallTimes = () => [begun];
         backend.Claude = new(New);
         var row = model.Rows.Single(r => r.Name == "work");
         await (quit ? model.QuitAsync(row) : model.CloseAsync(row));
@@ -550,7 +550,7 @@ public sealed partial class ClaudeUpdatesTests
         Assert.Equal(after < 10 ? 1 : 2, told.Count);
         Assert.True(Updates.HasStray);
         // It stays open, for a question of its own as an example.
-        List<ClaudeMain> asked = [];
+        List<AppMain> asked = [];
         backend.AskingToEnd = main => { asked.Add(main); return false; };
         await Updates.CloseStrayAsync();
         Assert.Equal(both + " It is still open. Check its window.", Updates.Text);
@@ -594,13 +594,13 @@ public sealed partial class ClaudeUpdatesTests
     public async Task ItNoticesAClaudeWithoutAWindowWhileNobodyLooks()
     {
         await Opened();
-        await model.NoticeClaudeAsync();
+        await model.NoticeOpenAsync();
         // Without a window, nothing else tells that it opened.
         Start("work", Old);
-        await model.NoticeClaudeAsync();
+        await model.NoticeOpenAsync();
         Assert.True(model.Rows.Single(r => r.Name == "work").IsOpen);
         backend.Open.Remove("work");
-        await model.NoticeClaudeAsync();
+        await model.NoticeOpenAsync();
         // No Claude began or ended, so it didn't ask.
         Assert.True(model.Rows.Single(r => r.Name == "work").IsOpen);
         backend.Open.Add("work");
@@ -613,13 +613,13 @@ public sealed partial class ClaudeUpdatesTests
     public async Task ALookThatFailedIsRepeatedWhileNobodyLooks()
     {
         await Opened();
-        await model.NoticeClaudeAsync();
+        await model.NoticeOpenAsync();
         Start("work", Old);
         backend.OpenProblem = new GraftException("Windows couldn't say.");
-        await model.NoticeClaudeAsync();
+        await model.NoticeOpenAsync();
         Assert.False(model.Rows.Single(r => r.Name == "work").IsOpen);
         backend.OpenProblem = null;
-        await model.NoticeClaudeAsync();
+        await model.NoticeOpenAsync();
         Assert.True(model.Rows.Single(r => r.Name == "work").IsOpen);
     }
 
@@ -629,7 +629,7 @@ public sealed partial class ClaudeUpdatesTests
         await Opened("work");
         Start("default", Old);
         backend.Windowless.Add("default");
-        await model.NoticeClaudeAsync();
+        await model.NoticeOpenAsync();
         begun = clock.Now;
         plan.Add((40, () => Start("default", New)));
         await Update();
@@ -652,7 +652,7 @@ public sealed partial class ClaudeUpdatesTests
     public void WindowsOwnLogCanBeAsked()
     {
         // A PC without it, or without the right to read it, gives null.
-        if (InstallLog.Claude(DateTimeOffset.Now.AddMinutes(-1)) is { } found) Assert.All(found, at => Assert.InRange(at, DateTimeOffset.Now.AddMinutes(-2), DateTimeOffset.Now));
+        if (InstallLog.Of(Provider.Claude, DateTimeOffset.Now.AddMinutes(-1)) is { } found) Assert.All(found, at => Assert.InRange(at, DateTimeOffset.Now.AddMinutes(-2), DateTimeOffset.Now));
         _ = LockScreen.IsUp();
     }
 
@@ -661,7 +661,7 @@ public sealed partial class ClaudeUpdatesTests
     public async Task RealProcessesThatEndAreNoticedAndOpenedAgain()
     {
         static Process Ping() => Process.Start(new ProcessStartInfo("ping", "-n 120 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
-        static ClaudeMain Of(Process process, Version version) => new(process.Id, new(process.StartTime), version);
+        static AppMain Of(Process process, Version version) => new(process.Id, new(process.StartTime), version);
         var backend = new FakeBackend { Claude = new(Old) };
         var model = new MainModel(backend);
         var all = new List<Process> { Ping(), Ping() };
@@ -688,7 +688,7 @@ public sealed partial class ClaudeUpdatesTests
             Assert.Empty(opened);
 
             var install = DateTimeOffset.Now;
-            backend.Installs = () => [install];
+            backend.InstallTimes = () => [install];
             var told = new TaskCompletionSource();
             model.ClaudeUpdates.Told += () => told.TrySetResult();
             // Its ending is seen without another look at what is open.

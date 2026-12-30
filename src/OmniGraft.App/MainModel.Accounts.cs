@@ -26,7 +26,7 @@ internal sealed partial class MainModel
             if (await Task.Run(() => backend.OpenQuestion(row.Account)) is { } question && !ConfirmOpen(question)) return;
             if (await Task.Run(() => backend.Warning(row.Account)) is { } warning && (said is not null || warned.Add(row)))
                 Say(() => $"{said?.Invoke()} {warning}".TrimStart());
-            if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
+            if (row.IsOpen != true) FollowerOf(row.Provider)?.OpensByHand(row.Account);
             await LaunchAsync(row.Account);
             Log(new(LogEvent.Opened, row.Account));
         }
@@ -51,14 +51,14 @@ internal sealed partial class MainModel
         // It can have been removed while the person was asked, and another one can use its folder now.
         if (!AllRows.Contains(row)) { Say(() => Phrase.Of($"{row.FullName} isn’t in the list any more, so nothing was done."), true); return; }
         (row.Closes, row.Busy) = (true, true);
-        ClaudeUpdates.Closes(row.Account);
+        FollowerOf(row.Provider)?.Closes(row.Account);
         try
         {
             await Task.Run(() => backend.Quit(row.Account));
             Log(new(LogEvent.Closed, row.Account));
             Say("");
         }
-        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(() => Problem.Describe(e, Phrase.Of($"{row.FullName} couldn’t be stopped.")), true); }
+        catch (Exception e) { FollowerOf(row.Provider)?.StaysOpen(row.Account); Say(() => Problem.Describe(e, Phrase.Of($"{row.FullName} couldn’t be stopped.")), true); }
         finally { (row.Closes, row.Busy) = (false, false); }
         await PollAsync();
     }

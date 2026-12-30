@@ -2,20 +2,23 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>Notices when an update of Claude closes the accounts that are open, opens the extra ones again, and says so under the Claude heading.
+/// <summary>Notices when an update of an app closes its accounts that are open, opens the extra ones again, and says so under the heading of the app.
 /// Used from the UI thread only.</summary>
-internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, Func<bool> wanted, Func<Account, AccountRow?> rowOf, CancellationToken quitting) : Observable
+internal sealed partial class AppUpdates(Provider app, IBackend backend, Func<DateTimeOffset> now, Func<bool> wanted, Func<Account, AccountRow?> rowOf, CancellationToken quitting) : Observable
 {
     private static readonly TimeSpan LooksEvery = TimeSpan.FromSeconds(3), OpensWithin = TimeSpan.FromSeconds(30), StaysFor = TimeSpan.FromMinutes(5);
 
+    public Provider App => app;
+    private string Label => Providers.Label(app);
+
     private readonly CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(quitting);
     /// Each is followed once, until it ends.
-    private readonly HashSet<ClaudeMain> known = [];
-    private readonly List<ClaudeRun> followed = [];
-    private readonly HashSet<ClaudeMain> asked = [];
-    private readonly List<ClaudeExit> exits = [];
+    private readonly HashSet<AppMain> known = [];
+    private readonly List<AppRun> followed = [];
+    private readonly HashSet<AppMain> asked = [];
+    private readonly List<AppExit> exits = [];
     /// The last start of each account that was seen, by its folder.
-    private readonly Dictionary<string, ClaudeRun> starts = [];
+    private readonly Dictionary<string, AppRun> starts = [];
     /// Accounts opened after an update, with its version, so that none is opened twice for one.
     private readonly HashSet<(string? Folder, Version Version)> opened = [];
     /// What the last update closed, and which of them stayed closed because of a question, by folder.
@@ -23,14 +26,14 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
     private readonly HashSet<string?> held = [];
     /// The PC was locked, so nobody would have read it. It is told once it is unlocked.
     private bool tellsLater;
-    private IReadOnlyList<ClaudeRun> open = [];
+    private IReadOnlyList<AppRun> open = [];
     private IReadOnlyList<int>? processes;
     private bool working, mainByHand;
     private int looks, seen;
 
     private Version? version;
     private IReadOnlyList<Account> back = [], closed = [];
-    private ClaudeRun? stray;
+    private AppRun? stray;
     private string text = "", problem = "";
     private DateTimeOffset said;
 
@@ -43,6 +46,8 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
     /// Raised when there is something new to tell.
     public event Action? Told;
     public string Text { get => text; private set => Set(ref text, value); }
+    /// Whether it stands over the list, as the group of the app is hidden.
+    public bool IsOnTop { get; set { if (field != value) { field = value; Changed(nameof(IsOnTop)); } } }
     public bool CanOpenAgain => closed.Count > 0;
     public bool HasStray => stray is not null;
     public bool IsIdle => !working;
@@ -60,7 +65,7 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
     /// Which accounts were found open.
     public void See(IReadOnlyList<OpenAccount> found, int look)
     {
-        var runs = found.Where(o => o.Main is not null).Select(o => new ClaudeRun(o.Account, o.Main!)).ToList();
+        var runs = found.Where(o => o.Main is not null && o.Account.Provider == app).Select(o => new AppRun(o.Account, o.Main!)).ToList();
         foreach (var run in runs) if ((run.Main.Version ?? run.Main.SetUp) is not null && known.Add(run.Main)) _ = FollowAsync(run);
         foreach (var run in runs)
             if (!starts.TryGetValue(run.Account.DataDir ?? "", out var last) || last.Main.Started < run.Main.Started) starts[run.Account.DataDir ?? ""] = run;
@@ -76,15 +81,15 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
     }
 
     private bool IsHeld(Account account) => held.Contains(account.DataDir);
-    private bool IsOpen(Account account) => open.Any(r => ClaudeUpdate.IsSame(r.Account, account));
+    private bool IsOpen(Account account) => open.Any(r => AppUpdate.IsSame(r.Account, account));
 
-    private async Task FollowAsync(ClaudeRun run)
+    private async Task FollowAsync(AppRun run)
     {
         followed.Add(run);
         try
         {
             if (await backend.EndOf(run.Main, stop.Token) is not { } at || stop.IsCancellationRequested) return;
-            var exit = new ClaudeExit(run.Account, run.Main.Version, at, asked.Remove(run.Main));
+            var exit = new AppExit(run.Account, run.Main.Version, at, asked.Remove(run.Main));
             if (run.Main.SetUp is null) exits.Add(exit);
             // The main one comes back by itself.
             else if (!exit.Asked && !run.Account.IsDefault) setUps.Add(new(exit, run.Main, [.. open.Select(r => r.Account)]));
@@ -96,10 +101,10 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
     }
 
     /// OmniGraft is about to close it, which must never bring it back.
-    public void Closes(Account account) => asked.UnionWith(followed.Where(r => ClaudeUpdate.IsSame(r.Account, account)).Select(r => r.Main));
-    public void StaysOpen(Account account) => asked.ExceptWith(followed.Where(r => ClaudeUpdate.IsSame(r.Account, account)).Select(r => r.Main));
-    /// A main Claude that the person opens here isn't one that opened by itself.
-    public void OpensByHand(Account account) => mainByHand |= account is { Provider: Provider.Claude, IsDefault: true };
+    public void Closes(Account account) => asked.UnionWith(followed.Where(r => AppUpdate.IsSame(r.Account, account)).Select(r => r.Main));
+    public void StaysOpen(Account account) => asked.ExceptWith(followed.Where(r => AppUpdate.IsSame(r.Account, account)).Select(r => r.Main));
+    /// A main one that the person opens here isn't one that opened by itself.
+    public void OpensByHand(Account account) => mainByHand |= account.IsDefault && account.Provider == app;
 
     private async Task SettleAsync()
     {
@@ -111,7 +116,7 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
 
     private async Task SettleOneAsync()
     {
-        IReadOnlyList<ClaudeExit> ended = [];
+        IReadOnlyList<AppExit> ended = [];
         IReadOnlyList<DateTimeOffset>? installs = [];
         (Version? Installed, DateTimeOffset Since) here = (null, now());
         (mainByHand, processes) = (false, null);
@@ -120,19 +125,19 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
         {
             ended = exits.ToList();
             // Until the last one has had its time.
-            if (installs is { Count: 0 } || now() - ended.Max(e => e.At) <= ClaudeUpdate.LooksInLogFor)
+            if (AppUpdate.IsLogged(app) && (installs is { Count: 0 } || now() - ended.Max(e => e.At) <= AppUpdate.LooksInLogFor))
             {
-                var since = ended.Min(e => e.At) - ClaudeUpdate.LogBefore;
-                installs = await Task.Run(() => backend.ClaudeInstalls(since), stop.Token);
+                var since = ended.Min(e => e.At) - AppUpdate.LogBefore;
+                installs = await Task.Run(() => backend.Installs(app, since), stop.Token);
             }
-            if (installs is { Count: > 0 })
+            if (installs is { Count: > 0 } || !AppUpdate.IsLogged(app))
             {
-                var installed = (await Task.Run(backend.ClaudeVersions, stop.Token))?.Installed;
+                var installed = await Task.Run(() => backend.InstalledVersion(app), stop.Token);
                 if (installed != here.Installed) here = (installed, now());
                 // Without knowing what is open, nothing may be opened.
                 if (!await LookAsync())
                 {
-                    if (now() - ended.Max(e => e.At) > ClaudeUpdate.InstallsWithin + ClaudeUpdate.OthersOpenWithin) break;
+                    if (now() - ended.Max(e => e.At) > AppUpdate.InstallsWithin + AppUpdate.OthersOpenWithin) break;
                     await Wait(LooksEvery, stop.Token);
                     continue;
                 }
@@ -140,7 +145,7 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
             // The person has chosen a button, which comes first.
             if (working) { await Wait(LooksEvery, stop.Token); continue; }
             var tried = ended.Select(e => e.Account).Where(a => here.Installed is { } its && opened.Contains((a.DataDir, its))).ToList();
-            var step = ClaudeUpdate.Next(new(ended, installs, here.Installed, here.Since, open, tried, now()) { Seen = [.. starts.Values] });
+            var step = AppUpdate.Next(new(ended, installs, here.Installed, here.Since, open, tried, now()) { Seen = [.. starts.Values], MainByHand = mainByHand });
             if (step.Move == UpdateMove.Nothing) break;
             if (step.Move == UpdateMove.Open)
             {
@@ -170,12 +175,12 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
         exits.RemoveRange(0, wanted() ? ended.Count : exits.Count);
     }
 
-    /// Looks which accounts are open, if a Claude began or ended since the last look. False when that can't be told.
+    /// Looks which accounts are open, if one began or ended since the last look. False when that can't be told.
     private async Task<bool> LookAsync(bool again = false)
     {
         try
         {
-            var there = await Task.Run(backend.ClaudeProcesses, stop.Token);
+            var there = await Task.Run(() => backend.AppProcesses(app), stop.Token);
             if (!again && processes is not null && there.SequenceEqual(processes)) return true;
             var (accounts, look) = (Accounts(), BeginLook());
             See(await Task.Run(() => backend.OpenAccounts(accounts), stop.Token), look);
@@ -185,7 +190,7 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
         catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException)) { processes = null; return false; }
     }
 
-    private List<Account> Accounts() => [Account.Default(Provider.Claude), .. followed.Where(r => !r.Account.IsDefault).Select(r => r.Account)
+    private List<Account> Accounts() => [Account.Default(app), .. followed.Where(r => !r.Account.IsDefault).Select(r => r.Account)
         .Concat(exits.Where(e => !e.Account.IsDefault).Select(e => e.Account)).Concat(setUps.Select(s => s.Exit.Account)).Concat(closed).DistinctBy(a => a.DataDir).Select(a => rowOf(a)?.Account ?? a)];
 
     /// Opens them, and waits until they are there. Those that were just open together may be so again. Beside any other one there can be a question,
@@ -197,7 +202,7 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
         {
             held.Remove(account.DataDir);
             while (IsHeldBack()) await Wait(TimeSpan.FromSeconds(1), stop.Token);
-            // Claude itself or another tool may have been quicker.
+            // The app itself or another tool may have been quicker.
             if (!await LookAsync(again: true) || IsOpen(account)) continue;
             stop.Token.ThrowIfCancellationRequested();
             if (!byHand && !wanted()) return;
@@ -263,7 +268,7 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
     public async Task CloseStrayAsync()
     {
         if (working || stray is not { } its) return;
-        Work(Phrase.Of("Closing your main Claude…"));
+        Work(Phrase.Of($"Closing your main {Label}…"));
         Closes(its.Account);
         var ended = false;
         try { ended = await Task.Run(() => backend.AskToEnd(its.Main)); }
@@ -287,7 +292,7 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
         Changed(nameof(IsIdle));
     }
 
-    internal void Show(Version version, IReadOnlyList<Account> back, IReadOnlyList<Account> closed, ClaudeRun? stray)
+    internal void Show(Version version, IReadOnlyList<Account> back, IReadOnlyList<Account> closed, AppRun? stray)
     {
         if (closed.Count == 0 && stray is null) problem = "";
         (this.version, this.back, this.closed, this.stray, said) = (version, back, closed, stray, now());
@@ -308,16 +313,18 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
     }
 
     private string Say() => Again()();
-    private string Say(Version? version, IReadOnlyList<Account> back, IReadOnlyList<Account> closed, ClaudeRun? stray, string problem, IReadOnlyList<Account> kept)
+    private string Say(Version? version, IReadOnlyList<Account> back, IReadOnlyList<Account> closed, AppRun? stray, string problem, IReadOnlyList<Account> kept)
     {
         if (back.Count == 0 && closed.Count == 0 && stray is null) return "";
-        var said = back.Count == 0 && closed.Count > 0 ? Phrase.Of($"Claude updated itself and closed {Named(closed)}.")
-            : Phrase.Of($"Claude updated itself to {ClaudeVersions.Short(version!)}.")
+        // Claude does so by itself. For the others, somebody clicked in one of the accounts.
+        var byItself = app == Provider.Claude;
+        var said = back.Count == 0 && closed.Count > 0 ? byItself ? Phrase.Of($"Claude updated itself and closed {Named(closed)}.") : Phrase.Of($"{Label} was updated, which closed {Named(closed)}.")
+            : (byItself ? Phrase.Of($"Claude updated itself to {ClaudeVersions.Short(version!)}.") : Phrase.Of($"{Label} was updated to {ClaudeVersions.Short(version!)}."))
                 + (back.Count == 0 ? "" : " " + Phrase.Count(back.Count, $"{Named(back)} is open again.", $"{Named(back)} are open again."))
                 + (closed.Count == 0 ? "" : " " + Phrase.Count(closed.Count, $"{Named(closed)} is still closed.", $"{Named(closed)} are still closed."));
-        return said + (stray is null ? "" : " " + Phrase.Of("Your main Claude opened too."))
-            + (kept.Count == 0 ? "" : " " + Phrase.Count(kept.Count, $"{Named(kept)} wasn’t opened, because another Claude with some of the same conversations was open.",
-                $"{Named(kept)} weren’t opened, because another Claude with some of the same conversations was open."))
+        return said + (stray is null ? "" : " " + Phrase.Of($"Your main {Label} opened too."))
+            + (kept.Count == 0 ? "" : " " + Phrase.Count(kept.Count, $"{Named(kept)} wasn’t opened, because another {Label} with some of the same conversations was open.",
+                $"{Named(kept)} weren’t opened, because another {Label} with some of the same conversations was open."))
             + (problem.Length == 0 ? "" : " " + problem);
     }
 
@@ -329,7 +336,10 @@ internal sealed partial class ClaudeUpdates(IBackend backend, Func<DateTimeOffse
         Text = working ? Phrase.Of("One moment…") : version is null ? HiddenNames.Said(text, "") : Say();
     }
 
-    private static string DidntOpen => Phrase.Of("It didn’t open. Try again, or open Claude yourself.");
+    private string DidntOpen => Phrase.Of($"It didn’t open. Try again, or open {Label} yourself.");
+    public string OpenAgainSpoken => Phrase.Of($"Open again the accounts that the update of {Label} closed");
+    public string CloseSpoken => Phrase.Of($"Close the main {Label}");
+    public string KeepSpoken => Phrase.Of($"Keep the main {Label} open");
     private string Named(IReadOnlyList<Account> accounts) => MainModel.Listed(accounts.Select(a => HiddenNames.Name(rowOf(a)?.Account ?? a)).ToList());
 
     /// One with a button stays until it is answered.

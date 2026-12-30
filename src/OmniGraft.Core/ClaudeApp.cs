@@ -25,7 +25,7 @@ public static class ClaudeApp
     }
 
     /// Null when it has ended meanwhile.
-    public static ClaudeMain? MainOf(Running.Entry entry)
+    public static AppMain? MainOf(Running.Entry entry)
     {
         try
         {
@@ -43,7 +43,7 @@ public static class ClaudeApp
         finally { foreach (var process in found) process.Dispose(); }
     }
 
-    private static Version? Waiting(string installed, string family)
+    internal static Version? Waiting(string installed, string family)
     {
         try
         {

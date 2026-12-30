@@ -20,7 +20,7 @@ public static class SameChats
         // The lists are read first, because most accounts share nothing, and asking Windows takes longer.
         var own = Listed(account);
         if (own.Count == 0) return null;
-        var same = accounts.Where(a => a != account && IsApp(a) && together?.Any(t => ClaudeUpdate.IsSame(t, a)) != true)
+        var same = accounts.Where(a => a != account && IsApp(a) && together?.Any(t => AppUpdate.IsSame(t, a)) != true)
             .Select(a => (Account: a, Count: Listed(a).Count(own.Contains))).Where(a => a.Count > 0).ToList();
         // One that is open already is only brought forward.
         if (same.Count == 0 || isOpen(account)) return null;

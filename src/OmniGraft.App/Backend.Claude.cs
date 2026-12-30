@@ -11,7 +11,7 @@ internal partial interface IBackend
     Task<bool> StopClaudeUpdatesAsync();
     Task<bool> LetClaudeUpdateAsync();
     /// The version that a Claude of the .exe kind went to when it ended to update itself. Null when it ended for another reason, as far as its files say.
-    Version? ClaudeUpdatedTo(ClaudeMain ended, DateTimeOffset at);
+    Version? ClaudeUpdatedTo(AppMain ended, DateTimeOffset at);
 }
 
 internal sealed partial class LiveBackend
@@ -20,7 +20,7 @@ internal sealed partial class LiveBackend
     public ClaudeStopState? ClaudeStop() => Stop?.Look();
     public Task<bool> StopClaudeUpdatesAsync() => Stop!.StopAsync();
     public Task<bool> LetClaudeUpdateAsync() => Stop!.UndoAsync();
-    public Version? ClaudeUpdatedTo(ClaudeMain ended, DateTimeOffset at) => Apps.FindDesktop(Provider.Claude) is { AppUserModelId: null } app ? SquirrelRestart.To(Path.GetDirectoryName(app.Exe)!, ended, at) : null;
+    public Version? ClaudeUpdatedTo(AppMain ended, DateTimeOffset at) => Apps.FindDesktop(Provider.Claude) is { AppUserModelId: null } app ? SquirrelRestart.To(Path.GetDirectoryName(app.Exe)!, ended, at) : null;
 }
 
 internal partial class DemoBackend
@@ -29,5 +29,5 @@ internal partial class DemoBackend
     public ClaudeStopState? ClaudeStop() => StopsClaude ? ClaudeStopState.Stopped : ClaudeStopState.Updates;
     public Task<bool> StopClaudeUpdatesAsync() => throw new GraftException(Phrase.Of("The demo changes nothing in Windows."));
     public Task<bool> LetClaudeUpdateAsync() => StopClaudeUpdatesAsync();
-    public Version? ClaudeUpdatedTo(ClaudeMain ended, DateTimeOffset at) => null;
+    public Version? ClaudeUpdatedTo(AppMain ended, DateTimeOffset at) => null;
 }

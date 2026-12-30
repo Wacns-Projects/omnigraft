@@ -24,6 +24,14 @@ internal static class AntigravityWork
         }
     }
 
+    /// Whether the app itself is at work, whose list is beside that of the command. One that wasn't written for so long was left by an app that was cut off.
+    public static bool IsGoingInApp(string data, DateTimeOffset now)
+    {
+        var list = Path.Combine(data, "antigravity", "conversation_summaries.db");
+        try { return new[] { list, list + "-wal" }.Any(f => File.Exists(f) && now - File.GetLastWriteTimeUtc(f) < ClaudeWork.SilentFor) && Listed(list); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     private static bool Listed(string file)
     {
         const string table = "conversation_summaries";

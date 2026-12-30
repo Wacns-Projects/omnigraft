@@ -13,8 +13,8 @@ internal sealed record Offer(Provider Provider, string Name, string Tool, string
 /// <summary>An account that is open. Hidden means it runs without a window.</summary>
 internal sealed record OpenAccount(Account Account, bool Hidden)
 {
-    /// For Claude only. Null when it can't be told.
-    public ClaudeMain? Main { get; init; }
+    /// Null when it can't be told.
+    public AppMain? Main { get; init; }
     /// When it is still the version before an update of the app.
     public OldRun? Old { get; init; }
 }
@@ -29,14 +29,20 @@ internal partial interface IBackend
     /// Null when the version can't be read. Asked again and again.
     ClaudeVersions? ClaudeVersions();
     IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts);
-    /// The numbers of the processes of Claude, to see cheaply whether one began or ended.
-    IReadOnlyList<int> ClaudeProcesses();
-    /// Ends when that Claude does, and says when. Null when it can't be watched.
-    Task<DateTimeOffset?> EndOf(ClaudeMain main, CancellationToken cancel);
-    /// When Windows began to install a Claude and closed it for that. Null when Windows' log can't be read.
-    IReadOnlyList<DateTimeOffset>? ClaudeInstalls(DateTimeOffset since);
+    /// The numbers of the processes of the app, to see cheaply whether one began or ended.
+    IReadOnlyList<int> AppProcesses(Provider app);
+    /// Null when it can't be read, or while the app is being replaced.
+    Version? InstalledVersion(Provider app);
+    /// One that was downloaded and is installed when somebody clicks for it in the app. Null when there is none.
+    Version? WaitingVersion(Provider app);
+    /// Whether a session in the window of this ChatGPT or Antigravity is at work. False also when that can't be told, as nothing true could be said of it.
+    bool HasWork(Account account, CancellationToken cancel);
+    /// Ends when that one does, and says when. Null when it can't be watched.
+    Task<DateTimeOffset?> EndOf(AppMain main, CancellationToken cancel);
+    /// When Windows began to install the app and closed it for that. Null when Windows' log can't be read.
+    IReadOnlyList<DateTimeOffset>? Installs(Provider app, DateTimeOffset since);
     /// Asks it to end, never more. Says whether it has.
-    bool AskToEnd(ClaudeMain main);
+    bool AskToEnd(AppMain main);
     bool IsLocked { get; }
     SignIn ReadSignIn(Account account);
     Task<UsageReport> ReadUsage(Account account, CancellationToken cancel);
@@ -299,15 +305,15 @@ internal partial interface IBackend
 /// <summary>Windows' own log of app installs, which everybody may read.</summary>
 internal static class InstallLog
 {
-    public static IReadOnlyList<DateTimeOffset>? Claude(DateTimeOffset since)
+    public static IReadOnlyList<DateTimeOffset>? Of(Provider app, DateTimeOffset since)
     {
         try
         {
             var found = new List<DateTimeOffset>();
-            using var reader = new EventLogReader(new EventLogQuery(ClaudeUpdate.Log, PathType.LogName, ClaudeUpdate.Query(since)));
+            using var reader = new EventLogReader(new EventLogQuery(AppUpdate.Log, PathType.LogName, AppUpdate.Query(since)));
             while (reader.ReadEvent() is { } entry)
                 using (entry)
-                    if (ClaudeUpdate.InstallAt(entry.ToXml()) is { } at) found.Add(at);
+                    if (AppUpdate.InstallAt(entry.ToXml(), app) is { } at) found.Add(at);
             return found;
         }
         catch (Exception e) when (e is EventLogException or UnauthorizedAccessException or InvalidOperationException) { return null; }
@@ -394,14 +400,21 @@ internal sealed partial class LiveBackend : IBackend
         var apps = accounts.Select(a => a.Provider).Distinct().ToDictionary(p => p, Apps.FindDesktop);
         var open = accounts.Select(a => (Account: a, Main: Running.FindEntry(a, processes, apps[a.Provider])!)).Where(a => a.Main is not null).ToList();
         foreach (var (account, main) in open) Taskbar.Dress(account, main.Id, Environment.ProcessPath!, AccountStore.DefaultRoot);
-        return open.Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Main.Id)) { Main = a.Account.Provider == Provider.Claude ? ClaudeApp.MainOf(a.Main) : null, Old = OldRun.Of(a.Main.Exe, apps[a.Account.Provider]!) }).ToList();
+        return open.Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Main.Id)) { Main = OpenApp.MainOf(a.Account.Provider, a.Main), Old = OldRun.Of(a.Main.Exe, apps[a.Account.Provider]!) }).ToList();
     }
 
-    public IReadOnlyList<int> ClaudeProcesses() => ClaudeApp.Processes();
-    public Task<DateTimeOffset?> EndOf(ClaudeMain main, CancellationToken cancel) => Running.EndOf(main.Id, main.Started, cancel);
-    public IReadOnlyList<DateTimeOffset>? ClaudeInstalls(DateTimeOffset since) => InstallLog.Claude(since);
+    public IReadOnlyList<int> AppProcesses(Provider app) => OpenApp.Processes(app);
+    public Version? InstalledVersion(Provider app) => OpenApp.Installed(app);
+    public Version? WaitingVersion(Provider app) => OpenApp.Waiting(app);
+    /// Apart from the one for the Agents page, which would forget the sessions of the other apps.
+    private readonly AgentWatch inWindows = new();
+    public bool HasWork(Account account, CancellationToken cancel) => account.Provider == Provider.Antigravity ? OpenApp.IsAntigravityAtWork(account)
+        // One in a terminal goes on without the app.
+        : Reading.In(cancel, cancel => { lock (inWindows) return inWindows.Look([account], cancel).Any(a => a is { Terminal: 0, State: AgentState.Working or AgentState.Waiting }); });
+    public Task<DateTimeOffset?> EndOf(AppMain main, CancellationToken cancel) => Running.EndOf(main.Id, main.Started, cancel);
+    public IReadOnlyList<DateTimeOffset>? Installs(Provider app, DateTimeOffset since) => InstallLog.Of(app, since);
     // Claude took up to 7 seconds to stop its sessions.
-    public bool AskToEnd(ClaudeMain main) => Running.AskToEnd(main.Id, main.Started, TimeSpan.FromSeconds(20));
+    public bool AskToEnd(AppMain main) => Running.AskToEnd(main.Id, main.Started, TimeSpan.FromSeconds(20));
     public bool IsLocked => LockScreen.IsUp();
 
     public SignIn ReadSignIn(Account account) => SignIn.Read(account) with { Organisation = Usage.OrganisationMark(account), Claude = Usage.ClaudeLoginsOf(account), Accounts = Usage.ClaudeAccountsOf(account) };

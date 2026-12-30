@@ -22,7 +22,7 @@ internal partial class OnlineWindow : Window
     /// One for each account, as its folder can be used only once.
     public static void Show(Window owner, MainModel model, AccountRow row, Action<string?> outside)
     {
-        var its = open.Find(w => ClaudeUpdate.IsSame(w.row.Account, row.Account));
+        var its = open.Find(w => AppUpdate.IsSame(w.row.Account, row.Account));
         if (its is null) (its = new(model, row, outside) { Owner = owner }).Show();
         if (its.WindowState == WindowState.Minimized) its.WindowState = WindowState.Normal;
         its.Activate();
@@ -31,7 +31,7 @@ internal partial class OnlineWindow : Window
     /// Before the account's folder goes, or all of them. Without an account, every one.
     public static void CloseOf(Account? account)
     {
-        foreach (var its in open.Where(w => account is null || ClaudeUpdate.IsSame(w.row.Account, account)).ToList()) its.Close();
+        foreach (var its in open.Where(w => account is null || AppUpdate.IsSame(w.row.Account, account)).ToList()) its.Close();
     }
 
     public OnlineWindow(MainModel model, AccountRow row, Action<string?> outside, string page = "artifacts")

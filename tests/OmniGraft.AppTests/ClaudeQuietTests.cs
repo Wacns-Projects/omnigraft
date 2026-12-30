@@ -67,11 +67,11 @@ public sealed class ClaudeQuietTests
     [Fact]
     public async Task Watching_the_accounts_doesnt_keep_it_from_closing_the_next_one()
     {
-        Dictionary<ClaudeMain, TaskCompletionSource<DateTimeOffset?>> ends = [];
+        Dictionary<AppMain, TaskCompletionSource<DateTimeOffset?>> ends = [];
         backend.Ending = (main, cancel) => { var end = ends[main] = new(); cancel.Register(() => end.TrySetCanceled()); return end.Task; };
         backend.Mains["work"] = new(7, time, Old);
         backend.Mains["new"] = new(8, time, Old);
-        backend.Installs = () => [];
+        backend.InstallTimes = () => [];
         await Begin("work", "new");
         Assert.Equal(2, ends.Count);
         backend.Closed = name => { if (backend.Mains.Remove(name, out var main)) ends[main].TrySetResult(time); };
