@@ -409,8 +409,7 @@ internal sealed partial class LiveBackend : IBackend
     /// Apart from the one for the Agents page, which would forget the sessions of the other apps.
     private readonly AgentWatch inWindows = new();
     public bool HasWork(Account account, CancellationToken cancel) => account.Provider == Provider.Antigravity ? OpenApp.IsAntigravityAtWork(account)
-        // One in a terminal goes on without the app.
-        : Reading.In(cancel, cancel => { lock (inWindows) return inWindows.Look([account], cancel).Any(a => a is { Terminal: 0, State: AgentState.Working or AgentState.Waiting }); });
+        : Reading.In(cancel, cancel => { lock (inWindows) return OpenApp.HasWorkInChatGpt(inWindows.Look([account], cancel)); });
     public Task<DateTimeOffset?> EndOf(AppMain main, CancellationToken cancel) => Running.EndOf(main.Id, main.Started, cancel);
     public IReadOnlyList<DateTimeOffset>? Installs(Provider app, DateTimeOffset since) => InstallLog.Of(app, since);
     // Claude took up to 7 seconds to stop its sessions.

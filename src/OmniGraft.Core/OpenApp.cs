@@ -45,6 +45,11 @@ public static class OpenApp
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
+    /// Whether one of these sessions is at work and ends with ChatGPT. The app runs a Codex of its own that has its sessions open. One in a terminal goes on without the app.
+    public static bool HasWorkInChatGpt(IEnumerable<Agent> sessions) => HasWork(sessions, process => HookCall.Above(process, "ChatGPT") is not null);
+    internal static bool HasWork(IEnumerable<Agent> sessions, Func<int, bool> isUnderApp) =>
+        sessions.Any(s => s.State is AgentState.Working or AgentState.Waiting && (s.Terminal == 0 || isUnderApp(s.Terminal)));
+
     /// By the list of conversations that its app keeps. False also when that can't be read.
     public static bool IsAntigravityAtWork(Account account) => AntigravityWork.IsGoingInApp(Path.Combine(account.HomeDir ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini"), DateTimeOffset.Now);
 

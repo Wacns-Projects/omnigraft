@@ -18,6 +18,14 @@ public class ClaudeUpdateTests
     private static UpdateStep Next(string now, AppExit[] exits, string[]? installs, string? newSince = null, AppRun[]? open = null, Account[]? tried = null, AppRun[]? seen = null) =>
         AppUpdate.Next(new(exits, installs?.Select(At).ToList(), newSince is null ? Old : New, At(newSince ?? now), open ?? [], tried ?? [], At(now)) { Seen = seen ?? [] });
 
+    [Theory]
+    [InlineData(AgentState.Working, 0, true)]
+    [InlineData(AgentState.Waiting, 60, true)]
+    [InlineData(AgentState.Working, 70, false)]
+    [InlineData(AgentState.Idle, 60, false)]
+    public void WorkInChatGptIsToldFromWorkInATerminal(AgentState state, int holder, bool counts) =>
+        Assert.Equal(counts, OpenApp.HasWork([new Agent(Account.Default(Provider.ChatGpt), "1", state, null) { Terminal = holder }], process => process == 60));
+
     /// The updates that were looked at, by when Windows began to install, which accounts it closed, and when the main one was there again.
     public static TheoryData<string, bool, string, string, string?> Updates => new()
     {
