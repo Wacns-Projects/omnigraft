@@ -34,7 +34,7 @@ Only the latest version gets security fixes.
 - npm (`registry.npmjs.org`) and the public files of the makers that say which version of their command is out: `downloads.claude.ai`, `releases.openai.com`,
   `antigravity-cli-auto-updater-974169037036.us-central1.run.app` (Google), `code.kimi.ai` and `x.ai`. Only while **Settings > Windows and updates > Commands…** is open, for the commands you have, and at most
   once a day each. No sign-in and nothing about you, your accounts or your version is sent.
-- `claude.ai` and `downloads.claude.ai`, to find and download a newer Claude, only when you choose **Look for a newer version**. No sign-in and nothing about you or your accounts is sent.
+- `claude.ai` and `downloads.claude.ai`, to find and download a newer Claude, only when you choose **Look for a newer version**, or every 6 hours after you turned on **Update Claude while nothing is at work**, which is off at first. No sign-in and nothing about you or your accounts is sent.
 - claude.ai in OmniGraft's own window, only while you have **Chats, projects and artifacts online…** open. That is the site itself, with a web sign-in that you make there. OmniGraft reads nothing from the page.
 - `huggingface.co`, to get the speech model for dictation, only when you choose **Download** under **Settings > Dictation**. It may pass the download on to
   another server. No sign-in and nothing about you or your accounts is sent.

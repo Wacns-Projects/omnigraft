@@ -102,6 +102,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.45 | Calm taskbar during an update | Done |
 | 0.7.46 | No sign-in pages out of nowhere | Done |
 | 0.7.47 | Closer to Claude, and limits anywhere on the screen | Done |
+| 0.7.48 | Updates of Claude that respect your work | Done |
 | 0.8 | The app itself, your accounts and closer looks | 54 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
@@ -766,6 +767,12 @@ Tried with made-up accounts only so far, not with real ones.
 - [x] **More places and sizes for the edge panel**: Puts the rings also at the top or bottom edge, in three sizes, with or without figures.
 - [x] **Desktop widgets**: Puts the lowest limits, one account, a single figure or the past of a limit on the desktop, behind all windows.
 - [x] **Shortcuts beside those of Claude Graft**: A taskbar button of an account opens OmniGraft's shortcut again and no longer the one of Claude Graft.
+
+## 0.7.48: Updates of Claude that respect your work
+
+- [x] **Update Claude while nothing is at work**: Waits until no account has a session of Claude Code or Cowork at work and nobody uses the PC, then updates Claude and opens the accounts again. Off at first.
+- [x] **Say when an update of Claude waits too long**: Tells after a week without a quiet moment.
+- [x] **Open accounts again on a locked PC**: What an update of Claude closed opens again at once, not only after unlocking.
 
 ## 0.8: The app itself, your accounts and closer looks
 

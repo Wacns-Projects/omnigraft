@@ -284,7 +284,7 @@ It opens an account again only if it finds one and the new version is installed.
 From that log it uses only the time, the kind of entry and whether it is about Claude. Nothing of it is kept or shown.
 
 - It waits 10 seconds, and up to 90 when Claude or Claude Graft may open an account by itself.
-- While the PC is locked it opens nothing. Within seconds after you unlock it, the accounts open and OmniGraft says so.
+- It does so on a locked PC too. OmniGraft tells you once you have unlocked it, and tries once more what didn't open.
 - When an account that wasn't open before lists the same conversations, it opens nothing and offers **Open again** instead.
 - What came of it stands under the heading of Claude, or over the list while Claude is hidden.
 - If your main account opened although it was closed before, you can close it there. Claude is asked to close and never ended by force.
@@ -296,7 +296,7 @@ The version under the Claude heading comes from Windows' list of installed apps.
 
 ### Install a newer Claude
 
-**Look for a newer version** under Claude on the **Accounts** page asks Anthropic which version is the newest, only when you choose it. If there is a newer one, OmniGraft asks before it does anything, and names the accounts that will be closed.
+**Look for a newer version** under Claude on the **Accounts** page asks Anthropic which version is the newest, only when you choose it or have turned on [updates while nothing is at work](#update-claude-while-nothing-is-at-work). If there is a newer one, OmniGraft asks before it does anything, and names the accounts that will be closed.
 
 - **It downloads first**, from `downloads.claude.ai`, while you go on working. **Stop** ends that and deletes the file. OmniGraft goes on only when the package has the name and publisher of the Claude you have and the version that was offered. Windows checks its signature.
 - **Then each open account is asked to close.** None is stopped by force. If one stays open, for example because it asks you something, nothing is installed. A message that you haven't sent can be lost, and what runs in the app stops.
@@ -312,9 +312,23 @@ The version under the Claude heading comes from Windows' list of installed apps.
 - **Windows asks for an administrator**, because nobody else may write there. OmniGraft asks you first and shows what it adds: the value `disableAutoUpdates` = 1 in `HKEY_CURRENT_USER\Software\Policies\Claude`. That is for your Windows account only, and for all your accounts of Claude in it.
 - **Nothing of anybody else is changed.** If your organisation or another program has set anything for Claude, for you or for the whole PC, OmniGraft writes nothing and says so. If the PC gets such settings later, they count and yours doesn't, as Claude then looks at nothing else.
 - **Let it update again…** takes away just this value, and the place for it if OmniGraft made it. OmniGraft remembers that in `claude-updates.json` on this PC. Neither a backup nor the file for another PC has it.
+- **Claude reads it when it starts.** One that is open goes on updating itself until you close and open it again.
 - By Anthropic's description, a Claude with any setting of this kind doesn't offer its choice of early versions.
 - **Before you erase everything or uninstall OmniGraft**, let Claude update again. Erasing refuses until then. The uninstaller doesn't look, and the value would stay. An administrator can also take it away with the registry editor.
 - It is about Claude for Windows. The command `claude` has its own updates.
+
+### Update Claude while nothing is at work
+
+All accounts share one installed Claude. When it updates itself, it looks only at its own sessions, and Windows then closes every account, also one that is in the middle of a task.
+**Settings > Accounts and files > Update Claude while nothing is at work** lets OmniGraft choose the moment instead. It is off at first, and stops Claude's own updates first, as above.
+
+- **Every 6 hours** OmniGraft asks Anthropic for the newest version and downloads it, but not on a metered connection or while **Stay offline** is on.
+- **It installs only at a quiet moment**: nobody has used the keyboard or mouse for 10 minutes, and no session is at work in any account. It looks three times, a minute apart, and once more before each account is closed.
+- **What counts as work**: a session of Claude Code, in the app or a terminal, that works, waits for an answer or did something in the last 65 minutes, and a task of Cowork that wrote something in that time. What can't be read counts as work too, and so does an open Claude that isn't in your list.
+- **What it can't see**: a chat that is still being answered, and a message that you haven't sent. A session that was open but silent is closed, and you go on with it by hand.
+- **Nothing is forced or asked.** If an account doesn't close, or work begins, nothing is installed, what was closed opens again, and OmniGraft tries later. If Windows wants an administrator, it says so and leaves that version to **Look for a newer version**.
+- **After a week** without a quiet moment it tells you, so that security fixes don't wait unnoticed.
+- It works only while OmniGraft is running, and not with the older `.exe` version.
 
 ### Accounts that still run an older version
 

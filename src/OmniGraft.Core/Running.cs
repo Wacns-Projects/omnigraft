@@ -68,6 +68,11 @@ public static class Running
         return null;
     }
 
+    /// Whether the app is open with a folder that none of these accounts of it has, such as that of another tool.
+    public static bool HasOther(IReadOnlyList<Account> accounts, IEnumerable<Entry> processes, Apps.Desktop app) => processes.Any(p =>
+        SameApp(p.Exe, app) && CommandLine.Parse(p.CommandLine) is var args && !args.Any(a => a.StartsWith("--type=", StringComparison.Ordinal)) && !RunsScript(args)
+        && !accounts.Any(a => FindEntry(a, [p], app) is not null));
+
     // Antigravity and ChatGPT also run scripts for their agents with their own program, as Node.
     // Only names that are surely scripts count, because an app can be started with a document to open.
     private static bool RunsScript(string[] args) =>

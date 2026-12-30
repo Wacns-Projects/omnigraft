@@ -23,14 +23,13 @@ internal sealed partial class ClaudeUpdates
             while (!await LookAsync(again: true)) { if (now() - exit.At > OpensWithin) return; await Wait(LooksEvery, stop.Token); }
             // The person can have opened it, turned this off or removed the account.
             if (IsOpen(exit.Account) || !wanted() || rowOf(exit.Account) is null) return;
-            // Those that still wait were open with them before.
-            together = waiting.Count == 0 ? before : [.. together, .. before];
+            together = before;
             problem = "";
             await OpenAsync([exit.Account], byHand: false);
             var its = mainByHand || before.Any(a => a.IsDefault) ? null : open.FirstOrDefault(r => r.Account.IsDefault && r.Main.Started > exit.At);
             var left = closed.Append(exit.Account).DistinctBy(a => a.DataDir).Where(a => !IsOpen(a) && rowOf(a) is not null).ToList();
             Show(to, IsOpen(exit.Account) ? [exit.Account] : [], left, its);
-            if (Text.Length > 0 && !closed.Any(IsWaiting)) Told?.Invoke();
+            await TellAsync();
         }
         finally { if (setUps.Count > 0) setUps.RemoveAt(0); }
     }

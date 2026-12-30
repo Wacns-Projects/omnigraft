@@ -506,6 +506,14 @@
                 <TextBlock x:Name="ClaudeStopText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
               </local:SettingLine.Below>
             </local:SettingLine>
+            <local:SettingLine x:Name="ClaudeQuietLine" Text="Update Claude while nothing is at work" Words="automatic updates quiet idle sessions restart install version"
+                         Note="OmniGraft waits until no account has a session at work and nobody has used the PC for 10 minutes. Then it updates Claude and opens your accounts again."
+                         Info="All accounts share one Claude, so an update closes every one of them. OmniGraft looks at the sessions of Claude Code and the tasks of Cowork in all accounts, and waits until they have been silent for about an hour. It can’t see a chat that is still being answered or a message you haven’t sent. No window is closed by force. If Windows wants an administrator, nothing is installed and you are told.">
+              <CheckBox x:Name="ClaudeQuietSwitch" Style="{StaticResource Switch}" IsEnabled="False" Click="ChangeClaudeQuiet" />
+              <local:SettingLine.Below>
+                <TextBlock x:Name="ClaudeQuietText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+              </local:SettingLine.Below>
+            </local:SettingLine>
             <local:SettingLine Text="Claude sign-ins in other folders" Info="Some tools keep a Claude sign-in in a folder of their own, such as .claude-work. OmniGraft can show its limits in your list. It only reads there, and never opens or signs in to such an account."
                          Note="Show their limits too">
               <Button Content="Other folders…" Click="ShowSignIns" AutomationProperties.Name="Show limits of Claude sign-ins in other folders" />

@@ -103,18 +103,4 @@ public sealed partial class ClaudeUpdatesTests
         Assert.True(Updates.CanOpenAgain);
     }
 
-    [Fact]
-    public async Task OnALockedPcItWaitsUntilItIsUnlocked()
-    {
-        await OpenedSetUps("work");
-        backend.UpdatedTo = _ => NewSetUp;
-        backend.IsLocked = true;
-        End("work");
-        await Settle();
-        Assert.Equal((0, 0, true), (launched.Count, told.Count, Updates.HasWaiting));
-        backend.IsLocked = false;
-        await Updates.OpenWaitingAsync();
-        Assert.Single(launched);
-        Assert.Equal(["Claude updated itself to 1.2.10. “work” is open again."], told);
-    }
 }

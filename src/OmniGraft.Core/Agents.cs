@@ -178,7 +178,7 @@ public sealed partial class AgentWatch
         // A folder can be shared with Linux or a container, whose processes have numbers of their own.
         static bool IsFromHere(JsonElement about) => about.Field("pidDomain").Text() is not { } domain || domain.StartsWith("win32", StringComparison.OrdinalIgnoreCase);
         // Prepared for later, or at work for Claude Code itself.
-        static bool IsSpare(JsonElement about) => about.Field("spare") is { ValueKind: JsonValueKind.True } || about.Field("parkedJobId").Text() is { Length: > 0 } || about.Field("kind").Text() is "daemon" or "daemon-worker";
+        static bool IsSpare(JsonElement about) => ClaudeWork.IsSpare(about);
         static DateTimeOffset? At(JsonElement about, params string[] names) =>
             names.Select(n => about.Field(n).Number()).FirstOrDefault(n => n is > 0 and < 1e14) is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds((long)ms) : null;
     }

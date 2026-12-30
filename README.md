@@ -362,7 +362,7 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   maker sees your IP address. This is on at first. Turn it off under **Settings > Limits > Faults of the services**.
   The health check asks the first two pages and GitHub once each time you start it, to see whether the internet works.
   `omnigraft status` also reads them, each time you run it, whatever is chosen there.
-- **Look for a newer version** of Claude asks `claude.ai` and downloads from `downloads.claude.ai`, only when you choose it. **Chats, projects and artifacts online…** shows claude.ai itself
+- **Look for a newer version** of Claude asks `claude.ai` and downloads from `downloads.claude.ai`, only when you choose it, or every 6 hours if you turned on **Update Claude while nothing is at work**. **Chats, projects and artifacts online…** shows claude.ai itself
   in a window, where you sign in once for each account. OmniGraft reads nothing from that page.
 - While **Settings > Windows and updates > Commands…** is open, it asks the makers of the commands you have which version is out, at most once a day each.
 - **Dictation** is off until you turn it on. It needs a speech model, a file of 60 or 190 MB, which OmniGraft downloads from

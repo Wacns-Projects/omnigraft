@@ -4017,7 +4017,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ChatsModel.cs
-#: SettingsPage.ClaudeStop.cs
 msgid "Done."
 msgstr ""
 
@@ -5326,20 +5325,24 @@ msgid "This is the newest version."
 msgstr ""
 
 #. {0}: version
+#: ClaudeInstaller.Quiet.cs
 #: ClaudeInstaller.cs
 msgid "Downloading Claude {0}…"
 msgstr ""
 
 #. {0}: version
 #. {1}: p
+#: ClaudeInstaller.Quiet.cs
 #: ClaudeInstaller.cs
 msgid "Downloading Claude {0}: {1}%"
 msgstr ""
 
+#: ClaudeInstaller.Quiet.cs
 #: ClaudeInstaller.cs
 msgid "Stopped. Nothing was changed."
 msgstr ""
 
+#: ClaudeInstaller.Quiet.cs
 #: ClaudeInstaller.cs
 msgid "Claude couldn’t be updated."
 msgstr ""
@@ -5359,6 +5362,11 @@ msgstr ""
 
 #: ClaudeInstaller.cs
 msgid "Opening your accounts again…"
+msgstr ""
+
+#. {0}: version
+#: ClaudeInstaller.cs
+msgid "Claude {0} waits, as something began to work."
 msgstr ""
 
 #. {0}: stays.FullName
@@ -5407,6 +5415,11 @@ msgstr[1] ""
 
 #: ClaudeInstaller.cs
 msgid "Windows can ask for an administrator."
+msgstr ""
+
+#. {0}: version
+#: ClaudeInstaller.Quiet.cs
+msgid "Claude {0} is downloaded. It is installed once no account is at work."
 msgstr ""
 
 #. It is a heading.
@@ -11252,6 +11265,48 @@ msgstr ""
 msgid "The settings of Windows couldn’t be opened."
 msgstr ""
 
+#. {0}: version
+#: MainModel.ClaudeStop.cs
+msgid "Claude {0} is still waiting"
+msgstr ""
+
+#: MainModel.ClaudeStop.cs
+msgid "OmniGraft has found no quiet moment for a week. To install it now, choose “Look for a newer version” under Claude on the Accounts page."
+msgstr ""
+
+#: MainModel.ClaudeStop.cs
+#: MainModel.Notices.cs
+msgid "Claude was updated"
+msgstr ""
+
+#: MainModel.ClaudeStop.cs
+msgid "Not all accounts of Claude are open again"
+msgstr ""
+
+#. {0}: version
+#: MainModel.ClaudeStop.cs
+msgid "Claude {0} couldn’t be installed by itself"
+msgstr ""
+
+#. {0}: version
+#: MainModel.ClaudeStop.cs
+msgid "Claude {0} was installed while nothing was at work."
+msgstr ""
+
+#: MainModel.ClaudeStop.cs
+msgid "It isn’t tried again without you. Choose “Look for a newer version” under Claude on the Accounts page."
+msgstr ""
+
+#: MainModel.ClaudeStop.cs
+msgid "1 account that was open is still closed."
+msgid_plural "{count} accounts that were open are still closed."
+msgstr[0] ""
+msgstr[1] ""
+
+#: MainModel.ClaudeStop.cs
+msgid "What was open is open again."
+msgstr ""
+
 #: MainModel.Colours.cs
 msgid "The original"
 msgstr ""
@@ -11559,6 +11614,10 @@ msgstr ""
 #: MainModel.Window.cs
 #: MainModel.cs
 msgid "The account list can’t be read."
+msgstr ""
+
+#: MainModel.cs
+msgid "OmniGraft looks for a newer version every 6 hours, and installs it while nothing of Claude is at work."
 msgstr ""
 
 #: MainModel.cs
@@ -12234,10 +12293,6 @@ msgstr[1] ""
 
 #: MainModel.Notices.cs
 msgid "The last notification couldn’t be added to the list."
-msgstr ""
-
-#: MainModel.Notices.cs
-msgid "Claude was updated"
 msgstr ""
 
 #: MainModel.Notices.cs
@@ -17073,6 +17128,12 @@ msgstr ""
 msgid "Open accounts again after an update of Claude"
 msgstr ""
 
+#. It is a name.
+#: SettingsBackup.cs
+#: SettingsPage.xaml
+msgid "Update Claude while nothing is at work"
+msgstr ""
+
 #: SettingsBackup.cs
 msgid "Show the window when Windows starts OmniGraft"
 msgstr ""
@@ -17297,6 +17358,10 @@ msgid "This copy of OmniGraft has a folder of its own, so it leaves the settings
 msgstr ""
 
 #: SettingsPage.ClaudeStop.cs
+msgid "Claude is told not to update by itself. OmniGraft does it instead."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
 msgid "Claude is told not to update by itself. To update it, choose “Look for a newer version” under Claude on the Accounts page."
 msgstr ""
 
@@ -17309,7 +17374,11 @@ msgid "Your organisation or another program has settings for Claude on this PC, 
 msgstr ""
 
 #: SettingsPage.ClaudeStop.cs
-msgid "Windows asks for an administrator now. You can take it back here at any time, in the same way."
+msgid "Not for this kind of Claude install. It is updated in a terminal that you see."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "This waits, because Claude’s own updates aren’t stopped here."
 msgstr ""
 
 #: SettingsPage.ClaudeStop.cs
@@ -17317,15 +17386,27 @@ msgid "Nothing was changed, as Windows didn’t get its yes."
 msgstr ""
 
 #: SettingsPage.ClaudeStop.cs
-msgid "Done. Claude may update itself again."
-msgstr ""
-
-#: SettingsPage.ClaudeStop.cs
 msgid "It couldn’t be changed."
 msgstr ""
 
 #: SettingsPage.ClaudeStop.cs
+msgid "Done. A Claude that is open now follows it once you have closed and opened it again."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Windows asks for an administrator now. You can take it back here at any time, in the same way."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "Done. Claude may update itself again."
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
 msgid "Stop Claude from updating itself?"
+msgstr ""
+
+#: SettingsPage.ClaudeStop.cs
+msgid "OmniGraft updates it instead, once nothing of Claude is at work in any account. It does so only while OmniGraft is running, and security fixes can come later."
 msgstr ""
 
 #: SettingsPage.ClaudeStop.cs
@@ -18314,6 +18395,19 @@ msgstr ""
 
 #: SettingsPage.xaml
 msgid "This uses the setting that Anthropic has for organisations. It counts for all accounts of Claude for Windows, not for the command claude. Your organisation’s own settings are left alone."
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "automatic updates quiet idle sessions restart install version"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "OmniGraft waits until no account has a session at work and nobody has used the PC for 10 minutes. Then it updates Claude and opens your accounts again."
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "All accounts share one Claude, so an update closes every one of them. OmniGraft looks at the sessions of Claude Code and the tasks of Cowork in all accounts, and waits until they have been silent for about an hour. It can’t see a chat that is still being answered or a message you haven’t sent. No window is closed by force. If Windows wants an administrator, nothing is installed and you are told."
 msgstr ""
 
 #. It is a name.

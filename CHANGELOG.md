@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.48
+
+- **Update Claude while nothing is at work**, in **Settings > Accounts and files**. An update closes Claude in all your accounts at once, even in the middle of a task in another account. With this on, Claude stops updating itself, and OmniGraft does it once no session of Claude Code or Cowork has been at work in any account for about an hour and nobody has used the PC for 10 minutes. Your accounts open again afterwards. Off at first.
+- If there is no such moment for a week, OmniGraft tells you, so that security fixes don’t wait unnoticed.
+- After an update of Claude, your accounts open again at once, also while the PC is locked. Until now they waited until you unlocked it.
+- **Update Claude only when I ask** now says that a Claude that is already open follows it only after you close and open it again.
+
 ## 0.7.47
 
 **Claude**
