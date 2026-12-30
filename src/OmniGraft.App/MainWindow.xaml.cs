@@ -378,7 +378,16 @@ internal partial class MainWindow : Window
     }
 
     internal IReadOnlyCollection<ChatWindow> Readers => readers.Values;
-    private void CloseReaders() { foreach (var reader in readers.Values.ToList()) reader.Close(); }
+    private void CloseReaders()
+    {
+        // Closing one brings another window forward, which can lead here again. A window that is closing can't be closed twice.
+        while (readers.Count > 0)
+        {
+            var (key, reader) = readers.First();
+            readers.Remove(key);
+            reader.Close();
+        }
+    }
 
     public void ShowAgents() => ShowPage(Place.Agents);
 

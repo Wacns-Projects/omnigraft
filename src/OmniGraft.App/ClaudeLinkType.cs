@@ -13,6 +13,13 @@ internal static class ClaudeLinkType
     /// What Windows remembers as the choice.
     internal const string Id = "OmniGraft.ClaudeLink";
     private const string Name = "OmniGraft";
+    /// Opened so that Windows asks which program takes these links. It goes to whichever is chosen: OmniGraft lets it go, and Claude knows no such page.
+    internal const string Question = "claude://omnigraft/chosen";
+    /// Claude Graft's own, which does the same for its accounts.
+    private const string ClaudeGraft = "ClaudeGraft.Link";
+
+    /// Windows can hand it on with other capitals or a slash at its end.
+    public static bool IsQuestion(string link) => link.TrimEnd('/').Equals(Question, StringComparison.OrdinalIgnoreCase);
 
     private static string Command(string exe) => $"\"{exe}\" {ClaudeLinkStart.Option} \"%1\"";
     private static string Class(string root) => $@"{root}\Classes\{Id}";
@@ -56,18 +63,29 @@ internal static class ClaudeLinkType
         // Its folder can hold something else one day.
         using (var own = Registry.CurrentUser.OpenSubKey($@"{root}\OmniGraft"))
             if (own is { SubKeyCount: 0, ValueCount: 0 }) Registry.CurrentUser.DeleteSubKey($@"{root}\OmniGraft", throwOnMissingSubKey: false);
+        BeNew(root);
         // Last, as this is what tells that there is something to remove.
         Registry.CurrentUser.DeleteSubKeyTree(Class(root), throwOnMissingSubKey: false);
         Tell(root);
     }
 
-    /// Whether the person chose OmniGraft for them in the settings of Windows. Null when Windows doesn't say.
-    public static bool? IsChosen()
+    /// Windows asks again only for a program that it hasn't shown yet, and notes here which it has. Only the note about OmniGraft goes, never what the person chose.
+    public static void BeNew(string root = Usual)
+    {
+        using var shown = Registry.CurrentUser.OpenSubKey($@"{root}\Microsoft\Windows\CurrentVersion\ApplicationAssociationToasts", writable: true);
+        shown?.DeleteValue(Id + "_claude", throwOnMissingValue: false);
+    }
+
+    /// Whether the person chose OmniGraft for them. Null when Windows doesn't say.
+    public static bool? IsChosen() => Chosen() is { } id ? Id.Equals(id, StringComparison.OrdinalIgnoreCase) : null;
+    public static bool IsClaudeGraft() => ClaudeGraft.Equals(Chosen(), StringComparison.OrdinalIgnoreCase);
+
+    private static string? Chosen()
     {
         try
         {
             var asked = (IApplicationAssociationRegistration)new ApplicationAssociationRegistration();
-            return asked.QueryCurrentDefault("claude", 1, 1, out var id) < 0 ? null : Id.Equals(id, StringComparison.OrdinalIgnoreCase);
+            return asked.QueryCurrentDefault("claude", 1, 1, out var id) < 0 ? null : id;
         }
         catch (Exception e) when (e is COMException or InvalidCastException) { return null; }
     }

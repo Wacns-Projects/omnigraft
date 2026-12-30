@@ -501,6 +501,7 @@ internal sealed partial class MainModel : Observable
         catch (Exception) { imports = []; }
         Changed(nameof(ImportOffer));
         Changed(nameof(ImportCard));
+        LookAtClaudeLinks();
         await Subscriptions.LoadAsync();
     }
 

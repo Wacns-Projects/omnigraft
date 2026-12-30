@@ -11,6 +11,9 @@ internal partial class DemoBackend
     public bool CanTakeClaudeLinks => true;
     public bool TakesClaudeLinks { get; set; }
     public bool? HasClaudeLinks { get; init; } = false;
+    /// For pictures.
+    public bool MayOfferClaudeLinks { get; init; }
+    public void AskForClaudeLinks() { }
     public void ShowDefaultApps() => throw new GraftException(Phrase.Of("The demo doesn’t open the settings of Windows."));
     public bool FromSetup => true;
     public void OpenPage(string page) => throw new GraftException(Phrase.Of("The demo opens no browser."));

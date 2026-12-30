@@ -526,6 +526,8 @@
                   <local:CautionText Text="All links of Claude then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Claude in Windows again." />
                   <TextBlock x:Name="LinkState" Text="{Binding ClaudeLinkState, Mode=OneWay}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding ClaudeLinkState, Mode=OneWay, Converter={StaticResource HasText}}" />
                   <WrapPanel Margin="0,6,0,0">
+                    <Button x:Name="AskWindowsButton" Content="Choose OmniGraft…" Click="AskForLinks" Margin="0,2,8,2" AutomationProperties.Name="Choose OmniGraft in a window of Windows" AutomationProperties.HelpText="{Binding Text, ElementName=LinkState}"
+                            Visibility="{Binding AsksWindows, Mode=OneWay, Converter={StaticResource Shown}}" />
                     <Button x:Name="DefaultAppsButton" Content="Open Default apps" Click="ShowDefaultApps" Margin="0,2,12,2" AutomationProperties.Name="Open Default apps in the settings of Windows" AutomationProperties.HelpText="{Binding Text, ElementName=LinkState}"
                             Visibility="{Binding ShowsDefaultApps, Mode=OneWay, Converter={StaticResource Shown}}" />
                     <TextBlock x:Name="LinkAnswer" Text="{Binding ClaudeLinkAnswer, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />

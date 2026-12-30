@@ -1267,6 +1267,7 @@ msgstr ""
 #: LevelsDialog.xaml
 #: LimitWindow.xaml
 #: LimitsDialog.xaml
+#: LinkOfferBox.xaml
 #: MiniLimitsDialog.xaml
 #: NewsWindow.xaml
 #: PastNoticesDialog.xaml
@@ -10666,6 +10667,47 @@ msgstr ""
 msgid "Chart of past limits."
 msgstr ""
 
+#. It is a button.
+#: LinkOfferBox.xaml
+msgid "Ask me which account"
+msgstr ""
+
+#. It is a button.
+#: LinkOfferBox.xaml
+#: SettingsPage.xaml
+msgid "Choose OmniGraft…"
+msgstr ""
+
+#: LinkOfferBox.xaml
+#: SettingsPage.xaml
+msgid "Choose OmniGraft in a window of Windows"
+msgstr ""
+
+#. It is a button.
+#: LinkOfferBox.xaml
+#: SettingsPage.xaml
+msgid "Open Default apps"
+msgstr ""
+
+#: LinkOfferBox.xaml
+#: SettingsPage.xaml
+msgid "Open Default apps in the settings of Windows"
+msgstr ""
+
+#. It is a button.
+#: LinkOfferBox.xaml
+#: StartOfferBox.xaml
+msgid "No, thanks"
+msgstr ""
+
+#: LinkOfferBox.xaml
+msgid "No, leave the links of Claude as they are"
+msgstr ""
+
+#: LinkOfferBox.xaml
+msgid "Close this note about the links of Claude"
+msgstr ""
+
 #. {0}: list
 #: Listing.cs
 msgid "On average over 1 entry: {0}."
@@ -11253,11 +11295,23 @@ msgid "On. Windows gives Claude’s links to OmniGraft."
 msgstr ""
 
 #: MainModel.ClaudeLinks.cs
-msgid "One step is left, which only you can do: choose OmniGraft for CLAUDE in Default apps of Windows. Until then the links go to Claude as before."
+msgid "One step is left, which only you can do: click Choose OmniGraft…, and in the window that Windows opens click OmniGraft and then Always. Until then the links go to Claude as before."
 msgstr ""
 
 #: MainModel.ClaudeLinks.cs
 msgid "Look in Default apps of Windows whether OmniGraft is chosen for CLAUDE. Only then do the links come here."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+msgid "Done. After a sign-in to Claude in the browser, OmniGraft now asks which open account it is for."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+msgid "Signing in to Claude with Google, a company or an emailed link ends in your usual Claude, whichever account you started in. OmniGraft can ask which account it is for. All links of Claude then go through OmniGraft first."
+msgstr ""
+
+#: MainModel.ClaudeLinks.cs
+msgid "Windows couldn’t ask. Open Default apps and choose OmniGraft for CLAUDE there."
 msgstr ""
 
 #: MainModel.ClaudeLinks.cs
@@ -18456,15 +18510,6 @@ msgstr ""
 msgid "All links of Claude then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Claude in Windows again."
 msgstr ""
 
-#. It is a button.
-#: SettingsPage.xaml
-msgid "Open Default apps"
-msgstr ""
-
-#: SettingsPage.xaml
-msgid "Open Default apps in the settings of Windows"
-msgstr ""
-
 #. It is a heading.
 #: SettingsPage.xaml
 msgid "Another PC"
@@ -19707,11 +19752,6 @@ msgstr ""
 #. It is a button.
 #: StartOfferBox.xaml
 msgid "Start it with Windows"
-msgstr ""
-
-#. It is a button.
-#: StartOfferBox.xaml
-msgid "No, thanks"
 msgstr ""
 
 #: StartOfferBox.xaml

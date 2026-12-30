@@ -96,6 +96,7 @@ ClaudeSignIns
 ClaudeLinks
 ClaudeLinkStart
 ClaudeLinkDialog
+LinkOfferBox
 ClaudeLinkType
 MainModel.ClaudeLinks
 CodexLock

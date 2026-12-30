@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.49
+
+- **Sign-ins of Claude in the right account, set up in two clicks.** Once you have a second Claude account, the **Accounts** page offers to ask which account a sign-in with Google, a company or an emailed link is for. Windows then shows a small window: click **OmniGraft** and **Always**. Until now you had to find a switch in the settings and then CLAUDE in Default apps.
+- **Settings > Accounts and files > Ask which Claude a browser sign-in is for** opens the same window of Windows as soon as you turn it on.
+
 ## 0.7.48
 
 - **Update Claude while nothing is at work**, in **Settings > Accounts and files**. An update closes Claude in all your accounts at once, even in the middle of a task in another account. With this on, Claude stops updating itself, and OmniGraft does it once no session of Claude Code or Cowork has been at work in any account for about an hour and nobody has used the PC for 10 minutes. Your accounts open again afterwards. Off at first.
