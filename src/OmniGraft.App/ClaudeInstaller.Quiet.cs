@@ -74,13 +74,13 @@ internal sealed partial class ClaudeInstaller
     private void Later() => notBefore = model.Now + LooksEvery;
 
     /// Nobody uses the PC, and nothing of Claude is at work. False also when that can't be told.
-    /// Closing: OmniGraft itself is at it, so what it does with the accounts is no reason to wait.
-    private async Task<bool> IsCalmAsync(bool closing = false)
+    /// Closed: those that OmniGraft has closed for it so far, or null before. What it does with them is no reason to wait.
+    private async Task<bool> IsCalmAsync(IReadOnlyCollection<Account>? closed = null)
     {
-        if (!closing && !model.LeavesClaudeAlone) return false;
+        if (closed is null && !model.LeavesClaudeAlone) return false;
         var accounts = model.AllRows.Select(r => r.Account).ToList();
-        try { return await Task.Run(() => backend.UnusedFor >= AwayFor && !backend.ClaudeIsAtWork(accounts, closing), quitting); }
-        catch (Exception e) when (e is not (OutOfMemoryException or OperationCanceledException)) { return false; }
+        try { return await Task.Run(() => backend.UnusedFor >= AwayFor && !backend.ClaudeIsAtWork(accounts, closed), quitting); }
+        catch (Exception e) when (e is not OutOfMemoryException && (closed is not null || e is not OperationCanceledException)) { return false; }
     }
 
     private async Task InstallQuietlyAsync(ClaudeOffer offer, string version)
@@ -93,7 +93,7 @@ internal sealed partial class ClaudeInstaller
             // Before the first window closes, so that one that fails isn't tried again and again.
             if (!model.TriesClaude(version)) return;
             var package = kept!.Value.Package;
-            var (end, left) = await InstallAsync(package, Open, offer.Version, version, () => IsCalmAsync(closing: true));
+            var (end, left) = await InstallAsync(package, Open, offer.Version, version, IsCalmAsync);
             if (end is End.Waits) { model.TriesClaude(""); Later(); }
             else Forget(says: false);
             if (end is End.Installed) model.ClaudeIsNew();

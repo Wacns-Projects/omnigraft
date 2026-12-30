@@ -454,7 +454,7 @@ public sealed class LeftProgramsTests : IDisposable
         LeftWatch New(bool saves = true) => new(table, () => now, file, saves);
         table.Start(10, 1, "claude");
         table.Start(11, 10, "node", 1, new(@"C:\tools\node.exe", "vite.js"));
-        table.Start(12, 10, "git", 1);
+        table.Start(12, 10, "short-lived", 1);
         var first = New();
         var session = Session(10) with { Chat = new(home, "one", @"C:\b\one", "A private title", @"C:\work\shop", Noon) };
         first.Note([session]);
@@ -466,7 +466,7 @@ public sealed class LeftProgramsTests : IDisposable
         // Neither the title, nor the script, nor what was gone after a moment.
         Assert.DoesNotContain("private", File.ReadAllText(file));
         Assert.DoesNotContain("vite", File.ReadAllText(file));
-        Assert.DoesNotContain("git", File.ReadAllText(file));
+        Assert.DoesNotContain("short-lived", File.ReadAllText(file));
 
         var left = Assert.Single(New(saves: false).Look([home]));
         Assert.Equal(("one", @"C:\work\shop", home, ""), (left.Session, left.Folder, left.Home, left.WhyNot));

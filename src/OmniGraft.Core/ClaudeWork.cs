@@ -13,21 +13,25 @@ public static class ClaudeWork
     private static readonly TimeSpan Leftover = TimeSpan.FromDays(2);
 
     /// Looks at the sessions of Claude Code, also in terminals, and at the tasks of Cowork. A chat in the window leaves no trace that could be read.
-    /// Closing: some of the accounts are closed already. Their sessions write down their end then, so only what works at this moment counts.
-    public static bool IsGoing(IEnumerable<Account> accounts, DateTimeOffset now, bool closing = false)
+    /// Closed: null until the first account is being closed. From then on sessions write down their end, so only those that work at this moment count,
+    /// and so do the last steps of the tasks in a closed window. In one that is still open, a step means that a task has begun.
+    public static bool IsGoing(IEnumerable<Account> accounts, DateTimeOffset now, IReadOnlyCollection<Account>? closed = null)
     {
         try
         {
             var its = accounts.Where(a => a.Provider == Provider.Claude).ToList();
             return IsGoing(its.Where(a => !Wsl.IsPath(a.HomeDir)).Select(TokenRecords.Home).Append(Usage.DefaultClaudeHome),
-                its.Where(a => a is { LimitsOnly: false, DataDir: not null }).Select(a => a.DataDir!).Append(Usage.DefaultClaudeData()), now, StoppedWatch.StartOf, closing);
+                its.Where(a => !a.LimitsOnly).Select(Window).Append(Usage.DefaultClaudeData()).Except((closed ?? []).Where(a => a.Provider == Provider.Claude).Select(Window), StringComparer.OrdinalIgnoreCase),
+                now, StoppedWatch.StartOf, closing: closed is not null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException or GraftException) { return true; }
     }
 
+    private static string Window(Account account) => account.DataDir ?? Usage.DefaultClaudeData();
+
     internal static bool IsGoing(IEnumerable<string> homes, IEnumerable<string> windows, DateTimeOffset now, Func<int, DateTimeOffset?> startOf, bool closing = false)
     {
-        try { return homes.Distinct(StringComparer.OrdinalIgnoreCase).Any(h => HasSession(h, now, startOf, closing)) || !closing && windows.Distinct(StringComparer.OrdinalIgnoreCase).Any(w => HasTask(w, now)); }
+        try { return homes.Distinct(StringComparer.OrdinalIgnoreCase).Any(h => HasSession(h, now, startOf, closing)) || windows.Distinct(StringComparer.OrdinalIgnoreCase).Any(w => HasTask(w, now)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException) { return true; }
     }
 

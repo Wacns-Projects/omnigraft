@@ -14,8 +14,8 @@ internal partial interface IBackend
     /// False for the .exe version, which is updated in a terminal that the person sees.
     bool CanUpdateClaudeQuietly { get; }
     /// Whether a session or a task of Claude goes on in any account, or may do so.
-    /// Before the first one is closed, a Claude that isn't in the list counts too, as it would stay open. Closing: some are closed already.
-    bool ClaudeIsAtWork(IReadOnlyList<Account> accounts, bool closing);
+    /// Before the first one is closed, a Claude that isn't in the list counts too, as it would stay open. Closed: those that are closed already, or null before.
+    bool ClaudeIsAtWork(IReadOnlyList<Account> accounts, IReadOnlyCollection<Account>? closed);
     /// How long nobody has used the keyboard or the mouse.
     TimeSpan UnusedFor { get; }
 }
@@ -34,8 +34,8 @@ internal sealed partial class LiveBackend
     public Task<ClaudeOffer> NewestClaudeAsync(CancellationToken cancel) => ClaudeInstall.NewestAsync(cancel);
 
     public bool CanUpdateClaudeQuietly => ClaudeInstall.Package() is not null;
-    public bool ClaudeIsAtWork(IReadOnlyList<Account> accounts, bool closing) => ClaudeWork.IsGoing(accounts, DateTimeOffset.Now, closing)
-        || !closing && (Apps.FindDesktop(Provider.Claude) is not { } app || Running.HasOther([.. accounts.Where(a => a.Provider == Provider.Claude)], Running.Snapshot(), app));
+    public bool ClaudeIsAtWork(IReadOnlyList<Account> accounts, IReadOnlyCollection<Account>? closed) => ClaudeWork.IsGoing(accounts, DateTimeOffset.Now, closed)
+        || closed is null && (Apps.FindDesktop(Provider.Claude) is not { } app || Running.HasOther([.. accounts.Where(a => a.Provider == Provider.Claude)], Running.Snapshot(), app));
     public TimeSpan UnusedFor => SessionWindow.UnusedFor();
 
     public async Task<IClaudePackage> GetClaudeAsync(ClaudeOffer offer, IProgress<int> progress, CancellationToken cancel)
@@ -90,7 +90,7 @@ internal partial class DemoBackend
 {
     public bool CanInstallClaude => !HasNoApps;
     public bool CanUpdateClaudeQuietly => !HasNoApps;
-    public bool ClaudeIsAtWork(IReadOnlyList<Account> accounts, bool closing) => true;
+    public bool ClaudeIsAtWork(IReadOnlyList<Account> accounts, IReadOnlyCollection<Account>? closed) => true;
     public TimeSpan UnusedFor => TimeSpan.Zero;
     public Task<ClaudeOffer> NewestClaudeAsync(CancellationToken cancel) => throw new GraftException(Phrase.Of("The demo installs nothing."));
     public Task<IClaudePackage> GetClaudeAsync(ClaudeOffer offer, IProgress<int> progress, CancellationToken cancel) => throw new GraftException(Phrase.Of("The demo installs nothing."));
@@ -177,23 +177,26 @@ internal sealed partial class ClaudeInstaller(IBackend backend, MainModel model,
     /// Waits: something was in the way, so nothing was installed, and it may work at another time.
     private enum End { Installed, Waits, Failed }
 
-    /// IsCalm is asked before each account is closed when nobody is there to answer. Then nothing may ask anything either. Hands back also how many accounts stayed closed.
-    private async Task<(End End, int Left)> InstallAsync(IClaudePackage package, IReadOnlyList<AccountRow> rows, Version wanted, string version, Func<Task<bool>>? isCalm = null)
+    /// IsCalm is asked before each account is closed, and once more before the installation, when nobody is there to answer. It is given those that are closed. Then nothing may ask anything either. Hands back also how many accounts stayed closed.
+    private async Task<(End End, int Left)> InstallAsync(IClaudePackage package, IReadOnlyList<AccountRow> rows, Version wanted, string version, Func<IReadOnlyCollection<Account>, Task<bool>>? isCalm = null)
     {
         var together = rows.Select(r => r.Account).ToList();
         List<AccountRow> closed = [];
         AccountRow? stays = null;
         var isDisturbed = false;
         string problem = "";
+        async Task<bool> IsDisturbed() => isCalm is not null && !await isCalm([.. closed.Select(r => r.Account)]);
         try
         {
             Say(() => Phrase.Of("Closing Claude…"));
             foreach (var row in rows)
             {
-                if (isCalm is not null && !await isCalm()) { isDisturbed = true; break; }
+                if (await IsDisturbed()) { isDisturbed = true; break; }
                 if (await model.EndGentlyAsync(row)) closed.Add(row);
                 else { stays = row; break; }
             }
+            // Closing the last one can have taken a while.
+            if (stays is null && !isDisturbed) isDisturbed = await IsDisturbed();
             if (stays is null && !isDisturbed)
             {
                 Say(() => Phrase.Of($"Installing Claude {version}…"));

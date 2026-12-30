@@ -39,7 +39,7 @@ public sealed class ClaudeQuietTrialTests
         string Open() => string.Join(", ", model.AllRows.Where(r => r.IsOpen == true).Select(r => r.Name));
         List<int> Mains() => [.. backend.OpenAccounts([.. model.AllRows.Select(r => r.Account)]).Select(o => o.Main?.Id ?? 0).Order()];
         var before = Mains();
-        Console.WriteLine($"TRIAL open: {Open()} as {string.Join(", ", before)}, stop: {backend.ClaudeStop()}, can: {backend.CanUpdateClaudeQuietly}, at work: {backend.ClaudeIsAtWork([.. model.AllRows.Select(r => r.Account)], false)}");
+        Console.WriteLine($"TRIAL open: {Open()} as {string.Join(", ", before)}, stop: {backend.ClaudeStop()}, can: {backend.CanUpdateClaudeQuietly}, at work: {backend.ClaudeIsAtWork([.. model.AllRows.Select(r => r.Account)], null)}");
         model.UpdateClaudeQuietly = true;
         for (var i = 0; i < 12 && model.Settings.ClaudeTried.Length == 0; i++) { await model.ClaudeInstaller.LookQuietlyAsync(); ahead += TimeSpan.FromMinutes(1); Console.WriteLine($"TRIAL look {i}: {model.ClaudeInstaller.Text}"); await Task.Delay(2000); }
         await Task.Delay(8000);

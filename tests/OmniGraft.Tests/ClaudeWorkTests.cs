@@ -46,6 +46,18 @@ public sealed class ClaudeWorkTests : IDisposable
     }
 
     [Fact]
+    public void While_the_windows_close_a_task_counts_in_those_that_are_still_open()
+    {
+        Account Of(string name) => new() { Provider = Provider.Claude, Name = name, HomeDir = _temp.At(name, "home"), DataDir = _temp.At(name, "window") };
+        Account first = Of("first"), second = Of("second");
+        var folder = Path.Combine(second.DataDir!, "local-agent-mode-sessions");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "audit.jsonl"), "");
+        Assert.True(ClaudeWork.IsGoing([first, second], DateTimeOffset.Now, [first]));
+        Assert.False(ClaudeWork.IsGoing([first, second], DateTimeOffset.Now, [first, second]));
+    }
+
+    [Fact]
     public void A_Claude_that_is_in_no_list_is_noticed()
     {
         var app = new Apps.Desktop(@"C:\Made up\claude.exe", null);

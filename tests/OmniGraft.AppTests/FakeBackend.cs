@@ -222,7 +222,8 @@ internal sealed partial class FakeBackend : IBackend
     public Func<ClaudeOffer>? Newest { get; set; }
     public bool? ClaudeMayAsk { get; private set; }
     public Func<bool> ClaudeWorks { get; set; } = () => false;
-    public bool ClaudeIsAtWork(IReadOnlyList<Account> accounts, bool closing) => ClaudeWorks();
+    public bool ClaudeIsAtWork(IReadOnlyList<Account> accounts, IReadOnlyCollection<Account>? closed) { ClosedForClaude = closed?.Select(a => a.Name).ToList(); return ClaudeWorks(); }
+    public IReadOnlyList<string>? ClosedForClaude { get; private set; }
     public TimeSpan UnusedFor { get; set; } = TimeSpan.FromHours(1);
     public Task<ClaudeOffer> NewestClaudeAsync(CancellationToken cancel) => Task.FromResult(Newest?.Invoke() ?? Offered!);
     public async Task<IClaudePackage> GetClaudeAsync(ClaudeOffer offer, IProgress<int> progress, CancellationToken cancel) { ClaudeDownloads++; await DownloadingClaude(cancel); return new Package(this); }

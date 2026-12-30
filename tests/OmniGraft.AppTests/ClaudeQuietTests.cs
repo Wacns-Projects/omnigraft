@@ -137,6 +137,18 @@ public sealed class ClaudeQuietTests
         Assert.Equal((1, 1), (installs, backend.ClaudeDownloads));
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public async Task What_begins_while_the_last_account_closes_stops_it_too(bool isPerson)
+    {
+        await Begin("work");
+        backend.Closed = _ => { if (isPerson) backend.UnusedFor = TimeSpan.Zero; else backend.ClaudeWorks = () => true; };
+        await Look();
+        Assert.Equal((0, 1), (installs, backend.AskedToEnd.Count));
+        Assert.Contains("work", backend.Open);
+        Assert.Equal("", model.Settings.ClaudeTried);
+        if (!isPerson) Assert.Equal(["work"], backend.ClosedForClaude);
+    }
+
     [Fact]
     public async Task One_that_stays_open_is_not_forced_and_it_waits()
     {
