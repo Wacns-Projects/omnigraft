@@ -98,6 +98,8 @@ internal sealed partial class Settings
     public const string Silent = "none";
     /// Opens the accounts again that an update of Claude closed.
     public bool ReopenAfterUpdate { get; set; } = true;
+    /// Updates Claude while nothing of it is at work in any account, instead of its own updates.
+    public bool UpdateClaudeQuietly { get; set; }
     /// Reads the makers' public status pages.
     public bool ShowFaults { get; set; } = true;
     public bool CheckForUpdates { get => field && !IsOnlyForNow(); set { field = value; Choose(); } } = true;
@@ -146,6 +148,9 @@ internal sealed partial class Settings
     public string Installing { get; set; } = "";
     /// The version that was installed without asking last. When that fails, it isn't tried again by itself.
     public string QuietTried { get; set; } = "";
+    /// The same for Claude, and since when a newer one of it waits.
+    public string ClaudeTried { get; set; } = "";
+    public DateTimeOffset? ClaudeWaitsSince { get; set; }
     /// The version that the person wants to be asked about later, and since when. "" for none.
     public string RemindOf { get; set; } = "";
     public DateTimeOffset? RemindSince { get; set; }
@@ -293,6 +298,7 @@ internal sealed partial class Settings
         if (!Enum.IsDefined(settings.ProxyUse)) settings.ProxyUse = ProxyUse.Windows;
         (settings.ProxyAddress, settings.ProxyExcept, settings.ProxyUser, settings.ProxyPassword) = (settings.ProxyAddress ?? "", settings.ProxyExcept ?? "", settings.ProxyUser ?? "", settings.ProxyPassword ?? "");
         settings.QuietTried ??= "";
+        settings.ClaudeTried ??= "";
         settings.RemindOf ??= "";
         settings.Finished = (settings.Finished ?? []).Where(k => k is { Length: > 0 }).ToList();
         settings.SkippedVersion ??= "";

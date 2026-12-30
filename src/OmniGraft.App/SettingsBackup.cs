@@ -145,6 +145,7 @@ internal static class SettingsBackup
         new(nameof(Settings.WarnOfWords), OfAgents, () => Phrase.Of("Words to warn about"), _ => ""),
         new(nameof(Settings.Dictation), OfDictation, () => Phrase.Of("Dictation")),
         new(nameof(Settings.ReopenAfterUpdate), OfFiles, () => Phrase.Of("Open accounts again after an update of Claude")),
+        new(nameof(Settings.UpdateClaudeQuietly), OfFiles, () => Phrase.Of("Update Claude while nothing is at work"), Travels: false),
         new(nameof(Settings.BackUpDaily), OfBackup, () => Phrase.Of("Back up by itself")),
         new(nameof(Settings.ShowAtSignIn), OfWindows, () => Phrase.Of("Show the window when Windows starts OmniGraft")),
         new(nameof(Settings.QuitOnClose), OfWindows, () => Phrase.Of("Quit when I close the window")),
@@ -173,7 +174,7 @@ internal static class SettingsBackup
     ];
 
     /// What OmniGraft notes for itself. It is no choice, so it is in no backup and no reset touches it.
-    internal static readonly IReadOnlyList<string> Notes = [nameof(Settings.MadeByCommand), nameof(Settings.StartAnswered), nameof(Settings.Held), nameof(Settings.Alerted), nameof(Settings.CalendarId), nameof(Settings.BudgetTold), nameof(Settings.Installing), nameof(Settings.QuietTried), nameof(Settings.RemindOf), nameof(Settings.RemindSince), nameof(Settings.Finished), nameof(Settings.NewsSeen), nameof(Settings.ShowsGuide), nameof(Settings.ToldAboutTray), nameof(Settings.UpdatesChecked), nameof(Settings.FoundVersion), nameof(Settings.FoundWithTests), nameof(Settings.SkippedVersion), nameof(Settings.WindowPlace), nameof(Settings.MiniPlace), nameof(Settings.DeskWidgets), nameof(Settings.LastPage), nameof(Settings.OutPages), nameof(Settings.PagePlaces), nameof(Settings.Listed)];
+    internal static readonly IReadOnlyList<string> Notes = [nameof(Settings.MadeByCommand), nameof(Settings.StartAnswered), nameof(Settings.Held), nameof(Settings.Alerted), nameof(Settings.CalendarId), nameof(Settings.BudgetTold), nameof(Settings.Installing), nameof(Settings.QuietTried), nameof(Settings.ClaudeTried), nameof(Settings.ClaudeWaitsSince), nameof(Settings.RemindOf), nameof(Settings.RemindSince), nameof(Settings.Finished), nameof(Settings.NewsSeen), nameof(Settings.ShowsGuide), nameof(Settings.ToldAboutTray), nameof(Settings.UpdatesChecked), nameof(Settings.FoundVersion), nameof(Settings.FoundWithTests), nameof(Settings.SkippedVersion), nameof(Settings.WindowPlace), nameof(Settings.MiniPlace), nameof(Settings.DeskWidgets), nameof(Settings.LastPage), nameof(Settings.OutPages), nameof(Settings.PagePlaces), nameof(Settings.Listed)];
 
     private static string Tray(object? value) => value switch { "" => Phrase.Of("The logo"), Settings.LowestLimit => Phrase.Of("The lowest limit"), Settings.SeveralAccounts => Phrase.Of("Several accounts"), Settings.InFront => Phrase.Of("The account in front"), _ => Phrase.Of("One account") };
 

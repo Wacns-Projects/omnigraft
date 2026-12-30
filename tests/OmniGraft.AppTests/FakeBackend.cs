@@ -217,9 +217,17 @@ internal sealed partial class FakeBackend : IBackend
     public int ClaudeDownloadsGone { get; private set; }
     public Func<CancellationToken, Task> DownloadingClaude { get; set; } = _ => Task.CompletedTask;
     public bool CanInstallClaude => Offered is not null;
-    public Task<ClaudeOffer> NewestClaudeAsync(CancellationToken cancel) => Task.FromResult(Offered!);
+    public bool CanUpdateClaudeQuietly { get; set; } = true;
+    public bool ClaudeIsCleanedUp { get; set; }
+    public Func<ClaudeOffer>? Newest { get; set; }
+    public bool? ClaudeMayAsk { get; private set; }
+    public Func<bool> ClaudeWorks { get; set; } = () => false;
+    public bool ClaudeIsAtWork(IReadOnlyList<Account> accounts, IReadOnlyCollection<Account>? closed) { ClosedForClaude = closed?.Select(a => a.Name).ToList(); return ClaudeWorks(); }
+    public IReadOnlyList<string>? ClosedForClaude { get; private set; }
+    public TimeSpan UnusedFor { get; set; } = TimeSpan.FromHours(1);
+    public Task<ClaudeOffer> NewestClaudeAsync(CancellationToken cancel) => Task.FromResult(Newest?.Invoke() ?? Offered!);
     public async Task<IClaudePackage> GetClaudeAsync(ClaudeOffer offer, IProgress<int> progress, CancellationToken cancel) { ClaudeDownloads++; await DownloadingClaude(cancel); return new Package(this); }
-    private sealed class Package(FakeBackend its) : IClaudePackage { public Task InstallAsync() => its.InstallingClaude(); public void Dispose() => its.ClaudeDownloadsGone++; }
+    private sealed class Package(FakeBackend its) : IClaudePackage { public Task InstallAsync(bool mayAsk) { its.ClaudeMayAsk = mayAsk; return its.InstallingClaude(); } public bool IsThere => !its.ClaudeIsCleanedUp; public void Dispose() => its.ClaudeDownloadsGone++; }
     public bool AskToEnd(ClaudeMain main) => AskingToEnd(main);
     public bool IsLocked { get; set; }
     /// Extra ChatGPT accounts, with what their sign-in says of whose they are.
@@ -550,7 +558,14 @@ internal sealed partial class FakeBackend : IBackend
     public void Quit(Account account) { Quitted.Add(account.Name); if (!Lingers.Contains(account.Name)) Open.Remove(account.Name); }
     /// Those that were asked to end after they hid their window.
     public List<string> AskedToEnd { get; } = [];
-    public bool AskToEnd(Account account) { AskedToEnd.Add(account.Name); return !Lingers.Contains(account.Name) && Open.Remove(account.Name); }
+    public Action<string>? Closed { get; set; }
+    public bool AskToEnd(Account account)
+    {
+        AskedToEnd.Add(account.Name);
+        if (Lingers.Contains(account.Name) || !Open.Remove(account.Name)) return false;
+        Closed?.Invoke(account.Name);
+        return true;
+    }
     public Action<Account>? MakingShortcut { get; set; }
     public void CreateShortcut(Account account) => (MakingShortcut ?? throw new NotSupportedException())(account);
     public Dictionary<Provider, IReadOnlyList<CommandCopy>> Commands { get; } = [];

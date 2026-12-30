@@ -139,6 +139,8 @@ public static class SettingTable
         One("agent-cost", "WarnOfCost", Agents, "Warn when an agent costs", [new("never", "0"), .. new[] { 5, 20, 50, 100 }.Select(c => new SettingValue($"{c}", $"{c}", $"${c} or more an hour"))], "never", NeedsConversations),
 
         One("reopen-after-update", "ReopenAfterUpdate", Files, "Open accounts again after an update of Claude", Switch, "on"),
+        One("update-claude-quietly", "UpdateClaudeQuietly", Files, "Update Claude while nothing is at work", Switch, "off")
+            with { Warning = ("on", "OmniGraft then looks for a newer Claude every 6 hours and installs it without asking, when nobody has used the PC for 10 minutes and no session of Claude Code or Cowork was at work in any account for about an hour. It closes the open accounts for that and opens them again. This needs Claude's own updates to be stopped, under Settings > Accounts and files in the window.") },
         One("daily-backup", "BackUpDaily", Backup, "Back up by itself", Switch, "on"),
 
         One("quit-on-close", "QuitOnClose", Windows, "Quit when I close the window", Switch, "off"),

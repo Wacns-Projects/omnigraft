@@ -85,6 +85,7 @@ internal static class Screenshot
         backend.HasNoneStopped = view == "stopped-empty";
         backend.HasOnlyOldNotices = view == "past-left";
         if (more.Contains("off")) backend.EraseTokens();
+        if (more.Contains("claude-quiet")) backend.LoadSettings().UpdateClaudeQuietly = true;
         return backend;
     }
 

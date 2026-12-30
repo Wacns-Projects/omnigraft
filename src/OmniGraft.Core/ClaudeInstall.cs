@@ -104,12 +104,12 @@ public static partial class ClaudeInstall
     /// The package that is installed, or null for the .exe version.
     public static string? Package() => Apps.FindDesktop(Provider.Claude) is { } app ? Apps.PackageOf(app.Exe) : null;
 
-    /// Every Claude has to be closed. Throws what Windows said when it isn’t installed.
-    public static async Task InstallAsync(string file)
+    /// Every Claude has to be closed. Throws what Windows said when it isn’t installed. Without mayAsk, Windows shows no question for an administrator.
+    public static async Task InstallAsync(string file, bool mayAsk = true)
     {
         var (code, said) = await RunAsync($"Add-AppxPackage -Path {Commands.Quoted(file)} -ErrorAction Stop");
         // Claude has a service for Cowork, which some PCs let only an administrator install. Another person's account wouldn't get the app.
-        if (code != 0 && said.Contains("0x80073D28", StringComparison.OrdinalIgnoreCase) && IsAdministrator() && ClaudePolicy.OfThisPerson() is { } windows)
+        if (mayAsk && code != 0 && said.Contains("0x80073D28", StringComparison.OrdinalIgnoreCase) && IsAdministrator() && ClaudePolicy.OfThisPerson() is { } windows)
         {
             code = await windows.RunAsAdministratorAsync($"$env:PSModulePath=$null; try {{ Add-AppxPackage -Path {Commands.Quoted(file)} -ErrorAction Stop }} catch {{ exit 1 }}")
                 ?? throw new GraftException(Phrase.Of("Nothing was installed, as Windows didn’t get its yes."));

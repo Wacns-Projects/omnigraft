@@ -111,21 +111,22 @@ internal sealed partial class MainModel
         catch (Exception e) when (e is not OutOfMemoryException) { return null; }
     }
 
-    internal async Task<Reason?> OpenOneAsync(AccountRow row, IReadOnlyList<Account>? together = null)
+    internal async Task<Reason?> OpenOneAsync(AccountRow row, IReadOnlyList<Account>? together = null, bool asks = true)
     {
         if (row.Busy) return AtWork;
         row.Busy = true;
-        try { return await OpenNowAsync(row, together); }
+        try { return await OpenNowAsync(row, together, asks); }
         finally { row.Busy = false; }
     }
 
-    private async Task<Reason?> OpenNowAsync(AccountRow row, IReadOnlyList<Account>? together)
+    /// Without asks, one that would need an answer stays closed.
+    private async Task<Reason?> OpenNowAsync(AccountRow row, IReadOnlyList<Account>? together, bool asks = true)
     {
         if (row.IsInTerminal) return await OpenTerminalAsync(row) is { } why ? _ => why : null;
         try
         {
             RefuseWhileErasing(row.Account);
-            if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !ConfirmOpen(question)) return alone => Phrase.Of(alone ? "It stays closed, as you chose." : "it stays closed, as you chose.");
+            if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !(asks && ConfirmOpen(question))) return alone => Phrase.Of(alone ? "It stays closed, as you chose." : "it stays closed, as you chose.");
             if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
             await LaunchAsync(row.Account);
             Log(new(LogEvent.Opened, row.Account));

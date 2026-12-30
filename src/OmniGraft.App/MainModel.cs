@@ -554,7 +554,7 @@ internal sealed partial class MainModel : Observable
             var (claude, stops) = await Task.Run(() => (backend.ClaudeVersions(), StopsClaude()));
             var its = Groups.First(g => g.Provider == Provider.Claude);
             (its.Version, its.VersionTip) = Wording.Version(claude) is { Length: > 0 } version && stops
-                ? ($"{version} {Phrase.Of("Its own updates are turned off here.")}", Phrase.Of("Security fixes wait too. Turn its updates on again under Settings > Accounts and files. OmniGraft doesn’t ask any server for new versions of it."))
+                ? ($"{version} {Phrase.Of("Its own updates are turned off here.")}", UpdateClaudeQuietly ? Phrase.Of("OmniGraft looks for a newer version every 6 hours, and installs it while nothing of Claude is at work.") : Phrase.Of("Security fixes wait too. Turn its updates on again under Settings > Accounts and files. OmniGraft doesn’t ask any server for new versions of it."))
                 : (Wording.Version(claude), Phrase.Of("Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them."));
             await ClaudeInstaller.LookAsync();
             var look = ClaudeUpdates.BeginLook();

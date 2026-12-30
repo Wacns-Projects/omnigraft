@@ -123,7 +123,8 @@ internal sealed class Session
 
         model.ClaudeUpdates.Told += () => { if (!SeesAccounts || !model.ShowsList) if (model.MayTellOfClaudeUpdate()) tray.Tell("OmniGraft", model.ClaudeUpdates.Text, "", ShowAccounts, Undetailed.Account, model.ClaudeUpdates.Words); };
 
-        Every(TimeSpan.FromSeconds(5), model.ClaudeUpdates.OpenWaitingAsync);
+        Every(TimeSpan.FromSeconds(5), model.ClaudeUpdates.TellLaterAsync);
+        Every(TimeSpan.FromMinutes(1), model.ClaudeInstaller.LookQuietlyAsync);
 
         model.ReadyToUpdate += Quit;
         model.Backup.Restart += () => { Program.StartsAgain = model.Scene is null; Quit(); };

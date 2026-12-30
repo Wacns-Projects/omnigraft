@@ -136,7 +136,7 @@ internal sealed class PastNoticesModel(MainModel model) : Observable
                 return (w => w.ShowAccount(row), "");
             case NoticeKind.Budget: return (w => w.GoTo(Place.Usage), "");
             case NoticeKind.Update: return model.OffersUpdate ? (w => w.GoTo(Place.Accounts), "") : (null, Phrase.Of("No update is waiting now."));
-            case NoticeKind.ClaudeUpdate: return model.ShowsList && model.ClaudeUpdates.Text.Length > 0 ? (w => w.GoTo(Place.Accounts), "") : (null, Phrase.Of("There is nothing more to see about this update."));
+            case NoticeKind.ClaudeUpdate: return model.ShowsList && (model.ClaudeUpdates.Text.Length > 0 || model.ClaudeInstaller.Text.Length > 0) ? (w => w.GoTo(Place.Accounts), "") : (null, Phrase.Of("There is nothing more to see about this update."));
             case NoticeKind.Agent:
                 if (!model.ShowConversations) return (null, Phrase.Of("Agents aren’t shown, because conversations are turned off in Settings."));
                 if (!model.KnowsSession(notice)) return (w => w.ShowAgents(), "");

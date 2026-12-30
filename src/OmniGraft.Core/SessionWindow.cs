@@ -20,11 +20,17 @@ public static class SessionWindow
     /// 0 for our own windows and the taskbar, which only come in front of what the person is at.
     public static (nint Window, bool IsUsed) Front()
     {
-        var input = new LastInput { Size = 8 };
-        var used = !GetLastInputInfo(ref input) || unchecked((uint)Environment.TickCount - input.Time) <= 120_000;
+        var used = UnusedFor() <= TimeSpan.FromMinutes(2);
         var front = GetForegroundWindow();
         GetWindowThreadProcessId(front, out var owner);
         return (front != 0 && owner != (uint)Environment.ProcessId && !TaskbarWindows.Contains(ClassOf(front)) ? GetAncestor(front, 3) : 0, used);
+    }
+
+    /// How long nobody has typed, clicked or moved the mouse. Zero when Windows doesn't say.
+    public static TimeSpan UnusedFor()
+    {
+        var input = new LastInput { Size = 8 };
+        return GetLastInputInfo(ref input) ? TimeSpan.FromMilliseconds(unchecked((uint)Environment.TickCount - input.Time)) : TimeSpan.Zero;
     }
 
     private static readonly string[] TaskbarWindows = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland"];

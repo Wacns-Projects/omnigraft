@@ -31,7 +31,7 @@ public sealed partial class TokensWindowTests
         Assert.Equal(("Nothing was changed, as Windows didn’t get its yes.", true), (text.Text, button.IsEnabled));
         backend.Administrator = () => true;
         await page.ChangeClaudeStopAsync();
-        Assert.StartsWith("Done. Claude is told not to update by itself.", text.Text);
+        Assert.StartsWith("Done. A Claude that is open now follows it once you have closed and opened it again. Claude is told not to update by itself.", text.Text);
         Assert.Equal("Let it update again…", button.Content);
         var claude = model.Groups.Single(g => g.Provider == Provider.Claude);
         Assert.EndsWith("Its own updates are turned off here.", claude.Version);
@@ -39,6 +39,24 @@ public sealed partial class TokensWindowTests
         await page.ChangeClaudeStopAsync();
         Assert.Equal(("Done. Claude may update itself again.", ClaudeStopState.Updates), (text.Text, backend.Stops));
         Assert.StartsWith("Claude looks for new versions by itself", claude.VersionTip);
+
+        // With its own updates on, Claude waits for nobody, so the switch asks for the stop first.
+        var (quiet, says) = ((CheckBox)page.FindName("ClaudeQuietSwitch"), (TextBlock)page.FindName("ClaudeQuietText"));
+        Assert.Equal((true, (bool?)false), (quiet.IsEnabled, quiet.IsChecked));
+        backend.Administrator = () => false;
+        await page.ChangeClaudeQuietAsync(true);
+        Assert.Contains("OmniGraft updates it instead", asked[^1]);
+        Assert.Equal((false, "Nothing was changed, as Windows didn’t get its yes."), (model.UpdateClaudeQuietly, says.Text));
+        backend.Administrator = () => true;
+        await page.ChangeClaudeQuietAsync(true);
+        Assert.Equal((true, (bool?)true, ClaudeStopState.Stopped), (model.UpdateClaudeQuietly, quiet.IsChecked, backend.Stops));
+        Assert.Contains("closed and opened it again", says.Text);
+        Assert.EndsWith("OmniGraft does it instead.", text.Text);
+        await page.ChangeClaudeStopAsync();
+        Assert.Equal((false, (bool?)false, ClaudeStopState.Updates), (model.UpdateClaudeQuietly, quiet.IsChecked, backend.Stops));
+        backend.CanUpdateClaudeQuietly = false;
+        await page.LookAtClaudeStopAsync();
+        Assert.Equal((false, true), (quiet.IsEnabled, says.Text.Length > 0));
 
         backend.Administrator = () => throw new GraftException("Windows didn’t take it.");
         await page.ChangeClaudeStopAsync();
