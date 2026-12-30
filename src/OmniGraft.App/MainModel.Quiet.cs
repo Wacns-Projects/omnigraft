@@ -65,7 +65,7 @@ internal sealed partial class MainModel
     internal bool IsAtWork => !ShowsList || ClaudeInstaller.IsBusy || !Several.IsIdle || Several.IsQuitting || backup?.IsAtWork == true || Storage.IsBusy || Health.IsRunning
         || Dictation.IsDownloading || Dictation.CanCancel || Dictation.HasWords
         || opening > 0 || AllRows.Any(r => r.SigningIn || r.Reading || r.Busy) || OldChats.IsAtWork || !running.IsCompleted || !sending.IsCompleted || commandUpdates.Values.Any(u => !u.Ended.IsCompleted)
-        || !ClaudeUpdates.IsIdle || !ClaudeUpdates.Settled.IsCompleted || ClaudeUpdates.HasWaiting || ClaudeUpdates.CanOpenAgain || ClaudeUpdates.HasStray
+        || Followers.Any(f => !f.IsIdle || !f.Settled.IsCompleted || f.HasWaiting || f.CanOpenAgain || f.HasStray)
         || Asks.Current is not null || messages.All.Any(t => t.IsInUse)
         // Each is only in memory: a web page of Kimi, which ends with OmniGraft, hours of keeping the PC awake, what is told once the quiet hours are over, what a notification left out, and what isn't saved yet.
         || HoldsPages || Awake.Choice > 0 || Quiet.HoldsBriefly || HoldsNews || Settings.HasUnsaved || Sync.HasUnsaved

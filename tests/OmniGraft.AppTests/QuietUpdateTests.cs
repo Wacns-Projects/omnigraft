@@ -163,7 +163,7 @@ public sealed partial class QuietUpdateTests
         await Pass(model, 4);
         using var free = new ManualResetEventSlim();
         backend.SavingNotices = () => free.Wait(TimeSpan.FromSeconds(20));
-        Assert.True(model.MayTellOfClaudeUpdate());
+        Assert.True(model.MayTellOfUpdate(Provider.Claude));
         time = time.AddMinutes(10);
         var installing = model.InstallQuietlyAsync();
         await Task.Delay(500);

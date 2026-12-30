@@ -627,7 +627,7 @@ public sealed partial class TokensWindowTests
         settings.Show();
         settings.PageAs<SettingsPage>().Choose(settings.PageAs<SettingsPage>().AccountsAndFiles);
         await settings.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-        var choice = Inside<CheckBox>(settings).Single(b => AutomationProperties.GetName(b) == "Open my accounts again when an update of Claude closed them");
+        var choice = Inside<CheckBox>(settings).Single(b => AutomationProperties.GetName(b) == "Open my accounts again when an update closed them");
         Assert.True(choice.IsChecked);
         choice.IsChecked = false;
         Assert.False(model.Settings.ReopenAfterUpdate);

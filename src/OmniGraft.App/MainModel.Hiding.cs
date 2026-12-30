@@ -45,7 +45,7 @@ internal sealed partial class MainModel
             if (!isOther) return;
             foreach (var row in AllRows) row.NamesChanged();
             NoticesProblem = HiddenNames.Said(NoticesProblem, NotAdded);
-            ClaudeUpdates.NamesChanged();
+            foreach (var its in Followers) its.NamesChanged();
             ClaudeInstaller.NamesChanged();
             foreach (var group in Groups) group.OldChanged();
             Storage.NamesChanged();

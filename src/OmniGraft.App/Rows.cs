@@ -447,7 +447,7 @@ internal sealed class AppGroup(Provider provider) : Observable
     // One that few people have isn't there until it is found.
     private bool installed = AppParts.HasDesktop(provider), hasOther, isHidden, isWanted = true;
     private string together = "", version = "", fault = "";
-    private readonly ClaudeUpdates? updates;
+    private readonly AppUpdates? updates;
 
     public Provider Provider { get; } = provider;
     public string Label => Providers.Label(Provider);
@@ -491,22 +491,29 @@ internal sealed class AppGroup(Provider provider) : Observable
     public void OldChanged()
     {
         Changed(nameof(OldNote));
+        Changed(nameof(Caution));
         Changed(nameof(CanRestartOld));
     }
+    /// Those with a session at work while an update waits that would close every open account of the app.
+    public IReadOnlyList<AccountRow> Endangered { get; set { if (field.SequenceEqual(value)) return; field = value; Changed(nameof(Caution)); } } = [];
+    public string Caution => Endangered.Count == 0 ? "" : Phrase.Count(Endangered.Count,
+        $"An update of {Label} is waiting. Don’t install it yet: it closes every open account, and {MainModel.Listed([.. Endangered.Select(r => r.Name)])} is still at work.",
+        $"An update of {Label} is waiting. Don’t install it yet: it closes every open account, and {MainModel.Listed([.. Endangered.Select(r => r.Name)])} are still at work.");
+    public string CautionTitle => Phrase.Of($"An update of {Label} is waiting");
     /// What the maker's status page reports, or "".
     public string Fault { get => fault; set => Set(ref fault, value); }
     public string FaultPage => ServiceStatus.PageOf(Provider) is { } page ? new Uri(page).Host : "";
     public string FaultPageSpoken => Phrase.Of($"Open the status page of {ServiceStatus.MakerOf(Provider)}, {FaultPage}");
     /// Looks for a newer version and installs it. Only Claude has it.
     public ClaudeInstaller? Installer { get; init; }
-    /// What came of an update of the app. Only Claude has it.
-    public ClaudeUpdates? Updates
+    /// What came of an update of the app. Only those have it that close all accounts for one.
+    public AppUpdates? Updates
     {
         get => updates;
         init
         {
             updates = value;
-            if (value is not null) value.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeUpdates.Text)) Changed(nameof(ShowsGroup)); };
+            if (value is not null) value.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppUpdates.Text)) Changed(nameof(ShowsGroup)); };
         }
     }
     public bool HasMatch { get; private set; }

@@ -85,7 +85,7 @@ public sealed partial class TokensWindowTests
     private static async Task Comes(MainModel model, PastNoticesDialog dialog)
     {
         var many = dialog.List.Items.Count;
-        model.MayTellOfClaudeUpdate();
+        model.MayTellOfUpdate(Provider.Claude);
         for (var i = 0; dialog.List.Items.Count == many; i++) { Assert.True(i < 1000); await Task.Delay(5); }
         await Settle(dialog);
     }
@@ -144,7 +144,7 @@ public sealed partial class TokensWindowTests
     public void One_that_comes_while_the_question_is_open_isnt_deleted() => OnWindowThread(async () =>
     {
         var (model, dialog) = await OpenPast();
-        dialog.Confirm = _ => { model.MayTellOfClaudeUpdate(); return true; };
+        dialog.Confirm = _ => { model.MayTellOfUpdate(Provider.Claude); return true; };
         List<string> heard = [];
         void Hear(string text) => heard.Add(text);
         MainWindow.Told += Hear;
@@ -331,7 +331,7 @@ public sealed partial class TokensWindowTests
         var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
         window.Show();
         await Idle(window);
-        var note = Inside<ClaudeUpdateNote>(window.Accounts.UpdateOnTop).Single();
+        var note = Inside<AppUpdateNote>(window.Accounts.UpdateOnTop).Single(n => n.DataContext == model.ClaudeUpdates);
         model.Show(Provider.Claude, false);
         await Idle(window);
         Assert.False(note.IsVisible);
@@ -349,7 +349,7 @@ public sealed partial class TokensWindowTests
         model.Show(Provider.Claude, true);
         await Idle(window);
         Assert.False(note.IsVisible);
-        Assert.Single(Inside<ClaudeUpdateNote>(window.Accounts), n => n.Said.IsVisible);
+        Assert.Single(Inside<AppUpdateNote>(window.Accounts), n => n.Said.IsVisible);
         window.Close();
     });
 

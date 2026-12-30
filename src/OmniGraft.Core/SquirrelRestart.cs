@@ -11,7 +11,7 @@ public static partial class SquirrelRestart
     private const int Tail = 64 * 1024;
 
     /// <param name="folder">Where that Claude is installed.</param>
-    public static Version? To(string folder, ClaudeMain ended, DateTimeOffset at)
+    public static Version? To(string folder, AppMain ended, DateTimeOffset at)
     {
         if (ended.SetUp is not { } ran) return null;
         try

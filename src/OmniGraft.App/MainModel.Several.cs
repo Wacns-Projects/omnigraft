@@ -27,7 +27,7 @@ internal sealed partial class MainModel
     private async Task<(CloseResult Result, Exception? Problem)> EndAsync(AccountRow row, bool gently = false)
     {
         (row.Closes, row.Busy) = (true, true);
-        ClaudeUpdates.Closes(row.Account);
+        FollowerOf(row.Provider)?.Closes(row.Account);
         try
         {
             var result = await Task.Run(() => backend.Close(row.Account));
@@ -39,11 +39,11 @@ internal sealed partial class MainModel
                 Log(new(LogEvent.Closed, row.Account));
                 return (CloseResult.Closed, null);
             }
-            if (result == CloseResult.StillOpen) ClaudeUpdates.StaysOpen(row.Account);
+            if (result == CloseResult.StillOpen) FollowerOf(row.Provider)?.StaysOpen(row.Account);
             else if (result == CloseResult.Closed) Log(new(LogEvent.Closed, row.Account));
             return (result, null);
         }
-        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); return (CloseResult.StillOpen, e); }
+        catch (Exception e) { FollowerOf(row.Provider)?.StaysOpen(row.Account); return (CloseResult.StillOpen, e); }
         finally { (row.Closes, row.Busy) = (false, false); }
     }
 
@@ -59,13 +59,13 @@ internal sealed partial class MainModel
     {
         if (row.Busy) return false;
         (row.Closes, row.Busy) = (true, true);
-        ClaudeUpdates.Closes(row.Account);
+        FollowerOf(row.Provider)?.Closes(row.Account);
         var ended = false;
         try { ended = await Task.Run(() => backend.AskToEnd(row.Account)); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
         finally { (row.Closes, row.Busy) = (false, false); }
         if (ended) { row.IsOpen = false; Log(new(LogEvent.Closed, row.Account)); }
-        else ClaudeUpdates.StaysOpen(row.Account);
+        else FollowerOf(row.Provider)?.StaysOpen(row.Account);
         return ended;
     }
 
@@ -127,7 +127,7 @@ internal sealed partial class MainModel
         {
             RefuseWhileErasing(row.Account);
             if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !(asks && ConfirmOpen(question))) return alone => Phrase.Of(alone ? "It stays closed, as you chose." : "it stays closed, as you chose.");
-            if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
+            if (row.IsOpen != true) FollowerOf(row.Provider)?.OpensByHand(row.Account);
             await LaunchAsync(row.Account);
             Log(new(LogEvent.Opened, row.Account));
             return null;

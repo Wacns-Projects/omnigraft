@@ -493,11 +493,13 @@
           <local:DictationBox x:Name="DictationPart" DataContext="{Binding Dictation}" />
         </local:SettingCategory>
         <local:SettingCategory x:Name="AccountsAndFiles" Title="Accounts and files" Icon="&#xE8B7;">
-          <local:SettingCard Heading="Claude">
-            <local:SettingLine Text="Open my accounts again when an update of Claude closed them"
-                         Note="While OmniGraft is running. Work and terminals inside Claude don’t come back.">
+          <local:SettingCard Heading="Updates of the apps">
+            <local:SettingLine Text="Open my accounts again when an update closed them"
+                         Note="For Claude, ChatGPT and Antigravity, while OmniGraft is running. Work and terminals inside them don’t come back.">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ReopenAfterUpdate}" />
             </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Claude">
             <local:SettingLine x:Name="ClaudeStopLine" Text="Update Claude only when I ask" Words="automatic updates stop turn off policy administrator version"
                          Note="Security fixes then come later too. Windows asks for an administrator."
                          Info="This uses the setting that Anthropic has for organisations. It counts for all accounts of Claude for Windows, not for the command claude. Your organisation’s own settings are left alone.">

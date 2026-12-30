@@ -262,6 +262,10 @@ msgstr ""
 msgid "Stop updating Claude"
 msgstr ""
 
+#: AccountsPage.xaml
+msgid "Warning"
+msgstr ""
+
 #. It is a name.
 #: AccountsPage.xaml
 #: ExportAccountsDialog.xaml
@@ -1419,7 +1423,7 @@ msgid "Repair the entry of {0} for messages"
 msgstr ""
 
 #: AnswersDialog.xaml.cs
-#: ClaudeUpdates.cs
+#: AppUpdates.cs
 msgid "One moment…"
 msgstr ""
 
@@ -1683,6 +1687,111 @@ msgstr ""
 
 #: AppKeys.cs
 msgid "That then goes back to its original key."
+msgstr ""
+
+#. It is a button.
+#: AppUpdateNote.xaml
+msgid "Open again"
+msgstr ""
+
+#. It is a button.
+#: AppUpdateNote.xaml
+msgid "Close it"
+msgstr ""
+
+#. It is a button.
+#: AppUpdateNote.xaml
+msgid "Keep it"
+msgstr ""
+
+#. {0}: row.FullName
+#: AppUpdates.cs
+#: MainModel.Accounts.cs
+msgid "{0} couldn’t be opened."
+msgstr ""
+
+#. {0}: Named(accounts)
+#: AppUpdates.cs
+msgid "Opening {0}…"
+msgstr ""
+
+#. {0}: Label
+#: AppUpdates.cs
+msgid "Closing your main {0}…"
+msgstr ""
+
+#: AppUpdates.cs
+msgid "It is still open. Check its window."
+msgstr ""
+
+#. {0}: Named(closed)
+#: AppUpdates.cs
+msgid "Claude updated itself and closed {0}."
+msgstr ""
+
+#. {0}: Label
+#. {1}: Named(closed)
+#: AppUpdates.cs
+msgid "{0} was updated, which closed {1}."
+msgstr ""
+
+#. {0}: ClaudeVersions.Short(version!)
+#: AppUpdates.cs
+msgid "Claude updated itself to {0}."
+msgstr ""
+
+#. {0}: Label
+#. {1}: ClaudeVersions.Short(version!)
+#: AppUpdates.cs
+msgid "{0} was updated to {1}."
+msgstr ""
+
+#. {0}: Named(back)
+#: AppUpdates.cs
+msgid "{0} is open again."
+msgid_plural "{0} are open again."
+msgstr[0] ""
+msgstr[1] ""
+
+#. {0}: Named(closed)
+#: AppUpdates.cs
+#: ClaudeInstaller.cs
+msgid "{0} is still closed."
+msgid_plural "{0} are still closed."
+msgstr[0] ""
+msgstr[1] ""
+
+#. {0}: Label
+#: AppUpdates.cs
+msgid "Your main {0} opened too."
+msgstr ""
+
+#. {0}: Named(kept)
+#. {1}: Label
+#: AppUpdates.cs
+msgid "{0} wasn’t opened, because another {1} with some of the same conversations was open."
+msgid_plural "{0} weren’t opened, because another {1} with some of the same conversations was open."
+msgstr[0] ""
+msgstr[1] ""
+
+#. {0}: Label
+#: AppUpdates.cs
+msgid "It didn’t open. Try again, or open {0} yourself."
+msgstr ""
+
+#. {0}: Label
+#: AppUpdates.cs
+msgid "Open again the accounts that the update of {0} closed"
+msgstr ""
+
+#. {0}: Label
+#: AppUpdates.cs
+msgid "Close the main {0}"
+msgstr ""
+
+#. {0}: Label
+#: AppUpdates.cs
+msgid "Keep the main {0} open"
 msgstr ""
 
 #. {0}: Shown
@@ -5380,14 +5489,6 @@ msgstr ""
 msgid "Claude {0} is installed."
 msgstr ""
 
-#. {0}: MainModel.Listed([.. left.Select(r => r.Name)])
-#: ClaudeInstaller.cs
-#: ClaudeUpdates.cs
-msgid "{0} is still closed."
-msgid_plural "{0} are still closed."
-msgstr[0] ""
-msgstr[1] ""
-
 #. {0}: version
 #: ClaudeInstaller.cs
 msgid "Install Claude {0}?"
@@ -5575,84 +5676,6 @@ msgstr ""
 #: MainModel.Reading.cs
 #: Rows.cs
 msgid "Usage couldn’t be read."
-msgstr ""
-
-#. It is a button.
-#: ClaudeUpdateNote.xaml
-msgid "Open again"
-msgstr ""
-
-#: ClaudeUpdateNote.xaml
-msgid "Open again the accounts that the update of Claude closed"
-msgstr ""
-
-#. It is a button.
-#: ClaudeUpdateNote.xaml
-msgid "Close it"
-msgstr ""
-
-#: ClaudeUpdateNote.xaml
-msgid "Close the main Claude"
-msgstr ""
-
-#. It is a button.
-#: ClaudeUpdateNote.xaml
-msgid "Keep it"
-msgstr ""
-
-#: ClaudeUpdateNote.xaml
-msgid "Keep the main Claude open"
-msgstr ""
-
-#. {0}: row.FullName
-#: ClaudeUpdates.cs
-#: MainModel.Accounts.cs
-msgid "{0} couldn’t be opened."
-msgstr ""
-
-#. {0}: Named(accounts)
-#: ClaudeUpdates.cs
-msgid "Opening {0}…"
-msgstr ""
-
-#: ClaudeUpdates.cs
-msgid "Closing your main Claude…"
-msgstr ""
-
-#: ClaudeUpdates.cs
-msgid "It is still open. Check its window."
-msgstr ""
-
-#. {0}: Named(closed)
-#: ClaudeUpdates.cs
-msgid "Claude updated itself and closed {0}."
-msgstr ""
-
-#. {0}: ClaudeVersions.Short(version!)
-#: ClaudeUpdates.cs
-msgid "Claude updated itself to {0}."
-msgstr ""
-
-#. {0}: Named(back)
-#: ClaudeUpdates.cs
-msgid "{0} is open again."
-msgid_plural "{0} are open again."
-msgstr[0] ""
-msgstr[1] ""
-
-#: ClaudeUpdates.cs
-msgid "Your main Claude opened too."
-msgstr ""
-
-#. {0}: Named(kept)
-#: ClaudeUpdates.cs
-msgid "{0} wasn’t opened, because another Claude with some of the same conversations was open."
-msgid_plural "{0} weren’t opened, because another Claude with some of the same conversations was open."
-msgstr[0] ""
-msgstr[1] ""
-
-#: ClaudeUpdates.cs
-msgid "It didn’t open. Try again, or open Claude yourself."
 msgstr ""
 
 #. It is a name.
@@ -11329,7 +11352,6 @@ msgid "OmniGraft has found no quiet moment for a week. To install it now, choose
 msgstr ""
 
 #: MainModel.ClaudeStop.cs
-#: MainModel.Notices.cs
 msgid "Claude was updated"
 msgstr ""
 
@@ -12349,6 +12371,11 @@ msgstr[1] ""
 msgid "The last notification couldn’t be added to the list."
 msgstr ""
 
+#. {0}: Providers.Label(app)
+#: MainModel.Notices.cs
+msgid "{0} was updated"
+msgstr ""
+
 #: MainModel.Notices.cs
 msgid "It was closed for the update."
 msgstr ""
@@ -13114,6 +13141,10 @@ msgstr ""
 
 #: MainModel.Updating.cs
 msgid "Restart OmniGraft for the update?"
+msgstr ""
+
+#: MainModel.Waiting.cs
+msgid "It closes every open account of the app, and one was still at work."
 msgstr ""
 
 #. {0}: version
@@ -16207,6 +16238,19 @@ msgstr ""
 msgid "Restart the accounts that are open in an older version of {0}"
 msgstr ""
 
+#. {0}: Label
+#. {1}: MainModel.Listed([.. Endangered.Select(r => r.Name)])
+#: Rows.cs
+msgid "An update of {0} is waiting. Don’t install it yet: it closes every open account, and {1} is still at work."
+msgid_plural "An update of {0} is waiting. Don’t install it yet: it closes every open account, and {1} are still at work."
+msgstr[0] ""
+msgstr[1] ""
+
+#. {0}: Label
+#: Rows.cs
+msgid "An update of {0} is waiting"
+msgstr ""
+
 #. {0}: ServiceStatus.MakerOf(Provider)
 #. {1}: FaultPage
 #: Rows.cs
@@ -16623,6 +16667,10 @@ msgstr ""
 
 #: Session.cs
 msgid "OmniGraft is still running"
+msgstr ""
+
+#: Session.cs
+msgid "The work there has finished."
 msgstr ""
 
 #. {0}: choice
@@ -17179,7 +17227,7 @@ msgid "Words to warn about"
 msgstr ""
 
 #: SettingsBackup.cs
-msgid "Open accounts again after an update of Claude"
+msgid "Open accounts again after an update of their app"
 msgstr ""
 
 #. It is a name.
@@ -18421,16 +18469,21 @@ msgstr ""
 
 #. It is a heading.
 #: SettingsPage.xaml
-msgid "Claude"
+msgid "Updates of the apps"
 msgstr ""
 
 #. It is a name.
 #: SettingsPage.xaml
-msgid "Open my accounts again when an update of Claude closed them"
+msgid "Open my accounts again when an update closed them"
 msgstr ""
 
 #: SettingsPage.xaml
-msgid "While OmniGraft is running. Work and terminals inside Claude don’t come back."
+msgid "For Claude, ChatGPT and Antigravity, while OmniGraft is running. Work and terminals inside them don’t come back."
+msgstr ""
+
+#. It is a heading.
+#: SettingsPage.xaml
+msgid "Claude"
 msgstr ""
 
 #. It is a name.

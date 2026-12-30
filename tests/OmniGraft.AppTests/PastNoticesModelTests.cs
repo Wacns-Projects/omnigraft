@@ -247,9 +247,9 @@ public sealed class PastNoticesModelTests
     public async Task An_update_that_closed_Claude_isnt_told_while_it_is_muted_and_no_name_is_saved()
     {
         var model = await Loaded();
-        Assert.True(model.MayTellOfClaudeUpdate());
+        Assert.True(model.MayTellOfUpdate(Provider.Claude));
         model.TellsOfClaude = false;
-        Assert.False(model.MayTellOfClaudeUpdate());
+        Assert.False(model.MayTellOfUpdate(Provider.Claude));
         await model.Saved;
         Assert.Equal([null, HeldBy.Muted], backend.Notices.Select(n => n.Held));
         Assert.All(backend.Notices, n => Assert.Equal((null, "It was closed for the update."), (n.Account, n.Text)));
@@ -334,7 +334,7 @@ public sealed class PastNoticesModelTests
         var model = await Loaded();
         await Read(model, Five(4));
         var first = backend.Notices[0].Id;
-        model.MayTellOfClaudeUpdate();
+        model.MayTellOfUpdate(Provider.Claude);
         await model.RemoveNoticesAsync(new HashSet<Guid> { first });
         Assert.Equal(NoticeKind.ClaudeUpdate, Assert.Single(backend.Notices).Kind);
     }

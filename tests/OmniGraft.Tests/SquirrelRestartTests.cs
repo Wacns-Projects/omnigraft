@@ -10,7 +10,7 @@ public sealed class SquirrelRestartTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     private static readonly DateTimeOffset At = DateTimeOffset.Now;
-    private static ClaudeMain Ran(int id, string version = "1.2.9.0") => new(id, At.AddHours(-1), null) { SetUp = Version.Parse(version) };
+    private static AppMain Ran(int id, string version = "1.2.9.0") => new(id, At.AddHours(-1), null) { SetUp = Version.Parse(version) };
 
     private string Log(int id, string version = "1.2.10", string? folder = null) => $"""
         [29/12/26 09:00:00] info: Program: Starting Squirrel Updater: --processStartAndWait claude.exe

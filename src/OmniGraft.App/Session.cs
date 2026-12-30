@@ -57,7 +57,7 @@ internal sealed class Session
         Every(TimeSpan.FromMinutes(1), () => { model.UsageKey.TryAgain(); model.OpenKey.TryAgain(); return Task.CompletedTask; });
         app.Exit += (_, _) => { key.Dispose(); opens.Dispose(); };
         app.Exit += (_, _) => { model.Quit(); model.AgentAlerts.Close(); tray.Dispose(); accounts.Dispose(); model.CloseDemo(); };
-        app.SessionEnding += (_, _) => { quitting = true; keeper.Remember(); model.ClaudeUpdates.Stop(); SignOut.Wait(window, model.Backup); };
+        app.SessionEnding += (_, _) => { quitting = true; keeper.Remember(); foreach (var its in model.Followers) its.Stop(); SignOut.Wait(window, model.Backup); };
         app.DispatcherUnhandledException += (_, e) =>
         {
             e.Handled = true;
@@ -121,9 +121,15 @@ internal sealed class Session
         model.MessageShown += () => { if (!window.ShowsMessages) tray.Tell("OmniGraft", model.Message, words: model.MessageWords); };
         model.UpdateAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.UpdateStatus, words: model.UpdateWords); };
 
-        model.ClaudeUpdates.Told += () => { if (!SeesAccounts || !model.ShowsList) if (model.MayTellOfClaudeUpdate()) tray.Tell("OmniGraft", model.ClaudeUpdates.Text, "", ShowAccounts, Undetailed.Account, model.ClaudeUpdates.Words); };
+        foreach (var its in model.Followers)
+        {
+            its.Told += () => { if (!SeesAccounts || !model.ShowsList) if (model.MayTellOfUpdate(its.App)) tray.Tell("OmniGraft", its.Text, "", ShowAccounts, Undetailed.Account, its.Words); };
+            Every(TimeSpan.FromSeconds(5), its.TellLaterAsync);
+        }
+        // Also while OmniGraft is in front, as the click that it warns of comes in the window of the app.
+        model.Cautioned += group => tray.Tell(group.CautionTitle, group.Caution, "", ShowAccounts, Undetailed.Account, () => group.Caution.Length > 0 ? group.Caution : Phrase.Of("The work there has finished."));
+        Every(TimeSpan.FromMinutes(1), model.LookForWaitingAsync);
 
-        Every(TimeSpan.FromSeconds(5), model.ClaudeUpdates.TellLaterAsync);
         Every(TimeSpan.FromMinutes(1), model.ClaudeInstaller.LookQuietlyAsync);
 
         model.ReadyToUpdate += Quit;
@@ -146,7 +152,7 @@ internal sealed class Session
         Every(TimeSpan.FromSeconds(15), () => model.Awake.LookAsync());
         // An icon must not outlive its account while nobody looks at the list.
         Every(() => Pace.Of(model.Settings).HiddenList, () => !Watching && accounts.Any ? model.PollAsync() : Task.CompletedTask);
-        Every(TimeSpan.FromMinutes(1), () => Watching ? Task.CompletedTask : model.NoticeClaudeAsync());
+        Every(TimeSpan.FromMinutes(1), () => Watching ? Task.CompletedTask : model.NoticeOpenAsync());
         // A window that appears while nobody looks at the list still needs its own taskbar button.
         var soon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         soon.Tick += async (_, _) => { soon.Stop(); await model.PollAsync(); };

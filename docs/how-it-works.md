@@ -276,7 +276,9 @@ ChatGPT gives its icon near the clock a fixed ID, so Windows shows that icon for
 one copy, and the others have none. While OmniGraft runs, it adds an icon of its own
 for each open extra ChatGPT account.
 
-## Updates of Claude
+## Updates of the apps
+
+### Updates of Claude
 
 All accounts use the same Claude program. When Claude updates itself, Windows closes every open account, and only your main one comes back.
 OmniGraft remembers which accounts are open. When one ends, it looks in Windows' log of app installs for an update of Claude at that moment.
@@ -290,9 +292,19 @@ From that log it uses only the time, the kind of entry and whether it is about C
 - If your main account opened although it was closed before, you can close it there. Claude is asked to close and never ended by force.
 - The older `.exe` install of Claude is different: an update there ends only the account in which you chose to restart, and then opens your main Claude. OmniGraft reads in the log that Claude's updater keeps in `%LOCALAPPDATA%\AnthropicClaude` whether it waited for just that program, and opens the account again. The other accounts go on in the old version, see below.
 - It works only while OmniGraft is running. Work and terminals inside Claude don't come back.
-- Turn it off under **Settings > Accounts and files**.
+- Turn it off for all three apps under **Settings > Accounts and files**.
 
 The version under the Claude heading comes from Windows' list of installed apps. OmniGraft asks no server for it.
+
+### Updates of ChatGPT and Antigravity
+
+They close every open account too, once somebody chooses the update inside one of them.
+
+- **ChatGPT** is installed by Windows, so OmniGraft finds it in the same log as Claude. It waits 30 seconds, or up to 90 for your main account, and then opens what is still closed.
+- **Antigravity** has an installer of its own that Windows doesn't write down. OmniGraft sees that accounts ended together and that the program was replaced by a newer version within three minutes. It opens the others once the installer has ended and your main account is back. If that one doesn't come back, the installer may have run because you quit the app, so OmniGraft only offers **Open again**, also when you opened that account from OmniGraft. It can't tell when you open it from the Start menu within that time.
+- **Before an update**, OmniGraft looks once a minute whether a newer version lies ready on this PC. If so, and at least two accounts of the app are open, it looks whether a session in one of them is at work or waits for you. It then names that account under the heading of the app, and tells you once for each version while OmniGraft runs. It doesn't look while conversations are turned off in the settings. It can't stop the update, and it can't see work that the app hasn't written down.
+
+It asks no server for any of this.
 
 ### Install a newer Claude
 

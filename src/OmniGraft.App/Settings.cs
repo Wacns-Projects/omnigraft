@@ -96,7 +96,7 @@ internal sealed partial class Settings
     /// The sound of notifications about agents: "" for that of Windows, Silent, or the path of a .wav file.
     public string AgentSound { get; set; } = "";
     public const string Silent = "none";
-    /// Opens the accounts again that an update of Claude closed.
+    /// Opens the accounts again that an update of their app closed.
     public bool ReopenAfterUpdate { get; set; } = true;
     /// Updates Claude while nothing of it is at work in any account, instead of its own updates.
     public bool UpdateClaudeQuietly { get; set; }

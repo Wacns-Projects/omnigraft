@@ -190,26 +190,34 @@ internal sealed partial class FakeBackend : IBackend
     public HashSet<string> Windowless { get; } = [];
     public Exception? OpenProblem { get; set; }
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) => OpenProblem is { } e ? throw e :
-        accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name)) { Main = a.Provider == Provider.Claude ? Mains.GetValueOrDefault(a.Name) : null, Old = OldRuns.GetValueOrDefault(a.Name) }).ToList();
+        accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name)) { Main = Mains.GetValueOrDefault(a.Name), Old = OldRuns.GetValueOrDefault(a.Name) }).ToList();
     /// Those that are open in an older version, by name.
     public Dictionary<string, OldRun> OldRuns { get; } = [];
-    /// The processes of the accounts of Claude that are open, by name. One without an entry isn't watched.
-    public Dictionary<string, ClaudeMain> Mains { get; } = [];
+    /// The processes of the accounts that are open, by name. One without an entry isn't watched.
+    public Dictionary<string, AppMain> Mains { get; } = [];
     public Func<IReadOnlyList<int>> Processes { get; set; } = () => [];
-    public IReadOnlyList<int> ClaudeProcesses() => Processes();
-    public Func<ClaudeMain, CancellationToken, Task<DateTimeOffset?>> Ending { get; set; } = (_, _) => Task.FromResult<DateTimeOffset?>(null);
-    public Task<DateTimeOffset?> EndOf(ClaudeMain main, CancellationToken cancel) => Ending(main, cancel);
-    public Func<IReadOnlyList<DateTimeOffset>?> Installs { get; set; } = () => [];
-    public IReadOnlyList<DateTimeOffset>? ClaudeInstalls(DateTimeOffset since) => Installs()?.Where(i => i >= since).ToList();
+    public IReadOnlyList<int> AppProcesses(Provider app) => Processes();
+    /// Of the apps other than Claude.
+    public Version? OtherInstalled { get; set; }
+    public Version? InstalledVersion(Provider app) => app == Provider.Claude ? Claude?.Installed : OtherInstalled;
+    public Dictionary<Provider, Version> WaitingVersions { get; } = [];
+    public Version? WaitingVersion(Provider app) => WaitingVersions.GetValueOrDefault(app);
+    /// The names of those at work.
+    public HashSet<string> AtWork { get; } = [];
+    public bool HasWork(Account account, CancellationToken cancel) => AtWork.Contains(account.Name);
+    public Func<AppMain, CancellationToken, Task<DateTimeOffset?>> Ending { get; set; } = (_, _) => Task.FromResult<DateTimeOffset?>(null);
+    public Task<DateTimeOffset?> EndOf(AppMain main, CancellationToken cancel) => Ending(main, cancel);
+    public Func<IReadOnlyList<DateTimeOffset>?> InstallTimes { get; set; } = () => [];
+    public IReadOnlyList<DateTimeOffset>? Installs(Provider app, DateTimeOffset since) => InstallTimes()?.Where(i => i >= since).ToList();
     public ClaudeStopState? Stops { get; set; } = ClaudeStopState.Updates;
     public ClaudeStopState? ClaudeStop() => Stops;
     /// What Windows lets happen. False is a no there.
     public Func<bool> Administrator { get; set; } = () => true;
     public Task<bool> StopClaudeUpdatesAsync() { if (!Administrator()) return Task.FromResult(false); Stops = ClaudeStopState.Stopped; return Task.FromResult(true); }
     public Task<bool> LetClaudeUpdateAsync() { if (!Administrator()) return Task.FromResult(false); Stops = ClaudeStopState.Updates; return Task.FromResult(true); }
-    public Func<ClaudeMain, Version?> UpdatedTo { get; set; } = _ => null;
-    public Version? ClaudeUpdatedTo(ClaudeMain ended, DateTimeOffset at) => UpdatedTo(ended);
-    public Func<ClaudeMain, bool> AskingToEnd { get; set; } = _ => true;
+    public Func<AppMain, Version?> UpdatedTo { get; set; } = _ => null;
+    public Version? ClaudeUpdatedTo(AppMain ended, DateTimeOffset at) => UpdatedTo(ended);
+    public Func<AppMain, bool> AskingToEnd { get; set; } = _ => true;
     /// Null for a PC on which OmniGraft leaves Claude alone.
     public ClaudeOffer? Offered { get; set; }
     public Func<Task> InstallingClaude { get; set; } = () => Task.CompletedTask;
@@ -228,7 +236,7 @@ internal sealed partial class FakeBackend : IBackend
     public Task<ClaudeOffer> NewestClaudeAsync(CancellationToken cancel) => Task.FromResult(Newest?.Invoke() ?? Offered!);
     public async Task<IClaudePackage> GetClaudeAsync(ClaudeOffer offer, IProgress<int> progress, CancellationToken cancel) { ClaudeDownloads++; await DownloadingClaude(cancel); return new Package(this); }
     private sealed class Package(FakeBackend its) : IClaudePackage { public Task InstallAsync(bool mayAsk) { its.ClaudeMayAsk = mayAsk; return its.InstallingClaude(); } public bool IsThere => !its.ClaudeIsCleanedUp; public void Dispose() => its.ClaudeDownloadsGone++; }
-    public bool AskToEnd(ClaudeMain main) => AskingToEnd(main);
+    public bool AskToEnd(AppMain main) => AskingToEnd(main);
     public bool IsLocked { get; set; }
     /// Extra ChatGPT accounts, with what their sign-in says of whose they are.
     public Dictionary<string, string?> ChatGpts { get; } = [];

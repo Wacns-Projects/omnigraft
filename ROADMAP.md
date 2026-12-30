@@ -104,6 +104,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.47 | Closer to Claude, and limits anywhere on the screen | Done |
 | 0.7.48 | Updates of Claude that respect your work | Done |
 | 0.7.49 | Links of Claude set up in two clicks | Done |
+| 0.7.50 | Updates of ChatGPT and Antigravity that respect your work | Done |
 | 0.8 | The app itself, your accounts and closer looks | 54 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
@@ -779,6 +780,11 @@ Tried with made-up accounts only so far, not with real ones.
 
 - [x] **Choose OmniGraft for Claude's links in a window of Windows**: Windows asks by itself which app opens them, without a way through Default apps.
 - [x] **Offer it with a second Claude account**: A card below the accounts, which goes for good after an answer.
+
+## 0.7.50: Updates of ChatGPT and Antigravity that respect your work
+
+- [x] **Open accounts of ChatGPT and Antigravity again after an update**: What an update closed opens again, as with Claude. Where nobody can tell whether you closed them yourself, a button offers it.
+- [x] **Warn before an update interrupts another account**: When an update of ChatGPT or Antigravity waits while another account is at work, OmniGraft names that account before you click.
 
 ## 0.8: The app itself, your accounts and closer looks
 
