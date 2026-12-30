@@ -13,6 +13,8 @@ internal sealed partial class FakeBackend
     public bool CanTakeClaudeLinks { get; set; } = true;
     public bool TakesClaudeLinks { get; set { if (ShowProblem is { } e) throw e; field = value; } }
     public bool? HasClaudeLinks { get; set; } = false;
+    public bool MayOfferClaudeLinks { get; set; }
+    public void AskForClaudeLinks() => Note("question");
     public void ShowDefaultApps() => Note("default apps");
     public void OpenPage(string page) => Note(page);
     public bool FromSetup { get; set; } = true;

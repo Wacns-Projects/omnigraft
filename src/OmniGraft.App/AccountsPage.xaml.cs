@@ -56,6 +56,7 @@ internal partial class AccountsPage : AppPage
         GuidePart.Adds += Add;
         GuidePart.Imports += () => Import(GuidePart, new());
         GuidePart.Left += TakeKeyboard;
+        Activated += (_, _) => LinkBox.Look();
         model.PropertyChanged += (_, _) => DressAdd();
         DressAdd();
         model.RefreshAnswered += () => { if (model.PanelIsOpen) Messages.Told(RefreshText); else MainWindow.Announce(RefreshText); };

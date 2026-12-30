@@ -447,6 +447,7 @@
           <ContentControl x:Name="BarKey" Focusable="False" />
           <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
           <!-- In the list, so that large text doesn't push the accounts away. -->
+          <local:LinkOfferBox x:Name="LinkBox" />
           <Border Margin="0,0,0,24" Padding="14,8,8,8" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                   BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Visibility="{Binding ImportCard, Converter={StaticResource HasText}}">
             <StackPanel>

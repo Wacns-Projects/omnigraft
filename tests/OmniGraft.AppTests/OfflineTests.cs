@@ -26,7 +26,7 @@ public sealed class OfflineTests
     /// Each opens what the person just chose: a folder, a file of a conversation, a page of Windows or the browser, a terminal, an update of a command, the demo, or OmniGraft again.
     [Fact]
     public void Every_program_that_the_app_starts_is_known() =>
-        Assert.Equal("DemoProcess.Start, LiveBackend.InstallCommandAsync, LiveBackend.MarkInExplorer, LiveBackend.OpenMade, LiveBackend.Select, LiveBackend.ShowDefaultApps, LiveBackend.ShowHealthPlace, LiveBackend.ShowLeftFolder, LiveBackend.ShowSecretFile, LiveBackend.ShowStartupApps, LiveBackend.ShowStatusLineFile, LiveBackend.UpdateCommandAsync, News.OpenPage, Program.StartAgain, TerminalOpener.ctor, WithWinget.InstallAsync",
+        Assert.Equal("DemoProcess.Start, LiveBackend.AskForClaudeLinks, LiveBackend.InstallCommandAsync, LiveBackend.MarkInExplorer, LiveBackend.OpenMade, LiveBackend.Select, LiveBackend.ShowDefaultApps, LiveBackend.ShowHealthPlace, LiveBackend.ShowLeftFolder, LiveBackend.ShowSecretFile, LiveBackend.ShowStartupApps, LiveBackend.ShowStatusLineFile, LiveBackend.UpdateCommandAsync, News.OpenPage, Program.StartAgain, TerminalOpener.ctor, WithWinget.InstallAsync",
             string.Join(", ", Connections.Starts(Its)));
 
     private static async Task<(FakeBackend Backend, MainModel Model, Clock Clock)> Loaded(Action<Settings>? change = null, FakeBackend? made = null)

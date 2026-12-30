@@ -21,6 +21,8 @@ internal static class ClaudeLinkStart
         try
         {
             if (LinkIn(args) is not { } link) throw new GraftException(Phrase.Of("This link can’t be opened."));
+            // Only the answer to Windows' own question.
+            if (ClaudeLinkType.IsQuestion(link)) return 0;
             Launcher.LeaveFolder();
             return PassOn(link, LookAround, Ask, Launcher.Open) ? 0 : 1;
         }

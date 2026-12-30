@@ -1039,10 +1039,12 @@ signed in, whose it is as far as files on this PC tell, and for how many organiz
 
 Signing in to the Claude app with Google, a company or an emailed link ends in the browser, which hands a `claude:` link to Windows.
 Windows gives it to one program, normally your usual Claude, whichever window asked. With **Settings > Accounts and files > Ask which Claude a browser sign-in is for**
-OmniGraft can stand in between. It is off at first.
+OmniGraft can stand in between. It is off at first. Once you have a second Claude account, a card below the accounts offers it. **No, thanks** there, or turning the switch off, ends the offer for good.
+Nothing is offered while Claude Graft has these links.
 
 - **Turning it on** only offers OmniGraft to Windows, for your user: `Software\Classes\OmniGraft.ClaudeLink`, `Software\OmniGraft\Capabilities` and a line in `Software\RegisteredApplications`, all in
-  `HKEY_CURRENT_USER`. Which program opens the links is your choice alone, and Windows protects it. So choose OmniGraft for CLAUDE in **Default apps**, which a button opens. OmniGraft reads the choice to show it, and never writes it or what Claude has registered.
+  `HKEY_CURRENT_USER`. Which program opens the links is your choice alone, and Windows protects it. Windows asks for it in a small window: click **OmniGraft**, then **Always**. For that, OmniGraft opens a `claude:` link of its own that leads nowhere, and removes the note of Windows that it has shown OmniGraft before
+  (its own entry in `ApplicationAssociationToasts`). If no window comes, choose OmniGraft for CLAUDE in **Default apps**, which a button opens. OmniGraft reads the choice to show it, and never writes it or what Claude has registered.
 - **What happens with a link:** Windows starts a short OmniGraft of its own with it. A link that isn't an answer to a window goes on to your usual Claude. So does every link while no other account is open, or when that can't be told.
   Otherwise it asks which Claude you started in, with nothing chosen. That account's Claude is then started with the link, and an open window takes it over. If that window was closed meanwhile, or you cancel, nothing is passed on.
 - **What stays secret:** such a link can hold a code that works once. It is never saved, logged, shown or given to the open OmniGraft. Like with any program, Windows has it in the command line of the programs it starts while they run.

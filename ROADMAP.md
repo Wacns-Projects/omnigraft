@@ -103,6 +103,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.46 | No sign-in pages out of nowhere | Done |
 | 0.7.47 | Closer to Claude, and limits anywhere on the screen | Done |
 | 0.7.48 | Updates of Claude that respect your work | Done |
+| 0.7.49 | Links of Claude set up in two clicks | Done |
 | 0.8 | The app itself, your accounts and closer looks | 54 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
@@ -773,6 +774,11 @@ Tried with made-up accounts only so far, not with real ones.
 - [x] **Update Claude while nothing is at work**: Waits until no account has a session of Claude Code or Cowork at work and nobody uses the PC, then updates Claude and opens the accounts again. Off at first.
 - [x] **Say when an update of Claude waits too long**: Tells after a week without a quiet moment.
 - [x] **Open accounts again on a locked PC**: What an update of Claude closed opens again at once, not only after unlocking.
+
+## 0.7.49: Links of Claude set up in two clicks
+
+- [x] **Choose OmniGraft for Claude's links in a window of Windows**: Windows asks by itself which app opens them, without a way through Default apps.
+- [x] **Offer it with a second Claude account**: A card below the accounts, which goes for good after an answer.
 
 ## 0.8: The app itself, your accounts and closer looks
 

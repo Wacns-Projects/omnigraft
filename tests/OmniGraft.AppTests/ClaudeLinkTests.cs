@@ -85,6 +85,14 @@ public sealed class ClaudeLinkTests
             ClaudeLinkType.Remove(other, root);
             Assert.True(ClaudeLinkType.IsOffered(mine, root));
 
+            // Windows' own notes about what it has shown: only the one about OmniGraft goes.
+            const string Notes = @"Microsoft\Windows\CurrentVersion\ApplicationAssociationToasts";
+            ClaudeLinkType.BeNew(root);
+            using (var notes = Registry.CurrentUser.CreateSubKey($@"{root}\{Notes}")) { notes.SetValue("Another_claude", 0); notes.SetValue(ClaudeLinkType.Id + "_claude", 0); }
+            ClaudeLinkType.BeNew(root);
+            using (var notes = Registry.CurrentUser.OpenSubKey($@"{root}\{Notes}")) Assert.Equal(["Another_claude"], notes!.GetValueNames());
+            Registry.CurrentUser.DeleteSubKeyTree(root + @"\Microsoft");
+
             ClaudeLinkType.Remove(mine, root);
             using (var all = Registry.CurrentUser.OpenSubKey(root)) Assert.Equal(["Classes", "RegisteredApplications"], all!.GetSubKeyNames().Order());
             using (var types = Registry.CurrentUser.OpenSubKey(root + @"\Classes")) Assert.Equal(["claude"], types!.GetSubKeyNames());
@@ -100,6 +108,14 @@ public sealed class ClaudeLinkTests
             Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
             Directory.Delete(folder, true);
         }
+    }
+
+    [Fact]
+    public void The_question_to_Windows_goes_nowhere()
+    {
+        Assert.Equal(ClaudeLinkKind.Ordinary, ClaudeLinks.KindOf(ClaudeLinkType.Question));
+        foreach (var its in new[] { ClaudeLinkType.Question, "CLAUDE://omnigraft/chosen/" }) { Assert.True(ClaudeLinkType.IsQuestion(its)); Assert.Equal(0, ClaudeLinkStart.Run([ClaudeLinkStart.Option, its])); }
+        foreach (var other in new[] { Plain, Answer, ClaudeLinkType.Question + "?code=made-up" }) Assert.False(ClaudeLinkType.IsQuestion(other));
     }
 
     /// This test's PC has no OmniGraft chosen. It is only read.
@@ -119,13 +135,19 @@ public sealed partial class TokensWindowTests
         await Idle(window);
         Assert.True(backend.TakesClaudeLinks && page.DefaultAppsButton.IsVisible);
         Assert.StartsWith("One step is left", page.LinkState.Text);
+        // Windows asks at once, and again with the button.
+        async Task Until(params string[] shown) { for (var i = 0; backend.Shown.Count < shown.Length; i++) { Assert.True(i < 500); await Task.Delay(10); } Assert.Equal(shown, backend.Shown); }
+        await Until("question");
+        Press(page.AskWindowsButton);
+        await Until("question", "question");
         Press(page.DefaultAppsButton);
-        for (var i = 0; backend.Shown.Count == 0; i++) { Assert.True(i < 500); await Task.Delay(10); }
-        Assert.Equal(["default apps"], backend.Shown);
+        await Until("question", "question", "default apps");
         // Chosen there meanwhile.
         backend.HasClaudeLinks = true;
         model.LookAtClaudeLinks();
         Assert.StartsWith("On.", page.LinkState.Text);
+        await Idle(window);
+        Assert.False(page.AskWindowsButton.IsVisible);
         page.LinkSwitch.IsChecked = false;
         await Idle(window);
         Assert.False(backend.TakesClaudeLinks);
@@ -141,5 +163,63 @@ public sealed partial class TokensWindowTests
         model.LookAtClaudeLinks();
         Assert.False(page.LinkSwitch.IsEnabled);
         window.Close();
+    });
+
+    [Fact]
+    public void Links_of_Claude_are_offered_once_there_is_a_second_Claude() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend();
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        // Claude Graft does it already.
+        Assert.Equal("", model.LinkCard);
+        backend.MayOfferClaudeLinks = true;
+        var window = Placed(new MainWindow(model));
+        window.Show();
+        var box = ((AccountsPage)window.Go(Place.Accounts)).LinkBox;
+        box.Look();
+        await Idle(window);
+        Assert.True(box.SetUpButton.IsVisible && box.NoButton.IsVisible && !box.AgainButton.IsVisible && !box.CloseButton.IsVisible);
+        Press(box.SetUpButton);
+        await Idle(window);
+        for (var i = 0; backend.Shown.Count == 0; i++) { Assert.True(i < 500); await Task.Delay(10); }
+        Assert.Equal(["question"], backend.Shown);
+        Assert.True(backend.TakesClaudeLinks && box.AgainButton.IsVisible && box.AppsButton.IsVisible && !box.SetUpButton.IsVisible);
+        Assert.StartsWith("One step is left", box.CardText.Text);
+        // Chosen in the window of Windows.
+        backend.HasClaudeLinks = true;
+        box.Look();
+        await Idle(window);
+        Assert.StartsWith("Done.", box.CardText.Text);
+        Assert.True(box.CloseButton.IsVisible && !box.NoButton.IsVisible && !box.AgainButton.IsVisible);
+        Press(box.CloseButton);
+        await Idle(window);
+        Assert.False(box.CardText.IsVisible);
+        Assert.True(backend.TakesClaudeLinks);
+        // Chosen otherwise later, it doesn't ask again.
+        backend.HasClaudeLinks = false;
+        box.Look();
+        Assert.Equal("", model.LinkCard);
+        window.Close();
+    });
+
+    [Fact]
+    public void No_to_the_links_of_Claude_leaves_nothing_behind() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { MayOfferClaudeLinks = true, ShowProblem = new GraftException("Not now.") };
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        model.AcceptLinks();
+        Assert.Contains("Not now.", model.ClaudeLinkAnswer);
+        Assert.True(model.OffersLinks && model.LinkCard.Length > 0);
+        backend.ShowProblem = null;
+        model.AcceptLinks();
+        Assert.True(backend.TakesClaudeLinks && !model.OffersLinks);
+        model.RefuseLinks();
+        Assert.Equal((false, ""), (backend.TakesClaudeLinks, model.LinkCard));
+        Assert.True(backend.LoadSettings().LinksAnswered);
+        var next = new MainModel(backend);
+        await next.LoadAsync();
+        Assert.Equal("", next.LinkCard);
     });
 }
