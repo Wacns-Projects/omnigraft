@@ -1,8 +1,9 @@
 # OmniGraft
 
-**Keep your work and personal Claude, ChatGPT, Antigravity, Kimi and Grok accounts open side by side on one Windows PC.**
+**Your work and personal AI accounts, open side by side on Windows.**
 
-Each account has its own window, its own sign-in and its own taskbar button, so you don't sign out and in to change account.
+One Claude or ChatGPT account from work, and one of your own? OmniGraft opens both side by side on one PC. Each has its own
+window, its own sign-in and its own taskbar button, so you don't sign out and in to change account.
 Free and open source, with no server and no analytics.
 
 ### [Download for Windows](https://github.com/Wacns-Projects/omnigraft/releases/latest)
@@ -10,20 +11,36 @@ Free and open source, with no server and no analytics.
 Windows 10 or 11, 64-bit. Choose the file that ends in `win-x64-Setup.exe`, or `win-arm64-Setup.exe` for a PC with an ARM processor. It isn't code-signed, so [Windows warns about it](#install).
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-dark.png">
-  <img src="docs/images/window-light.png" alt="The OmniGraft window, with its menu at the left and a list of example accounts, grouped by app, with what each has left">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/both-open-dark.png">
+  <img src="docs/images/both-open-light.png" width="800" alt="Work and personal, both open: two example Claude accounts, the one you already use and the one you add, each marked as open">
 </picture>
+
+**Your second account in three steps**
+
+1. [Install OmniGraft](#install) and choose **Add account**.
+2. Pick the app and give the account a name, such as `work`.
+3. Open it and sign in. For Claude, use your email address and the code it emails you, not Google or company sign-in.
+
+Signed in with the emailed code, the new account leaves the one you already use as it is. Antigravity, Kimi and Grok are there too, but
+signing in to extra accounts of them [isn't fully tested yet](#project-status).
+
+**What you get**
 
 - **Several accounts at once.** Open the normal desktop apps, or the `claude`, `codex`, `agy`, `kimi` and `grok` commands, as the account you choose. Of Kimi and Grok, only the command.
 - **One place for your services.** Search the past conversations of Claude, ChatGPT, Antigravity, Kimi and Grok, and see what the tokens would cost. Also see which sessions wait for you.
 - **Nothing goes to us.** You need no OmniGraft account. [Privacy](#privacy) lists what it reads and what it connects to.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-dark.png">
+  <img src="docs/images/window-light.png" alt="The OmniGraft window, with its menu at the left and a list of example accounts, grouped by app, with what each has left">
+</picture>
 
 > [!IMPORTANT]
 > OmniGraft is an [early version](#project-status), so read [Limits](#limits) before you add an account. It is unofficial:
 > not affiliated with or endorsed by Anthropic, OpenAI, Google, Moonshot AI or xAI. Use it only with accounts that are yours, and follow each
 > provider's terms.
 
-[Install](#install) · [Quick start](#quick-start) · [Limits](#limits) · [Privacy](#privacy) ·
+[Install](#install) · [Quick start](#quick-start) · [Questions](#questions-people-ask-first) · [Limits](#limits) · [Privacy](#privacy) ·
 [Roadmap](ROADMAP.md) · [Troubleshooting](docs/troubleshooting.md)
 
 [![CI](https://github.com/Wacns-Projects/omnigraft/actions/workflows/ci.yml/badge.svg)](https://github.com/Wacns-Projects/omnigraft/actions/workflows/ci.yml)
@@ -31,6 +48,33 @@ Windows 10 or 11, 64-bit. Choose the file that ends in `win-x64-Setup.exe`, or `
 [![Downloads by people](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWacns-Projects%2Fomnigraft%2Fnumbers%2Fdownloads.json)](docs/how-it-works.md#how-downloads-are-counted)
 [![Stars](https://img.shields.io/github/stars/Wacns-Projects/omnigraft?style=flat&label=stars&color=blue)](https://github.com/Wacns-Projects/omnigraft/stargazers)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
+## Questions people ask first
+
+**Can I use two Claude accounts at the same time on Windows?**
+Yes. OmniGraft opens the normal Claude app once for each account, so both can be open at once. The same goes for ChatGPT.
+An update of either app closes its open accounts. OmniGraft opens them again if it is running.
+
+**Does it change the account I already use?**
+No. It is listed as `default`, and OmniGraft doesn't move, change or remove it. Only take care with links from the browser: a
+sign-in with Google, a company or an emailed link can end in your usual Claude. [Limits](#limits) says how to avoid that.
+
+**Is it official?**
+No. It has no connection with Anthropic, OpenAI, Google, Moonshot AI or xAI.
+
+**Does it switch accounts when I reach a limit?**
+No. A conversation stays with the account it started in, unless you copy it or continue it as another account yourself.
+
+**Is there anything I should know about Claude's rules?**
+Yes. To show what is left of your limits, OmniGraft uses the sign-in that Claude saved on your PC. Anthropic's rules don't clearly
+allow this. You can turn it off for each account, as [Limits](#limits) explains.
+
+**Why does Windows warn about the installer?**
+It isn't code-signed. [Install](#install) shows how to check that the file is the one GitHub built from this source.
+
+**How do I tell you that something went wrong?**
+Ask in the [discussions](https://github.com/Wacns-Projects/omnigraft/discussions) or
+[open an issue](https://github.com/Wacns-Projects/omnigraft/issues). It helps most to know whether your second account was still signed in the next day.
 
 ## Project status
 
