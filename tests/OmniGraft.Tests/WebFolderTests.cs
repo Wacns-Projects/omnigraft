@@ -104,9 +104,12 @@ public sealed class WebFolderTests : IDisposable
     }
 
     [Theory]
-    [InlineData("https://s3.eu-central-1.amazonaws.com/box/my things (1)", "eu-central-1", "/box/my%20things%20%281%29/a.json", "/box?list-type=2&prefix=my%20things%20%281%29%2Fpc-")]
-    [InlineData("https://box.s3.us-west-2.amazonaws.com/sub", "us-west-2", "/sub/a.json", "/?list-type=2&prefix=sub%2Fpc-")]
-    [InlineData("https://s3.example.com:9000/box", "us-east-1", "/box/a.json", "/box?list-type=2&prefix=pc-")]
+    [InlineData("https://s3.eu-central-1.amazonaws.com/box/my things (1)", "eu-central-1", "/box/my%20things%20%281%29/a.json", "/box?delimiter=%2F&list-type=2&prefix=my%20things%20%281%29%2Fpc-")]
+    [InlineData("https://box.s3.us-west-2.amazonaws.com/sub", "us-west-2", "/sub/a.json", "/?delimiter=%2F&list-type=2&prefix=sub%2Fpc-")]
+    [InlineData("https://s3-backup.s3.eu-central-1.amazonaws.com/sub", "eu-central-1", "/sub/a.json", "/?delimiter=%2F&list-type=2&prefix=sub%2Fpc-")]
+    [InlineData("https://box.s3.cn-north-1.amazonaws.com.cn/sub", "cn-north-1", "/sub/a.json", "/?delimiter=%2F&list-type=2&prefix=sub%2Fpc-")]
+    [InlineData("https://s3.dualstack.eu-west-1.amazonaws.com/box/sub", "eu-west-1", "/box/sub/a.json", "/box?delimiter=%2F&list-type=2&prefix=sub%2Fpc-")]
+    [InlineData("https://s3.example.com:9000/box", "us-east-1", "/box/a.json", "/box?delimiter=%2F&list-type=2&prefix=pc-")]
     public void The_bucket_and_the_folder_are_found_in_the_address(string typed, string region, string file, string list)
     {
         var address = WebFolder.Look(typed, isS3: true).Its!;
@@ -120,6 +123,7 @@ public sealed class WebFolderTests : IDisposable
         public Dictionary<string, string> Files { get; } = [];
         public List<string> Asked { get; } = [];
         public string? Refuses { get; set; }
+        public int InOnePart { get; set; } = 1000;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
@@ -135,7 +139,8 @@ public sealed class WebFolderTests : IDisposable
                 case "PUT": Files[path["/box/".Length..]] = Encoding.UTF8.GetString(body); return new(HttpStatusCode.OK);
                 case "DELETE": Files.Remove(path["/box/".Length..]); return new(HttpStatusCode.NoContent);
                 case "GET" when path == "/box":
-                    return new(HttpStatusCode.OK) { Content = new StringContent($"<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">{string.Concat(Files.Select(f => $"<Contents><Key>{f.Key}</Key><ETag>{f.Value.Length}</ETag></Contents>"))}</ListBucketResult>") };
+                    var from = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["continuation-token"] is { } token ? int.Parse(token[5..]) : 0;
+                    return new(HttpStatusCode.OK) { Content = new StringContent($"<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">{(from + InOnePart < Files.Count ? $"<IsTruncated>true</IsTruncated><NextContinuationToken>at +/{from + InOnePart}</NextContinuationToken>" : "<IsTruncated>false</IsTruncated>")}{string.Concat(Files.Skip(from).Take(InOnePart).Select(f => $"<Contents><Key>{f.Key}</Key><ETag>{f.Value.Length}</ETag></Contents>"))}</ListBucketResult>") };
                 default: return Files.TryGetValue(path["/box/".Length..], out var text) ? new(HttpStatusCode.OK) { Content = new StringContent(text) } : new(HttpStatusCode.NotFound);
             }
         }
@@ -147,7 +152,7 @@ public sealed class WebFolderTests : IDisposable
     [Fact]
     public async Task A_folder_in_S3_works_like_one_with_WebDAV()
     {
-        var bucket = new Bucket { Files = { [$"my things/{Other}"] = "{}", [$"my things/sub/{Mine}"] = "x", [Mine] = "x", ["my things/holiday.jpg"] = "x" } };
+        var bucket = new Bucket { Files = { [$"my things/sub/{Mine}"] = "x", [Mine] = "x", ["my things/holiday.jpg"] = "x", [$"my things/{Other}"] = "{}" } };
         var its = new WebFolder(temp.Folder("own"), new(bucket), clock: new Clock());
         const string address = "https://s3.example.com/box/my things";
         Assert.Contains("doesn’t accept this key", (await Assert.ThrowsAsync<GraftException>(() => its.ConnectAsync(address, "key", "wrong", "eu-north-1"))).Message);
@@ -160,7 +165,11 @@ public sealed class WebFolderTests : IDisposable
         bucket.Asked.Clear();
         await its.PullAsync();
         // Nothing is ever made there but our own file: no bucket and no folder.
-        Assert.Equal(["GET /box?list-type=2&prefix=my%20things%2Fpc-"], bucket.Asked);
+        Assert.Equal(["GET /box?delimiter=%2F&list-type=2&prefix=my%20things%2Fpc-"], bucket.Asked);
+        // A file that comes in a later part of the list isn't taken for a deleted one.
+        bucket.InOnePart = 1;
+        await its.PullAsync();
+        Assert.Equal([Other], Directory.GetFiles(its.Mirror).Select(Path.GetFileName));
         File.WriteAllText(Path.Combine(its.Mirror, Mine), "{\"a\":1}");
         await its.PushAsync(Mine);
         Assert.Equal("{\"a\":1}", bucket.Files[$"my things/{Mine}"]);

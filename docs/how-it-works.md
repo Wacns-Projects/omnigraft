@@ -165,7 +165,7 @@ is gone, OmniGraft says so and opens no other. An update of a command always ope
   The apps' own accounts have no terminal options. A permission level that a newer version set is kept, and the command doesn't start from here until you choose another one or update.
 - **What you type goes through no shell.** The terminal's line has only the path of the `omnigraft` command and plain words. That command reads the options from `starts.json` and hands
   each one to `claude`, `codex`, `agy`, `kimi` or `grok` as it is.
-- **Permission levels:** OmniGraft offers only ones that ask first or only read, and never writes one into an app's settings. For `agy` it hands them over with `--settings` and `--mode`, which count for that session only. If you type an option that can end the questions or the sandbox, a warning
+- **Permission levels:** OmniGraft offers only ones that ask first or only read, and never writes one into an app's settings. For `agy` it hands them over with `--settings`, which counts for that session only and there replaces the mode and the tool permission of your own settings, also stricter ones. If you type an option that can end the questions or the sandbox, a warning
   stands beside the box. It knows the options the makers describe and can miss a new one.
 - **Variables:** a value is encrypted for your Windows account (DPAPI) and isn't shown again, and nothing of this is exported. The command and all it starts can read it. Names that could change
   whose account is used or who pays, such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CLAUDE_CONFIG_DIR` or `USERPROFILE`, are refused, and left out if they are put into the file by hand.

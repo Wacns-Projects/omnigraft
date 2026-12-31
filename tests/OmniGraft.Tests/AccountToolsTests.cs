@@ -64,9 +64,9 @@ public sealed class AccountToolsTests : IDisposable
         static string Card(string id, string app, string name, int current = 0) => $"INSERT INTO providers VALUES ('{id}', '{app}', '{name}', '{{\"key\":\"never\"}}', 1, 1, {current})";
         Data(["CREATE TABLE providers (id TEXT, app_type TEXT, name TEXT, settings_config TEXT, sort_index INTEGER, created_at INTEGER, is_current BOOLEAN)",
             Card("claude-official-acct-0123456789abcdef", "claude", "Claude Official (jo@example.com)"), Card("codex-official-acct-0123456789abcdef", "codex", "OpenAI Official (al@example.com)", 1),
-            Card("codex-official-acct-1123456789abcdef", "codex", "Studio"), Card("grokbuild-official-acct-0123456789abcdef", "grokbuild", "Grok Official (kim@example.com)"),
+            Card("codex-official-acct-1123456789abcdef", "codex", "Studio (EU)"), Card("grokbuild-official-acct-0123456789abcdef", "grokbuild", "Grok Official (kim@example.com)"),
             Card("copilot-official-acct-0123456789abcdef", "copilot", "Other (no@example.com)"), Card("claude-official", "claude", "Claude Official"), Card("my-service", "claude", "A service")], ".cc-switch", "cc-switch.db");
-        Assert.Equal([("CC Switch", Provider.Claude, "jo"), ("CC Switch", Provider.ChatGpt, "Studio"), ("CC Switch", Provider.Grok, "kim")], Find().Select(f => (f.Tool, f.Login.Provider, f.Login.Name)));
+        Assert.Equal([("CC Switch", Provider.Claude, "jo"), ("CC Switch", Provider.ChatGpt, "Studio (EU)"), ("CC Switch", Provider.Grok, "kim")], Find().Select(f => (f.Tool, f.Login.Provider, f.Login.Name)));
         Assert.All(Find(), f => Assert.True(f.Login.File is null && !(f.Login.Name + f.Login.Source).Contains('@')));
         Assert.Equal([true, false, true], Find().Select(f => f.Login.FromEmail));
     }

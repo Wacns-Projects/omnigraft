@@ -24,7 +24,8 @@ internal static partial class S3
         return Regions().IsMatch(region) ? region : null;
     }
 
-    private static bool NamesBucket(Uri address) => address.IdnHost.EndsWith(".amazonaws.com", StringComparison.OrdinalIgnoreCase) && !address.IdnHost.StartsWith("s3", StringComparison.OrdinalIgnoreCase);
+    [GeneratedRegex(@"^.+\.s3[.-](.+\.)?amazonaws\.com(\.cn)?\z", RegexOptions.IgnoreCase)] private static partial Regex WithBucket();
+    private static bool NamesBucket(Uri address) => WithBucket().IsMatch(address.IdnHost);
     private static string[] Parts(Uri address) => [.. address.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString)];
     public static bool HasBucket(Uri address) => NamesBucket(address) || Parts(address).Length > 0;
 
@@ -33,8 +34,10 @@ internal static partial class S3
 
     public static Uri File(Uri address, string name) => At(address, Parts(address).Append(name));
     /// Asked for no more than ours, as a bucket can hold millions of files.
-    public static Uri List(Uri address, string beginning) =>
-        new($"{At(address, NamesBucket(address) ? [] : Parts(address).Take(1))}?list-type=2&prefix={Encode(Before(address) + beginning)}");
+    /// Folders inside it are left out. The signature wants the questions in the order of their names.
+    /// <param name="next">Where a list goes on that came in several parts.</param>
+    public static Uri List(Uri address, string beginning, string? next = null) =>
+        new($"{At(address, NamesBucket(address) ? [] : Parts(address).Take(1))}?{(next is null ? "" : $"continuation-token={Encode(next)}&")}delimiter=%2F&list-type=2&prefix={Encode(Before(address) + beginning)}");
     private static Uri At(Uri address, IEnumerable<string> parts) => new($"{address.GetLeftPart(UriPartial.Authority)}/{string.Join('/', parts.Select(Encode))}");
 
     /// As the signature wants it: everything but letters, digits and - _ . ~
@@ -68,12 +71,14 @@ internal static partial class S3
     private static string Hex(byte[] bytes) => Convert.ToHexStringLower(bytes);
 
     /// The names in the folder with their marks, from an answer to List. Null when it is no such answer.
-    public static List<(string Name, string Mark)>? Names(string answer, Uri address)
+    public static List<(string Name, string Mark)>? Names(string answer, Uri address, out string? next)
     {
+        next = null;
         if (Read(answer) is not { Name.LocalName: "ListBucketResult" } list) return null;
         var before = Before(address);
         // Not every service gives the names of the elements the same beginning.
         string Of(XElement file, string what) => file.Elements().FirstOrDefault(e => e.Name.LocalName == what)?.Value ?? "";
+        if (Of(list, "IsTruncated") == "true" && Of(list, "NextContinuationToken") is { Length: > 0 } more) next = more;
         return [.. list.Elements().Where(e => e.Name.LocalName == "Contents").Select(f => (Name: Of(f, "Key"), Mark: Of(f, "ETag"))).Where(f => f.Name.StartsWith(before, StringComparison.Ordinal)).Select(f => (f.Name[before.Length..], f.Mark))];
     }
 

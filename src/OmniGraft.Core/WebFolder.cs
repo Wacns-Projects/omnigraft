@@ -158,9 +158,16 @@ public sealed partial class WebFolder(string root, HttpClient? web = null, bool 
         if (its.Region is not null)
         {
             // It has no folders, so a new one is an empty list.
-            using var list = await SendAsync(its, password, HttpMethod.Get, null, null, cancel).ConfigureAwait(false);
-            await RequireAsync(its, list, cancel).ConfigureAwait(false);
-            return (S3.Names(await list.Content.ReadAsStringAsync(cancel).ConfigureAwait(false), new(its.Address)) ?? throw new GraftException(S3.NotHere)).Where(f => Ours().IsMatch(f.Name)).ToList();
+            var (all, next) = (new List<(string Name, string Mark)>(), (string?)null);
+            for (var part = 0; part == 0 || next is not null; part++)
+            {
+                // What is missing from a list is deleted here, so one that doesn't end counts for nothing.
+                if (part == Most) throw new GraftException(Phrase.Of("The storage service gave an answer that OmniGraft can’t read."));
+                using var list = await SendAsync(its, password, HttpMethod.Get, null, null, cancel, next).ConfigureAwait(false);
+                await RequireAsync(its, list, cancel).ConfigureAwait(false);
+                all.AddRange(S3.Names(await list.Content.ReadAsStringAsync(cancel).ConfigureAwait(false), new(its.Address), out next) ?? throw new GraftException(S3.NotHere));
+            }
+            return all.Where(f => Ours().IsMatch(f.Name)).ToList();
         }
         using var answer = await SendAsync(its, password, List, "", null, cancel).ConfigureAwait(false);
         if (answer.StatusCode == HttpStatusCode.NotFound) return null;
@@ -179,10 +186,10 @@ public sealed partial class WebFolder(string root, HttpClient? web = null, bool 
     }
 
     /// <param name="name">Null asks S3 for its list.</param>
-    private async Task<HttpResponseMessage> SendAsync(Saved its, string password, HttpMethod method, string? name, HttpContent? content, CancellationToken cancel)
+    private async Task<HttpResponseMessage> SendAsync(Saved its, string password, HttpMethod method, string? name, HttpContent? content, CancellationToken cancel, string? next = null)
     {
         var folder = new Uri(its.Address);
-        using var request = new HttpRequestMessage(method, its.Region is null ? new Uri(folder, name) : name is null ? S3.List(folder, "pc-") : S3.File(folder, name)) { Content = content };
+        using var request = new HttpRequestMessage(method, its.Region is null ? new Uri(folder, name) : name is null ? S3.List(folder, "pc-", next) : S3.File(folder, name)) { Content = content };
         if (its.Region is { } region)
             S3.Sign(request, content is null ? [] : await content.ReadAsByteArrayAsync(cancel).ConfigureAwait(false), region, its.User, password, (clock ?? TimeProvider.System).GetUtcNow());
         else if (its.User.Length > 0) request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{its.User}:{password}")));

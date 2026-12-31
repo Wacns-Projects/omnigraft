@@ -276,11 +276,11 @@ public sealed class StartOptionsTests : IDisposable
                 Assert.NotNull(StartOptions.Of(app, typed, key).Problem);
             }
         Assert.NotNull(StartOptions.Of(Provider.Claude, "--dangerously-skip-permissions", "plan").Problem);
-        // Each starts in the mode that asks before edits, whatever Antigravity's own settings say.
-        foreach (var level in new[] { "ask", "each" })
+        // Each says both the mode and what asks, whatever Antigravity's own settings say.
+        foreach (var level in new[] { "ask", "each", "plan" })
         {
             var settings = System.Text.Json.JsonDocument.Parse(StartOptions.Of(Provider.Antigravity, "", level).Arguments[1]).RootElement;
-            Assert.Equal(("", level == "ask" ? "request-review" : "strict"), (settings.GetProperty("agentMode").GetString(), settings.GetProperty("toolPermission").GetString()));
+            Assert.Equal((level == "plan" ? "plan" : "", level == "each" ? "strict" : "request-review"), (settings.GetProperty("agentMode").GetString(), settings.GetProperty("toolPermission").GetString()));
         }
         Assert.NotNull(StartOptions.Of(Provider.Antigravity, "--settings x.json", "plan").Problem);
         // One of a newer version isn't quietly left out.

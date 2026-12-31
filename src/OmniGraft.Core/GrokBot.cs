@@ -158,7 +158,11 @@ internal sealed class GrokBotChats : ChatReader
     public override ChatList List(Account account, CancellationToken cancel)
     {
         var (chats, unreadable) = (new List<Chat>(), 0);
-        foreach (var (id, file, about) in GrokBot.Talks(account.HomeDir!))
+        IReadOnlyList<(string, FileInfo, JsonElement?)> talks;
+        // Without knowing who is signed in, none can be shown.
+        try { talks = GrokBot.Talks(account.HomeDir!); }
+        catch (InvalidDataException) { return new([], 1); }
+        foreach (var (id, file, about) in talks)
         {
             cancel.ThrowIfCancellationRequested();
             try

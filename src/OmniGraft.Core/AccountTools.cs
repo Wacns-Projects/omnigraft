@@ -105,7 +105,7 @@ public static partial class AccountTools
             Provider? app = kind switch { "claude" => Provider.Claude, "codex" => Provider.ChatGpt, "agy" => Provider.Antigravity, "grokbuild" => Provider.Grok, _ => null };
             if (app is not { } its) continue;
             // "OpenAI Official (jo@example.com)", unless the person gave it another name.
-            var login = InBrackets().Match(title) is { Success: true } brackets ? brackets.Groups[1].Value : title;
+            var login = InBrackets().Match(title) is { Success: true } brackets && brackets.Groups[1].Value.Contains('@') ? brackets.Groups[1].Value : title;
             yield return Of("CC Switch", its, id, login, login.Contains('@') ? login : null, null);
         }
     }

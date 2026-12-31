@@ -108,6 +108,16 @@ public sealed class GrokBotTests : IDisposable
     }
 
     [Fact]
+    public void A_damaged_file_about_who_is_signed_in_only_hides_the_conversations()
+    {
+        PutTalk(Bot, Said("user", "Hello", 1));
+        var account = store.Watch(Folder);
+        File.WriteAllText(Path.Combine(Kept, GrokBot.NameOf("sand.client.slice.client-meta.account-slot")), "{");
+        var list = ChatFiles.List(account, default);
+        Assert.Equal((0, 1), (list.Chats.Count, list.Unreadable));
+    }
+
+    [Fact]
     public void A_conversation_in_a_file_with_a_long_name_is_found_by_its_bot()
     {
         var id = new string('b', 120);
