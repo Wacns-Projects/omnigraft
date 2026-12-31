@@ -11,6 +11,11 @@
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel x:Name="Parts" Margin="24,16,24,0" IsEnabled="False">
         <TextBlock x:Name="Scope" TextWrapping="Wrap" Margin="0,0,0,16" />
+        <local:SettingCard x:Name="ServiceCard" Heading="Who answers">
+          <local:SettingLine x:Name="ServiceLine" Text="_Uses" local:Languages.About="who answers in a terminal" Control="{Binding ElementName=ServiceChoice}">
+            <ComboBox x:Name="ServiceChoice" Style="{StaticResource Choice}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectionChanged="ServiceChosen" />
+          </local:SettingLine>
+        </local:SettingCard>
         <local:SettingCard Heading="Start">
           <local:SettingLine Text="_Folder" Note="Left empty, it is your own user folder" Control="{Binding ElementName=FolderBox}">
             <local:SettingLine.Below>
@@ -43,6 +48,19 @@
               <StackPanel Margin="0,8,0,4">
                 <TextBox x:Name="CommandText" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" AutomationProperties.Name="The whole command" />
                 <TextBlock x:Name="RunText" Style="{StaticResource Quiet}" Margin="0,8,0,0" />
+              </StackPanel>
+            </local:SettingLine.Below>
+          </local:SettingLine>
+        </local:SettingCard>
+        <local:SettingCard Heading="Internet" Note="Also for the app of this account when OmniGraft opens it. It counts from the next start on, and OmniGraft itself doesn’t use it.">
+          <local:SettingLine Text="Through a pro_xy" Note="An http proxy, such as one that runs on this PC. Left empty, there is none" Control="{Binding ElementName=ProxyBox}">
+            <local:SettingLine.Below>
+              <StackPanel Margin="0,8,0,4">
+                <DockPanel>
+                  <Button x:Name="FindButton" DockPanel.Dock="Right" Content="Find" local:Languages.About="a proxy on this PC" Click="FindProxy" MinWidth="80" Margin="8,0,0,0" AutomationProperties.Name="Find a proxy on this PC" />
+                  <TextBox x:Name="ProxyBox" MaxLength="200" AutomationProperties.Name="Through a proxy" />
+                </DockPanel>
+                <TextBlock x:Name="ProxyText" local:Messages.SaysAgain="True" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
               </StackPanel>
             </local:SettingLine.Below>
           </local:SettingLine>

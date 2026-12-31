@@ -71,6 +71,8 @@ public sealed partial class KimiPages : IDisposable
     {
         account.RefuseIfOnlyRead();
         if (!Fits(account)) throw new GraftException(Phrase.Of("Kimi's web page can be opened here only for accounts that you added in OmniGraft. For any other, type: kimi web"));
+        // Its page would go on with the sign-in, and use up what the person wanted to spare.
+        if (new ApiServices(store.Root).For(account, null) is { } service) throw new GraftException(Phrase.Of($"This account uses {service.Name}, and Kimi's web page can't. Go back to its own sign-in under Terminal options first."));
         var home = Files.Full(account.HomeDir!);
         Page? its;
         lock (gate)

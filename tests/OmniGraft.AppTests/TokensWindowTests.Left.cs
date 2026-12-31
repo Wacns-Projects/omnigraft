@@ -108,6 +108,33 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
+    [Fact]
+    public void Tools_and_projects_come_back_as_they_were() => OnWindowThread(async () =>
+    {
+        var window = await OpenSmall(await Demo());
+        window.Go(Place.Tools);
+        var tools = (ToolsModel)window.Page.DataContext;
+        await Until(() => tools.Rows.Count > 1, "tools");
+        tools.Kind = tools.Rows[^1].Kind.ToString();
+        var tool = (tools.Selected = tools.Rows[^1]).Key;
+        window.Go(Place.Projects);
+        var projects = (ProjectsModel)window.Page.DataContext;
+        await Until(() => projects.Rows.Count > 1, "projects");
+        projects.Search = projects.Rows[^1].Name;
+        var folder = projects.Selected!.Project.Folder;
+        await Settle(window);
+        var left = System.Text.Json.JsonSerializer.Deserialize<LeftWindow>(System.Text.Json.JsonSerializer.Serialize(Seen(window)!))!;
+        window.Close();
+
+        window = await OpenSmall(await Demo(), left, "Projects");
+        projects = (ProjectsModel)window.Page.DataContext;
+        await Until(() => projects.Search.Length > 0 && projects.Selected?.Project.Folder == folder, "project chosen");
+        window.Go(Place.Tools);
+        tools = (ToolsModel)window.Page.DataContext;
+        await Until(() => tools.IsFiltered && tools.Selected?.Key == tool, "tool chosen");
+        window.Close();
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -96,6 +96,10 @@
           <TextBlock x:Name="LeftText" Text="{Binding Line}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,16,0" />
         </DockPanel>
       </StackPanel>
+      <DockPanel x:Name="PlannedPart" DockPanel.Dock="Bottom" Margin="26,8,24,0" LastChildFill="True">
+        <Button x:Name="PlannedButton" DockPanel.Dock="Right" Content="Planned tasks…" Click="ShowPlanned" VerticalAlignment="Center" />
+        <TextBlock x:Name="PlannedText" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,16,0" />
+      </DockPanel>
       <StackPanel x:Name="NoteHere" DockPanel.Dock="Bottom" Margin="26,8,24,16">
         <TextBlock x:Name="NoteText" Text="In a terminal with several tabs, choose the tab yourself. That Codex waits for you is read from the title of its terminal, so it isn’t known in the ChatGPT app. A permission that Grok needs shows after half a minute, because until then Grok may decide by itself. Of Antigravity, the sessions of its command in a terminal are listed, not those of its app." Style="{StaticResource Quiet}" />
       </StackPanel>

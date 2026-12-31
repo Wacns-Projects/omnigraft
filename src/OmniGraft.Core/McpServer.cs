@@ -18,7 +18,7 @@ internal sealed class McpServer(IReadOnlyList<McpTool> tools, string instruction
     // Names in other alphabets stay readable. This is never put into a web page.
     internal static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private readonly SemaphoreSlim writing = new(1), working = new(1);
+    private readonly SemaphoreSlim writing = new(1), working = new(1), asking = new(1);
     private readonly Dictionary<string, CancellationTokenSource> calls = [];
     private bool isOlder;
 
@@ -139,12 +139,13 @@ internal sealed class McpServer(IReadOnlyList<McpTool> tools, string instruction
                 string text;
                 var failed = false;
                 // One after the other, so that many questions at once don't keep the PC busy.
-                await working.WaitAsync(stop.Token);
+                var turn = tool.IsLong ? asking : working;
+                await turn.WaitAsync(stop.Token);
                 try { text = await tool.Run(arguments, stop.Token); }
                 catch (McpProblem e) { (text, failed) = (e.Message, true); }
                 // What it says could hold a path.
                 catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException)) { (text, failed) = ("OmniGraft couldn't read this. Open OmniGraft to see what is wrong.", true); }
-                finally { working.Release(); }
+                finally { turn.Release(); }
                 stop.Token.ThrowIfCancellationRequested();
                 await Send(output, Result(id, new() { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text }), ["isError"] = failed }, isNewest));
             }
@@ -231,22 +232,43 @@ internal sealed class McpServer(IReadOnlyList<McpTool> tools, string instruction
 internal sealed class McpProblem(string message) : Exception(message);
 
 /// <summary>A choice of a tool, one of a few words.</summary>
-internal sealed record McpChoice(string Name, string About, IReadOnlyList<string> Values);
+internal sealed record McpChoice(string Name, string About, IReadOnlyList<string> Values)
+{
+    /// How many letters fit, for a text of the assistant's own.
+    public int Longest { get; init; }
+    public bool IsNeeded { get; init; }
 
-/// <summary>Something to look up. All of them only read.</summary>
+    public JsonObject Describe()
+    {
+        var its = new JsonObject { ["type"] = "string", ["description"] = About };
+        if (Longest > 0) its["maxLength"] = Longest; else its["enum"] = new JsonArray([.. Values.Select(v => (JsonNode)v)]);
+        return its;
+    }
+
+    public string Read(string? word) => Longest > 0 ? word is { Length: > 0 } && word.Length <= Longest ? word : throw new McpProblem($"{Name} must be a text of 1 to {Longest} letters.")
+        : word is not null && Values.Contains(word) ? word : throw new McpProblem($"{Name} must be one of {string.Join(", ", Values)}.");
+}
+
+/// <summary>Something to look up, or to do when the person turned that on.</summary>
 /// <param name="IsOnline">Whether it asks a public page.</param>
 internal sealed record McpTool(string Name, string Title, string About, IReadOnlyList<McpChoice> Choices, bool IsOnline, Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<JsonObject>> Look)
 {
+    /// Whether it does something, and whether that can end what somebody works on.
+    public bool Changes { get; init; }
+    public bool Ends { get; init; }
+    /// Others don't wait for it.
+    public bool IsLong { get; init; }
+
     public JsonObject Describe() => new()
     {
         ["name"] = Name, ["title"] = Title, ["description"] = About,
         ["inputSchema"] = new JsonObject
         {
             ["type"] = "object", ["additionalProperties"] = false,
-            ["properties"] = new JsonObject(Choices.Select(c => KeyValuePair.Create(c.Name, (JsonNode?)new JsonObject
-                { ["type"] = "string", ["description"] = c.About, ["enum"] = new JsonArray([.. c.Values.Select(v => (JsonNode)v)]) }))),
+            ["properties"] = new JsonObject(Choices.Select(c => KeyValuePair.Create(c.Name, (JsonNode?)c.Describe()))),
+            ["required"] = new JsonArray([.. Choices.Where(c => c.IsNeeded).Select(c => (JsonNode)c.Name)]),
         },
-        ["annotations"] = new JsonObject { ["readOnlyHint"] = true, ["destructiveHint"] = false, ["idempotentHint"] = true, ["openWorldHint"] = IsOnline },
+        ["annotations"] = new JsonObject { ["readOnlyHint"] = !Changes, ["destructiveHint"] = Ends, ["idempotentHint"] = !IsLong, ["openWorldHint"] = IsOnline },
     };
 
     public async Task<string> Run(JsonElement? arguments, CancellationToken cancel)
@@ -257,8 +279,9 @@ internal sealed record McpTool(string Name, string Title, string About, IReadOnl
             {
                 if (Choices.FirstOrDefault(c => one.NameEquals(c.Name)) is not { } choice)
                     throw new McpProblem(Choices.Count == 0 ? "This tool takes no arguments." : $"This tool takes only {string.Join(", ", Choices.Select(c => c.Name))}.");
-                chosen[choice.Name] = ((JsonElement?)one.Value).Text() is { } word && choice.Values.Contains(word) ? word : throw new McpProblem($"{choice.Name} must be one of {string.Join(", ", choice.Values)}.");
+                chosen[choice.Name] = choice.Read(((JsonElement?)one.Value).Text());
             }
+        if (Choices.FirstOrDefault(c => c.IsNeeded && !chosen.ContainsKey(c.Name)) is { } missing) throw new McpProblem($"{missing.Name} is missing.");
         return (await Look(chosen, cancel)).ToJsonString(McpServer.Json);
     }
 }

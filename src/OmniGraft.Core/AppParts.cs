@@ -19,6 +19,10 @@ public static class AppParts
     public static bool HasSessions(Provider app) => app is Provider.Claude or Provider.ChatGpt;
     /// A line at the bottom of its terminal that can show the limits.
     public static bool HasStatusLine(Provider app) => !IsOnlyCommand(app);
+    /// The app's own way to go on with its command from a phone or a browser. Codex has none that a command turns on.
+    public static bool HasRemoteControl(Provider app) => app is Provider.Claude or Provider.Antigravity;
+    /// What its command is told for it.
+    public static IReadOnlyList<string> RemoteControl(Provider app) => app == Provider.Antigravity ? ["remote-control", "start"] : ["remote-control"];
     /// A web page that opens in a browser of the account's own.
     public static bool HasPage(Provider app) => !IsOnlyCommand(app);
     /// Records whose tokens are counted.

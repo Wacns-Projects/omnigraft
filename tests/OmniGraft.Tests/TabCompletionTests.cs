@@ -47,8 +47,8 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal(cases.Count + 1, Regex.Matches(switched, @"^ {0,8}case ", RegexOptions.Multiline).Count);
         cases["resume"] += Regex.Match(Source("RunCommands.cs"), @"static int Resume\(.*?\n    \}", RegexOptions.Singleline).Value;
         static string Options(IEnumerable<string> all) => string.Join(' ', all.Distinct().Order(StringComparer.Ordinal));
-        // "run" stands before the others, as what follows it isn't ours. The version has other spellings too.
-        Assert.Equal(Options(cases.Keys.Concat(["run", "help", "--version"])), Options(Forms.Select(f => f.Command)));
+        // "run" and "with" stand before the others, as what follows it isn't ours. The version has other spellings too.
+        Assert.Equal(Options(cases.Keys.Concat(["run", "with", "help", "--version"])), Options(Forms.Select(f => f.Command)));
         foreach (var (command, code) in cases)
             Assert.Equal(command + ": " + Options(Regex.Matches(code, @"""(--[a-z-]+)""").Select(m => m.Groups[1].Value)),
                 command + ": " + Options(Forms.Where(f => f.Command == command).SelectMany(f => f.Options).Select(o => o.Name)));
@@ -64,7 +64,7 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal(lines.Sum(l => Regex.Match(l, @"^ {2,6}\S.*?(?= {2,}\S|$)") is { Success: true } m ? Regex.Matches(m.Value, @"--[a-z][a-z-]*").Count : 0),
             Forms.Sum(f => f.Options.Count) + Forms.Count(f => f.Command.StartsWith("--")));
         // A new kind of place needs a thought in Completion.After: whether something can be offered there.
-        string[] known = ["", "app", "name", "other", "removed", "old", "new", "file", "folder", "tags", "text", "word", "id", "link", "percent", "limit", "minutes", "date", "model", "setting", "value", "region", "number"];
+        string[] known = ["", "app", "name", "other", "removed", "old", "new", "file", "folder", "tags", "text", "word", "id", "link", "percent", "limit", "minutes", "date", "model", "setting", "value", "region", "number", "service"];
         Assert.Empty(Forms.SelectMany(f => f.Slots.Select(s => s.Kind).Concat(f.Options.Select(o => o.Kind ?? ""))).Except(known));
     }
 
@@ -101,6 +101,9 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft resume claude work 123 --as d", "default")]
     [InlineData("omnigraft run ", "claude chatgpt antigravity kimi grok")]
     [InlineData("omnigraft run claude ", "default work Web-shop 1st")]
+    [InlineData("omnigraft with Example ", "claude chatgpt kimi grok")]
+    [InlineData("omnigraft with Example claude w", "work Web-shop")]
+    [InlineData("omnigraft service claude work ", "--off")]
     [InlineData("omnigraft run claude -", " FILES")]
     [InlineData("omnigraft run claude work ", " FILES")]
     [InlineData("omnigraft run claude -- w", " FILES")]

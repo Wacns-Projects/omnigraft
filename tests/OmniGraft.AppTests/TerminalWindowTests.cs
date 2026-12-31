@@ -184,6 +184,37 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void Remote_control_opens_in_the_chosen_folder_and_says_who_can_use_it() => OnWindowThread(async () =>
+    {
+        var (backend, model, row) = await WithTerminals();
+        var dialog = new TerminalFolderDialog(null, model, row, forRemote: true);
+        await Show(dialog);
+        Assert.Contains("claude.ai", dialog.About.Text);
+        await dialog.OpenAsync(@"C:\work");
+        Assert.Equal((row.Account.Name, @"C:\work"), Assert.Single(backend.Remote));
+        Assert.Empty(backend.OpenedTerminals);
+        Assert.False(dialog.IsVisible);
+    });
+
+    [Fact]
+    public void A_proxy_is_found_judged_and_saved_with_the_account() => OnWindowThread(async () =>
+    {
+        var (backend, model, row) = await WithTerminals();
+        backend.Proxies = ["http://127.0.0.1:7897"];
+        var dialog = new StartDialog(null, model, row);
+        await Show(dialog);
+        await Soon(dialog, () => dialog.Parts.IsEnabled);
+        dialog.ProxyBox.Text = "socks5://127.0.0.1:1";
+        await dialog.SaveAsync();
+        Assert.True(dialog.IsVisible && dialog.ProxyText.IsVisible);
+        dialog.FindButton.RaiseEvent(new(ButtonBase.ClickEvent));
+        await Soon(dialog, () => dialog.ProxyBox.Text == "http://127.0.0.1:7897");
+        await dialog.SaveAsync();
+        Assert.False(dialog.IsVisible);
+        Assert.Equal("http://127.0.0.1:7897", (await model.StartOfAsync(row)).Proxy);
+    });
+
+    [Fact]
     public void What_came_of_opening_a_terminal_stands_beside_the_account() => OnWindowThread(async () =>
     {
         var (backend, model, row) = await WithTerminals();

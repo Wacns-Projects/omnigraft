@@ -17,15 +17,24 @@ internal partial class TerminalFolderDialog : Window
 {
     private readonly MainModel model;
     private readonly AccountRow row;
+    private readonly bool forRemote;
     private bool isBusy;
 
-    public TerminalFolderDialog(Window? owner, MainModel model, AccountRow row)
+    public TerminalFolderDialog(Window? owner, MainModel model, AccountRow row, bool forRemote = false)
     {
-        (this.model, this.row) = (model, row);
+        (this.model, this.row, this.forRemote) = (model, row, forRemote);
         InitializeComponent();
         Languages.Dress(this);
         Owner = owner;
-        Title = Phrase.Of($"Open a terminal as {row.FullName}");
+        Title = forRemote ? Phrase.Of($"Remote control of {row.FullName}") : Phrase.Of($"Open a terminal as {row.FullName}");
+        if (forRemote)
+        {
+            About.Visibility = Visibility.Visible;
+            Usual.Visibility = Visibility.Collapsed;
+            About.Text = row.Provider == Provider.Antigravity
+                ? Phrase.Of("You go on with your work on this PC from a phone or a browser, through Google. Whoever is signed in there with this account can then have it change files in the folder you choose. It goes on in the background until you type “agy remote-control stop” in a terminal of this account.")
+                : Phrase.Of("You go on with your work on this PC from the Claude app on your phone or from claude.ai, through Anthropic. Whoever is signed in there with this account can then have it change files in the folder you choose. It ends when you close the terminal.");
+        }
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(440 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -80,7 +89,7 @@ internal partial class TerminalFolderDialog : Window
         isBusy = true;
         try
         {
-            if (await model.OpenTerminalAsync(row, folder) is { } problem) Fail(problem);
+            if (await model.OpenTerminalAsync(row, folder, forRemote) is { } problem) Fail(problem);
             else Close();
         }
         finally { isBusy = false; }

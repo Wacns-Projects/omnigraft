@@ -12,7 +12,7 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>The places of the menu, from top to bottom.</summary>
-internal enum Place { Accounts, Usage, Conversations, Agents, Subscriptions, Settings }
+internal enum Place { Accounts, Usage, Conversations, Agents, Subscriptions, Tools, Projects, Settings }
 
 /// <summary>One line of the menu.</summary>
 internal sealed class MenuPlace(Place place, string label, string icon) : Observable
@@ -66,6 +66,9 @@ internal partial class MainWindow : Window
         Width = Math.Min(1180 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(780 * TextSize.Scale, SystemParameters.WorkArea.Height);
         SizeChanged += (_, _) => Fit();
+        Root.SizeChanged += (_, _) => FitPlaces();
+        Updates.SizeChanged += (_, _) => FitPlaces();
+        places.CollectionChanged += (_, _) => FitPlaces();
         Menu.ItemsSource = places;
         StartMenu();
         ShowPlaces();
@@ -181,6 +184,23 @@ internal partial class MainWindow : Window
         var isBeside = IsRail && !(model.ExplainsWait && ActualWidth / TextSize.Scale < 620);
         DockPanel.SetDock(UpdateButtons, isBeside ? Dock.Right : Dock.Bottom);
         UpdateButtons.Margin = isBeside ? new(12, 0, 0, 0) : new(0, 6, 0, 0);
+    }
+
+    /// The lines of the menu are lower where a small window with large text hasn't the room for all of them. With still less it scrolls.
+    public static readonly DependencyProperty PlaceHeightProperty = DependencyProperty.Register(nameof(PlaceHeight), typeof(double), typeof(MainWindow), new(38.0));
+    public double PlaceHeight { get => (double)GetValue(PlaceHeightProperty); set => SetValue(PlaceHeightProperty, value); }
+    public static readonly DependencyProperty PlaceGapProperty = DependencyProperty.Register(nameof(PlaceGap), typeof(Thickness), typeof(MainWindow), new(new Thickness(0, 2, 0, 2)));
+    public Thickness PlaceGap { get => (Thickness)GetValue(PlaceGapProperty); set => SetValue(PlaceGapProperty, value); }
+
+    private void FitPlaces()
+    {
+        if (Root.ActualHeight <= 0 || places.Count == 0) return;
+        // The one that is there only while it is open has a line above it.
+        var room = Root.ActualHeight - Updates.ActualHeight - Updates.Margin.Top - Updates.Margin.Bottom - 7;
+        var isLow = room < 20 + places.Count * 42;
+        PlaceHeight = isLow ? Math.Clamp(Math.Floor((room - 8) / places.Count) - 2, 26, 38) : 38;
+        PlaceGap = isLow ? new(0, 1, 0, 1) : new(0, 2, 0, 2);
+        Menu.Padding = isLow ? new(6, 4, 6, 4) : new(6, 14, 6, 6);
     }
 
     private void ShowPlaces()
@@ -323,11 +343,14 @@ internal partial class MainWindow : Window
         if (pages.TryGetValue(place, out var page)) return page;
         pages[place] = page = place switch
         {
-            Place.Usage => new TokensPage(model.Tokens()) { Resets = new(model), OpenSubscriptions = () => { if (IsOut(Place.Usage) && !IsOut(Place.Subscriptions)) ComeForward(); GoTo(Place.Subscriptions); } },
+            Place.Usage => new TokensPage(model.Tokens()) { Resets = new(model), OpenComputers = () => new ComputersDialog(GetWindow(pages[Place.Usage]) ?? this, model).ShowDialog(), OpenPhone = () => new PhoneDialog(GetWindow(pages[Place.Usage]) ?? this, model).ShowDialog(),
+                OpenSubscriptions = () => { if (IsOut(Place.Usage) && !IsOut(Place.Subscriptions)) ComeForward(); GoTo(Place.Subscriptions); } },
             Place.Conversations => new ChatsPage(model.Chats()) { OpenChat = OpenChat },
-            Place.Agents => new AgentsPage(model.Agents()) { OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage, OpenLeft = left => new LeftDialog(model, left) { Owner = GetWindow(pages[Place.Agents]) ?? this }.ShowDialog(),
+            Place.Agents => new AgentsPage(model.Agents()) { Planned = model.Planned, OpenPlanned = () => new PlannedDialog(GetWindow(pages[Place.Agents]) ?? this, model).ShowDialog(), OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage, OpenLeft = left => new LeftDialog(model, left) { Owner = GetWindow(pages[Place.Agents]) ?? this }.ShowDialog(),
                 OpenStopped = stopped => new StoppedDialog(model, stopped) { Owner = GetWindow(pages[Place.Agents]) ?? this }.ShowDialog() },
             Place.Subscriptions => new SubscriptionsPage(model),
+            Place.Tools => new ToolsPage(model),
+            Place.Projects => new ProjectsPage(model),
             Place.Settings => new SettingsPage(model) { Quit = AskToQuit },
             _ => new AccountsPage(model),
         };

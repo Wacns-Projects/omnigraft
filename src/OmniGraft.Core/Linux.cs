@@ -49,6 +49,7 @@ public static class Linux
         account.RefuseIfOnlyRead();
         if (Refusal(account) is { } why) throw new GraftException(why);
         var store = new AccountStore(AccountStore.DefaultRoot);
+        if (chosen.Services.For(account, null) is { } its) throw new GraftException(Phrase.Of($"This account uses {its.Name}, which OmniGraft can’t start in Linux yet. Go back to its own sign-in first."));
         store.RefuseToOpen(account);
         ChatShares.BeforeOpening(store, account);
         SetupShare.BeforeOpening(store, account);

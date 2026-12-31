@@ -125,6 +125,16 @@ internal static class RunCommands
         return Launcher.Run(account, rest, new(store.Root));
     }
 
+    /// Only this one session uses the service.
+    public static int RunWith(string[] args)
+    {
+        if (args.Length < 2 || args[0].StartsWith('-')) throw new UsageError($"Usage: {ServiceCommands.WithUsage}");
+        var store = Store();
+        var (account, rest, why) = AccountCommands.WhomToRun(store, App(args[1]), args[2..], Environment.CurrentDirectory);
+        if (why is not null) Console.Error.WriteLine(why);
+        return Launcher.Run(account, rest, new(store.Root), args[0]);
+    }
+
     public static int Resume(string[] args)
     {
         const string usage = "omnigraft resume <app> <name> <id> [--copy | --as <name>]";

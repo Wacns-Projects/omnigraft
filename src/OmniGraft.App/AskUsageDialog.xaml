@@ -56,6 +56,12 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <StackPanel x:Name="ControlPart" Visibility="Collapsed">
+          <TextBlock Text="Let it do more than read" Style="{StaticResource Step}" AutomationProperties.HeadingLevel="Level2" />
+          <TextBlock TextWrapping="Wrap" Text="A connected assistant can then also see which sessions are open and whether they wait, open and close accounts, choose the preferred one, and ask an agent of another account, which can only read. Names, states and answers go to its maker." />
+          <CheckBox x:Name="ControlSwitch" Click="ControlClick" Margin="0,8,0,0"><AccessText Text="Let connected assistants _control OmniGraft" TextWrapping="Wrap" /></CheckBox>
+          <TextBlock x:Name="ControlText" local:Messages.SaysAgain="True" Style="{StaticResource Answer}" Margin="0,4,0,0" />
+        </StackPanel>
         <TextBlock x:Name="Update" TextWrapping="Wrap" Margin="0,24,0,0" />
         <TextBlock x:Name="Note" Style="{StaticResource Quiet}" Margin="0,8,0,8" />
       </StackPanel>

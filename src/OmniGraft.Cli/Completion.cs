@@ -109,7 +109,7 @@ internal static class Completion
     }
 
     /// What fits after these words, for a word that begins with last.
-    internal static Offers After(IReadOnlyList<Form> forms, IReadOnlyList<string> typed, string last, Func<bool, IReadOnlyList<TabCompletion.Known>> accounts)
+    internal static Offers After(IReadOnlyList<Form> forms, IReadOnlyList<string> typed, string last, Func<bool, IReadOnlyList<TabCompletion.Known>> accounts, Func<IReadOnlyList<string>>? services = null)
     {
         List<Offer> Fitting(IEnumerable<Offer> all) => [.. all.Where(o => o.Text.StartsWith(last, StringComparison.OrdinalIgnoreCase)).DistinctBy(o => o.Text)];
         if (typed.Count == 0) return new(Fitting(forms.Where(f => last.Length > 0 || !f.Command.StartsWith('-')).Select(f => new Offer(f.Command, f.About))));
@@ -159,6 +159,7 @@ internal static class Completion
                     var all = accounts(true);
                     return new(Fitting((chosen.Contains("--remove") ? all.Where(a => a.App == its && a.Name.Equals(words[1], StringComparison.OrdinalIgnoreCase)) : all)
                         .SelectMany(a => a.Tags).Order(StringComparer.CurrentCultureIgnoreCase).Select(t => new Offer(t, "Tag"))));
+                case "service": return new(Fitting((services?.Invoke() ?? []).Select(s => new Offer(s, "API service"))));
                 case "setting": return new(Fitting(SettingTable.All.Select(s => new Offer(s.Name, $"{s.Group}: {s.Title}"))));
                 case "value" when words.Count > 0 && SettingTable.Find(words[0]) is { } setting: return new(Fitting(setting.Values.Select(v => new Offer(v.Word, v.About))));
                 case "region": return new(Fitting(KimiGrok.Sites.Select(s => new Offer(s.Region, s.Site))));
@@ -188,6 +189,7 @@ internal static class Completion
         ("resume", ["--copy"], ["--as"]),
         ("alias", ["--yes"], ["--remove"]),
         ("usage", ["--json"], ["--watch", "--every"]),
+        ("pc", ["--json"], ["--others"]),
         ("tokens", ["--today", "--week", "--month"], ["--today", "--week", "--month", "--from", "--to"]),
         ("tokens", ["--by-model", "--by-project", "--by-day"], ["--by-model", "--by-project", "--by-day", "--csv", "--out"]),
         ("tokens", ["--json"], ["--csv", "--out"]),
@@ -208,7 +210,7 @@ internal static class Completion
     private static bool Works(string command, Provider app) => command switch
     {
         "close" => AppParts.HasDesktop(app), "web" => AppParts.HasPage(app), "usage" or "limits" or "check" => AppParts.HasLimits(app),
-        "tokens" => AppParts.HasTokens(app), "resume" or "chat" or "secrets" => AppParts.HasConversations(app), "share" or "unshare" => AppParts.CanCopyChats(app), "linux" => AppParts.HomeVariable(app) is not null, _ => true,
+        "tokens" => AppParts.HasTokens(app), "resume" or "chat" or "secrets" => AppParts.HasConversations(app), "share" or "unshare" => AppParts.CanCopyChats(app), "linux" => AppParts.HomeVariable(app) is not null, "service" or "with" => app != Provider.Antigravity, _ => true,
     };
 
     /// Whether a command does something with this account. The others would only be refused.
@@ -249,7 +251,7 @@ internal static class Completion
         // PowerShell does that by itself.
         if (isBash && typed.IsTarget) return "+default\n";
         if (!typed.IsCertain || typed.Words.Count == 0) return "";
-        var offers = After(Forms(Help.Text), [.. typed.Words.Skip(1)], typed.Last, withTags => TabCompletion.Accounts(root, withTags));
+        var offers = After(Forms(Help.Text), [.. typed.Words.Skip(1)], typed.Last, withTags => TabCompletion.Accounts(root, withTags), () => [.. new ApiServices(root).Load().Services.Select(s => s.Name)]);
         // The shell offers files only where nothing else fits.
         if (offers is { IsFile: true, All.Count: > 0 }) offers = new([.. offers.All, .. FilesHere(typed.Last, isBash)]);
         return isBash ? ForBash(offers, typed, args[5]) : ForPowerShell(offers, typed);

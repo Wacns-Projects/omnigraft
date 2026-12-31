@@ -13,7 +13,7 @@ public static partial class McpSetup
         + " " + Phrase.Of("A name that may come from an email address is sent as a number, until you rename the account.");
     /// Before the lines of SentNames.
     public static string Names => Phrase.Of("These names are sent. If one says too much, rename the account first:");
-    public static string Reads => Phrase.Of("The assistant can only read here: what OmniGraft saved last, and the public status pages of the services. It can’t open, change or sign in to an account.");
+    public static string Reads => Phrase.Of("The assistant can only read here: what OmniGraft saved last, and the public status pages of the services. It can’t open, change or sign in to an account.") + " " + Phrase.Of("It can do more only after you allow that in OmniGraft.");
 
     /// An update of OmniGraft ends the program that they started.
     public static string AfterUpdate => Phrase.Of("After an update of OmniGraft, sessions that were open can’t look anything up any more. In Claude Code, open /mcp and choose Reconnect. Close Codex or the Claude app and open it again.");

@@ -93,6 +93,7 @@ static async Task<int> Dispatch(string[] args)
 
     // Everything after the name belongs to the vendor's command, --help included.
     if (command == "run" && rest.FirstOrDefault() is not ("--help" or "-h")) return Run(rest);
+    if (command == "with" && rest.FirstOrDefault() is not ("--help" or "-h")) return RunWith(rest);
 
     if (command is "help" or "--help" or "-h" or "/?" || rest.Any(a => a is "--help" or "-h")) return ShowHelp();
     switch (command)
@@ -156,17 +157,34 @@ static async Task<int> Dispatch(string[] args)
             var alias = Read(rest, AccountCommands.AliasUsage, 0, 3, "--remove", "--yes", "--json");
             if (alias.Has("--json")) { WriteJson(AccountCommands.AliasList(Store(), alias)); return 0; }
             return Say(AccountCommands.Alias(Store(), alias, Environment.ProcessPath!, AccountCommands.Asker(Console.IsInputRedirected, Console.IsErrorRedirected, Console.In, Console.Error)));
+        case "ask":
+            var (text, where, minutes) = (TakeValue(ref rest, "--text", "what the agent should do"), TakeValue(ref rest, "--folder", "a folder"), TakeNumber(ref rest, "--minutes", "minutes", 240));
+            return await AskCommand.RunAsync(Read(rest, AskCommand.Usage, 1, 2, "--edit", "--json"), text, where, minutes ?? 30);
         case "project":
             var project = Read(rest, AccountCommands.ProjectUsage, 0, 3, "--remove", "--json");
             if (project.Has("--json")) { WriteJson(AccountCommands.ProjectList(Store(), project)); return 0; }
             return Say(AccountCommands.Project(Store(), project, Environment.CurrentDirectory));
         case "prefer": return Say(AccountCommands.Prefer(Store(), Read(rest, AccountCommands.PreferUsage, 0, 2, "--remove")));
+        case "service":
+            var service = Read(rest, ServiceCommands.Usage, 0, 3, "--off", "--json");
+            var services = new ApiServices(Store().Root);
+            if (service.Words.Length > 0 || service.Has("--off")) return Say(ServiceCommands.Choose(Store(), services, service));
+            if (service.Has("--json")) { WriteJson(ServiceCommands.Listed(Store(), services.Load())); return 0; }
+            return Say(ServiceCommands.List(Store(), services.Load()));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
         case "web": return Web(Read(rest, "omnigraft web <app> <name> [chats | projects | artifacts | usage]", 2, 3));
         case "hooks": return Hooks(Read(rest, "omnigraft hooks [remove]", 0, 1));
         case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
         case "stopped": return Stopped(Read(rest, StoppedCommands.Usage, 0, 0, "--json"));
         case "programs": return Programs(Read(rest, LeftCommands.Usage, 0, 2, "--json"));
+        case "pc":
+            var pc = Read(rest, PcView.Usage, 0, 0, "--others", "--json");
+            if (pc.Has("--others") && pc.Has("--json")) throw new GraftException("Use --json without --others: each computer gives its own.");
+            var ownUse = PcUsage.Of(AccountStore.DefaultRoot, DateTimeOffset.Now);
+            // The same as in the file, as another OmniGraft reads it.
+            if (pc.Has("--json")) { Console.WriteLine(ownUse.Written()); return 0; }
+            foreach (var line in PcView.Lines(ownUse, pc.Has("--others") ? await new OtherPcs(AccountStore.DefaultRoot).ReadAsync(default) : null)) Console.WriteLine(line);
+            return 0;
         case "resume": return Resume(rest);
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
         case "commands": return ShowCommands(Read(rest, "omnigraft commands [--json]", 0, 0, "--json"));

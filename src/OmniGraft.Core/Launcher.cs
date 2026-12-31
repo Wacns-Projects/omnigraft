@@ -201,7 +201,7 @@ public static class Launcher
         // Refused while its login is being moved. Once the app runs, that is seen by itself.
         using var login = LoginUse.Share(account);
         store.RefuseToOpen(account);
-        var plan = WithLink(DesktopPlan(account, app), link);
+        var plan = WithLink(LocalProxy.WithApp(DesktopPlan(account, app), account, new(store.Root)), link);
         if (plan.AppUserModelId is { } id)
         {
             LeaveFolder();
@@ -274,7 +274,7 @@ public static class Launcher
     }
 
     /// Runs the vendor's command in this console and returns its exit code. With what the person chose for the account, where that is meant.
-    public static int Run(Account account, IReadOnlyList<string> args, AccountStarts? chosen = null)
+    public static int Run(Account account, IReadOnlyList<string> args, AccountStarts? chosen = null, string? service = null)
     {
         account.RefuseIfOnlyRead();
         var exe = Apps.Cli(account.Provider);
@@ -283,7 +283,8 @@ public static class Launcher
         ChatShares.BeforeOpening(store, account);
         SetupShare.BeforeOpening(store, account);
         using var login = LoginUse.Share(account);
-        var start = StartInfo(TerminalPlan(account, exe, args, chosen, Console.Error.WriteLine));
+        // Also for a sign-in, which would show the real address otherwise.
+        var start = StartInfo(LocalProxy.With(TerminalPlan(account, exe, args, chosen, Console.Error.WriteLine, service), account, chosen ?? new(store.Root)));
         store.RefuseToOpen(account);
         start.WorkingDirectory = Environment.CurrentDirectory;
         return WaitFor(start);
@@ -322,7 +323,19 @@ public static class Launcher
     }
 
     /// The variables go only to the vendor's command, never to the terminal or to anything else OmniGraft starts.
-    internal static LaunchPlan TerminalPlan(Account account, string exe, IReadOnlyList<string> args, AccountStarts? chosen, Action<string> say)
+    /// <param name="service">The API service for this one start, instead of the one chosen for the account.</param>
+    /// <param name="folder">Where it will work, if that isn't the folder of this program.</param>
+    internal static LaunchPlan TerminalPlan(Account account, string exe, IReadOnlyList<string> args, AccountStarts? chosen, Action<string> say, string? service = null, string? folder = null)
+    {
+        var plan = OwnPlan(account, exe, args, chosen, say);
+        // Without the person's choices it is a sign-in or a reading, which is about the account itself.
+        if (chosen?.Services.For(account, service) is not { } its) return plan;
+        say(Phrase.Of($"Uses {its.Name} instead of the sign-in of this account."));
+        return ServiceStart.With(plan, account, its, args, NamesHere(), () => SignIn.Read(account).SignedIn,
+            () => ServiceStart.SettingsInTheWay(account.HomeDir ?? TokenRecords.Home(account), folder ?? Environment.CurrentDirectory, ManagedSettings.Now()));
+    }
+
+    private static LaunchPlan OwnPlan(Account account, string exe, IReadOnlyList<string> args, AccountStarts? chosen, Action<string> say)
     {
         // Its own folder is set anew in any case.
         if (KimiGrok.LeftOut(account, NamesHere()).Where(n => !n.Equals(AppParts.HomeVariable(account.Provider), StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } left)

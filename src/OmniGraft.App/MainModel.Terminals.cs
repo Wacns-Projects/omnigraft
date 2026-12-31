@@ -6,15 +6,17 @@ namespace OmniGraft.App;
 internal sealed partial class MainModel
 {
     /// Returns what is wrong, or nothing. Both are said beside the account.
-    public async Task<string?> OpenTerminalAsync(AccountRow row, string? folder = null)
+    public async Task<string?> OpenTerminalAsync(AccountRow row, string? folder = null, bool forRemote = false)
     {
         string? problem = null;
-        try { RefuseWhileErasing(row.Account); await Task.Run(() => backend.OpenTerminal(row.Account, folder)); }
+        try { RefuseWhileErasing(row.Account); await Task.Run(() => { if (forRemote) backend.OpenRemote(row.Account, folder!); else backend.OpenTerminal(row.Account, folder); }); }
         catch (Exception e) { problem = Problem.Describe(e, Phrase.Of("The terminal couldn’t be opened.")); }
-        if (problem is null) row.SayOpened(() => Phrase.Of("Opened a terminal.")); else row.Opened = problem;
+        if (problem is null) row.SayOpened(() => forRemote ? Phrase.Of("Opened a terminal with remote control. Its address stands there.") : Phrase.Of("Opened a terminal.")); else row.Opened = problem;
         row.OpenedAt = now();
         return problem;
     }
+
+    public Task<IReadOnlyList<string>> FindProxiesAsync() => backend.FindProxiesAsync(quitting.Token);
 
     /// Asked once, as installing Linux needs a restart.
     public bool HasLinux => hasLinux ??= backend.HasLinux();

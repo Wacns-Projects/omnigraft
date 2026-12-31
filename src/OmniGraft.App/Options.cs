@@ -35,6 +35,8 @@ internal sealed record Options
     public System.Windows.Size? Size { get; init; }
     public (Provider Provider, string Name)? Open { get; init; }
     public ChatLink? Link { get; init; }
+    /// A link that offers an API service. Nothing of it is saved before the person has seen it.
+    public string? ServiceLink { get; init; }
 
     /// The pictures that --view can draw.
     private static readonly string[] Views =
@@ -42,7 +44,7 @@ internal sealed record Options
         "panel", "account", "account-grok-bot", "storage-service-s3", "start-options-agy", "account-both", "claude-link", "claude-code-link", "chatgpt-link", "antigravity-link", "link-settings", "settings", "settings-search", "settings-nothing", "settings-found", "settings-unread", "window-settings", "window-no-icon", "internet", "internet-offline", "internet-tested", "internet-failed", "internet-ways", "internet-wrong", "words-no-icon", "name-no-icon", "help-offline", "dictation-offer", "proxy", "proxy-saved", "proxy-lost", "proxy-wrong", "start-offer", "start-offered", "start-blocked", "sync", "sync-start", "sync-setup", "sync-damaged", "sync-on", "sync-off", "sync-back", "help", "health", "health-fine", "health-offline", "health-running", "health-stopped", "health-step", "health-removed", "report", "report-issue", "report-log", "licence", "credits", "palette", "palette-typed", "palette-account", "palette-names", "palette-nothing", "keys", "keys-choosing", "keys-taken", "keys-original", "dictation-key-used", "window-key-taken", "agent-settings", "limit-settings", "usage-settings", "claude-settings", "tray-settings", "tray-accounts", "tray-menu", "tray-menu-own", "sound-settings", "storage", "storage-end", "storage-measuring", "storage-stopped", "storage-failed", "storage-result", "storage-own", "own-files", "backup", "backup-end", "backup-done", "backup-blocked", "backup-restore", "backup-reset", "backup-undo", "backup-erase", "many-storage", "caches", "mini", "mini-limits", "edge", "alert-settings", "alert-levels", "widgets", "widget-accounts", "widget-limits", "widget-figure", "widget-past", "alert-service", "alert-service-saved", "alert-service-telegram", "alert-service-wrong", "alert-service-tested", "alert-command", "dictation-settings", "dictation-setup", "dictation-words-own", "dictation-hidden", "past-dictations", "past-dictations-empty", "dictation", "dictation-late", "dictation-words", "details", "details-broken", "browser", "remove", "tokens", "tokens-plans", "tokens-limits", "tokens-resets", "tokens-look", "tokens-look-chats", "tokens-look-none", "tokens-look-change", "tokens-look-early", "tokens-activity", "prices", "folders", "signins", "own-folder", "own-folder-found", "browser-signin", "code-signin", "claude-signin", "export-accounts", "import-accounts", "picture", "main",
         "terminal-settings", "tab-missing", "tab-other", "tab-found", "terminal-gone", "account-terminal-gone", "terminal-folder", "short", "short-path", "short-none", "short-problem", "short-other", "short-missing", "start-options", "start-options-warning", "start-options-wrong", "start-options-newer", "start-options-pasted",
         "past", "past-empty", "past-off", "past-kept", "past-gone", "past-hidden", "past-hidden-many", "past-left", "left", "left-stopped", "left-empty", "stopped", "stopped-chosen", "stopped-opened", "stopped-empty", "past-settings", "muted-settings", "muted-kept", "muted-levels", "claude-hidden",
-        "add-kimi", "news", "limits", "limit", "subscriptions", "commands", "kimi-page", "kimi-signin", "grok-signin", "chats", "chat", "hand-over", "hand-over-end", "helpers", "files", "files-many", "files-other", "files-odd", "secrets", "secrets-found", "secrets-looking", "secrets-none", "secrets-failed", "secrets-harmless", "agents", "answers", "ask", "ask-codex", "ask-question",
+        "add-kimi", "news", "limits", "limit", "subscriptions", "tools", "copy-tools", "add-tool", "add-hook", "code-settings", "code-settings-codex", "services", "service", "service-new", "service-more", "service-from", "service-compare", "service-choice", "service-desktop", "code-settings-antigravity", "computers", "phone", "phone-off", "planned", "planned-new", "risk", "remote-control", "projects", "project-details", "commands", "kimi-page", "kimi-signin", "grok-signin", "chats", "chat", "hand-over", "hand-over-end", "helpers", "files", "files-many", "files-other", "files-odd", "secrets", "secrets-found", "secrets-looking", "secrets-none", "secrets-failed", "secrets-harmless", "agents", "answers", "ask", "ask-codex", "ask-question",
         "ask-plan", "claude-update", "claude-closed", "others-closed", "others-hidden", "faults", "ask-usage", "ask-usage-space",
         "many", "many-cards", "many-lines", "many-drag", "many-cards-drag", "many-tag", "many-sorted", "many-details", "many-account", "several", "several-one", "several-none", "several-actions", "several-closed", "several-failed", "several-failed-bar", "several-busy", "several-details", "many-several", "online", "share", "shares", "setup", "google-project", "login-file", "storage-service",
         "how-to", "how-to-open", "how-to-demo", "info", "guide", "guide-done", "guide-none", "guide-import", .. DemoScenes.All.Select(s => "demo-" + s.Key),
@@ -51,7 +53,7 @@ internal sealed record Options
     private static string ViewNames => Phrase.Of($"{string.Join(Phrase.Comma, Views[..^1])} or {Views[^1]}");
 
     /// Windows puts whatever a page calls a link between quotes in a command line, and a quote in it would begin other options. So nothing else may stand beside it.
-    public static bool IsLinkMisused(string[] args) => args.Contains("--link") && !(args is ["--link", var link] && ChatLink.Parse(link) is not null);
+    public static bool IsLinkMisused(string[] args) => args.Contains("--link") && !(args is ["--link", var link] && (ChatLink.Parse(link) is not null || ServiceShare.FromLink(link) is not null));
 
     public static Options Parse(string[] args)
     {
@@ -75,6 +77,7 @@ internal sealed record Options
                 "--language" => options with { Language = Next(Phrase.Of("a language such as ar, or a file ending in .po")) },
                 "--size" => options with { Size = SizeIn(Next(Phrase.Of("a width and a height, such as 860x700"))) },
                 "--open" => options with { Open = (Providers.Parse(Next(Phrase.Of("an app and an account name"))), Next(Phrase.Of("an account name"))) },
+                "--link" when i + 1 < args.Length && ServiceShare.FromLink(args[i + 1]) is not null => options with { ServiceLink = args[++i] },
                 "--link" => options with { Link = ChatLink.Parse(Next(Phrase.Of("a link"))) ?? throw new GraftException(Phrase.Of("This isn’t a link to a conversation that OmniGraft knows.")) },
                 _ => throw new GraftException(Phrase.Of($"OmniGraft doesn't know the option '{args[i]}'.")),
             };

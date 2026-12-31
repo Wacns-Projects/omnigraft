@@ -63,6 +63,21 @@ public sealed class LinkTests
     }
 
     [Fact]
+    public void A_link_that_offers_a_service_is_handed_over_and_checked()
+    {
+        var text = ServiceShare.LinkTo(new() { Name = "Made up", ClaudeAddress = "https://api.example.com" });
+        Assert.False(Options.IsLinkMisused(["--link", text]));
+        Assert.True(Options.IsLinkMisused(["--link", text, "--demo"]));
+        Assert.Equal((text, null), (Options.Parse(["--link", text]).ServiceLink, Options.Parse(["--link", text]).Link));
+        var name = "OmniGraft.Test." + Guid.NewGuid().ToString("N");
+        using var got = new BlockingCollection<ApiService>();
+        using var pipe = new LinkPipe(name, _ => { }, got.Add);
+        Assert.True(LinkPipe.Send(name, text, Wait));
+        Assert.True(got.TryTake(out var its, Wait));
+        Assert.Equal("Made up", its!.Name);
+    }
+
+    [Fact]
     public void Nobody_listening_is_said() => Assert.False(LinkPipe.Send("OmniGraft.Test." + Guid.NewGuid().ToString("N"), Link, TimeSpan.FromMilliseconds(50)));
 
     [Fact]

@@ -148,7 +148,7 @@ public sealed partial class TokensWindowTests
     public void Ctrl_and_a_number_open_each_place_with_the_keyboard_in_it_and_it_stays_as_it_was() => OnWindowThread(async () =>
     {
         var (_, window) = await OpenFrame();
-        var wanted = new[] { typeof(AccountsPage), typeof(TokensPage), typeof(ChatsPage), typeof(AgentsPage), typeof(SubscriptionsPage), typeof(SettingsPage) };
+        var wanted = new[] { typeof(AccountsPage), typeof(TokensPage), typeof(ChatsPage), typeof(AgentsPage), typeof(SubscriptionsPage), typeof(ToolsPage), typeof(ProjectsPage), typeof(SettingsPage) };
         Assert.Equal(Enum.GetValues<Place>(), PlacesOf(window));
         var pages = new List<AppPage>();
         for (var i = 0; i < wanted.Length; i++)
@@ -169,8 +169,8 @@ public sealed partial class TokensWindowTests
             Assert.Same(pages[i], window.Page);
         }
         var lines = window.Menu.Items.Cast<MenuPlace>().Select(p => (ListBoxItem)window.Menu.ItemContainerGenerator.ContainerFromItem(p)).ToList();
-        Assert.Equal(["Accounts", "Usage and cost", "Conversations", "Agents, 1 waiting for you", "Subscriptions", "Settings"], lines.Select(AutomationProperties.GetName));
-        Assert.Equal(Enumerable.Range(1, 6).Select(i => $"Ctrl+{i}"), lines.Select(AutomationProperties.GetAcceleratorKey));
+        Assert.Equal(["Accounts", "Usage and cost", "Conversations", "Agents, 1 waiting for you", "Subscriptions", "Tools and skills", "Projects", "Settings"], lines.Select(AutomationProperties.GetName));
+        Assert.Equal(Enumerable.Range(1, 8).Select(i => $"Ctrl+{i}"), lines.Select(AutomationProperties.GetAcceleratorKey));
         Assert.Equal("Agents (Ctrl+4)", lines[3].ToolTip);
         window.Close();
     });
@@ -183,12 +183,12 @@ public sealed partial class TokensWindowTests
         model.ShowConversations = false;
         await Settle(window);
         Assert.IsType<AccountsPage>(window.Page);
-        Assert.Equal([Place.Accounts, Place.Usage, Place.Subscriptions, Place.Settings], PlacesOf(window));
+        Assert.Equal([Place.Accounts, Place.Usage, Place.Subscriptions, Place.Tools, Place.Projects, Place.Settings], PlacesOf(window));
         Assert.DoesNotContain(window.Pages.Children.Cast<AppPage>(), p => p is AgentsPage or ChatsPage);
         foreach (var gone in new[] { Place.Conversations, Place.Agents }) Assert.IsType<AccountsPage>(window.Go(gone));
         await Type(window, Key.D3, ctrl: true);
         Assert.IsType<SubscriptionsPage>(window.Page);
-        await Type(window, Key.D5, ctrl: true);
+        await Type(window, Key.D7, ctrl: true);
         Assert.IsType<SubscriptionsPage>(window.Page);
         model.ShowConversations = true;
         await Settle(window);
@@ -338,8 +338,8 @@ public sealed partial class TokensWindowTests
             // As it was in the menu before there were details.
             var wanted = new (string, bool)[]
             {
-                ("Open _terminal as this account", row.OpensApart), ("Open terminal in _another folder…", row.OpensApart), ("Open terminal in Linux", row.OpensApart && Linux.CanUse(row.Account)), (row.BrowserAction, row.OpensApart), (row.Provider == Provider.Claude ? "Chats, pro_jects and artifacts online…" : "Usage and chats online…", OnlinePages.CanHave(row.Account)), ("Show _folder", true), ("Restart…", row.CanQuit), ("_Close…", row.CanClose), ("_Quit…", row.CanQuit),
-                ("Refr_esh usage", row.ChecksUsage), ("L_imits in detail…", row.HasLimits), ("Status _line in the terminal…", !row.Account.LimitsOnly), (row.SignInAction, row.SignsIn), ("Colour, ta_gs and note…", true), ("Terminal _options…", row.OpensApart), ("S_hort command and project folders…", row.OpensApart), ("Share con_versations…", ChatShares.CanShare(row.Account) && model.CanShareWith(row).Count > 0), ("Share setup…", model.SetupSources(row).Count > 0), ("Move its files…", model.CanMoveFiles(row)),
+                ("Open _terminal as this account", row.OpensApart), ("Open terminal in _another folder…", row.OpensApart), ("Remote control from your phone…", row.OpensApart && AppParts.HasRemoteControl(row.Provider)), ("Open terminal in Linux", row.OpensApart && Linux.CanUse(row.Account)), (row.BrowserAction, row.OpensApart), (row.Provider == Provider.Claude ? "Chats, pro_jects and artifacts online…" : "Usage and chats online…", OnlinePages.CanHave(row.Account)), ("Show _folder", true), ("Restart…", row.CanQuit), ("_Close…", row.CanClose), ("_Quit…", row.CanQuit),
+                ("Refr_esh usage", row.ChecksUsage), ("L_imits in detail…", row.HasLimits), ("Status _line in the terminal…", !row.Account.LimitsOnly), (row.SignInAction, row.SignsIn), ("Colour, ta_gs and note…", true), ("Terminal _options…", row.OpensApart), ("Settings and per_missions…", CodeSettings.Has(row.Account)), ("S_hort command and project folders…", row.OpensApart), ("Share con_versations…", ChatShares.CanShare(row.Account) && model.CanShareWith(row).Count > 0), ("Share setup…", model.SetupSources(row).Count > 0), ("Move its files…", model.CanMoveFiles(row)),
                 ("Google Cloud project…", GoogleProject.CanSet(row.Account)), ("Login file…", LoginFile.Has(row.Account) && row.SignIn is { SignedIn: true }), ("Repair command sandbox…", LoginFile.Has(row.Account)), ("Re_name…", row.IsExtra),
                 ("Move _up", row.ShowsMove), ("Move do_wn", row.ShowsMove), ("Create _desktop shortcut", row.OpensApart), ("_Remove…", row.IsExtra),
             }.Where(w => w.Item2).Select(w => w.Item1).ToList();
@@ -528,7 +528,7 @@ public sealed partial class TokensWindowTests
         var (_, window) = await OpenFrame(width: 760 * scale);
         Assert.Equal((false, 212), (window.IsRail, window.Menu.ActualWidth));
         List<TextBlock> Names() => Inside<TextBlock>(window.Menu).Where(t => t.Name == "Label" && t.IsVisible).ToList();
-        Assert.Equal(6, Names().Count);
+        Assert.Equal(window.Menu.Items.Count, Names().Count);
         window.Width = 759 * scale;
         await Settle(window);
         Assert.Equal((true, 56), (window.IsRail, window.Menu.ActualWidth));

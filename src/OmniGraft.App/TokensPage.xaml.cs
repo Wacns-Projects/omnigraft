@@ -390,6 +390,12 @@ internal partial class TokensPage : AppPage
     private void ShowSubscriptions(object sender, RoutedEventArgs e) => OpenSubscriptions();
     private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = Host }.ShowDialog();
 
+    /// Opened by the window, which has all accounts.
+    public Action OpenComputers { get; init; } = () => { };
+    public Action OpenPhone { get; init; } = () => { };
+    private void ShowComputers(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) OpenComputers(); }
+    private void ShowPhone(object sender, RoutedEventArgs e) => OpenPhone();
+
     private void ShowPlaces(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) new PlacesDialog(model) { Owner = Host }.ShowDialog(); }
 
     private async void CountAgain(object sender, RoutedEventArgs e)

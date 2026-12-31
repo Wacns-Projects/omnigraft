@@ -9,10 +9,11 @@ internal sealed partial class FakeBackend
     public Exception? ServiceProblem { get; set; }
     /// Holds what is sent until it is over.
     public Task ServiceTakes { get; set; } = Task.CompletedTask;
-    public Task SendToServiceAsync(MessageTarget target, string title, string text, CancellationToken cancel)
+    public List<MessageEvent> SentAbout { get; } = [];
+    public Task SendToServiceAsync(MessageTarget target, string title, string text, MessageEvent about, CancellationToken cancel)
     {
         if (ServiceProblem is { } e) throw e;
-        lock (SentToService) SentToService.Add((target, title, text));
+        lock (SentToService) { SentToService.Add((target, title, text)); SentAbout.Add(about); }
         return ServiceTakes;
     }
 }

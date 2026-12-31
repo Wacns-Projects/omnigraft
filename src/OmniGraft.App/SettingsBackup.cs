@@ -128,6 +128,7 @@ internal static class SettingsBackup
         new(nameof(Settings.CommandArguments), OfNotices, () => Phrase.Of("Options of your own program"), _ => "", Travels: false),
         new(nameof(Settings.SendsMessages), OfNotices, () => Phrase.Of("Send limit notifications to a messaging service"), Travels: false),
         new(nameof(Settings.MessageService), OfNotices, () => Phrase.Of("Messaging service"), v => MainModel.NameOf((MessageService)v!), Travels: false),
+        new(nameof(Settings.MessagesAgents), OfNotices, () => Phrase.Of("Send notifications about agents too"), Travels: false),
         new(nameof(Settings.MessageServer), OfNotices, () => Phrase.Of("Server of ntfy"), _ => "", Travels: false),
         new(nameof(Settings.MessageChat), OfNotices, () => Phrase.Of("Chat in Telegram"), _ => "", Travels: false),
         new(nameof(Settings.MessageSecret), OfNotices, () => Phrase.Of("Topic, token or webhook of the messaging service"), _ => "", Travels: false),
@@ -172,12 +173,14 @@ internal static class SettingsBackup
         new(nameof(Settings.UpdatesEvery), OfWindows, () => Phrase.Of("Check for updates"), Days),
         new(nameof(Settings.DownloadUpdates), OfWindows, () => Phrase.Of("Download updates by itself")),
         new(nameof(Settings.InstallUpdates), OfWindows, () => Phrase.Of("Install updates by itself"), Travels: false),
+        new(nameof(Settings.ControlByPrograms), OfAgents, () => Phrase.Of("Let a connected assistant control OmniGraft"), Travels: false),
+        new(nameof(Settings.PhonePage), OfWindows, () => Phrase.Of("Show limits on your phone"), Travels: false),
         new(nameof(Settings.TestVersions), OfWindows, () => Phrase.Of("Get test versions"), Travels: false),
         new(nameof(Settings.LogDetail), OfHelp, () => Phrase.Of("What goes into the log"), v => MainModel.LogChoices.First(c => c.Value.Equals(v)).Text),
     ];
 
     /// What OmniGraft notes for itself. It is no choice, so it is in no backup and no reset touches it.
-    internal static readonly IReadOnlyList<string> Notes = [nameof(Settings.MadeByCommand), nameof(Settings.StartAnswered), nameof(Settings.LinksAnswered), nameof(Settings.ChatGptLinksAnswered), nameof(Settings.AntigravityLinksAnswered), nameof(Settings.ClaudeCodeLinksAnswered), nameof(Settings.Held), nameof(Settings.Alerted), nameof(Settings.CalendarId), nameof(Settings.BudgetTold), nameof(Settings.Installing), nameof(Settings.QuietTried), nameof(Settings.ClaudeTried), nameof(Settings.ClaudeWaitsSince), nameof(Settings.RemindOf), nameof(Settings.RemindSince), nameof(Settings.Finished), nameof(Settings.NewsSeen), nameof(Settings.ShowsGuide), nameof(Settings.ToldAboutTray), nameof(Settings.UpdatesChecked), nameof(Settings.FoundVersion), nameof(Settings.FoundWithTests), nameof(Settings.SkippedVersion), nameof(Settings.WindowPlace), nameof(Settings.MiniPlace), nameof(Settings.DeskWidgets), nameof(Settings.LastPage), nameof(Settings.OutPages), nameof(Settings.PagePlaces), nameof(Settings.Listed)];
+    internal static readonly IReadOnlyList<string> Notes = [nameof(Settings.MadeByCommand), nameof(Settings.StartAnswered), nameof(Settings.AcceptedRisks), nameof(Settings.LinksAnswered), nameof(Settings.ChatGptLinksAnswered), nameof(Settings.AntigravityLinksAnswered), nameof(Settings.ClaudeCodeLinksAnswered), nameof(Settings.Held), nameof(Settings.Alerted), nameof(Settings.CalendarId), nameof(Settings.BudgetTold), nameof(Settings.Installing), nameof(Settings.QuietTried), nameof(Settings.ClaudeTried), nameof(Settings.ClaudeWaitsSince), nameof(Settings.RemindOf), nameof(Settings.RemindSince), nameof(Settings.Finished), nameof(Settings.NewsSeen), nameof(Settings.ShowsGuide), nameof(Settings.ToldAboutTray), nameof(Settings.UpdatesChecked), nameof(Settings.FoundVersion), nameof(Settings.FoundWithTests), nameof(Settings.SkippedVersion), nameof(Settings.WindowPlace), nameof(Settings.MiniPlace), nameof(Settings.DeskWidgets), nameof(Settings.LastPage), nameof(Settings.OutPages), nameof(Settings.PagePlaces), nameof(Settings.Listed)];
 
     private static string Tray(object? value) => value switch { "" => Phrase.Of("The logo"), Settings.LowestLimit => Phrase.Of("The lowest limit"), Settings.SeveralAccounts => Phrase.Of("Several accounts"), Settings.InFront => Phrase.Of("The account in front"), _ => Phrase.Of("One account") };
 

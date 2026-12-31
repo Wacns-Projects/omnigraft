@@ -27,7 +27,7 @@ public sealed partial class AccountStore
     private bool HasRecords(Account account)
     {
         if (File.Exists(new LimitHistory(Root).PathOf(account)) || new TokenLog(Root).Has(account)) return true;
-        try { return new AccountStarts(Root).Has(account) || new ShortCommands(this).Has(account); }
+        try { return new AccountStarts(Root).Has(account) || new ApiServices(Root).Has(account) || new ShortCommands(this).Has(account); }
         catch (GraftException) { return true; }
     }
 

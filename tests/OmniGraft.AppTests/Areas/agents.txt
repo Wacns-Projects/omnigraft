@@ -38,6 +38,14 @@ AgentMessage
 ProgramTable
 ProgramTable.Agents
 SpeechText
+AgentRun
+LocalProxy
+PlannedWork
+PlannedModel
+PlannedDialog
+PlannedWorkDialog
+RiskDialog
+MainModel.Planned
 HookCall
 DictationDesk
 DictationsModel
@@ -91,3 +99,93 @@ no: \] Starting language server process with pid (\d{1,9})\b
 no: \] Surfacing tool confirmation: .* at step (\d{1,9})\s*$
 no: \] Responding to tool confirmation: .*\bstepIdx=(\d{1,9})\b
 no: \] Cancel requested for cascade ([0-9a-f-]{36})\b
+ToolShelf
+ToolShelf.Change
+ToolShelf.Hooks
+ToolsModel
+ToolsPage
+CopyToolsDialog
+AddToolDialog
+ToolShelf.Add
+ToolTest
+MainModel.Tools
+Backend.Tools
+CodeSettings
+SettingSets
+CodeSettingsDialog
+MainModel.CodeSettings
+Backend.CodeSettings
+ApiServices
+ServiceShare
+ServiceClient
+ServiceStart
+ReadyServices
+ServicesBox
+ServiceDialog
+CompareDialog
+DesktopServiceDialog
+MainModel.Services
+no: Apply Changes
+no: Credential kind
+no: Developer > Configure Third-Party Inference…
+no: Gateway
+no: Help > Troubleshooting > Enable Developer Mode
+no: Inference provider
+no: Save & Restart
+no: Static API key
+no: Test connection
+ProjectBook
+Editors
+ProjectsModel
+ProjectsPage
+ProjectDetailsDialog
+MainModel.Projects
+Backend.Projects
+no: Authorization
+no: Writes the notes for a release from the merged changes
+no: Reads and fills in forms in PDF files
+no: Answer in short sentences
+no: Reads a change and looks for mistakes
+no: The shop runs on the second server
+no: Bearer
+no: Mcp-Session-Id
+no: MCP-Protocol-Version
+no: Careful
+no: Bash(git push *)
+no: Bash(npm run *)
+no: Clients
+no: Rider
+no: Shop
+no: Visual Studio Code
+no: Bash(git clean *)
+no: Bash(git diff *)
+no: Bash(git log *)
+no: Bash(git reset *)
+no: Bash(git status *)
+no: Ultra
+no: Choice
+no: Key
+no: Value
+no: Android Studio
+no: Android\Android Studio\bin
+no: Cursor
+no: Microsoft VS Code
+no: Microsoft VS Code Insiders
+no: Microsoft Visual Studio
+no: Sublime Text
+no: Visual Studio
+no: Visual Studio Code Insiders
+no: Windsurf
+no: Zed
+no: Notification
+no: Stop
+no: git status --short
+no: npx prettier --write .
+no:  hook codex 
+no: OmniGraft service
+no: Kimi API
+no: Ollama
+no: Accept
+no: Morning summary
+no: Look for links that no longer work.
+no: Sum up what changed since yesterday.

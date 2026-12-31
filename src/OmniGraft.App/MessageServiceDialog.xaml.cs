@@ -29,8 +29,8 @@ internal partial class MessageServiceDialog : Window
         var its = model.Settings;
         saved = model.SavedMessages;
         isLost = its.MessageSecret.Length > 0 && saved is null;
-        Switch.IsChecked = its.SendsMessages;
-        (ServerBox.Text, ChatBox.Text) = (its.MessageServer.Length > 0 ? its.MessageServer : MessageTarget.UsualServer, its.MessageChat);
+        (Switch.IsChecked, AgentSwitch.IsChecked) = (its.SendsMessages, its.MessagesAgents);
+        (ServerBox.Text, ChatBox.Text) = (its.MessageServer.Length > 0 && its.MessageService == MessageService.Ntfy ? its.MessageServer : MessageTarget.UsualServer, its.MessageChat);
         ServiceBox.SelectedValue = its.MessageService;
         (ExampleTitle.Text, ExampleText.Text) = model.MessageExample;
         AutomationProperties.SetName(ExampleTitle, ExampleTitle.Text);
@@ -54,6 +54,7 @@ internal partial class MessageServiceDialog : Window
             MessageService.Telegram => (Phrase.Of("Token of the _bot"), Phrase.Of("BotFather in Telegram makes a bot of your own and gives you its token")),
             MessageService.Discord => (Phrase.Of("Address of the _webhook"), Phrase.Of("In Discord: Edit channel, Integrations, Webhooks, Copy webhook URL")),
             MessageService.Slack => (Phrase.Of("Address of the _webhook"), Phrase.Of("In Slack: an app of your own with an incoming webhook for one channel")),
+            MessageService.Web => (Phrase.Of("Address of the _webhook"), Phrase.Of("It gets a POST with JSON: source, event (limit, agent or test), title, text and time")),
             _ => (Phrase.Of("_Topic"), Phrase.Of("Make up one that nobody guesses, and follow it in the ntfy app. Whoever knows it can read along")),
         };
         ShowSaved();
@@ -72,7 +73,7 @@ internal partial class MessageServiceDialog : Window
     {
         if (State is null) return;
         foreach (var problem in new[] { ServerProblem, ChatProblem, SecretProblem, State }) problem.Visibility = Visibility.Collapsed;
-        Destination.Text = MessageTarget.HostOf(Service, ServerBox.Text) is { Length: > 0 } host ? Phrase.Of($"It goes to {host}, and looks like this:") : Phrase.Of("It looks like this:");
+        Destination.Text = MessageTarget.HostOf(Service, Service == MessageService.Web && SecretBox.Password.Length == 0 && Keeps ? saved!.Server : ServerBox.Text, Service == MessageService.Web && SecretBox.Password.Length == 0 && Keeps ? saved!.Secret : SecretBox.Password) is { Length: > 0 } host ? Phrase.Of($"It goes to {host}, and looks like this:") : Phrase.Of("It looks like this:");
     }
 
     private void Remove(object sender, RoutedEventArgs e)
@@ -124,9 +125,9 @@ internal partial class MessageServiceDialog : Window
     private void Save(object sender, RoutedEventArgs e)
     {
         // Turned off without anything to keep.
-        if (Switch.IsChecked != true && SecretBox.Password.Trim().Length == 0 && !Keeps) { if (!isLost || model.Settings.SendsMessages) model.SaveMessages(false, saved); Close(); return; }
+        if (Switch.IsChecked != true && SecretBox.Password.Trim().Length == 0 && !Keeps) { if (!isLost || model.Settings.SendsMessages) model.SaveMessages(false, saved, AgentSwitch.IsChecked == true); Close(); return; }
         if (Read() is not { } target) return;
-        model.SaveMessages(Switch.IsChecked == true, target);
+        model.SaveMessages(Switch.IsChecked == true, target, AgentSwitch.IsChecked == true);
         Close();
     }
 

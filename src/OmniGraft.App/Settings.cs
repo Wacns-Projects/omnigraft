@@ -251,6 +251,12 @@ internal sealed partial class Settings
     public bool HideTrayIcon { get; set; }
     /// The features beside which the person answered whether OmniGraft should start with Windows, as StartFeature has them.
     public List<string> StartAnswered { get; set; } = [];
+    /// Which warnings before something risky were accepted, on this PC only.
+    public List<string> AcceptedRisks { get; set; } = [];
+    /// Whether an assistant that is connected may also open and close accounts and ask agents. The name is in McpControl too.
+    public bool ControlByPrograms { get; set; }
+    /// Whether devices that were added may see the limits in the same network.
+    public bool PhonePage { get; set; }
     /// Alerts already shown: account and limit, with the reset time of that window.
     public Dictionary<string, DateTimeOffset?> Alerted { get; set; } = [];
 
@@ -305,6 +311,10 @@ internal sealed partial class Settings
         settings.TrayAccounts = (settings.TrayAccounts ?? []).Where(a => a is { Length: > 0 }).Distinct().ToList();
         if (!Enum.IsDefined(settings.TrayStyle)) settings.TrayStyle = TrayStyle.Number;
         settings.Installing ??= "";
+        settings.AcceptedRisks = (settings.AcceptedRisks ?? []).Where(r => r is { Length: > 0 }).Distinct().ToList();
+        // A backup from another PC doesn't turn it on where nobody read the warning.
+        settings.ControlByPrograms &= settings.AcceptedRisks.Contains($"{Risk.Control}");
+        settings.PhonePage &= settings.AcceptedRisks.Contains($"{Risk.Phone}");
         settings.StartAnswered = (settings.StartAnswered ?? []).Where(f => f is { Length: > 0 }).Distinct().ToList();
         if (!Enum.IsDefined(settings.ProxyUse)) settings.ProxyUse = ProxyUse.Windows;
         (settings.ProxyAddress, settings.ProxyExcept, settings.ProxyUser, settings.ProxyPassword) = (settings.ProxyAddress ?? "", settings.ProxyExcept ?? "", settings.ProxyUser ?? "", settings.ProxyPassword ?? "");

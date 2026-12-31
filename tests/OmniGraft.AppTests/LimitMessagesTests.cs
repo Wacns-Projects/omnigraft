@@ -95,6 +95,25 @@ public sealed class LimitMessagesTests
         Assert.Empty(backend.SentToService);
     }
 
+    [Fact]
+    public async Task An_agent_is_told_of_only_if_wanted_and_without_its_conversation()
+    {
+        var model = await Loaded();
+        var agent = new Agent(new() { Provider = Provider.Claude, Name = "work", DataDir = @"X:\work\app", HomeDir = @"X:\work\home" }, "s-1", AgentState.Waiting, AppTests.Now);
+        Assert.True(model.MayTell("Claude has finished", "A made-up title of a conversation", [agent]));
+        await Task.Delay(50);
+        Assert.Empty(backend.SentToService);
+        model.SaveMessages(true, Target, agents: true);
+        model.MayTell("Claude has finished", "A made-up title of a conversation", [agent]);
+        await Until(() => backend.SentToService.Count == 1);
+        Assert.Equal(("Claude has finished", MessageEvent.Agent), (backend.SentToService[0].Title, backend.SentAbout[0]));
+        Assert.DoesNotContain("made-up title", backend.SentToService[0].Text);
+        model.HideDetails = true;
+        model.MayTell("Claude has finished", "x", [agent]);
+        await Until(() => backend.SentToService.Count == 2);
+        Assert.DoesNotContain("Claude", backend.SentToService[1].Title + backend.SentToService[1].Text);
+    }
+
     [Theory]
     [InlineData("off")]
     [InlineData("forgotten")]

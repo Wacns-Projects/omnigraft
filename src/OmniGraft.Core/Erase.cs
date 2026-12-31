@@ -32,7 +32,7 @@ public static partial class Erase
     /// Everything of ours in the folder but the accounts, the gate and the backups, which go last.
     internal static readonly IReadOnlySet<string> Items = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", "subscriptions.json",
+        "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", ProjectNotes.FileName, SettingSets.FileName, ApiServices.FileName, PlannedWorks.FileName, OtherPcs.FileName, Phones.FileName, "subscriptions.json",
         "conversations.json", HarmlessSecrets.FileName, ChosenPrograms.FileName, AppLock.FileName, WebFolder.FileName, WebFolder.MirrorName, WebFolder.PendingName, "limits.json", "tokens.json", "sync.json", "notices.jsonl", PastDictations.FileName, LeftWatch.FileName, StoppedWatch.FileName, CommandNews.FileName, ClaudeStop.FileName, LastOpen.FileName, SignedAs.FileName, AccountBin.FileName, PreferredAccounts.FileName, RemovedKeys.FileName, ChatShares.FileName, SetupShare.FileName, SetupShare.FolderName, "usage-log.txt", "usage-log.old.txt", ProblemLog.FileName, ProblemLog.OldName, "hooks left behind.txt", "wallpaper.jpg",
         NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", AccountPictures.FolderName, "kept", "deleted", "exports", OnlinePages.FolderName, "short-commands", "short-commands-old", SessionProgram.FolderName,
     };

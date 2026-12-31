@@ -104,7 +104,7 @@ internal static class Program
             // Windows only lets the first copy come forward if this one, which the person started, allows it.
             const int anyProcess = -1;
             AllowSetForegroundWindow(anyProcess);
-            if (options.Link is { } link)
+            if ((options.Link?.ToString() ?? options.ServiceLink) is { } link)
             {
                 var isMine = StartTurn.HandOverOrTake(only, () => LinkPipe.Send(PipeName, link, TimeSpan.FromSeconds(1)), StartTurn.Patience);
                 if (isMine is null) return Fail(Phrase.Of("OmniGraft didn’t answer. Try the link again in a moment."), false);
@@ -280,7 +280,7 @@ internal static class Program
             TaskScheduler.UnobservedTaskException += (_, e) => model.Log(new(LogEvent.Crash, Error: e.Exception.InnerException));
             app.Exit += (_, _) => model.EndLog();
         }
-        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, options.NoWindow, shown, pipe, options.Link, answered, began, options.Minimized, options.Behind, options.Left));
+        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, options.NoWindow, shown, pipe, options.Link, answered, began, options.Minimized, options.Behind, options.Left, options.ServiceLink));
         return app.Run();
     }
 }

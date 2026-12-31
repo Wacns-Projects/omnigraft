@@ -10,6 +10,8 @@ public static class MessageNumbers
 
     public static string Count(long count) => count.ToString("N0", Chosen ?? NumberFormatInfo.CurrentInfo);
 
+    public static string Money(decimal amount) => amount.ToString("N2", Chosen ?? NumberFormatInfo.CurrentInfo);
+
     /// With one decimal, unless that is a zero.
     public static string Tenths(double number) => number.ToString("0.#", Chosen ?? NumberFormatInfo.CurrentInfo);
 }

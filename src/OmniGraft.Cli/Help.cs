@@ -73,6 +73,21 @@ internal static class Help
           run <app> [<name>] [--] [args...]  Run claude, codex, agy, kimi or grok as an account. Without a name, as the one that this
                                              folder or the nearest one above it is tied to with 'project', or else the one you
                                              chose with 'prefer'. Then put -- before a word for that command
+          service [--json]                   Show the API services from the window, and which accounts use them
+          service <app> <name> <service>     Let claude, codex, kimi or grok of this account use a service with a key of its own
+                                             instead of the sign-in, from the next start on. The sign-in stays as it is
+          service <app> <name> --off         Back to the sign-in
+          with <service> <app> [<name>] [--] [args...]
+                                             The same as run, with this service for this one session
+          ask <app> [<name>]                 Give the agent of an account one prompt without a window, and print its answer. For
+                                             scripts and other programs. It uses the limits of the account. The prompt comes
+                                             from --text, or from the input, such as: Get-Content task.txt | omnigraft ask claude work
+              --text <text>                  What it should do
+              --folder <folder>              Where it works. This folder if you don't say
+              --edit                         Let it change files there. Otherwise it only reads. Kimi can't be told to only
+                                             read, and then also runs commands without asking
+              --minutes <minutes>            Stop it after this long, 30 if you don't say
+              --json                         With whether it worked, the ID of the conversation and how long it took
           project [--json]                   Show which folders are tied to which accounts
           project <app> <name> [<folder>]    Tie a folder, and all below it, to an account. This folder if you name none
           project <app> --remove [<folder>]  Untie it
@@ -102,6 +117,8 @@ internal static class Help
                                              added in the window under Settings, are listed by their name too
               --watch                        Keep them open and up to date until Ctrl+C. What the app has read is used too
               --every <minutes>              Ask an account again after this long, 5 minutes if you don't say. 1 is the least
+          pc [--json]                        Show what this PC used in 30 days and its limits, as your other computers get it
+              --others                       With your other computers, as set in the window under Usage and cost
           resets [<app> [<name>]] [--json]   Show when limits reset and plans renew next, the soonest first. From what OmniGraft
                                              last read and the plans you added in the window. No service is asked
           check <app> <name>                 For scripts: whether an account has enough left. See the exit codes below
@@ -114,7 +131,8 @@ internal static class Help
           statusline --setup                 Show how to get your limits, their pace and the cost of a session at the bottom
                                              of Claude Code or agy, which then run this command
           mcp --setup                        Show how Claude Code, the Claude app or Codex can look up your limits and tokens
-                                             here, and what they then get. They run 'omnigraft mcp', which only reads
+                                             here, and what they then get. They run 'omnigraft mcp', which only reads until you
+                                             let it do more in the window, under Settings, Agents
           status [<app>] [--json]            Show whether Anthropic, OpenAI, Moonshot AI (Kimi) or xAI (Grok) reports a fault,
                                              from status.claude.com, status.openai.com, status.moonshot.cn and status.x.ai.
                                              Nothing about you or your accounts is sent

@@ -201,6 +201,8 @@
                 <MenuItem Header="_Make a picture…" Click="MakePicture" IsEnabled="{Binding CanPicture}" ToolTip="A picture of your usage to share, without names, emails or projects" />
                 <MenuItem Header="_Prices and currency…" Click="ShowPrices" ToolTip="Correct a price, say which model a name stands for, or show costs in another currency" />
                 <MenuItem Header="Other _folders…" Click="ShowPlaces" ToolTip="Count the chats of other .claude and .codex folders on this PC too" />
+                <MenuItem Header="Other _computers…" Click="ShowComputers" ToolTip="Add up what all your computers used, and see their limits" />
+                <MenuItem Header="On your p_hone…" Click="ShowPhone" ToolTip="See your limits on a phone in the same network" />
                 <MenuItem Header="Start _over…" Click="CountAgain" IsEnabled="{Binding CanRefresh}" ToolTip="Forgets the counts and makes them again" />
                 <MenuItem Header="_Erase and stop counting…" Click="Erase" IsEnabled="{Binding CanCount}" ToolTip="Deletes all token counts and counts nothing until you turn it on again" />
               </ContextMenu>
