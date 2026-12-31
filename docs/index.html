@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>OmniGraft: use two Claude or ChatGPT accounts at once on Windows</title>
+<meta name="description" content="Open your work and personal Claude or ChatGPT accounts side by side on one Windows PC, each in its own window. Free, open source, unofficial.">
+<link rel="canonical" href="https://omnigraft.wacns.com/">
+<link rel="icon" type="image/png" href="images/icon.png">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://omnigraft.wacns.com/">
+<meta property="og:title" content="OmniGraft: work and personal, both open">
+<meta property="og:description" content="Open your work and personal Claude or ChatGPT accounts side by side on one Windows PC. Free, open source, unofficial.">
+<meta property="og:image" content="https://omnigraft.wacns.com/images/both-open-light.png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="Work and personal. Both open. Two example Claude accounts, each marked as open.">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{
+  --page:#fff; --ink:#17332b; --soft:#486058; --pine:#1f6b58; --on-pine:#fff; --sage:#dcebe4; --line:#b9cdc4; --note:#fbf1d3; --note-ink:#4a3a08; --link:#175a49;
+  --gap:clamp(1rem,3vw,2.5rem);
+}
+@media (prefers-color-scheme:dark){:root{
+  --page:#14231e; --ink:#eaf3ef; --soft:#b0c5bc; --pine:#2a7d67; --on-pine:#fff; --sage:#24382f; --line:#3f574d; --note:#3a3216; --note-ink:#f6e7b6; --link:#8fd9c1;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--page);color:var(--ink);font:1.125rem/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+.wrap{max-width:72rem;margin-inline:auto;padding-inline:var(--gap)}
+a{color:var(--link);text-underline-offset:.18em}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:3px}
+.skip{position:absolute;left:-99rem}
+.skip:focus{left:1rem;top:1rem;background:var(--page);padding:.5rem 1rem;z-index:1}
+h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;line-height:1.12;text-wrap:balance;margin:0}
+h2{font-size:clamp(1.75rem,3.6vw,2.6rem);font-weight:650;letter-spacing:-.015em}
+p{margin:0;max-width:62ch;text-wrap:pretty}
+
+.top{display:flex;flex-wrap:wrap;gap:.5rem 1.75rem;align-items:center;padding-block:1rem}
+.top nav{display:flex;flex-wrap:wrap;gap:.5rem 1.75rem}
+.name{display:flex;align-items:center;gap:.6rem;font-weight:650;font-size:1.25rem;margin-right:auto}
+.name img{width:2rem;height:2rem}
+
+/* The headline runs over both panes and closes under them. */
+.graft{display:grid;grid-template-columns:1fr 1fr;font-weight:650;letter-spacing:-.025em;font-size:clamp(1.6rem,5vw,3.75rem);line-height:1.06}
+.pane{padding:clamp(1.1rem,3.4vw,2.75rem) var(--gap) clamp(2.5rem,8vw,6rem)}
+.work{background:var(--pine);color:var(--on-pine);padding-left:max(var(--gap),calc((100vw - 72rem)/2 + var(--gap)))}
+.own{background:var(--sage);padding-right:max(var(--gap),calc((100vw - 72rem)/2 + var(--gap)))}
+.both{grid-column:1/-1;padding-block:clamp(1.25rem,3vw,2.25rem) 0;padding-inline:max(var(--gap),calc((100vw - 72rem)/2 + var(--gap)))}
+
+.start{display:grid;gap:1.5rem;padding-block:1.25rem 4.5rem}
+.start>p{font-size:1.25rem}
+.get{display:inline-block;background:var(--pine);color:var(--on-pine);font-weight:650;font-size:1.25rem;padding:.8rem 1.6rem;border-radius:6px;text-decoration:none}
+.get:hover{text-decoration:underline}
+.small{font-size:1rem;color:var(--soft)}
+.small a{color:inherit}
+.start .small{margin-top:.75rem}
+
+section{padding-block:clamp(2.75rem,6vw,5rem)}
+.steps{list-style:none;counter-reset:s;margin:2rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:2rem 2.5rem}
+.steps li{counter-increment:s;border-top:4px solid var(--pine);padding-top:1rem}
+.steps h3{font-size:1.35rem;margin-bottom:.4rem}
+.steps h3::before{content:counter(s) ". "}
+.after{margin-top:2rem}
+
+.more{background:var(--sage)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:2.5rem;align-items:start}
+.pair img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:8px}
+.pair dl{margin:1.5rem 0 0}
+dt{font-weight:650}
+dd{margin:0 0 1.1rem;max-width:56ch}
+
+.know{background:var(--note);color:var(--note-ink)}
+.know ul{margin:1.5rem 0 0;padding:0;list-style:none;columns:2 22rem;column-gap:3rem}
+.know li{break-inside:avoid;margin-bottom:1.1rem;max-width:58ch}
+.know a{color:inherit}
+
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:650;font-size:1.2rem;padding:1rem 0}
+details p{padding-bottom:1.25rem}
+.ask h2{margin-bottom:1.25rem}
+.end{display:grid;gap:1.25rem;justify-items:start}
+footer{box-shadow:inset 0 1px var(--line);padding-block:2rem 3rem}
+footer p+p{margin-top:.75rem}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media (forced-colors:active){.get,.pane{border:1px solid}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="wrap top">
+  <span class="name"><img src="images/icon.png" alt="" width="32" height="32">OmniGraft</span>
+  <nav aria-label="Main">
+  <a href="#know">Before you install</a>
+  <a href="#questions">Questions</a>
+  <a href="https://github.com/Wacns-Projects/omnigraft">Source code on GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+<h1 class="graft">
+  <span class="pane work">Your work account </span>
+  <span class="pane own">and your personal account, </span>
+  <span class="both">both open on one Windows PC.</span>
+</h1>
+
+<div class="wrap start">
+  <p>One Claude or ChatGPT account from work, and one of your own? OmniGraft opens the normal desktop app once for each. Every account has its own window, sign-in and taskbar button, so you don't sign out to change.</p>
+  <div>
+    <a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download from GitHub</a>
+    <p class="small">Free and open source, for 64-bit Windows 10 or 11, or Windows 11 on ARM. You need the Claude or ChatGPT app, but no administrator rights. On GitHub, choose the file that ends in <b>win-x64-Setup.exe</b>, or <b>win-arm64-Setup.exe</b> for a PC with an ARM processor. It isn't signed, so <a href="#know">Windows warns about it</a>.</p>
+  </div>
+</div>
+
+<section class="wrap" aria-labelledby="steps" style="padding-top:0">
+  <h2 id="steps">Add your second account</h2>
+  <ol class="steps">
+    <li><h3>Add it</h3><p>Install OmniGraft and choose <b>Add account</b>.</p></li>
+    <li><h3>Name it</h3><p>Pick Claude or ChatGPT and give the account a name, such as <b>work</b>.</p></li>
+    <li><h3>Sign in once</h3><p>Open it and sign in. For Claude, use your email address and the code it emails you, not Google or company sign-in.</p></li>
+  </ol>
+  <p class="after">Signed in with the emailed code, the new account leaves the one you already use as it is. Does your work account need company sign-in? Then keep it as the account you already use, and add your personal one.</p>
+</section>
+
+<section class="more" aria-labelledby="more">
+  <div class="wrap pair">
+    <div>
+      <h2 id="more">What you see in one place</h2>
+      <dl>
+        <dt>Past conversations</dt>
+        <dd>Search what Claude Code and Codex keep on this PC, across all accounts, and resume one in a terminal. Chats on claude.ai and chatgpt.com aren't included.</dd>
+        <dt>Your tokens</dt>
+        <dd>See what Claude Code and Codex used on this PC, by day, account, model or project, with an estimate at API prices.</dd>
+        <dt>Who waits for you</dt>
+        <dd>See which sessions are working, have finished or need an answer.</dd>
+      </dl>
+    </div>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="images/conversations-dark.png">
+      <img src="images/conversations-light.png" width="1512" height="1021" loading="lazy" alt="The Conversations page with made-up examples from Claude, ChatGPT and Antigravity accounts in one list, each with its account, project and time">
+    </picture>
+  </div>
+</section>
+
+<section class="know" id="know" aria-labelledby="know-h">
+  <div class="wrap">
+    <h2 id="know-h">Before you install</h2>
+    <ul>
+      <li><b>It's early.</b> Few other people have tried it yet. Its maker has tested two accounts of Claude and of ChatGPT.</li>
+      <li><b>It's unofficial.</b> It has no connection with Anthropic, OpenAI or Google. Use it only with accounts that are yours, and follow each provider's terms.</li>
+      <li><b>Windows warns about the installer</b>, because it isn't code-signed. You can <a href="https://github.com/Wacns-Projects/omnigraft#install">check that GitHub built it from the public source</a>.</li>
+      <li><b>It shows what is left of your limits, from the start.</b> For Claude it uses the sign-in saved on your PC and sends it only to Anthropic. Anthropic's rules don't clearly allow this. You can <a href="https://github.com/Wacns-Projects/omnigraft#limits">turn it off for each account</a>.</li>
+      <li><b>Updates of Claude or ChatGPT close your open accounts.</b> OmniGraft opens them again if it is running, but work in progress inside Claude doesn't come back.</li>
+      <li><b>It adds an omnigraft command.</b> The installer adds a folder to your PATH and a line to your PowerShell profile. You can turn both off.</li>
+      <li><b>ChatGPT may ask for administrator permission</b> to set up its sandbox. If it asks again for an extra account, choose <b>No</b>.</li>
+      <li><b>Accounts are kept apart, not locked away.</b> Programs you run as one account can still read files of another.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap ask" id="questions" aria-labelledby="ask-h">
+  <h2 id="ask-h">Questions</h2>
+  <details open><summary>Can I use two Claude accounts at the same time on Windows?</summary>
+    <p>Yes. OmniGraft opens the normal Claude app once for each account, so both can be open at once. The same goes for ChatGPT.</p></details>
+  <details><summary>Does it change the account I already use?</summary>
+    <p>OmniGraft doesn't move or remove it, and changes its settings only if you turn on answering or messaging Claude Code there. But a Claude sign-in through Google, your company or an emailed link can end in your usual Claude and change its account. To prevent that, <a href="https://github.com/Wacns-Projects/omnigraft#limits">turn on the setting that asks which account is meant</a>.</p></details>
+  <details><summary>Does it switch accounts when I reach a limit?</summary>
+    <p>No. A conversation stays with the account it started in, unless you copy it or continue it as another account yourself.</p></details>
+  <details><summary>What does it send, and to whom?</summary>
+    <p>OmniGraft has no server, no analytics and no account of its own. It looks for updates on GitHub and downloads them, and reads the public status pages of the services. For limits, it asks Anthropic directly, and OpenAI through its own <b>codex</b> program. Features you turn on can connect to more. <a href="https://github.com/Wacns-Projects/omnigraft#privacy">The privacy notes list everything</a>.</p></details>
+  <details><summary>Does it work with other apps too?</summary>
+    <p>Antigravity, and the commands of Kimi and Grok, are in it too. Signing in to an extra Antigravity account is still being tested. Kimi and Grok <a href="https://github.com/Wacns-Projects/omnigraft#project-status">haven't been tried with real accounts yet</a>.</p></details>
+  <details><summary>Is there a version for Mac or Linux?</summary>
+    <p>No, only for Windows.</p></details>
+  <details><summary>How do I remove it?</summary>
+    <p>Uninstall it in Windows. Your extra accounts stay on the PC, with their sign-ins. To remove those too, first use <b>Erase everything OmniGraft has stored</b> in its settings, then empty the Recycle Bin. <a href="https://github.com/Wacns-Projects/omnigraft#uninstall">All steps for uninstalling</a>.</p></details>
+</section>
+
+<section class="wrap end" aria-labelledby="end-h" style="padding-top:0">
+  <h2 id="end-h">Tried it with two accounts?</h2>
+  <p>Say whether the second one was still signed in the next day, and where you got stuck. <a href="https://github.com/Wacns-Projects/omnigraft/discussions">Write in the discussions on GitHub</a>.</p>
+  <a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download from GitHub</a>
+</section>
+</main>
+
+<footer class="wrap small">
+  <p>OmniGraft is free software under the <a href="https://github.com/Wacns-Projects/omnigraft/blob/main/LICENSE">MIT licence</a>. It is not affiliated with or endorsed by Anthropic, OpenAI, Google, Moonshot AI or xAI. Pictures show made-up accounts.</p>
+  <p>This page has no cookies and no tracking. GitHub hosts it and sees your IP address, as with any page.</p>
+</footer>
+</body>
+</html>
