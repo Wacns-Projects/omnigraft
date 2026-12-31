@@ -94,7 +94,7 @@ public sealed class ShortCommands(AccountStore store)
     private void Write(Saved saved) => Files.WriteAtomic(Place, JsonSerializer.Serialize(saved, Json));
 
     /// Says which file it is, whatever its name. Null when it isn't there.
-    private static string? IdOf(string file)
+    internal static string? IdOf(string file)
     {
         if (!File.Exists(file)) return null;
         return Files.IdsIn(Path.GetDirectoryName(file)!).Where(i => i.Key.Equals(Path.GetFileName(file), StringComparison.OrdinalIgnoreCase))
@@ -274,11 +274,13 @@ public sealed class ShortCommands(AccountStore store)
     private string CheckedId(string program)
     {
         if (IdOf(program) is not { } id) throw new GraftException(Phrase.Of("The omnigraft command is missing from OmniGraft’s folder. Install OmniGraft again."));
-        // Built and not published, it needs the files beside it.
-        var part = Path.ChangeExtension(Path.GetFileName(program), ".dll");
-        if (File.Exists(Path.Combine(Path.GetDirectoryName(program)!, part)) && !File.Exists(Path.Combine(Folder, part))) throw new GraftException(Phrase.Of("This build of OmniGraft can’t make short commands. Use a released one."));
+        if (NeedsOthers(program) && !File.Exists(Path.Combine(Folder, PartOf(program)))) throw new GraftException(Phrase.Of("This build of OmniGraft can’t make short commands. Use a released one."));
         return id.Length > 0 ? id : throw new GraftException(Phrase.Of($"A short command can’t be made on this drive, as it doesn’t tell files apart: {Folder}"));
     }
+
+    private static string PartOf(string program) => Path.ChangeExtension(Path.GetFileName(program), ".dll");
+    /// Built and not published, it needs the files beside it.
+    internal static bool NeedsOthers(string program) => File.Exists(Path.Combine(Path.GetDirectoryName(program)!, PartOf(program)));
 
     private void Link(string program, string file)
     {
@@ -527,6 +529,7 @@ public sealed class ShortCommands(AccountStore store)
         while (!cancel.IsCancellationRequested)
         {
             Try(() => Refresh(program));
+            Try(() => SessionProgram.Sweep(store.Root, program));
             try { await Task.Delay(every, cancel).ConfigureAwait(false); }
             catch (OperationCanceledException) { }
         }
@@ -535,7 +538,11 @@ public sealed class ShortCommands(AccountStore store)
     /// Before OmniGraft is uninstalled. Only what runs now is left, beside our folder, and the list still knows it for the next installation.
     /// Words that another copy of OmniGraft made from its own program stay with it.
     /// <param name="program">The omnigraft.exe that goes.</param>
-    public void RemoveAll(string program) => RemoveAll(program, onlyIts: false);
+    public void RemoveAll(string program)
+    {
+        RemoveAll(program, onlyIts: false);
+        Try(() => SessionProgram.Sweep(store.Root, null));
+    }
 
     /// The same in the folder that OmniGraft usually has, for one that is uninstalled with a folder of its own: before that was chosen, the installer may have made omnigraft known from there.
     /// Only words made from this very program go, as another copy can use that folder.
@@ -635,7 +642,7 @@ public sealed class ShortCommands(AccountStore store)
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateHardLinkW")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CreateHardLink(string file, string existing, nint security);
+    internal static extern bool CreateHardLink(string file, string existing, nint security);
 }
 
 /// <summary>What stays the same when an account is renamed. With the date, or a new account in the folder of a removed one would be taken for it.</summary>
