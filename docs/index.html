@@ -51,7 +51,7 @@ p{margin:0;max-width:62ch;text-wrap:pretty}
 .top nav{display:flex;flex-wrap:wrap;gap:.35rem 1.6rem;justify-content:flex-end}
 .top a{color:var(--glow)}
 .top a:focus-visible{outline-color:var(--amber)}
-.big{font-size:clamp(2.1rem,8.2vw,7rem);font-weight:700;letter-spacing:-.04em;line-height:1}
+.big{font-size:clamp(1.5rem,8vw,7rem);font-weight:700;letter-spacing:-.04em;line-height:1}
 .sides{display:grid;grid-template-columns:1fr 1fr;padding-top:clamp(.25rem,1.5vw,1.25rem)}
 .sides span{padding-inline:clamp(1rem,4vw,4rem)}
 .sides span+span{color:var(--glow)}
@@ -72,8 +72,8 @@ p{margin:0;max-width:62ch;text-wrap:pretty}
 .h .chat .me{background:#33463c}
 .ground{background:#1f6b58;color:#fff}
 .ground>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:1rem clamp(1.5rem,5vw,4rem);align-items:center;padding:clamp(1.1rem,2.2vw,1.75rem) clamp(1rem,4vw,4rem)}
-.ground p{font-size:1.15rem}
-.ground .big{font-size:clamp(2.1rem,8.2vw,7rem)}
+.ground p:not(.big){font-size:1.15rem}
+.drawn{position:absolute;left:clamp(1rem,4vw,4rem);bottom:.6rem;font-size:.95rem}
 .act{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;align-items:center;margin-top:.9rem}
 .act span{font-size:1rem}
 .get{display:inline-block;background:var(--pine);color:var(--on-pine);font-weight:650;font-size:1.25rem;padding:.8rem 1.6rem;border-radius:7px;text-decoration:none;transition:transform .16s var(--out),background-color .16s}
@@ -87,8 +87,9 @@ p{margin:0;max-width:62ch;text-wrap:pretty}
 @media (max-width:44rem){
   .hero{grid-template-rows:auto auto 27rem auto}
   .win{width:min(74vw,19rem)}
-  .win.w{left:.75rem;top:3%}.win.h{right:.75rem;top:46%}
-  .knot{top:93%}
+  .win.w{left:.75rem;top:4%}.win.h{right:.75rem;top:37%}
+  .chat span+span{display:none}
+  .knot{top:88%}
   .top{grid-template-columns:auto 1fr}.top nav{gap:.2rem 1rem}.top nav a:first-child{display:none}
 }
 
@@ -112,7 +113,7 @@ p{margin:0;max-width:62ch;text-wrap:pretty}
 .run li{animation:come .3s calc(var(--n)*var(--pace)) var(--out) both}
 .run li::after{animation:go calc(var(--pace)*.85) calc(var(--n)*var(--pace) + .12s) linear both}
 .run li::before{animation:hit .45s calc(var(--n)*var(--pace)) var(--out) both}
-.lane.slow{--pace:.95s}.lane.quick{--pace:.35s}
+.lane{--pace:.7s}
 .run .count{animation:land .5s calc(var(--n)*var(--pace)) var(--out) both}
 @keyframes come{from{opacity:.25}}
 @keyframes go{from{transform:scaleX(0)}}
@@ -188,6 +189,7 @@ footer p+p{margin-top:.75rem}
   <h1 class="sides big" aria-label="Work you. Home you. Both open."><span>Work you.</span><span>Home you.</span></h1>
   <div class="stage" aria-hidden="true">
     <canvas></canvas>
+    <span class="drawn">Drawn example</span>
     <img class="knot" src="images/icon.png" alt="" width="60" height="60">
     <div class="win h"><div class="bar"><span class="tag">H</span>Claude: home<svg viewBox="0 0 54 12" aria-hidden="true"><path d="M2 6h9M23 2h8v8h-8zM43 2l8 8M51 2l-8 8"/></svg></div><div class="chat"><span class="me">Plan our dinners for this week.</span><span>Here are five, with one shopping list for all of them.</span></div></div>
     <div class="win w"><div class="bar"><span class="tag">W</span>Claude: work<svg viewBox="0 0 54 12" aria-hidden="true"><path d="M2 6h9M23 2h8v8h-8zM43 2l8 8M51 2l-8 8"/></svg></div><div class="chat"><span class="me">Shorten the release notes.</span><span>Done. The three changes that matter are on top.</span></div></div>
@@ -196,7 +198,7 @@ footer p+p{margin-top:.75rem}
     <p class="big" aria-hidden="true">Both open.</p>
     <div>
       <p>Use two Claude accounts, or two ChatGPT accounts, at the same time on one Windows PC. Each has its own window, so you don't sign out to change.</p>
-      <div class="act"><a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download for Windows</a><span>Free, early and unofficial</span></div>
+      <div class="act"><a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download for Windows</a><span>Free, early and unofficial. For 64-bit Windows 10 and 11.</span></div>
     </div>
   </div></div>
 </div>
@@ -204,18 +206,18 @@ footer p+p{margin-top:.75rem}
 <section class="wrap race" aria-labelledby="race">
   <h2 id="race">Get to your other account</h2>
   <div class="lanes">
-    <div class="lane slow">
+    <div class="lane">
       <h3>Signing out and in</h3>
       <ol><li style="--n:0">Sign out</li><li style="--n:1">Type the other email address</li><li style="--n:2">Open the email with the code</li><li style="--n:3">Type the code</li><li style="--n:4">There</li></ol>
       <p class="count" style="--n:4">4<small>steps</small></p>
     </div>
-    <div class="lane quick">
+    <div class="lane">
       <h3>With OmniGraft</h3>
       <ol><li style="--n:0">Click its window</li><li style="--n:1">There</li></ol>
       <p class="count" style="--n:1">1<small>click</small></p>
     </div>
   </div>
-  <p class="small" style="margin-top:1.5rem">The steps are Claude's, with a code by email. With OmniGraft, both accounts are already open.</p>
+  <p class="small" style="margin-top:1.5rem">The steps are Claude's, with a code by email. With OmniGraft, both accounts are already open. This compares steps, not seconds.</p>
   <button type="button" hidden>Race again</button>
 </section>
 
