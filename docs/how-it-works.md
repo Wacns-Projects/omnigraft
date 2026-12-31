@@ -1047,12 +1047,12 @@ signed in, whose it is as far as files on this PC tell, and for how many organiz
   asks to wait, both wait. A token that has expired isn't used, and none is ever renewed. When another account in the list is read with that sign-in already,
   its figures are shown and nothing is asked. The second limits are not saved, and don't count for notifications, sums, the history or the icon.
 
-### Browser sign-ins and claude links
+### Links from your browser
 
 Signing in to the Claude app with Google, a company or an emailed link ends in the browser, which hands a `claude:` link to Windows.
 Windows gives it to one program, normally your usual Claude, whichever window asked. With **Settings > Accounts and files > Ask which Claude a browser sign-in is for**
-OmniGraft can stand in between. It is off at first. Once you have a second Claude account, a card below the accounts offers it. **No, thanks** there, or turning the switch off, ends the offer for good.
-Nothing is offered while Claude Graft has these links.
+OmniGraft can stand in between. **Ask which Antigravity a link is for**, beside it, does the same for Antigravity, as told below. Both are off at first. Once you have a second Claude account, a card below the accounts offers it. **No, thanks** there, or turning the switch off, ends the offer for good. The offer for Antigravity comes with a second account of it, after that for Claude is answered.
+Nothing is offered for Claude while Claude Graft has its links.
 
 - **Turning it on** only offers OmniGraft to Windows, for your user: `Software\Classes\OmniGraft.ClaudeLink`, `Software\OmniGraft\Capabilities` and a line in `Software\RegisteredApplications`, all in
   `HKEY_CURRENT_USER`. Which program opens the links is your choice alone, and Windows protects it. Windows asks for it in a small window: click **OmniGraft**, then **Always**. For that, OmniGraft opens a `claude:` link of its own that leads nowhere, and removes the note of Windows that it has shown OmniGraft before
@@ -1061,6 +1061,8 @@ Nothing is offered while Claude Graft has these links.
   Otherwise it asks which Claude you started in, with nothing chosen. That account's Claude is then started with the link, and an open window takes it over. If that window was closed meanwhile, or you cancel, nothing is passed on.
 - **What stays secret:** such a link can hold a code that works once. It is never saved, logged, shown or given to the open OmniGraft. Like with any program, Windows has it in the command line of the programs it starts while they run.
 - **Taking it back:** the switch and uninstalling remove all three entries. If you had chosen OmniGraft in Windows, Windows may ask once what opens the links. Choose Claude then.
+- **For Antigravity:** its entry is `Software\Classes\OmniGraft.AntigravityLink`, beside the other in the same `Capabilities`, and its place in Default apps is ANTIGRAVITY. In a trial on Windows Server 2025, Windows gave OmniGraft these links as soon as it was offered, without a window. If Windows does ask, the steps are the same as for Claude. Its `antigravity:` links are few: the page after a sign-in
+  brings the app to the front with one, and a website can open the app with a prompt filled in. The sign-in itself doesn't need the link, as the browser answers the window that asked directly. So every such link is asked about while an extra account of Antigravity is open, and otherwise goes on to your usual one.
 - **Wrong choice:** the link of Google's sign-in is made for one window, so another may refuse it. One from an email could sign the wrong account in, so choose only the window you came from.
 
 OmniGraft has no sign-in of its own for the Claude app or Claude Code. [Anthropic doesn't allow](https://code.claude.com/docs/en/legal-and-compliance) other programs to offer that sign-in, and

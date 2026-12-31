@@ -10,11 +10,15 @@ internal sealed partial class FakeBackend
     public Exception? ShowProblem { get; set; }
     private void Note(string what) { if (ShowProblem is { } e) throw e; Shown.Add(what); }
     public void ShowStartupApps() => Note("startup apps");
-    public bool CanTakeClaudeLinks { get; set; } = true;
-    public bool TakesClaudeLinks { get; set { if (ShowProblem is { } e) throw e; field = value; } }
-    public bool? HasClaudeLinks { get; set; } = false;
-    public bool MayOfferClaudeLinks { get; set; }
-    public void AskForClaudeLinks() => Note("question");
+    public bool CanTakeLinks { get; set; } = true;
+    public HashSet<Provider> LinksTaken { get; } = [];
+    public HashSet<Provider> LinksChosen { get; } = [];
+    public HashSet<Provider> MayOffer { get; } = [];
+    public bool TakesLinks(Provider app) => LinksTaken.Contains(app);
+    public void TakeLinks(Provider app, bool on) { if (ShowProblem is { } e) throw e; if (on) LinksTaken.Add(app); else LinksTaken.Remove(app); }
+    public bool? HasLinks(Provider app) => LinksChosen.Contains(app);
+    public bool MayOfferLinks(Provider app) => MayOffer.Contains(app);
+    public void AskForLinks(Provider app) => Note(app == Provider.Claude ? "question" : "question about " + app);
     public void ShowDefaultApps() => Note("default apps");
     public void OpenPage(string page) => Note(page);
     public bool FromSetup { get; set; } = true;

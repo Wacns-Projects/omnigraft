@@ -4,7 +4,7 @@ using System.Windows.Input;
 
 namespace OmniGraft.App;
 
-/// <summary>Offers to ask which Claude a browser sign-in is for, below the accounts, once there is more than one Claude. Its DataContext is the model of the app.</summary>
+/// <summary>Offers to ask which account a link of an app is for, below the accounts, once there is more than one of that app. Its DataContext is the model of these links.</summary>
 internal partial class LinkOfferBox : UserControl
 {
     public LinkOfferBox()
@@ -13,28 +13,28 @@ internal partial class LinkOfferBox : UserControl
         Languages.Dress(this);
     }
 
-    private MainModel Model => (MainModel)DataContext;
+    private LinksModel Model => (LinksModel)DataContext;
 
-    /// The person comes back from Windows, where nobody tells what was chosen.
-    public void Look()
+    /// The person comes back from Windows, where nobody tells what was chosen. Looks does it for both apps.
+    public void Look(Action looks)
     {
-        var wasDone = Model.LinksAreDone;
-        Model.LookAgainAtClaudeLinks();
+        var wasDone = Model.IsDone;
+        looks();
         UpdateLayout();
-        if (!wasDone && Model.LinksAreDone && CardText.IsVisible) MainWindow.Announce(CardText);
+        if (!wasDone && Model.IsDone && CardText.IsVisible) MainWindow.Announce(CardText);
     }
 
     private void Accept(object sender, RoutedEventArgs e)
     {
         var hadKeyboard = IsKeyboardFocusWithin;
-        Model.AcceptLinks();
+        Model.Accept();
         UpdateLayout();
         // The button that was pressed is gone.
         if (hadKeyboard) (AgainButton.IsVisible ? AgainButton : CloseButton.IsVisible ? CloseButton : SetUpButton).Focus();
         MainWindow.Announce(AnswerText.IsVisible ? AnswerText : CardText);
     }
 
-    private async void Ask(object sender, RoutedEventArgs e) { await Model.AskForClaudeLinksAsync(); SayAnswer(); }
+    private async void Ask(object sender, RoutedEventArgs e) { await Model.AskAsync(); SayAnswer(); }
     private async void ShowApps(object sender, RoutedEventArgs e) { await Model.ShowDefaultAppsAsync(); SayAnswer(); }
     private void SayAnswer() { UpdateLayout(); if (AnswerText.IsVisible) MainWindow.Announce(AnswerText); }
 
@@ -42,6 +42,6 @@ internal partial class LinkOfferBox : UserControl
     {
         // The whole card goes, and the keyboard would be nowhere.
         for (var i = 0; i < 4 && IsKeyboardFocusWithin && Keyboard.FocusedElement is UIElement at; i++) at.MoveFocus(new(FocusNavigationDirection.Previous));
-        Model.RefuseLinks();
+        Model.Refuse();
     }
 }
