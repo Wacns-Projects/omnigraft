@@ -15,7 +15,7 @@ internal partial class LinkOfferBox : UserControl
 
     private LinksModel Model => (LinksModel)DataContext;
 
-    /// The person comes back from Windows, where nobody tells what was chosen. Looks does it for both apps.
+    /// The person comes back from Windows, where nobody tells what was chosen. Looks does it for all apps.
     public void Look(Action looks)
     {
         var wasDone = Model.IsDone;

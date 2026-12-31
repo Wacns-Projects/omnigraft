@@ -532,6 +532,16 @@
                 </StackPanel>
               </local:SettingLine.Below>
             </local:SettingLine>
+            <local:SettingLine Text="Ask which ChatGPT a link is for" Info="With buttons on some websites, and after connecting a service or paying, the browser hands a codex link to Windows. Windows gives it to your usual ChatGPT, whichever account you meant. With this on, OmniGraft gets these links, asks which open account is meant, and passes the link on. It never saves, logs or shows one. While only your usual ChatGPT is open, nothing is asked."
+                         Note="For websites that open ChatGPT, and the way back after connecting a service, while several accounts are open" Words="login codex prompt plugin protocol handler default apps wrong window">
+              <CheckBox x:Name="ChatGptLinkSwitch" Style="{StaticResource Switch}" IsChecked="{Binding ChatGptLinks.IsTaken}" IsEnabled="{Binding ChatGptLinks.CanTake}" />
+              <local:SettingLine.Below>
+                <StackPanel Margin="0,8,0,0">
+                  <local:CautionText Text="All links of ChatGPT then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose ChatGPT in Windows again." />
+                  <local:LinkStepsBox x:Name="ChatGptLinkPart" DataContext="{Binding ChatGptLinks}" />
+                </StackPanel>
+              </local:SettingLine.Below>
+            </local:SettingLine>
             <local:SettingLine Text="Ask which Antigravity a link is for" Info="After a sign-in, and with buttons on some websites, the browser hands an antigravity link to Windows. Windows gives it to your usual Antigravity, whichever account you meant. With this on, OmniGraft gets these links, asks which open account is meant, and passes the link on. It never saves, logs or shows one. While only your usual Antigravity is open, nothing is asked."
                          Note="For sign-ins, and for websites that open Antigravity, while several accounts are open" Words="login prompt protocol handler default apps wrong window">
               <CheckBox x:Name="AntigravityLinkSwitch" Style="{StaticResource Switch}" IsChecked="{Binding AntigravityLinks.IsTaken}" IsEnabled="{Binding AntigravityLinks.CanTake}" />
@@ -539,6 +549,16 @@
                 <StackPanel Margin="0,8,0,0">
                   <local:CautionText Text="All links of Antigravity then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Antigravity in Windows again." />
                   <local:LinkStepsBox x:Name="AntigravityLinkPart" DataContext="{Binding AntigravityLinks}" />
+                </StackPanel>
+              </local:SettingLine.Below>
+            </local:SettingLine>
+            <local:SettingLine Text="Ask which account a Claude Code link is for" Info="Buttons on some websites, and links in documents, open Claude Code in a new terminal. It then uses your usual account. With this, OmniGraft asks which of your accounts it should use. Claude Code shows the words from the link in its prompt and sends nothing before you press Enter."
+                         Note="For websites and documents that open Claude Code in a terminal" Words="claude-cli command deep link prompt repository folder protocol handler default apps">
+              <CheckBox x:Name="ClaudeCodeLinkSwitch" Style="{StaticResource Switch}" IsChecked="{Binding ClaudeCodeLinks.IsTaken}" IsEnabled="{Binding ClaudeCodeLinks.CanTake}" />
+              <local:SettingLine.Below>
+                <StackPanel Margin="0,8,0,0">
+                  <local:CautionText Text="All links of Claude Code then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Claude Code in Windows again." />
+                  <local:LinkStepsBox x:Name="ClaudeCodeLinkPart" DataContext="{Binding ClaudeCodeLinks}" />
                 </StackPanel>
               </local:SettingLine.Below>
             </local:SettingLine>

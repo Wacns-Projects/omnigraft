@@ -296,9 +296,9 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   and doesn't open their desktop apps. Kimi's own web page opens only for accounts you added, not for the sign-in you already had. It was not tried with real accounts of the two yet.
 - **Links from the browser go to your usual account at first.** Signing in to Claude with Google, a company or an emailed
   link ends in your browser, and Windows hands the answer to your usual Claude. An extra account then stays signed out, and
-  your usual one may change account. The end of a sign-in to Antigravity, and websites that open it, bring up your usual
-  Antigravity too. Turn on **Settings > Accounts and files > Links from your browser**, and OmniGraft asks which account is
-  meant. The `codex://` links of ChatGPT aren't sorted.
+  your usual one may change account. Links that open ChatGPT, Antigravity or Claude Code use your usual
+  one too. Turn on **Settings > Accounts and files > Links from your browser**, and OmniGraft asks which account is
+  meant. Each has a switch of its own.
 - **Antigravity accounts use a home folder of their own.** It links back to `.ssh`
   and similar folders. A tool that keeps its settings somewhere else in your home
   folder will not find them there.

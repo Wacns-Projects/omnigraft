@@ -97,6 +97,8 @@ ClaudeAccounts
 ClaudeSignIns
 AppLinks
 AppLinkStart
+LinkApp
+TerminalLink
 AppLinkDialog
 LinkOfferBox
 LinkStepsBox
@@ -159,7 +161,9 @@ no: Kimi
 no: OmniGraft
 no: Software
 no: URL:
-no: Asks which open account a link is for.
+no: Asks which account a link is for.
+# What Claude Code reads, in a prompt that TerminalLink fills in as it does.
+no: /plugin install {0} --marketplace {1}
 no: Only an entry of Claude has a second sign-in.
 no: Progman
 no: No icon.

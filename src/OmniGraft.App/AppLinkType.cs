@@ -9,13 +9,13 @@ namespace OmniGraft.App;
 // Where a program is offered follows LinkRegistration.cs in Claude Graft, (c) 2026 Aaditya Vitthal More, MIT.
 internal sealed class AppLinkType
 {
-    public static readonly AppLinkType Claude = new(Provider.Claude), Antigravity = new(Provider.Antigravity);
-    public static readonly IReadOnlyList<AppLinkType> All = [Claude, Antigravity];
-    public static AppLinkType Of(Provider app) => All.First(t => t.app == app);
+    public static readonly AppLinkType Claude = new(LinkApp.Claude), ChatGpt = new(LinkApp.ChatGpt), Antigravity = new(LinkApp.Antigravity), ClaudeCode = new(LinkApp.ClaudeCode);
+    public static readonly IReadOnlyList<AppLinkType> All = [Claude, ChatGpt, Antigravity, ClaudeCode];
+    public static AppLinkType Of(LinkApp app) => All.First(t => t.app == app);
 
-    private readonly Provider app;
+    private readonly LinkApp app;
     private readonly string scheme;
-    private AppLinkType(Provider app) => (this.app, scheme, Id, Question) = (app, AppLinks.SchemeOf(app), $"OmniGraft.{Providers.Label(app)}Link", AppLinks.SchemeOf(app) + "://omnigraft/chosen");
+    private AppLinkType(LinkApp app) => (this.app, scheme, Id, Question) = (app, AppLinks.SchemeOf(app), $"OmniGraft.{AppLinks.NameOf(app).Replace(" ", "")}Link", AppLinks.SchemeOf(app) + "://omnigraft/chosen");
 
     internal const string Usual = "Software";
     /// What Windows remembers as the choice.
@@ -43,7 +43,7 @@ internal sealed class AppLinkType
         if (Said(root) is { } said && ExeOf(said) is { } its && !Files.Same(its, exe) && File.Exists(its)) throw new GraftException(Phrase.Of("Another copy of OmniGraft takes these links already. Turn this off there first."));
         using (var type = Registry.CurrentUser.CreateSubKey(Class(root)))
         {
-            type.SetValue("", "URL:" + Providers.Label(app));
+            type.SetValue("", "URL:" + AppLinks.NameOf(app));
             type.SetValue("URL Protocol", "");
             using (var icon = type.CreateSubKey("DefaultIcon")) icon.SetValue("", $"\"{exe}\",0");
             using (var application = type.CreateSubKey("Application")) { application.SetValue("ApplicationName", Name); application.SetValue("ApplicationIcon", $"\"{exe}\",0"); }
@@ -53,7 +53,7 @@ internal sealed class AppLinkType
         using (var abilities = Registry.CurrentUser.CreateSubKey(Abilities(root)))
         {
             abilities.SetValue("ApplicationName", Name);
-            abilities.SetValue("ApplicationDescription", "Asks which open account a link is for.");
+            abilities.SetValue("ApplicationDescription", "Asks which account a link is for.");
             using var links = abilities.CreateSubKey("URLAssociations");
             links.SetValue(scheme, Id);
         }
@@ -61,7 +61,7 @@ internal sealed class AppLinkType
         Tell(root);
     }
 
-    /// Takes out all that Offer wrote, if it is this program's. Windows then goes back to the app, or asks once. The links of the other app stay.
+    /// Takes out all that Offer wrote, if it is this program's. Windows then goes back to the app, or asks once. The links of the other apps stay.
     public void Remove(string exe, string root = Usual)
     {
         if (Said(root) is not { } said || ExeOf(said) is not { } its || !Files.Same(its, exe)) return;
@@ -109,7 +109,7 @@ internal sealed class AppLinkType
         return command?.GetValue("") as string;
     }
 
-    private static string? ExeOf(string command) => command.StartsWith('"') && command.IndexOf('"', 1) is > 1 and var end ? command[1..end] : null;
+    internal static string? ExeOf(string command) => command.StartsWith('"') && command.IndexOf('"', 1) is > 1 and var end ? command[1..end] : null;
 
     /// So that the settings of Windows show it at once.
     private static void Tell(string root) { if (root == Usual) SHChangeNotify(0x08000000, 0, 0, 0); }

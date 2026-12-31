@@ -11,7 +11,8 @@ public static class ProcessFile
     public static string? Of(Process process)
     {
         // Goes on naming the place it was started from, also after its file was moved.
-        try { if (process.MainModule?.FileName is { } file) return file; }
+        // While a program is still starting, its first part can be that of Windows, which is there before its own.
+        try { if (process.MainModule?.FileName is { } file && !Path.GetFileName(file).Equals("ntdll.dll", StringComparison.OrdinalIgnoreCase)) return file; }
         catch (InvalidOperationException) { return null; }
         catch (Win32Exception) { }
         // Needs fewer rights. It names the place where the file is now.

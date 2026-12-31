@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.52
+
+- **Links that open ChatGPT can go to the right account.** Buttons on websites that open ChatGPT, and the way back after connecting a service or paying, always brought up your usual one. OmniGraft can now ask which open account is meant, as it does for Claude and Antigravity. Turn it on under **Settings > Accounts and files > Links from your browser**, or on the **Accounts** page once you have a second ChatGPT account. If Windows then shows a small window, click **OmniGraft** and **Always**.
+- **Links that open Claude Code can go to the right account.** They open a new terminal, which always used your usual account. OmniGraft can now ask which account it should use. The folder and the words from the link are there as before, and nothing is sent before you press Enter. It has a switch of its own beside the others.
+- **A Grok or Kimi that had just started is recognised.** Now and then OmniGraft looked at one in the instant it started, took it for a part of Windows, and left it out until OmniGraft was restarted.
+
 ## 0.7.51
 
 - **Links that open Antigravity can go to the right account.** The end of a sign-in, and buttons on websites that open Antigravity, always brought up your usual one. OmniGraft can now ask which open account is meant, as it does for Claude. Once you have a second Antigravity account, the **Accounts** page offers it. If Windows then shows a small window, click **OmniGraft** and **Always**.

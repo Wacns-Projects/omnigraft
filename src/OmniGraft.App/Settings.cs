@@ -151,9 +151,11 @@ internal sealed partial class Settings
     /// The same for Claude, and since when a newer one of it waits.
     public string ClaudeTried { get; set; } = "";
     public DateTimeOffset? ClaudeWaitsSince { get; set; }
-    /// The offer to take the links of Claude was answered, and that for Antigravity below, or they were turned on or off by hand. It doesn't come back.
+    /// The offer to take the links of Claude was answered, and those for ChatGPT and Antigravity below, or they were turned on or off by hand. It doesn't come back.
     public bool LinksAnswered { get; set; }
+    public bool ChatGptLinksAnswered { get; set; }
     public bool AntigravityLinksAnswered { get; set; }
+    public bool ClaudeCodeLinksAnswered { get; set; }
     /// The version that the person wants to be asked about later, and since when. "" for none.
     public string RemindOf { get; set; } = "";
     public DateTimeOffset? RemindSince { get; set; }

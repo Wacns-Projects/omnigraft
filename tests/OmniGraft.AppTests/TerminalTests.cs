@@ -175,6 +175,31 @@ public sealed class TerminalTests : IDisposable
         Assert.Single(started);
     }
 
+    [Fact]
+    public void A_link_opens_a_terminal_in_its_folder_and_only_with_plain_signs()
+    {
+        var work = store.Add(Provider.Claude, "work");
+        var folder = Directory.CreateDirectory(Path.Combine(root, "a project")).FullName;
+        var opener = Opener(Cmd, Pwsh);
+        opener.SaveStart(work, new() { Folder = root });
+        opener.Open(work, TerminalLink.Read($"claude-cli://open?cwd={Uri.EscapeDataString(folder)}&q=a%22%20%26%20calc%20%25PATH%25")!);
+        var line = Assert.Single(started);
+        Assert.Equal(folder, line.WorkingDirectory);
+        Assert.Contains("run claude work -- --deep-link-origin --prefill-b64=", line.Arguments);
+        Assert.DoesNotContain("calc", line.Arguments);
+        // Without a folder it is the person's own one, not that of the account: a website doesn't start it with what was chosen there.
+        opener.Open(work, TerminalLink.Read("claude-cli://open")!);
+        Assert.NotEqual(root, started[1].WorkingDirectory);
+        Assert.Contains("isn’t there any more", Assert.Throws<GraftException>(() => opener.Open(work, TerminalLink.Read($"claude-cli://open?cwd={Uri.EscapeDataString(Path.Combine(root, "gone"))}")!)).Message);
+        // The Command Prompt would cut it.
+        var longest = TerminalLink.Read("claude-cli://open?q=" + string.Concat(Enumerable.Repeat("%D9%85", 5000)))!;
+        Assert.Contains("too long", Assert.Throws<GraftException>(() => opener.Open(work, longest)).Message);
+        Assert.Equal(2, started.Count);
+        opener.Key = Pwsh.Key;
+        opener.Open(work, longest);
+        Assert.Contains("--deep-link-origin", started[2].ArgumentList.Last());
+    }
+
     private TerminalOpener Opener(params TerminalApp[] found) => new(store, _ => @"X:\omnigraft.exe") { Find = () => found, Start = started.Add };
     private static readonly TerminalApp Cmd = new("", "Command Prompt", @"X:\cmd.exe"), Pwsh = new("pwsh", "PowerShell 7", @"X:\pwsh.exe");
 
