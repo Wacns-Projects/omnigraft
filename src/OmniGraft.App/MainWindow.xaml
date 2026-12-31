@@ -16,7 +16,7 @@
         <Setter Property="AutomationProperties.AcceleratorKey" Value="{Binding Keys}" />
         <Setter Property="IsEnabled" Value="{Binding IsReady}" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        <Setter Property="Margin" Value="0,2" />
+        <Setter Property="Margin" Value="{Binding PlaceGap, RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}}" />
         <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
         <Setter Property="Template">
           <Setter.Value>
@@ -24,7 +24,7 @@
               <Grid>
               <!-- Above a page that is only here while it is open. -->
               <Rectangle x:Name="Apart" Height="1" VerticalAlignment="Top" Margin="8,2,8,0" Fill="{DynamicResource ControlStrokeColorDefaultBrush}" Visibility="Collapsed" />
-              <Border x:Name="Back" CornerRadius="4" MinHeight="38" Background="Transparent">
+              <Border x:Name="Back" CornerRadius="4" MinHeight="{Binding PlaceHeight, RelativeSource={RelativeSource AncestorType={x:Type local:MainWindow}}}" Background="Transparent">
                 <Grid>
                   <Rectangle x:Name="Mark" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden" />
                   <ContentPresenter VerticalAlignment="Center" />

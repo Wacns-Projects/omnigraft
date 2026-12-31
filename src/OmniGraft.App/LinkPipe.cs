@@ -11,9 +11,9 @@ internal sealed class LinkPipe : IDisposable
     private readonly CancellationTokenSource closed = new();
 
     /// Got is called on another thread.
-    public LinkPipe(string name, Action<ChatLink> got) => _ = Task.Run(() => ListenAsync(name, got, closed.Token));
+    public LinkPipe(string name, Action<ChatLink> got, Action<ApiService>? offered = null) => _ = Task.Run(() => ListenAsync(name, got, offered, closed.Token));
 
-    private static async Task ListenAsync(string name, Action<ChatLink> got, CancellationToken stop)
+    private static async Task ListenAsync(string name, Action<ChatLink> got, Action<ApiService>? offered, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
@@ -23,12 +23,14 @@ internal sealed class LinkPipe : IDisposable
                 await pipe.WaitForConnectionAsync(stop);
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
                 limit.CancelAfter(Patience);
-                var bytes = new byte[ChatLink.Longest + 1];
+                var bytes = new byte[ServiceShare.LongestLink + 1];
                 var read = 0;
                 try { while (read < bytes.Length && await pipe.ReadAsync(bytes.AsMemory(read), limit.Token) is > 0 and var more) read += more; }
                 // On a busy PC the end can come late. What is here already counts.
                 catch (OperationCanceledException) when (read > 0) { }
-                if (ChatLink.Parse(Encoding.ASCII.GetString(bytes, 0, read)) is { } link) got(link);
+                var said = Encoding.ASCII.GetString(bytes, 0, read);
+                if (ChatLink.Parse(said) is { } link) got(link);
+                else if (ServiceShare.FromLink(said) is { } its) offered?.Invoke(its);
             }
             // One that says nothing, or the name is taken. The next one may do better.
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
@@ -39,13 +41,14 @@ internal sealed class LinkPipe : IDisposable
         }
     }
 
-    public static bool Send(string name, ChatLink link, TimeSpan wait)
+    public static bool Send(string name, ChatLink link, TimeSpan wait) => Send(name, link.ToString(), wait);
+    public static bool Send(string name, string link, TimeSpan wait)
     {
         try
         {
             using var pipe = new NamedPipeClientStream(".", name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             pipe.Connect(wait);
-            pipe.Write(Encoding.ASCII.GetBytes(link.ToString()));
+            pipe.Write(Encoding.ASCII.GetBytes(link));
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException) { return false; }

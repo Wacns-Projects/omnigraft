@@ -114,7 +114,7 @@ public sealed partial class TokensWindowTests
             Assert.InRange(needed.DesiredSize.Height, 1, text.ActualHeight + 1);
             var all = Inside<ListBoxItem>(window.Menu).Concat<FrameworkElement>(Inside<Button>(window.Updates).Where(b => b.IsVisible)).Append(text).Append(window.PagePart).Select(Box).ToList();
             // The places of the menu, the button, the answer and the page.
-            Assert.Equal(6 + 3, all.Count);
+            Assert.Equal(window.Menu.Items.Count + 3, all.Count);
             foreach (var one in all)
             {
                 Assert.True(one.Left >= 0 && one.Right <= root.ActualWidth + 0.5 && one.Bottom <= root.ActualHeight + 0.5, $"{one} is outside {root.ActualWidth}x{root.ActualHeight}");
@@ -1534,15 +1534,15 @@ public sealed partial class TokensWindowTests
             more.RaiseEvent(new(ButtonBase.ClickEvent));
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             Assert.Equal((true, scale), (more.ContextMenu.IsOpen, ((ScaleTransform)more.ContextMenu.LayoutTransform).ScaleX));
-            Assert.Equal(["_Make a picture…", "_Prices and currency…", "Other _folders…", "Start _over…", "_Erase and stop counting…"], more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.Header));
+            Assert.Equal(["_Make a picture…", "_Prices and currency…", "Other _folders…", "Other _computers…", "On your p_hone…", "Start _over…", "_Erase and stop counting…"], more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.Header));
             // Some of it has to wait for the count.
             IEnumerable<bool> On() => more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.IsEnabled);
             Assert.False(model.CanCount);
-            Assert.Equal([false, true, true, false, false], On());
+            Assert.Equal([false, true, true, true, true, false, false], On());
             backend.Gate.Set();
             while (!model.CanCount) await Task.Delay(20);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            Assert.Equal([true, true, true, true, true], On());
+            Assert.All(On(), Assert.True);
             more.ContextMenu.IsOpen = false;
             // What it says about the last count is longer.
             Assert.StartsWith("Counted ", model.State);

@@ -108,6 +108,9 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
         catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { }
     }
 
+    /// The app's own remote control, which runs in that terminal.
+    public void OpenRemote(Account account, string folder) => Open(tool(account), CommandTool.Run(account, AppParts.RemoteControl(account.Provider), null), folder, account);
+
     /// With what is written in a link, and nothing of what the person chose for the account: a website must not start it with their options.
     public void Open(Account account, TerminalLink link)
     {

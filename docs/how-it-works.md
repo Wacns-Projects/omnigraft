@@ -25,6 +25,12 @@ does not change the apps, and it does not copy sign-ins between accounts.
       chosen-programs.json                the programs and settings folders you chose yourself, only if you choose one
       lock.json                           how OmniGraft is unlocked, only if you lock it. A password isn’t in it, only what it can be checked with
       projects.json                       which folders are tied to which accounts, only if you tie one
+      setting-sets.json                   sets of Claude Code or Codex settings that you kept, only if you did
+      services.json                       API services, their keys encrypted, only if you added one
+      planned.json                        planned tasks and the beginning of their last answer, only if you planned one
+      computers.json                      where your other computers are, only if you set them up
+      phones.json                         devices that may see the limits, with a fingerprint of their key
+      project-list.json                   the names, groups and colours you gave project folders, and the editor you chose, only if you did
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
       open-accounts.json                  which accounts have their app open, only if they should open again after a restart
@@ -702,7 +708,7 @@ or its title bar can’t be reached, does it move: to the screen that had most o
 With more than one screen, **Screen the window opens on** (**Settings > Windows and updates > Window and icon**) has it open on the main screen or on one you choose: in its middle, or where it was if that is on this screen. That counts each time the window opens after it was closed or hidden; a minimized one comes back where it was.
 The choice is kept as for the rings above. While that screen is gone, the window opens on one that is there.
 
-**Usage and cost**, **Conversations**, **Agents** and **Subscriptions** can each be opened **in a window of their own**: right-click the page in the menu, press Ctrl+Enter on it, or type its name after Ctrl+K. The page itself moves there, so nothing is read twice, and the main window says where it is.
+**Usage and cost**, **Conversations**, **Agents**, **Subscriptions**, **Tools and skills** and **Projects** can each be opened **in a window of their own**: right-click the page in the menu, press Ctrl+Enter on it, or type its name after Ctrl+K. The page itself moves there, so nothing is read twice, and the main window says where it is.
 Closing its window brings the page back. These windows stay open when you close the main one to the clock, and close when OmniGraft quits. `settings.json` keeps their places and which were open, and those come back once the main window is shown. If your settings couldn't be read at the start, none of that is saved until you open OmniGraft again.
 Messages of OmniGraft also show there while you use that window. While a dialog is open, a notification you click shows its page once the dialog is closed.
 
@@ -824,12 +830,14 @@ Some things work only while OmniGraft runs: alerts about limits, news from agent
 | **ntfy** | A topic that you make up, and `https://ntfy.sh` or a server of your own. Whoever knows the topic can read along, so make it hard to guess. A topic that needs a sign-in doesn't work |
 | **Telegram** | The token of a bot of your own, from BotFather, and the number of the chat. Write to the bot once first |
 | **Discord**, **Slack** | The address of an incoming webhook of a channel |
+| **Your own web address** | Any address that takes a POST, such as a webhook of n8n. It gets JSON with `source`, `event` (`limit`, `agent` or `test`), `title`, `text` and the time. `http` works too, for one at home |
 
 - **What is sent:** the title and the text of the notification, such as “Claude usage is low” and “work: 5-hour limit, 9% left. Resets 13:00.” Nothing else: no sign-in and no conversation. An account has the name that you see in OmniGraft, which is an email address if you named it so. The dialog shows it before you save, and **Send a test** sends a made-up one.
+- **Agents:** if you choose so, it also hears that an agent waits or has finished, with the app and the account. The title of the conversation and the question stay on this PC.
 - **When:** when the notification is shown on this PC. In quiet hours nothing is sent, and what was held back goes out when it is shown. Apps that you muted aren't sent. **Stay offline** stops all of it, and what couldn't be sent isn't sent later.
 - **With hidden names** it says “Claude 2” there too, and with **Hide details in notifications** only that there is news about an account.
 - **What the service gets:** besides the message, your IP address, as with any connection. It can keep the message, and so can everybody in the chat or channel.
-- **The topic, token or webhook** is encrypted for your Windows account, together with the service and server it is for. It isn't shown again, and is in no backup, message or log. The connection is always encrypted (`https`), and OmniGraft never follows a service to another address.
+- **The topic, token or webhook** is encrypted for your Windows account, together with the service and server it is for. It isn't shown again, and is in no backup, message or log. The connection is encrypted (`https`), except to a web address of your own that begins with `http`, and OmniGraft never follows a service to another address.
 
 ### Staying offline and the proxy
 
@@ -846,12 +854,15 @@ Some things work only while OmniGraft runs: alerts about limits, news from agent
 | A newer Claude, only when you look for one | `claude.ai`, `downloads.claude.ai` |
 | Your pages of claude.ai, only while their window is open | `claude.ai` and whatever that site uses, as in a browser |
 | The speech model | `huggingface.co` and where it hands the download on to |
-| Limit notifications to a messaging service, only the one you set up | `ntfy.sh` or your own ntfy server, `api.telegram.org`, `discord.com` or `hooks.slack.com` |
+| Limit notifications to a messaging service, only the one you set up | `ntfy.sh` or your own ntfy server, `api.telegram.org`, `discord.com`, `hooks.slack.com` or your own web address |
+| An API service, only when you test it, ask for its credit or compare models | the addresses you gave it, with its own key |
+| Your other computers, only those you named | through Windows’ own `ssh`, as you set it up |
 | The settings that your PCs share, only if you set up a storage service | the address you gave |
 | Your public address and the speed, only when you choose **Look up** | `speed.cloudflare.com` |
+| The test of a connected tool, only when you choose **Test** | the address in its settings, with the keys that are there |
 | The health check and the test of the connection | `status.claude.com`, `status.openai.com`, `github.com` |
 
-Prices, exchange rates and figures of the past need no internet. OmniGraft can send to a webhook of Discord or Slack that you give it, and receives none.
+Prices, exchange rates and figures of the past need no internet. OmniGraft can send to a webhook that you give it, and receives none.
 
 - **Stay offline** stops all of it, also `codex` and `agy` when OmniGraft starts them to read limits, a download that is under way, and the `omnigraft` command. Old figures stay with their age, and what waits says why. Nothing counts as a failure. What you start yourself still connects: accounts, sign-ins, terminals, the browser, answers to agents, and installing or updating a command. A version that is already downloaded can still be installed until you close OmniGraft; after that it has to be found on GitHub again. A download of an update that the switch stopped goes on once OmniGraft is online again, unless you cancel it, skip that version, or choose meanwhile that nothing is looked for or downloaded by itself. If you had chosen to install it, it is only downloaded then, and waits for you to restart, unless updates install by themselves. Nothing is [installed by itself](#updates-of-omnigraft) while offline, and no notification offers a version that would have to be downloaded first.
 - **If your settings can't be read when OmniGraft starts**, nobody knows whether it may connect, so it doesn't. It looks at the file again and goes on as you chose as soon as it can be read. A file that is gone for a moment then says nothing either. If the file is damaged, OmniGraft and the `omnigraft` command stay offline until you turn the switch off, also after a new start: the new file then has `"Offline": null`, which stands for not chosen. No backup or reset makes a choice of that, and a restore only when **Stay offline** was on in the backup.
@@ -1051,7 +1062,8 @@ Each account has settings of its own, so add it where you want to ask. If you mo
 - **Names:** one that you typed is sent as it is, so rename the account if it says too much. One that OmniGraft made from an email address, or from the part before the @, is sent as a number,
   such as "account 2", until you rename the account. For accounts imported before 0.6.1 this wasn't noted, so every name that could come from an address is a number too. The name of a folder is one as well, until you change it.
 - **What it never gets:** your accounts' email addresses and IDs, folders and names of projects, conversations and their titles, your groups and notes, or anything of a sign-in. A model whose name could be a path or an address is "another model".
-- **What it can't do:** open, switch, sign in, change or run anything. It asks no service about your accounts and never uses a sign-in to do so. It does look at the accounts' saved sign-ins on this PC, to tell whether the last reading
+- **If you allow it**, a switch in the same window lets a connected assistant do more, after a warning: `get_sessions` lists the open sessions and whether they wait, without titles or folders. `open_account` and `close_account` open and close an account, `prefer_account` chooses the preferred one, and `ask_agent` gives an agent of an account one prompt, which can only read. Kimi is left out there, as it can't be told to only read. Turning the switch off counts at once.
+- **What it can't do without that:** open, switch, sign in, change or run anything. It asks no service about your accounts and never uses a sign-in to do so. It does look at the accounts' saved sign-ins on this PC, to tell whether the last reading
   is still about whoever is signed in, and whether a name comes from an email address. Sign-ins in folders you added only for their tokens are never opened.
 - **When it isn't certain:** some sign-ins don't say whose they are, such as Claude Code's own. Their figures are given with the remark that they may be of another sign-in. Figures that are surely of somebody else are left out.
   A cost without a known price is left out too, and a sum with such a part is called "at least", as is one with a count that Grok marked as too low.
@@ -1247,6 +1259,58 @@ names again.
 - What the account had before is kept in `setup-before` and comes back with **Use its own setup again**.
 - In settings files, only choices are taken. Variables, API keys, helpers that hand one out, hooks, the status line and whatever loosens what an agent has to ask for stay each account's own.
 - For ChatGPT, only `AGENTS.md`, `skills` and `prompts`: its settings stand in one file with the folders it trusts, which OmniGraft doesn't write. For Antigravity also the language, the layout and the keys of its editor. A settings file with remarks in it is left alone.
+
+## Tools and skills
+
+**Tools and skills** lists what the assistants of all accounts work with: connected tools (MCP servers), skills, commands, helper agents, plugins, hooks, instructions and memory. What several accounts have is one line, and the accounts are beside it. OmniGraft reads the files of the apps for this and starts nothing. It shows the names of the keys that a tool is given and never their values. Of a command that a hook runs, only the program is shown, and of an address only the site.
+
+| App | What OmniGraft can change in an account that you added |
+|---|---|
+| Claude, Antigravity, Kimi | Add, copy and remove connected tools. Switch them on and off for Antigravity and Kimi; Claude Code has no switch for it in a file |
+| ChatGPT, Grok | Their connected tools stand in `config.toml` with all other settings, which OmniGraft reads and doesn't write |
+| Claude, ChatGPT, Antigravity, Grok | Add, copy and remove hooks. Switch them on and off for Antigravity. Kimi has its own in `config.toml`, which is only read |
+| All five | Add, copy and remove skills, helper agents and, except for Kimi, commands. Switch skills on and off for Claude and Antigravity |
+
+- **Accounts of the apps themselves are only read**, and so are folders that all accounts share, such as `.agents\skills`. You can copy from them. **Edit** opens a text in Notepad, also one of theirs, as it is your own file.
+- **A change waits until the account is closed**, as its app would write over it. An account that uses the setup of another one is changed there.
+- **Copying never replaces anything.** A tool or skill with the same name stays as it is. What may have a key in it is ticked only by you. Between different apps, a connected tool is written in the words of the other app. If one of its settings has no word there, nothing is copied and OmniGraft names the setting.
+- **Add…** takes a connected tool as its maker gives it: a command, an address, or the lines in `{ }` for Claude. Keys are written into the app's own file as plain text, because the app looks for them there. A skill is copied from a folder with a `SKILL.md`.
+- **Removing:** files and folders go to the Recycle Bin. A connected tool can be put back while the page is open and no other change was made.
+- **A hook** is a command that the app runs by itself, for example when the assistant has answered. It runs with your rights and without a question, so add only a command you know. OmniGraft writes it and never runs it. There are examples to start from. Codex runs a new hook only once you have trusted it with `/hooks`, and OmniGraft doesn't do that for you. The hooks that OmniGraft made for itself are switched in **Settings**.
+- **Test** starts a connected tool with your rights, or calls its address with its keys, as the app does in each session. It asks what the tool offers and ends it again after a minute at most. OmniGraft uses none of what is offered.
+
+## Settings and permissions of the coding tools
+
+**…** > **Settings and permissions…** of an account shows what Claude Code or Codex reads from its own settings file, as fields with plain names.
+
+- **Claude Code:** in an account that you added, OmniGraft writes `settings.json`. It changes only the fields that you changed and keeps everything else in the file. The account has to be closed. The app's own account is only read.
+- **Codex:** only read, as `config.toml` also holds what Codex trusts. **Open the file** has it in Notepad.
+- **Which value counts:** **Choose…** takes the folder of a project. If its own files, or those of your organisation, set the same thing, this stands beside the field. OmniGraft doesn't write those files.
+- **Antigravity:** one choice, for its command in an account that you added: go on with your paid AI credits when the limit of the plan is used up (`useG1Credits`). It is off unless you turn it on, and OmniGraft warns before you save.
+- **Permission rules** say which tools Claude may use never, only after asking you, or without asking. There are ready-made ones, such as never reading files with keys. Such a rule is for Claude Code's own tools and those programs that it knows. It is no lock against a program that reads the file in another way.
+- **Saved sets** keep the fields and rules under a name in `.omnigraft\setting-sets.json`, for other accounts of the same app. Choosing one only fills in the fields.
+- **What looks wrong** in the file is named at the top, such as a value the app doesn't know or a rule that isn't one.
+
+## API services
+
+An API service is an AI service that you pay by use with a key, such as OpenRouter or DeepSeek, or one on your own PC, such as Ollama. **Settings > API services** keeps them, and the command of an account can use one in place of its sign-in.
+
+- **Add one** from the ready-made list, by its address, or from a file: the `settings.json` of Claude Code, the `config.toml` of Codex or an export of OmniGraft. A link that begins with `omnigraft:` can offer one too. You see it first, and it never has a key.
+- **Use it** with **Terminal options… > Who answers** of an account, with `omnigraft service`, or for one session with `omnigraft with`. It works for the commands of Claude, ChatGPT, Kimi and Grok, depending on the addresses it has. The command gets the address, key and models as variables or options at its start. No settings file of the app is changed, and the sign-in stays as it is.
+- **Models:** the names that Claude Code uses (Opus, Sonnet, Haiku) can each stand for a model of the service. **Test** fetches its list.
+- **Test, credit, fastest address and Compare…** ask the service itself. A comparison is paid for like any other question.
+- **In the Claude app:** **More > Use in the Claude app…** shows the steps in the Claude app’s own window and the values for it. OmniGraft changes nothing there, as it would count for every window of the Claude app.
+- **The key** is encrypted for your Windows account in `services.json`. It is in no backup, export, link or log.
+
+## Projects
+
+**Projects** lists every folder that an assistant of any account worked in, together with folders you tied to an account and those you added yourself. Copies of a project that agents work in (`.claude\worktrees`) count for the project. While conversations are turned off in **Settings**, OmniGraft doesn't read them for this either, and only tied and added folders are listed.
+
+- **Open in …** starts your editor with the folder. OmniGraft looks for well-known editors, such as Visual Studio Code, Cursor, Visual Studio and those of JetBrains, in the places they install themselves to. **Another program…** takes any `.exe`. The choice counts for all folders.
+- **Show in Explorer** opens the folder, and **Open terminal** beside an account opens a terminal in it as that account.
+- **Tie to this account** is the same as `omnigraft project`: `omnigraft run` then uses this account in the folder when you name none.
+- **Name and group…** changes only how the folder stands in this list, with a colour if you like. Nothing is written into the folder, and it isn't renamed. **Hide from the list** deletes nothing either; **Show: Hidden** has it again.
+- **A folder that isn't found** was moved, renamed or deleted, or its drive isn't connected. **Choose where it is now…** gives its name, group and tied accounts to the new folder and counts its conversations there. The conversations themselves aren't changed, so the app may still look for them under the old folder.
 
 ## Where the files of an account are
 
@@ -1728,6 +1792,23 @@ them. The exported file, `--csv` and `--json` stay in US dollars too, as `cost_u
 
 The exported file and `--csv` have a line for each reply. The last column, `is_at_least`, says `yes` where the app itself marked the count as too low, so that
 what it really used is at least that. `--json` says the same of a sum as `isAtLeast`.
+
+### Your other computers
+
+**Usage and cost > More > Other computers…** adds up the last 30 days of all your computers and shows their limits. Tokens add up, and limits don't, as they belong to the account wherever you use it.
+
+- **A shared folder**, such as in OneDrive or on a network drive: each computer writes its own file `omnigraft-usage-<name of the PC>.json` there every 10 minutes while OmniGraft runs, and reads those of the others. It holds the names of accounts, plans, limits, token counts and costs.
+- **ssh:** OmniGraft runs `omnigraft pc --json` on the computers you name, with Windows' own `ssh`. It has to work without a password. Nothing is asked while you are offline by choice.
+- `omnigraft pc --others` shows the same in a terminal.
+
+### On your phone
+
+**Usage and cost > More > On your phone…** shows the limits in the browser of a phone, tablet or other computer in the same network. It is off until you accept its warning.
+
+- **Add a device** by pointing its camera at the code, or with the link below it. The link adds one device and works for ten minutes. The list below shows each device and removes it.
+- The page shows names of accounts, plans and limits as OmniGraft last read them, and renews itself every minute. It can change nothing and causes no reading.
+- It works while OmniGraft runs, on port 41830. Windows can ask whether to allow this in private networks. Other networks get no answer.
+- The page isn't encrypted, so use it only at home.
 
 ## Conversations
 
@@ -2214,6 +2295,21 @@ other tools can only be answered in Codex.
 
 It was tried with Codex 0.163.0 in console windows, with and without its background server, and with a made-up server for the answers of the model. It wasn't tried
 with a signed-in account, in Windows Terminal or next to the ChatGPT app.
+
+### Planned tasks
+
+**Agents > Planned tasks…** gives the agent of an account a prompt at a time you choose, once, each day, on weekdays or each week. It runs the app's own command without a window, in the folder you chose.
+
+- It works only while OmniGraft runs and the PC is awake. A task that is long past when OmniGraft comes back is left out and says so.
+- The agent only reads unless you allow changes. Claude Code then has only its tools for reading, without connected tools and without what the settings of the folder allow or run. Hooks in the settings of the account itself still run. Kimi has no such mode, and the window says so.
+- It is stopped after the time you set. The beginning of the answer is kept in `planned.json`, and the whole conversation is in the app.
+- An update that installs by itself waits for a task that runs or is about to.
+- `omnigraft ask <app> <name>` does the same at once, for scripts. The prompt comes from `--text` or the input, and `--json` also gives the ID of the conversation.
+
+### Remote control and proxy
+
+- **… > Remote control from your phone…** of a Claude or Antigravity account starts the app's own remote control in a terminal, in the folder you choose. The connection goes through Anthropic or Google, not through OmniGraft. For Claude, close the terminal to end it. Antigravity goes on in the background until you type `agy remote-control stop` in a terminal of this account.
+- **Terminal options… > Internet** gives the app and the command of an account a proxy, such as one that runs on this PC. **Find** asks the usual ports of this PC. It counts from the next start on.
 
 ## Dictation
 

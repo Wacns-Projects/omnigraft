@@ -38,11 +38,14 @@ Only the latest version gets security fixes.
 - claude.ai in OmniGraft's own window, only while you have **Chats, projects and artifacts online…** open. That is the site itself, with a web sign-in that you make there. OmniGraft reads nothing from the page.
 - `huggingface.co`, to get the speech model for dictation, only when you choose **Download** under **Settings > Dictation**. It may pass the download on to
   another server. No sign-in and nothing about you or your accounts is sent.
-- A messaging service, only after you set one up under **Settings > Notifications**: `ntfy.sh` or your own ntfy server, `api.telegram.org`, `discord.com` or `hooks.slack.com`.
-  It gets the title and text of each notification about a limit, with the name you gave the account, and nothing else. Only `https` is accepted and no redirect is followed.
+- A messaging service, only after you set one up under **Settings > Notifications**: `ntfy.sh` or your own ntfy server, `api.telegram.org`, `discord.com`, `hooks.slack.com` or a web address of your own.
+  It gets the title and text of each notification about a limit, with the name you gave the account, and nothing else. If you choose so, it also gets that an agent waits or has finished, without its conversation. Only `https` is accepted, except for an address of your own, and no redirect is followed.
+- An API service that you added, only at the addresses you gave it: when you choose **Test**, its credit, its fastest address or **Compare…**. It gets its own key and your question, never a sign-in of an account. The commands you start with it ask it themselves.
+- Your other computers, only those you named under **Usage and cost > More > Other computers…**, while that window is open or with `omnigraft pc --others`. OmniGraft starts Windows' own `ssh` with the keys and known computers it has already.
 
 - A storage service of yours, only after you set one up for the same settings on several PCs. It gets this PC's file with the choices listed in [How it works](docs/how-it-works.md#the-same-settings-on-several-pcs), and your name and password for it, or with S3 a signature in place of the secret. Only `https` is accepted and no redirect is followed.
 - `speed.cloudflare.com`, only when you choose **Look up** beside **Your public address and speed**. It sees your address, as every site does, and nothing else about you is sent.
+- The address of a connected tool (MCP server), only when you choose **Test** beside it under **Tools and skills**. It gets the keys that its own settings hold for it, as from the app itself. No redirect is followed.
 
 For ChatGPT and Antigravity it runs their own commands, `codex` and `agy`, which contact their services themselves.
 Other programs that you start from OmniGraft, such as an app, a browser or the installation or update of a command, make connections of their own.
@@ -61,6 +64,23 @@ Windows user can fake such a question, or an answer to one. It could change the 
 times, models and sums. OmniGraft gives it no account ID, folder, project, conversation, note or sign-in, and it can't open, change or run anything. What makes an assistant ask, such as a text in a web page,
 can't get more than that. A name you typed is given as it is, so don't put anything in it that they shouldn't know. A name that OmniGraft made from an email address, or that may
 have been made from one before 0.6.1, is given as a number until you rename the account. The window lists the names as they are sent.
+
+**Settings > Agents > Asking about your usage** also has a switch that lets a connected assistant control OmniGraft: see open sessions, open and close accounts, choose the preferred one, and give an agent of another account a prompt that can only read.
+It is off until you accept its warning. The assistant can be misled by what it reads, so connect only one that asks you before it uses a tool. It can't remove an account, sign in or change settings.
+
+**Planned tasks…** and `omnigraft ask` let an agent work without you, with your rights and the limits of the account. It only reads unless you allow changes. Kimi has no such mode and also runs commands then. What an agent reads can hold instructions of others.
+Planned tasks are in `.omnigraft\planned.json` as plain text, which a program running as your Windows user could change.
+
+**API services** keep their keys encrypted for your Windows user in `.omnigraft\services.json`. A program running as your Windows user could still read them, and a command that uses a service gets its key as a variable.
+A link that adds a service never has a key and is shown to you first. Whoever runs a service sees everything you send to it.
+
+**On your phone…** opens port 41830 of this PC while it is on. It answers only addresses of private networks, and only devices that you added with a link that works once and for ten minutes. The page isn't encrypted (`http`), so somebody in the same network could
+read along or copy the key of a device. It shows names of accounts, plans and limits, and can't change anything. Use it only at home. `.omnigraft\phones.json` holds only a fingerprint of each device's key.
+
+**Settings and permissions…** of an account can let Claude Code do things without asking you, if you choose so there. OmniGraft writes this only into accounts you added, says so before you save, and never sets a mode that skips all questions.
+Saved sets of settings are in `.omnigraft\setting-sets.json`, which a program running as your Windows user could change. Choosing one only fills in the fields, so look through them before you save.
+
+The editor chosen on the **Projects** page is started with your rights when you press its button, with only the folder as its argument. It is kept in `.omnigraft\project-list.json`, which a program running as your Windows user could change.
 
 **Settings > Notifications > Program…** starts a program you chose, with your rights. It can be chosen only there, but it is kept in
 `.omnigraft\settings.json`, which a program running as your Windows user could change.

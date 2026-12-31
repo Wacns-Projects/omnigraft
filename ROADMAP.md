@@ -109,8 +109,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.52 | Links that open the right ChatGPT and Claude Code | Done |
 | 0.8 | The app itself, your accounts and closer looks | Done |
 | 0.8.1 | Early parts of 0.9, and one lasting download link | Done |
-| 0.9 | Tools, providers and remote access | 48 |
-| 0.10 | Usage windows and resets | 5 |
+| 0.9 | Tools, providers and remote access | Done |
+| 0.10 | Usage windows and resets | 21 |
 | 0.11 | Switching the usual login | 11 |
 | 0.12 | Sharing usage between accounts | 19 |
 | 0.13 | Subscriptions in other tools | 9 |
@@ -871,59 +871,44 @@ Ideas from tools for Kimi and Grok. They are planned for every app that allows t
 
 ## 0.9: Tools, providers and remote access
 
-- [ ] **Let other programs control accounts** *(partly there)*: Other programs on the PC can ask for the account list and change accounts through a local connection, not only by running the command.
-- [ ] **Use a saved reset by hand**: Spends one saved reset after a clear confirmation.
-- [ ] **Start agents from other programs** *(partly there)*: Lets scripts and other programs start an agent and read its result.
-- [ ] **Permission presets and rules** *(partly there)*: Chooses which tools an agent may use without asking and which are blocked. Careful levels for a whole account came with 0.7.1.
-- [ ] **Project list** *(partly there)*: Shows your project folders in one list in the window, with names, colours, groups and repair of missing ones. `omnigraft project` already lists those tied to an account.
-- [ ] **Open a project in Explorer or an editor** *(partly there)*: Opens a project folder in File Explorer or in the editor you prefer. A terminal can already be opened in it.
-- [ ] **Manage connected tools (MCP servers)**: Adds, tests and switches on the extra tools an assistant can use, in one list for all apps and accounts.
-- [ ] **Copy missing MCP servers to another account**: Copies the connected tools one account has and another lacks, without changing those already there.
-- [ ] **Let an assistant use the tool itself** *(partly there)*: Lets Claude or another assistant ask about your sessions, or control OmniGraft. Limits, tokens, costs and faults it can look up since 0.6.1.
-- [ ] **Manage skills**: Finds, installs, updates and removes skills, and chooses which app or account uses each.
-- [ ] **View installed plugins, hooks and skills**: Shows which add-ons and automatic commands each app has, and can update its official plugins.
-- [ ] **Prompt and command library**: Saves prompts and slash commands to reuse, combine and place in each app.
-- [ ] **Edit instruction and memory files**: Finds and edits the files that tell an assistant how to work, such as CLAUDE.md and AGENTS.md, and shows its project memory.
-- [ ] **Edit hooks**: Sets commands that run by themselves when an agent does something, with ready-made examples.
-- [ ] **Edit Claude Code and Codex settings**: Changes the coding tools' settings in forms, shows which value wins and finds mistakes.
-- [ ] **Saved sets of settings**: Saves a group of settings, connected tools, skills and prompts, and applies it in one click.
-- [ ] **Switch a tool to another provider**: One click changes which AI service Claude Code, Codex or another tool uses, while keeping its other settings and a backup.
-- [ ] **Add and organise API providers**: Add any AI service by address, key and extra headers, or pick from ready-made ones, then copy, sort, annotate and reuse it in several apps.
-- [ ] **Use a provider for one account or one session only**: Start Claude Code or Codex with a chosen provider just this time, or for one account, without changing anything else.
-- [ ] **Run the Claude desktop app on another provider**: Makes Claude Desktop use models from another company, and lets you go back to the official mode.
-- [ ] **Keep or set aside the ChatGPT login while using another provider**: Your official Codex login is saved and comes back when you return, or is set aside when Codex blocks sending at its limit.
-- [ ] **Import and export provider settings**: Brings in providers already set up in other tools, or writes yours out for use elsewhere.
-- [ ] **Add a provider from a web link**: Clicking a special link offers to add a provider or other settings after you confirm.
-- [ ] **Test a provider's connection and speed**: Checks that a provider answers, shows the delay and can pick the fastest address.
-- [ ] **Balance of API providers and custom services**: Shows the remaining credit or spending at API services, including ones you describe yourself.
-- [ ] **Protected storage for API keys**: Keeps API keys encrypted or in Windows' own credential store.
-- [ ] **Continue on paid credits when the limit ends**: Lets Antigravity go on with your AI credits after the plan's limit is used up.
-- [ ] **Model mapping**: Chooses which real model answers when an app asks for a certain one, such as Sonnet, Opus or a background model.
-- [ ] **Choose, fetch and hide models**: Loads a provider's model list and sets which models show, with their context size, including 1M context.
-- [ ] **Test and compare accounts or models**: Sends a sample question to check that an account works, or to compare speed and answers.
-- [ ] **Risk warning before a risky feature**: Explains the danger to your account and asks you to accept it before turning the feature on.
-- [ ] **Schedule a message or task**: Sends a prompt or starts a piece of work at a time you choose, once or repeatedly. Updates that install by themselves then wait for it.
-- [ ] **Open an app through a local proxy**: Finds a proxy already on your PC and opens an app, shortcut or command through it.
-- [ ] **See usage on your phone**: Shows account limits on a phone or in a phone widget, without control over the PC.
-- [ ] **Pair and remove devices**: Links a phone or browser with a QR code, lists linked devices and lets you remove them.
-- [ ] **Claude's own Remote Control for a chosen account** *(partly there)*: Starts Claude Code's official remote feature on the account you pick.
-- [ ] **See usage from remote computers**: Reads limits on other machines over a secure connection.
-- [ ] **Combine usage from several computers**: Adds up usage from your computers by a hub, a cloud service, direct pairing or a file.
-- [ ] **Send events to a web address or n8n**: Tells another service when something happens, such as an agent finishing.
-
-### Left from 0.8
-
-Most of these wait for something outside OmniGraft, such as a certificate, a review or an official way into another app.
-
-- [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
-- [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
-- [ ] **Signed installer**: Windows then knows who made OmniGraft and warns less. So far the installer isn’t signed.
-- [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts. The code of the Kimi app shows that a data folder of its own also gives a copy its own sign-in, but that all copies share helper programs, two fixed ports, some folders and the links that open Kimi, and that one copy can stop the helper of another. A trial with two accounts has to show that both stay signed in through a restart and an update, that a sign-in by link reaches the right copy, and whose account the shared helpers use.
-- [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
-- [ ] **More for conversations of Kimi and Grok** *(partly there)*: Takes them to another PC, and copies those of Grok to another account. Grok writes the ID of a conversation into many files and can have it at xAI too, and in those of Kimi it isn’t certain which lines give rights that must not go along.
-- [ ] **Answer Kimi and Grok from here**: Answers a question or a permission and sends a message, once the apps have an official way into a session that is open. So far a second program is refused or would write to the same conversation, and a hook can only watch or would need a change in the app’s settings.
-- [ ] **Kimi’s own web page for the sign-in you already have**: The same for the account `default`. Kimi’s desktop app and editors use that sign-in too, and OmniGraft can’t tell yet whether one of them is open.
-- [ ] **Trust score of your address**: Shows beside your public address how services rate it, once there is a source that can be trusted with it.
+- [x] **Let other programs control accounts**: An assistant or program that you connect can see open sessions, open and close accounts and choose the preferred one, after you allowed it. The `omnigraft` command does the same for scripts.
+- [x] **Start agents from other programs**: `omnigraft ask` gives the agent of an account one prompt without a window and prints its answer, also as data.
+- [x] **Permission presets and rules**: Chooses which tools Claude Code may use never, only after asking or without asking, with ready-made rules. Careful levels for a whole account came with 0.7.1.
+- [x] **Project list**: Shows your project folders in one list in the window, with names, colours, groups and repair of missing ones.
+- [x] **Open a project in Explorer or an editor**: Opens a project folder in File Explorer, a terminal or the editor you prefer.
+- [x] **Manage connected tools (MCP servers)**: Shows the extra tools of every app and account in one list. Adds, tests and switches them where the app’s file can be changed safely, which leaves out Codex and Grok.
+- [x] **Copy missing MCP servers to another account**: Copies the connected tools one account has and another lacks, without changing those already there.
+- [x] **Let an assistant use the tool itself**: Lets Claude or another assistant see your sessions and control OmniGraft, once you allowed it. Limits, tokens, costs and faults it can look up since 0.6.1.
+- [x] **Manage skills**: Adds skills from a folder, makes new ones, copies them to other accounts, and switches or removes them.
+- [x] **View installed plugins, hooks and skills**: Shows which add-ons and automatic commands each app has.
+- [x] **Prompt and command library**: Makes slash commands and helper agents, and copies them to other accounts.
+- [x] **Edit instruction and memory files**: Finds and edits the files that tell an assistant how to work, such as CLAUDE.md and AGENTS.md, and shows its project memory.
+- [x] **Edit hooks**: Sets commands that run by themselves when an agent does something, with ready-made examples. Those of Kimi are only shown.
+- [x] **Edit Claude Code settings**: Changes them in forms, shows which value wins and finds mistakes. Those of Codex are shown the same way.
+- [x] **Saved sets of settings**: Keeps settings and permission rules under a name and fills them in for another account.
+- [x] **Switch a tool to another provider**: One choice changes which AI service the command of an account uses. Its sign-in and other settings stay as they are.
+- [x] **Add and organise API providers**: Adds any AI service by address, key and extra headers, or from ready-made ones, then copies, sorts, annotates and reuses it in several apps.
+- [x] **Use a provider for one account or one session only**: For one account in its terminal options, or just this time with `omnigraft with`.
+- [x] **Run the Claude desktop app on another provider**: Leads through the Claude app’s own window for it, with the values to copy, and says how to go back.
+- [x] **Keep the ChatGPT login while using another provider**: The login is never touched, so it is there again when you go back.
+- [x] **Import and export provider settings**: Reads services from files of OmniGraft, Claude Code and Codex, and writes yours without their keys.
+- [x] **Add a provider from a web link**: Clicking a special link offers to add a service after you have seen and confirmed it.
+- [x] **Test a provider's connection and speed**: Checks that a service answers, shows the delay and can pick the fastest address.
+- [x] **Balance of API providers and custom services**: Shows the remaining credit of a service, including ones you describe yourself.
+- [x] **Protected storage for API keys**: Keeps API keys encrypted for your Windows user.
+- [x] **Continue on paid credits when the limit ends**: Lets Antigravity in the terminal go on with your AI credits after the plan's limit, after a warning.
+- [x] **Model mapping**: Chooses which real model answers when an app asks for a certain one, such as Sonnet, Opus or a background model.
+- [x] **Choose, fetch and hide models**: Loads a service's model list and sets which models show, with their context size.
+- [x] **Test and compare accounts or models**: Sends one question to several models and shows the answers and how long each took.
+- [x] **Risk warning before a risky feature**: Explains the danger and asks you to accept it before the feature is turned on.
+- [x] **Schedule a message or task**: Gives an agent a prompt at a time you choose, once or repeatedly. Updates that install by themselves wait for it.
+- [x] **Open an app through a local proxy**: Finds a proxy already on your PC, and opens the app and command of an account through it.
+- [x] **See usage on your phone**: Shows account limits in the browser of a phone in the same network, without control over the PC.
+- [x] **Pair and remove devices**: Adds a phone or browser with a QR code, lists the devices and lets you remove them.
+- [x] **The apps’ own remote control for a chosen account**: Starts the official remote feature of Claude Code or Antigravity on the account you pick.
+- [x] **See usage from remote computers**: Reads limits and tokens on your other computers through ssh.
+- [x] **Combine usage from several computers**: Adds up the last 30 days of your computers, through a shared folder or ssh.
+- [x] **Send events to a web address or n8n**: Tells another service when a limit is low or an agent waits or has finished.
 
 ## About versions 0.10 to 0.13
 
@@ -937,8 +922,32 @@ Dictation through a Claude account, which is parked, would follow the same rules
 - [ ] **Read limits with a tiny request**: Sends a one-word message to learn the limits when the normal reading fails.
 - [ ] **Start a 5-hour window by hand**: Sends one short message so the 5-hour clock starts now.
 - [ ] **Start windows automatically or on a schedule**: Sends short messages at set times or after a reset to start the next window, with planning, tests and a log. Updates that install by themselves then wait for it.
+- [ ] **Use a saved reset by hand**: Spends one saved reset after a clear confirmation.
 - [ ] **Use saved resets automatically**: Spends saved resets by itself before they expire or when usage is low, and keeps a log.
 - [ ] **Keep the prompt cache warm**: Sends small messages for one chosen conversation, with a time limit, so that its cached text is kept.
+
+### Left from 0.9
+
+- [ ] **Skills from the internet**: Finds skills on the internet, adds them after you have seen them, and updates them.
+- [ ] **Update official plugins**: Updates the plugins of an app from the list of its tools.
+- [ ] **Combine prompts**: Puts several saved prompts together into one.
+- [ ] **Sets with tools, skills and prompts** *(partly there)*: Saved sets hold settings and permission rules so far.
+- [ ] **Change connected tools of Codex and Grok** *(partly there)*: They are only shown so far, as their file also holds what the app trusts.
+- [ ] **Change the settings of Codex** *(partly there)*: They are only shown so far, for the same reason.
+
+### Waiting for something else
+
+Most of these wait for something outside OmniGraft, such as a certificate, a review or an official way into another app.
+
+- [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
+- [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
+- [ ] **Signed installer**: Windows then knows who made OmniGraft and warns less. So far the installer isn’t signed.
+- [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts. The code of the Kimi app shows that a data folder of its own also gives a copy its own sign-in, but that all copies share helper programs, two fixed ports, some folders and the links that open Kimi, and that one copy can stop the helper of another. A trial with two accounts has to show that both stay signed in through a restart and an update, that a sign-in by link reaches the right copy, and whose account the shared helpers use.
+- [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
+- [ ] **More for conversations of Kimi and Grok** *(partly there)*: Takes them to another PC, and copies those of Grok to another account. Grok writes the ID of a conversation into many files and can have it at xAI too, and in those of Kimi it isn’t certain which lines give rights that must not go along.
+- [ ] **Answer Kimi and Grok from here**: Answers a question or a permission and sends a message, once the apps have an official way into a session that is open. So far a second program is refused or would write to the same conversation, and a hook can only watch or would need a change in the app’s settings.
+- [ ] **Kimi’s own web page for the sign-in you already have**: The same for the account `default`. Kimi’s desktop app and editors use that sign-in too, and OmniGraft can’t tell yet whether one of them is open.
+- [ ] **Trust score of your address**: Shows beside your public address how services rate it, once there is a source that can be trusted with it.
 
 ## 0.11: Switching the usual login
 

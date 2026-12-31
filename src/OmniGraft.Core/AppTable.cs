@@ -28,6 +28,7 @@ public static class AppTable
         Of(Limits, "Limits in the status line of its terminal", AppParts.HasStatusLine, _ => "OmniGraft has no line for its terminal yet."),
         Of(Limits, "Count tokens and what they would cost", AppParts.HasTokens, _ => "OmniGraft can't read its records."),
         Of(Limits, "Tell of faults of the service", p => ServiceStatus.AddressOf(p) is not null, p => p == Provider.Antigravity ? "Google's public status pages cover only its edition for enterprises." : "OmniGraft can't read a status page of its maker yet."),
+        Of(Work, "Open its own remote control for a phone", AppParts.HasRemoteControl, _ => "Its command has none that OmniGraft could open."),
         Of(Work, "Find, read, export and continue conversations", AppParts.HasConversations, _ => "OmniGraft can't read its records."),
         Of(Work, "Continue one as a copy", ChatResume.CanCopy, _ => "No way to do that with its command is known."),
         Of(Work, "Continue one in another folder", ChatResume.CanMove, p => p switch { Provider.Kimi => "It refuses a conversation of another folder.", Provider.Antigravity => "Its command has no way to say it.", _ => "It isn't known whether it can." }),

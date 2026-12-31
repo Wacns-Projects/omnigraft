@@ -12,10 +12,10 @@ public sealed class MenuPagesTests
     public void Accounts_and_Settings_stay_and_a_page_that_is_off_is_nowhere()
     {
         var its = new Settings { HiddenPages = ["Accounts", "Settings", "Usage", "Agents"] };
-        Assert.Equal("Accounts,Conversations,Subscriptions,Settings", Menu(its));
+        Assert.Equal("Accounts,Conversations,Subscriptions,Tools,Projects,Settings", Menu(its));
         Assert.Equal([Place.Usage, Place.Agents], MenuPages.LeftOut(its));
         its.ShowConversations = false;
-        Assert.Equal("Accounts,Subscriptions,Settings", Menu(its));
+        Assert.Equal("Accounts,Subscriptions,Tools,Projects,Settings", Menu(its));
         Assert.Equal([Place.Usage], MenuPages.LeftOut(its));
     }
 
@@ -24,13 +24,13 @@ public sealed class MenuPagesTests
     {
         // Agents and Usage are new to this file, and Nowhere is of a version to come.
         var its = new Settings { PageOrder = ["Settings", "Nowhere", "Conversations", "Accounts", "Subscriptions"] };
-        Assert.Equal("Settings,Conversations,Agents,Accounts,Usage,Subscriptions", Menu(its));
+        Assert.Equal("Settings,Conversations,Agents,Accounts,Usage,Subscriptions,Tools,Projects", Menu(its));
         MenuPages.Move(its, Place.Settings, Place.Subscriptions, after: true);
-        Assert.Equal("Conversations,Agents,Accounts,Usage,Subscriptions,Settings", Menu(its));
+        Assert.Equal("Conversations,Agents,Accounts,Usage,Subscriptions,Settings,Tools,Projects", Menu(its));
         MenuPages.Move(its, Place.Settings, Place.Agents, after: false);
-        Assert.Equal("Conversations,Settings,Agents,Accounts,Usage,Subscriptions", Menu(its));
+        Assert.Equal("Conversations,Settings,Agents,Accounts,Usage,Subscriptions,Tools,Projects", Menu(its));
         // Its own place, for when that version is back.
-        Assert.Equal("Nowhere,Conversations,Settings,Agents,Accounts,Usage,Subscriptions", string.Join(",", its.PageOrder));
+        Assert.Equal("Nowhere,Conversations,Settings,Agents,Accounts,Usage,Subscriptions,Tools,Projects", string.Join(",", its.PageOrder));
         // A number would be read as a page too.
         Assert.Equal(Enum.GetValues<Place>(), MenuPages.InMenu(new Settings { PageOrder = ["3", "agents"] }));
     }
@@ -54,7 +54,7 @@ public sealed class MenuPagesTests
             (bad.PanelGrouping, bad.PanelSize) = (PanelGrouping.Tag, PanelSize.Compact);
             bad.Save(folder);
             var saved = Settings.Load(folder);
-            Assert.Equal(("Accounts,Agents,Conversations,Subscriptions,Settings", PanelGrouping.Tag, PanelSize.Compact), (Menu(saved), saved.PanelGrouping, saved.PanelSize));
+            Assert.Equal(("Accounts,Agents,Conversations,Subscriptions,Tools,Projects,Settings", PanelGrouping.Tag, PanelSize.Compact), (Menu(saved), saved.PanelGrouping, saved.PanelSize));
         }
         finally { Directory.Delete(folder, true); }
     }

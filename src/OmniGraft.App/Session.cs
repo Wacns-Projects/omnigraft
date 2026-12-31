@@ -27,7 +27,7 @@ internal sealed class Session
     private AskWindow? question;
     private string? asksAt, saysAt;
 
-    public Session(Application app, MainModel model, bool background, bool noWindow, EventWaitHandle? shown, string? pipe, ChatLink? link, EventWaitHandle? answered, StartResult? began = null, bool minimized = false, bool behind = false, LeftWindow? left = null)
+    public Session(Application app, MainModel model, bool background, bool noWindow, EventWaitHandle? shown, string? pipe, ChatLink? link, EventWaitHandle? answered, StartResult? began = null, bool minimized = false, bool behind = false, LeftWindow? left = null, string? serviceLink = null)
     {
         (this.app, this.model) = (app, model);
         window = new MainWindow(model) { Quit = QuitIfAgreed, ComeForward = Show };
@@ -117,6 +117,14 @@ internal sealed class Session
                 if (hidden || agents.Count != 1 || !await model.GoToAsync(agents[0])) { ShowFor(Place.Agents); window.ShowAgents(); }
             }, Undetailed.Agent, model.AgentAlerts.Words);
         };
+        model.Planned.Ended += (title, text, home) =>
+        {
+            if (model.MayTellOfWork(title, text, home)) tray.Tell(title, text, model.Settings.AgentSound, () => ShowFor(Place.Agents), Undetailed.Agent);
+        };
+        // Before the list of accounts is there, each task would seem to have lost its own.
+        Every(TimeSpan.FromSeconds(15), () => model.ShowsList ? model.Planned.LookAsync() : Task.CompletedTask);
+        Every(TimeSpan.FromMinutes(10), model.ShareUsageAsync);
+        _ = model.StartPhonePageAsync();
         Every(() => Pace.Of(model.Settings).Agents, model.AgentAlerts.LookAsync);
         // A look takes longer than seeing that Claude Code changed something, which is worth one at once.
         var signal = new SessionSignal();
@@ -195,7 +203,7 @@ internal sealed class Session
         if (began is not null) _ = TellAsync(began);
         if (pipe is not null)
         {
-            var links = new LinkPipe(pipe, l => app.Dispatcher.BeginInvoke(() => OpenAsync(l)));
+            var links = new LinkPipe(pipe, l => app.Dispatcher.BeginInvoke(() => OpenAsync(l)), s => app.Dispatcher.BeginInvoke(() => OfferAsync(s)));
             app.Exit += (_, _) => { links.Dispose(); model.Asks.Dispose(); };
             model.ListenToCommand(AccountStore.DefaultRoot, act => app.Dispatcher.InvokeAsync(act).Task.Unwrap());
             model.Asks.Changed += ShowQuestion;
@@ -213,6 +221,7 @@ internal sealed class Session
             model.OfferLinks();
         }
         if (link is not null) _ = OpenAsync(link);
+        if (serviceLink is not null && ServiceShare.FromLink(serviceLink) is { } offered) _ = OfferAsync(offered);
     }
 
     /// One window for each question, and one question at a time.
@@ -299,6 +308,15 @@ internal sealed class Session
         if (quitting) return;
         Show();
         answered?.Set();
+    }
+
+    /// A page can open such a link again and again, but only one of its questions is there at a time.
+    private async Task OfferAsync(ApiService its)
+    {
+        await loaded;
+        if (quitting) return;
+        ShowFor(Place.Settings);
+        window.OfferService(its);
     }
 
     private async Task OpenAsync(ChatLink link)

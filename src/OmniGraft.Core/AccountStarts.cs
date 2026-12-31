@@ -15,8 +15,10 @@ public sealed record AccountStart
     /// The key of a level of StartOptions, or "" for what is set in the command itself.
     public string Level { get; init; } = "";
     public IReadOnlyList<StartVariable> Variables { get; init; } = [];
+    /// The http proxy that the app and the command of the account go through, or "".
+    public string Proxy { get; init; } = "";
 
-    public bool IsEmpty => this is { Folder: "", Options: "", Level: "", Variables.Count: 0 };
+    public bool IsEmpty => this is { Folder: "", Options: "", Level: "", Variables.Count: 0, Proxy: "" };
 }
 
 /// <summary>What the person chose for the commands of their accounts, in starts.json. An older version would drop it from accounts.json with its next change.
@@ -24,10 +26,12 @@ public sealed record AccountStart
 public sealed class AccountStarts(string root)
 {
     private sealed record SavedVariable(string Name, string Secret);
-    private sealed record Entry(string App, string Account, DateTimeOffset Created, string Folder, string Options, string Level, IReadOnlyList<SavedVariable> Variables);
+    private sealed record Entry(string App, string Account, DateTimeOffset Created, string Folder, string Options, string Level, IReadOnlyList<SavedVariable> Variables, string? Proxy = null);
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     private string Place => Path.Combine(root, "starts.json");
+    /// Which API service each account uses.
+    internal ApiServices Services { get; } = new(root);
     // With the date, or a new account in the folder of a removed one would get them.
     private static bool Is(Entry entry, Account account) => entry.App == Providers.Key(account.Provider)
         && entry.Account.Equals(account.DataDir ?? "", StringComparison.OrdinalIgnoreCase) && entry.Created.UtcTicks == account.Created.UtcTicks;
@@ -62,7 +66,7 @@ public sealed class AccountStarts(string root)
     internal AccountStart Load(Account account) => Of(account, Reveal);
 
     private AccountStart Of(Account account, Func<SavedVariable, string?> value) => Read().FirstOrDefault(e => Is(e, account)) is not { } its ? new()
-        : new() { Folder = its.Folder, Options = its.Options, Level = its.Level, Variables = [.. its.Variables.Select(v => new StartVariable(v.Name, value(v)))] };
+        : new() { Folder = its.Folder, Options = its.Options, Level = its.Level, Proxy = its.Proxy ?? "", Variables = [.. its.Variables.Select(v => new StartVariable(v.Name, value(v)))] };
 
     /// A variable without a value keeps the one it has. A folder and a level that stay as they were aren't judged again: the drive can be away for now,
     /// and the level can be from a newer version.
@@ -73,6 +77,7 @@ public sealed class AccountStarts(string root)
         if (start.Folder.Length > 0 && start.Folder != before?.Folder && StartFolder.Problem(start.Folder) is { } wrong) throw new GraftException($"{wrong} {Phrase.Of("Nothing was saved.")}");
         var level = start.Level == before?.Level && !StartOptions.IsKnown(account.Provider, start.Level) ? "" : start.Level;
         if (StartOptions.Of(account.Provider, start.Options, level).Problem is { } problem) throw new GraftException(problem);
+        if (LocalProxy.Problem(start.Proxy) is { } odd) throw new GraftException(odd);
         if (start.Variables.Count > StartVariables.Most) throw new GraftException(Phrase.Count(StartVariables.Most, $"At most 1 variable fits.", $"At most {StartVariables.Most:count} variables fit."));
         if (start.Variables.DistinctBy(v => v.Name, StringComparer.OrdinalIgnoreCase).Count() < start.Variables.Count) throw new GraftException(Phrase.Of("Two variables have the same name."));
         var old = before?.Variables ?? [];
@@ -83,7 +88,7 @@ public sealed class AccountStarts(string root)
                 : old.FirstOrDefault(o => o.Name.Equals(v.Name, StringComparison.OrdinalIgnoreCase)) ?? throw new GraftException(Phrase.Of($"{v.Name} has no value yet."));
         }).ToList();
         all.RemoveAll(e => Is(e, account));
-        if (!start.IsEmpty) all.Add(new(Providers.Key(account.Provider), account.DataDir ?? "", account.Created, start.Folder, start.Options.Trim(), start.Level, variables));
+        if (!start.IsEmpty) all.Add(new(Providers.Key(account.Provider), account.DataDir ?? "", account.Created, start.Folder, start.Options.Trim(), start.Level, variables, LocalProxy.Written(start.Proxy) is { Length: > 0 } proxy ? proxy : null));
         Files.WriteAtomic(Place, JsonSerializer.SerializeToUtf8Bytes(all, Json), isPrivate: true);
     }
 

@@ -185,13 +185,17 @@ letters, digits, `-` and `_`.
 | `omnigraft update` | Looks for a new version. `omnigraft update install` has the open OmniGraft install it |
 | `omnigraft check claude work --least 20` | For scripts: returns 0 when at least 20% of each general limit is left, 3 when it is less and 4 when that isn't known |
 | `omnigraft statusline --setup` | Shows the lines to add to the settings of Claude Code or `agy`, to see your limits at the bottom of their terminal |
-| `omnigraft mcp --setup` | Shows how Claude or Codex can look up your limits, tokens and costs when you ask them |
+| `omnigraft mcp --setup` | Shows how Claude or Codex can look up your limits, tokens and costs when you ask them, and control OmniGraft if you allow it |
+| `omnigraft service` | Shows the API services you added. `omnigraft service claude work openrouter` lets the command of an account use one instead of its sign-in, and `--off` goes back |
+| `omnigraft with <service> <app> [<name>]` | The same as `run`, with that service for this one session |
+| `omnigraft ask claude work --text "…"` | Gives the agent of an account one prompt without a window and prints its answer. It only reads, unless you add `--edit`. Add `--json` for other programs |
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
 | `omnigraft share <app> <name> <other>` | Lets two accounts of Claude, ChatGPT or Kimi show the same conversations of this PC, for going on with the other one. Alone, it lists which do, and `omnigraft unshare` ends it |
 | `omnigraft linux <app> <name>` | Runs the command of Claude, Codex, Kimi or Grok inside Linux on Windows (WSL) as this account |
 | `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. Kimi and Grok do it only in the folder it belongs to. With `--copy`, as a new one, except in Antigravity, and for Claude with `--as <name>` as another account |
 | `omnigraft programs` | Shows the programs that agents started and that still run although the session has ended. `omnigraft programs stop <number>` stops one after you agree. Add `--json` to the list for other programs |
+| `omnigraft pc` | Shows what this PC used in 30 days and its limits. With `--others`, also your other computers from the window. `--json` is what another computer reads through `ssh` |
 | `omnigraft stopped` | Shows the sessions that were cut off at work or stopped at a limit, and are open nowhere now. `omnigraft resume` continues one. Add `--json` for other programs |
 | `omnigraft secrets` | Looks for keys and passwords left in conversations, on this PC alone, and shows them masked. Add `--json` for other programs. Returns 3 when it found something |
 | `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
@@ -222,6 +226,14 @@ letters, digits, `-` and `_`.
 - Keep your own list of plans with their prices and renewal dates, and see the next 12 months.
 - Bring in profiles from Claude Graft and accounts from Codex Account Switcher.
 - Move accounts to another PC in a file, with ChatGPT logins behind a password if you want them.
+- Start Claude Code's or Antigravity's own remote control on an account you choose.
+- Open an account through a proxy that runs on your PC.
+
+**Tools, projects and API services**
+- See the connected tools (MCP servers), skills, commands, plugins and hooks of every account in one list, and add, test, copy or remove them.
+- Edit the instructions and memory files of an account, and the settings and permission rules of Claude Code.
+- Keep your project folders in one list with names, colours and groups, and open them in Explorer, a terminal or your editor.
+- Let the commands `claude`, `codex`, `kimi` and `grok` of an account use an API service such as OpenRouter, DeepSeek or Ollama, and go back to the sign-in at any time.
 
 **Usage**
 - See what is left of each limit and when it resets, where the service reports it.
@@ -250,6 +262,7 @@ letters, digits, `-` and `_`.
 - Count the tokens Claude Code, Codex, Antigravity, Kimi Code and Grok Build used on this PC, by day, account, model, project or chat,
   and open a chat to see each reply.
 - Count the chats of other `.claude` and `.codex` folders on the PC too, such as those of an old one.
+- Add up what all your computers used, and see the limits on your phone in your own network. Both are off until you set them up.
 - See the tokens used since each limit last reset. Look closer at one limit: which projects used it, what one percent of it buys, and how full it was before.
 - Compare the estimated cost of the last 30 days with the plan prices you typed in.
 - Type a budget for the month, and be told when the estimated cost of all accounts reaches it.
@@ -305,6 +318,7 @@ letters, digits, `-` and `_`.
 - Be told when one waits or finishes, or does something you want to know of, such as opening a file with keys.
 - Allow, deny or answer what Claude Code asks in a small window, without going to its own. Off until you turn it on.
 - Send a message to a session of Codex or Claude Code that is open in a terminal. Drop a file on the session to hand it over. For Claude Code all of this is off until you turn it on.
+- Give an agent a prompt at a time you choose, once or repeatedly.
 - Keep the PC awake while they work.
 
 **Dictation** (new, off until you turn it on)
@@ -397,7 +411,10 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
 - If you choose a program of your own under **Settings > Notifications**, OmniGraft starts it each time it tells you something about a limit,
   and hands it the name of the account and the figures. What it does with them is up to that program.
 - If you set up a messaging service there, each notification about a limit also goes to it, with the name you gave the account: `ntfy.sh` or your own ntfy server,
-  `api.telegram.org`, `discord.com` or `hooks.slack.com`. It is off until you set one up.
+  `api.telegram.org`, `discord.com`, `hooks.slack.com` or a web address of your own. If you choose so, it also hears when an agent waits or has finished, without its conversation. It is off until you set one up.
+- An API service that you add gets its own key and what you write to it, and nothing of your accounts. Your key is encrypted for your Windows account.
+- If you turn on **On your phone…** under **Usage and cost > More**, OmniGraft shows a page with names, plans and limits to the devices you add in your own network. The page isn't encrypted and can change nothing.
+- If you set up **Other computers…** there, each of them writes a file with the names of its accounts, limits and token counts into the folder you share, or gives the same through `ssh`.
 - **Settings > Windows and updates > Stay offline** stops every connection below that OmniGraft makes itself, and the reading of limits. There you can also choose a
   proxy. Its password is encrypted for your Windows account and is in no backup.
 - To check for updates, the installed app asks GitHub for this project's releases. As
@@ -437,6 +454,8 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   **Resume in a terminal** starts the tool's own command, which works with its service as usual and adds to the conversation.
 - The subscriptions you type in are kept as plain text in `.omnigraft\subscriptions.json`: names, prices,
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.
+- The names, groups and colours you give project folders, and the editor you choose, are kept as plain text in
+  `.omnigraft\project-list.json`. Nothing is written into the folders.
 - A picture of your usage holds no account names, emails, projects or folders. It is saved only
   where you choose, or copied to the clipboard, and OmniGraft sends it nowhere.
 - If you connect Claude or Codex to OmniGraft, they send the figures they look up to their makers. It is off until you

@@ -7,7 +7,9 @@ internal sealed partial class Settings
 {
     public bool SendsMessages { get; set; }
     public MessageService MessageService { get; set; }
-    /// Only for ntfy.
+    /// Also when a session of an agent waits or has finished.
+    public bool MessagesAgents { get; set; }
+    /// Only for ntfy and an own web address.
     public string MessageServer { get; set; } = "";
     /// Only for Telegram.
     public string MessageChat { get; set; } = "";

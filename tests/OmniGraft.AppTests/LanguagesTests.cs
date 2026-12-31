@@ -203,7 +203,7 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
         // The page isn't translated yet and does this itself later.
         Languages.Dress(page);
         var items = ((Button)page.FindName("MoreButton")).ContextMenu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(5, items.Count);
+        Assert.Equal(7, items.Count);
         Assert.All(items, i => Assert.True($"{i.Header}".StartsWith('[') && $"{i.ToolTip}".StartsWith('['), $"{i.Header}: {i.ToolTip}"));
         return Task.CompletedTask;
     });
@@ -363,7 +363,7 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     public void A_text_that_stands_for_two_kinds_of_things_has_been_decided_on()
     {
         // “Restore” over a card and on a button are two words in many languages. Those here are the same thing in both places.
-        string[] same = ["Agents", "Keyboard shortcuts", "Projects", "Usage"];
+        string[] same = ["Agents", "Compare models", "Keyboard shortcuts", "Models", "Projects", "Usage"];
         static List<IGrouping<string, TextsInCode.Text>> InTwo(IEnumerable<TextsInCode.Text> known) => known.Where(t => t.Kind.Length > 0 && !t.Its.EndsWith(']')).GroupBy(t => t.Its.Replace("_", "")).Where(g => g.Select(t => t.Kind).Distinct().Count() > 1 && g.Key.Count(c => c == ' ') < 2).ToList();
         var its = new List<TextsInCode.Text>();
         TextsInCode.ReadXaml(XElement.Parse("<X><SettingCard Heading='Restore' /><Button Content='_Restore' /><TextBlock Text='Show' /><Button Content='Show' xmlns:l='app' l:Languages.About='a button' /></X>"), "", its, [], _ => false);

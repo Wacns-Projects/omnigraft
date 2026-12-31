@@ -46,21 +46,42 @@ internal partial class StartDialog : Window
 
     private async Task ReadAsync()
     {
-        try { Fill(await model.StartOfAsync(row)); }
+        try { Fill(await model.StartOfAsync(row)); FillServices(await model.ServicesAsync()); }
         catch (Exception e) { Fail(SaveProblem, Problem.Describe(e, Phrase.Of("The options couldn’t be read, so they can’t be changed now."))); return; }
         Parts.IsEnabled = Accept.IsEnabled = true;
         FolderBox.Focus();
         FolderBox.CaretIndex = FolderBox.Text.Length;
     }
 
+    private string service = "";
+    private string ChosenService => ServiceChoice.SelectedValue as string ?? "";
+
+    /// Also those that don't fit, with why, as somebody would look for them here.
+    private void FillServices(ServiceBook book)
+    {
+        if (App == Provider.Antigravity || row.Account.LimitsOnly) { ServiceCard.Visibility = Visibility.Collapsed; return; }
+        whyNot = book.Services.Select(s => (s.Id, Why: ServiceStart.WhyNot(row.Account, s))).Where(s => s.Why is not null).ToDictionary(s => s.Id, s => s.Why!);
+        service = book.IdOf(row.Account) ?? "";
+        var all = book.Services.Select(s => new Choice<string>(s.Id, s.Name)).Prepend(new("", Phrase.Of("The sign-in of this account"))).ToList();
+        if (all.All(c => c.Key != service)) all.Add(new(service, Phrase.Of("A service that was removed")));
+        ServiceChoice.ItemsSource = all;
+        ServiceChoice.SelectedValue = service;
+        ServiceLine.Note = NoteOfService();
+    }
+
+    private Dictionary<string, string> whyNot = [];
+    private string NoteOfService() => whyNot.TryGetValue(ChosenService, out var why) ? why : ChosenService.Length > 0 ? Phrase.Of("Counts for every start of the command, also with arguments. The service is paid by itself, and the limits here are still those of the sign-in")
+        : ServiceChoice.Items.Count == 1 ? Phrase.Of("Add a service with a key of its own in Settings, under API services, to choose it here") : Phrase.Of("Or an API service with a key of its own");
+    private void ServiceChosen(object sender, SelectionChangedEventArgs e) => ServiceLine.Note = NoteOfService();
+
     /// As it was saved.
     private string folder = "";
     private AccountStart begun = new();
-    private bool HasChanges => Parts.IsEnabled && (!Accept.IsEnabled || NameBox.Text.Length + ValueBox.Password.Length + KeyBox.Password.Length > 0 || !variables.SequenceEqual(begun.Variables) || Chosen with { Variables = begun.Variables } != begun);
+    private bool HasChanges => Parts.IsEnabled && (!Accept.IsEnabled || ChosenService != service || NameBox.Text.Length + ValueBox.Password.Length + KeyBox.Password.Length > 0 || !variables.SequenceEqual(begun.Variables) || Chosen with { Variables = begun.Variables } != begun);
 
     private void Fill(AccountStart start)
     {
-        (FolderBox.Text, OptionsBox.Text) = (start.Folder, start.Options);
+        (FolderBox.Text, OptionsBox.Text, ProxyBox.Text) = (start.Folder, start.Options, start.Proxy);
         folder = start.Folder;
         if (!StartOptions.IsKnown(App, start.Level))
         {
@@ -74,7 +95,7 @@ internal partial class StartDialog : Window
         ShowCommand();
     }
 
-    private AccountStart Chosen => new() { Folder = FolderBox.Text.Trim().Trim('"'), Options = OptionsBox.Text.Trim(), Level = LevelChoice.SelectedValue as string ?? "", Variables = [.. variables] };
+    private AccountStart Chosen => new() { Folder = FolderBox.Text.Trim().Trim('"'), Options = OptionsBox.Text.Trim(), Level = LevelChoice.SelectedValue as string ?? "", Proxy = ProxyBox.Text.Trim(), Variables = [.. variables] };
 
     private void FolderTyped(object sender, TextChangedEventArgs e) { FolderProblem.Visibility = Visibility.Collapsed; ShowCommand(); }
     private void Typed(object sender, RoutedEventArgs e)
@@ -111,6 +132,16 @@ internal partial class StartDialog : Window
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose the folder in which the terminal starts") };
         if (dialog.ShowDialog(this) == true) FolderBox.Text = dialog.FolderName;
+    }
+
+    private async void FindProxy(object sender, RoutedEventArgs e)
+    {
+        FindButton.IsEnabled = false;
+        var found = await model.FindProxiesAsync();
+        FindButton.IsEnabled = true;
+        if (found.Count > 0) ProxyBox.Text = found[0];
+        Fail(ProxyText, found.Count == 0 ? Phrase.Of("No proxy answers at the usual places on this PC. Start its program, or type the address it shows.")
+            : found.Count == 1 ? Phrase.Of($"Found {found[0]}. It counts once you save.") : Phrase.Of($"Found {string.Join(Phrase.Comma, found)}. The first one counts once you save."));
     }
 
     private void AddWithEnter(object sender, KeyEventArgs e)
@@ -183,8 +214,11 @@ internal partial class StartDialog : Window
         var chosen = Chosen;
         if (chosen.Folder.Length > 0 && chosen.Folder != folder && await model.FolderProblemAsync(chosen.Folder) is { } wrong) { Fail(FolderProblem, $"{wrong} {Phrase.Of("Nothing was saved.")}"); FolderBox.Focus(); return; }
         if (StartOptions.Of(App, chosen.Options, StartOptions.IsKnown(App, chosen.Level) ? chosen.Level : "").Problem is not null) { OptionsBox.Focus(); OptionsText.BringIntoView(); MainWindow.Announce(OptionsText); return; }
+        if (ChosenService != service && whyNot.TryGetValue(ChosenService, out var why)) { Fail(SaveProblem, why); ServiceChoice.Focus(); return; }
+        if (LocalProxy.Problem(chosen.Proxy) is { } odd) { Fail(ProxyText, odd); ProxyBox.Focus(); return; }
         Accept.IsEnabled = false;
         var problem = await model.SaveStartAsync(row, chosen);
+        if (problem is null && ChosenService != service) problem = await model.UseServiceAsync(row, ChosenService.Length > 0 ? ChosenService : null);
         Accept.IsEnabled = true;
         if (problem is null) Close(); else Fail(SaveProblem, problem);
     }

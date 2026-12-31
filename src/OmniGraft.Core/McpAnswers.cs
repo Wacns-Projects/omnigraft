@@ -12,8 +12,20 @@ public static class Mcp
     public static async Task ServeAsync(Stream input, Stream output)
     {
         Launcher.LeaveFolder();
-        var server = new McpServer(new McpAnswers(AccountStore.DefaultRoot, () => DateTimeOffset.UtcNow, a => Apps.FindDesktop(a) is not null || Apps.FindCli(a) is not null,
-            a => ServiceStatus.ReadAsync(a, CancellationToken.None)).Tools, McpAnswers.Instructions);
+        var root = AccountStore.DefaultRoot;
+        IReadOnlyList<McpTool> tools = new McpAnswers(root, () => DateTimeOffset.UtcNow, a => Apps.FindDesktop(a) is not null || Apps.FindCli(a) is not null, a => ServiceStatus.ReadAsync(a, CancellationToken.None)).Tools;
+        // An agent that was asked through it gets only what reads.
+        var controls = McpControl.IsOn(root) && Environment.GetEnvironmentVariable(McpControl.Asked) is not { Length: > 0 };
+        if (controls)
+        {
+            var watch = new AgentWatch();
+            tools = [.. tools, .. new McpControl(root, new AccountStore(root).All, all =>
+            {
+                using var consoles = ConsoleHelper.Shared = new(Environment.ProcessPath!);
+                return watch.Look(all, default);
+            }, McpControl.RunAsync).Tools];
+        }
+        var server = new McpServer(tools, controls ? McpAnswers.Instructions.Replace("These tools only read. ", "") + McpControl.Instructions : McpAnswers.Instructions);
         // Not disposed, as the program ends with it.
         var ended = new CancellationTokenSource();
         try { ThreadPool.RegisterWaitForSingleObject(HookListen.EndOf(Environment.ProcessPath!), (_, _) => ended.Cancel(), null, Timeout.Infinite, true); }
@@ -240,7 +252,7 @@ internal sealed partial class McpAnswers(string root, Func<DateTimeOffset> now, 
         catch (Exception e) when (e is IOException or UnauthorizedAccessException || StrictJson.IsDamage(e)) { return false; }
     }
 
-    private static string Time(DateTimeOffset at) => at.ToLocalTime().ToString("yyyy-MM-ddTHH:mmzzz", CultureInfo.InvariantCulture);
+    internal static string Time(DateTimeOffset at) => at.ToLocalTime().ToString("yyyy-MM-ddTHH:mmzzz", CultureInfo.InvariantCulture);
 
 
     /// A record can name anything as its model, such as a file on this PC or an address in somebody's cloud with an account's number in it.

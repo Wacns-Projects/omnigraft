@@ -38,6 +38,21 @@ internal partial class MainWindow
         DemoPart.Show(scene, () => Quit?.Invoke());
     }
 
+    private bool isOffered;
+    /// An API service from a link. It is only filled in, and the person saves it or not.
+    internal void OfferService(ApiService its)
+    {
+        if (isOffered || !IsEnabled) return;
+        var page = (SettingsPage)Go(Place.Settings);
+        page.Choose(page.Services);
+        isOffered = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, async () =>
+        {
+            try { await page.ServicesPart.EditAsync(its, null, Phrase.Of("a link")); }
+            finally { isOffered = false; }
+        });
+    }
+
     /// After the start that a restore, a reset or erasing needs: where the person was, at the result.
     internal void ShowBackup(StartResult result)
     {

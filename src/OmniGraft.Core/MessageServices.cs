@@ -10,19 +10,22 @@ namespace OmniGraft.Core;
 
 /// <summary>Services that a limit notification can be sent to. All of them take it without an account of ours, by an interface that their makers describe for everybody.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<MessageService>))]
-public enum MessageService { Ntfy, Telegram, Discord, Slack }
+public enum MessageService { Ntfy, Telegram, Discord, Slack, Web }
+
+/// <summary>What a message is about. An own web address is told, so that a flow there can choose.</summary>
+public enum MessageEvent { Limit, Agent, Test }
 
 /// <summary>The box of the form that something is wrong with.</summary>
 public enum MessagePart { Server, Chat, Secret }
 
-/// <summary>Where messages go. Secret is what lets somebody write there: the topic of ntfy, the token of a Telegram bot, or the address of a Discord or Slack webhook. It is never shown, noted or put into an error.</summary>
+/// <summary>Where messages go. Secret is what lets somebody write there: the topic of ntfy, the token of a Telegram bot, or the address of a webhook. It is never shown, noted or put into an error.</summary>
 public sealed partial record MessageTarget
 {
     private MessageTarget(MessageService service, string server, string chat, string secret) => (Service, Server, Chat, Secret) = (service, server, chat, secret);
 
     public const string UsualServer = "https://ntfy.sh";
     public MessageService Service { get; }
-    /// Only of ntfy, which people can run themselves.
+    /// Only of ntfy, which people can run themselves, and of an own address, without its path.
     public string Server { get; }
     /// Only of Telegram.
     public string Chat { get; }
@@ -32,7 +35,7 @@ public sealed partial record MessageTarget
     public static string HostOf(MessageService service, string server) => service switch
     {
         MessageService.Telegram => "api.telegram.org", MessageService.Discord => "discord.com", MessageService.Slack => "hooks.slack.com",
-        _ => Address(server)?.IdnHost ?? "",
+        MessageService.Web => OwnAddress(server)?.IdnHost ?? "", _ => Address(server)?.IdnHost ?? "",
     };
 
     /// Without the secret, whoever writes it down.
@@ -51,6 +54,13 @@ public sealed partial record MessageTarget
         if (text.Length > 0 && !text.Contains("://")) text = "https://" + text;
         return Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri is { Scheme: "https", UserInfo: "", Query: "", Fragment: "" } && uri.Host.Length > 0 ? uri : null;
     }
+
+    /// n8n and others run at home as well, where there is no https. A question mark is fine here, as it is the person's own address.
+    private static Uri? OwnAddress(string typed) => typed.Length <= 2000 && !typed.Any(c => c <= ' ') && Uri.TryCreate(typed, UriKind.Absolute, out var its) && its is { UserInfo: "", Fragment: "", Host.Length: > 0 }
+        && (its.Scheme == Uri.UriSchemeHttps || its.Scheme == Uri.UriSchemeHttp && ApiService.IsNear(its)) ? its : null;
+
+    /// Where it would go, from what is typed so far.
+    public static string HostOf(MessageService service, string server, string secret) => service == MessageService.Web ? OwnAddress(secret.Trim())?.IdnHost ?? "" : HostOf(service, server);
 
     /// What was typed, or what is wrong with it and where. The words never repeat it, as it can be a secret.
     public static (MessageTarget? Its, MessagePart Part, string Problem) Read(MessageService service, string server, string chat, string secret)
@@ -72,6 +82,10 @@ public sealed partial record MessageTarget
                     : !isDiscord && at.IdnHost == "hooks.slack.com" ? SlackPath().Match(at.AbsolutePath) : null;
                 if (path is not { Success: true }) return (null, MessagePart.Secret, Phrase.Of(isDiscord ? "This is no address of a Discord webhook. It begins with https://discord.com/api/webhooks/." : "This is no address of a Slack webhook. It begins with https://hooks.slack.com/services/."));
                 return (new(service, "", "", $"https://{(isDiscord ? "discord.com/api" : "hooks.slack.com")}/{path.Groups[1].Value}"), default, "");
+            case MessageService.Web:
+                if (secret.Length == 0) return (null, MessagePart.Secret, Phrase.Of("Paste the address of the webhook."));
+                if (OwnAddress(secret) is not { } own) return (null, MessagePart.Secret, Phrase.Of("This address can’t be used. It begins with https://, or http:// for one on this PC or in your own network, and has no name or password before its host."));
+                return (new(service, own.GetLeftPart(UriPartial.Authority), "", own.AbsoluteUri), default, "");
             default:
                 if (Address(server.Length == 0 ? UsualServer : server) is not { } its) return (null, MessagePart.Server, Phrase.Of("This is no address of an ntfy server. It begins with https:// and has no name or password in it."));
                 if (secret.Length == 0) return (null, MessagePart.Secret, Phrase.Of("Type the topic that your phone follows in ntfy."));
@@ -106,11 +120,11 @@ public static class MessageSender
 
     private static readonly HttpClient Web = new(Internet.Handler(InternetUse.Messages, connect: TimeSpan.FromSeconds(10))) { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 1 << 16 };
 
-    public static Task SendAsync(MessageTarget target, string title, string text, CancellationToken cancel) => SendAsync(target, title, text, Web, cancel);
+    public static Task SendAsync(MessageTarget target, string title, string text, MessageEvent about, CancellationToken cancel) => SendAsync(target, title, text, Web, cancel, about);
 
-    internal static async Task SendAsync(MessageTarget target, string title, string text, HttpClient http, CancellationToken cancel)
+    internal static async Task SendAsync(MessageTarget target, string title, string text, HttpClient http, CancellationToken cancel, MessageEvent about = MessageEvent.Limit)
     {
-        using var request = RequestOf(target, title, text);
+        using var request = RequestOf(target, title, text, about);
         HttpResponseMessage response;
         try { response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel); }
         // Made anew, as the one of .NET can have the address in it.
@@ -133,7 +147,7 @@ public static class MessageSender
         _ => Phrase.Of($"{target.Host} answered with the code {(int)code}."),
     };
 
-    internal static HttpRequestMessage RequestOf(MessageTarget target, string title, string text)
+    internal static HttpRequestMessage RequestOf(MessageTarget target, string title, string text, MessageEvent about = MessageEvent.Limit)
     {
         (title, text) = (Cut(title, 200), Cut(text, Most));
         var (address, body) = target.Service switch
@@ -144,6 +158,8 @@ public static class MessageSender
             MessageService.Telegram => ($"https://api.telegram.org/bot{target.Secret}/sendMessage", new JsonObject { ["chat_id"] = target.Chat, ["text"] = $"{title}\n{text}" }),
             // It calls nobody, whatever the name of an account is.
             MessageService.Discord => (target.Secret, new JsonObject { ["content"] = $"**{Marked(title)}**\n{Marked(text)}", ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() } }),
+            // Words that stay the same in every language, for whatever reads it.
+            MessageService.Web => (target.Secret, new JsonObject { ["source"] = "OmniGraft", ["event"] = about switch { MessageEvent.Agent => "agent", MessageEvent.Test => "test", _ => "limit" }, ["title"] = title, ["text"] = text, ["time"] = DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture) }),
             _ => (target.Secret, new JsonObject { ["text"] = Escaped($"{title}\n{text}"), ["mrkdwn"] = false }),
         };
         var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };

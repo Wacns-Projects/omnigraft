@@ -170,6 +170,7 @@ internal sealed partial class MainModel
         };
         if (one is not null && Settings.KeepNotices) sessions[notice.Id] = one;
         Remember(notice);
+        if (!muted && !held) SendAgentToService(title, one?.Home);
         return !muted && !held;
     }
 

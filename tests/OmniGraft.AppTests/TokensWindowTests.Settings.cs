@@ -43,7 +43,7 @@ public sealed partial class TokensWindowTests
             if (width < window.ActualWidth - 1) (window.MinWidth, window.Width) = (0, width);
             await Idle(window);
             var all = page.Categories.Children.Cast<SettingCategory>().ToList();
-            Assert.Equal(["Look", "Limits", "Notifications", "Conversations", "Agents", "Dictation", "Accounts and files", "Storage", "Backup and reset", "Windows and updates", "How to use OmniGraft", "Help and about"], all.Select(c => c.Title));
+            Assert.Equal(["Look", "Limits", "Notifications", "Conversations", "Agents", "Dictation", "Accounts and files", "API services", "Storage", "Backup and reset", "Windows and updates", "How to use OmniGraft", "Help and about"], all.Select(c => c.Title));
             Assert.Same(page.Look, page.Category);
             var cut = new List<string>();
             foreach (var category in all)

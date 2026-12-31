@@ -49,6 +49,7 @@ Why not:
 
 | | Claude | ChatGPT | Antigravity | Kimi | Grok |
 |---|---|---|---|---|---|
+| Open its own remote control for a phone | Yes | No | Yes | No | No |
 | Find, read, export and continue conversations | Yes | Yes | Yes | Yes | Yes |
 | Continue one as a copy | Yes | Yes | No | Yes | Yes |
 | Continue one in another folder | Yes | Yes | No | No | No |
@@ -61,6 +62,7 @@ Why not:
 
 Why not:
 
+- **Open its own remote control for a phone**, ChatGPT, Kimi and Grok: Its command has none that OmniGraft could open.
 - **Continue one as a copy**, Antigravity: No way to do that with its command is known.
 - **Continue one in another folder**, Antigravity: Its command has no way to say it.
 - **Continue one in another folder**, Kimi: It refuses a conversation of another folder.

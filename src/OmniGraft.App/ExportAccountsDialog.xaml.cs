@@ -105,6 +105,7 @@ internal partial class ExportAccountsDialog : Window, IWritesNames
     }
 
     /// Text that Windows keeps out of the clipboard's history and doesn't send to other devices.
+    internal static void CopySecret(string text) => Clipboard.SetDataObject(Secret(text), true);
     internal static DataObject Secret(string text)
     {
         var data = new DataObject(DataFormats.UnicodeText, text);

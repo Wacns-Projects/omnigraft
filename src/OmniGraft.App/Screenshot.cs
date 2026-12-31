@@ -193,13 +193,17 @@ internal static class Screenshot
             "how-to" or "how-to-open" or "how-to-demo" => ShownAt(new(model), p => p.HowTo), "info" or "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "claude-settings" => ShownAt(new(model), p => p.AccountsAndFiles), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-menu" or "tray-menu-own" => new TrayMenuDialog(view == "tray-menu" ? model : OwnMenu(model)), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "storage-own" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(CachesDialog.Caches, DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "backup" or "backup-end" or "backup-done" or "backup-blocked" => ShownAt(new(await BackupShown(model, view)), p => p.BackupAndReset), "backup-restore" => await Restoring(model, more.Contains("kept")), "backup-undo" => new RestoreDialog(model.Backup, (await model.Backup.LookAtUndoAsync())!, false), "backup-reset" => new RestoreDialog(model.Backup, await model.Backup.LookAtResetAsync()), "backup-erase" => new EraseDialog((await model.Backup.LookAtEraseAsync())!), "edge" => EdgeWindow.Example(model, more), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation-words-own" or "dictation-hidden" => OwnWordsOf(model, view), "past-dictations" or "past-dictations-empty" => PastOf(model, view), "dictation-key-used" => KeyUsed(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
             "online" => new OnlineWindow(model, model.Rows.First(r => r.IsExtra && r.Provider == Provider.Claude), _ => { }),
+            "tools" => Shown(new(model), Place.Tools), "projects" => Shown(new(model), Place.Projects), "project-details" => await ProjectOf(model), "copy-tools" => await CopyToolsOf(model), "add-tool" => await AddToolOf(model), "code-settings" => new CodeSettingsDialog(null, model, model.AllRows.First(r => r.Provider == Provider.Claude && ToolShelf.CanChange(r.Account))), "code-settings-codex" => new CodeSettingsDialog(null, model, model.AllRows.First(r => r.Provider == Provider.ChatGpt && CodeSettings.Has(r.Account))), "add-hook" => await AddToolOf(model, ToolKind.Hook), "services" => ShownAt(new(model), p => p.Services), "service" or "service-new" or "service-more" or "service-from" or "service-compare" => await ServiceOf(model, view), "service-choice" => await Choosing(model),
+            "service-desktop" => new DesktopServiceDialog(null, model, (await model.ServicesAsync()).Services[0]), "code-settings-antigravity" => new CodeSettingsDialog(null, model, model.AllRows.First(r => r.Provider == Provider.Antigravity && CodeSettings.Has(r.Account))),
+            "computers" => new ComputersDialog(null, model), "phone" => await PhoneOf(model), "phone-off" => new PhoneDialog(null, model), "planned" => await PlannedOf(model), "planned-new" => new PlannedWorkDialog(null, model, null), "risk" => RiskDialog.Example(null, Risk.Unattended),
+            "remote-control" => new TerminalFolderDialog(null, model, model.AllRows.First(r => r.Provider == Provider.Claude), forRemote: true),
             "setup" => new SetupDialog(null, model, model.Rows.First(r => model.SetupSources(r).Count > 0)), "google-project" => new ProjectDialog(null, model, model.Rows.First(r => r.Provider == Provider.Antigravity)), "login-file" => new LoginFileDialog(null, model, model.Rows.First(r => r.Provider == Provider.ChatGpt)), "storage-service" => new StorageServiceDialog(model.Sync), "storage-service-s3" => new StorageServiceDialog(model.Sync) { KindBox = { SelectedIndex = 1 } }, "start-options-agy" => new StartDialog(null, model, model.Rows.First(r => r.Provider == Provider.Antigravity)),  "share" or "shares" => new ShareDialog(null, model, model.Rows.First(r => r.Name == "studio")), "several-details" => new SeveralDialog(null, model, [.. model.Rows.Where(r => r.IsExtra)]), "many-details" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Tags.Count > 4)), "details" or "details-broken" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Note?.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-resets" or "tokens-look" or "tokens-look-chats" or "tokens-look-none" or "tokens-look-change" or "tokens-look-early" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "own-folder" => FolderDialog.Example(model, "", null), "own-folder-found" => FolderDialog.Example(model, "client", @"D:\Work\kimi for a client"), "browser-signin" or "code-signin" or "claude-signin" or "kimi-signin" or "grok-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "add-kimi" => NameDialog.AddTo(Provider.Kimi, model), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat(more.Contains("newer"))), "hand-over" or "hand-over-end" => HandOverDialog.At(view, await Read(DemoChat(false))), "helpers" => new HelpersWindow(DemoHelpers()), "files" or "files-many" or "files-other" or "files-odd" => new MadeFilesWindow(DemoMade(view)), "secrets" or "secrets-found" or "secrets-looking" or "secrets-none" or "secrets-failed" or "secrets-harmless" => new SecretsWindow(new ChatsModel(new DemoBackend() { SecretsView = view }, new DemoBackend().Accounts, () => DateTimeOffset.Now, default).Secrets()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             "status-line" or "status-line-space" or "status-line-end" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, IsDefault: true })), "status-line-other" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, Name: "work" })),
             "status-line-ours" => new StatusLineDialog(null, model, model.Rows.First(r => r.Name == "studio")), "status-line-agy" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.Antigravity)), "status-line-codex" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.ChatGpt)),
             "left" or "left-stopped" or "left-empty" => await LeftOf(model, view), "stopped" or "stopped-chosen" or "stopped-opened" or "stopped-empty" => await StoppedOf(model, view),
             "past" or "past-empty" or "past-off" or "past-kept" or "past-gone" or "past-left" => new PastNoticesDialog(Muted(model, view)), "muted-settings" or "muted-kept" or "past-settings" => ShownAt(new(Muted(model, view)), p => p.Notifications), "muted-levels" => new LevelsDialog(Muted(model, view)),
-            "ask-usage" => new AskUsageDialog(model.OmniGraftProgram, model.NamesSent, []), "ask-usage-space" => new AskUsageDialog(model.OmniGraftProgram.Replace("you", "Your Name"), model.NamesSent, [new("OMNIGRAFT_HOME", @"D:\My accounts\.omnigraft")]),
+            "ask-usage" => new AskUsageDialog(model.OmniGraftProgram, model.NamesSent, []) { Model = model }, "ask-usage-space" => new AskUsageDialog(model.OmniGraftProgram.Replace("you", "Your Name"), model.NamesSent, [new("OMNIGRAFT_HOME", @"D:\My accounts\.omnigraft")]),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
         // A page that is in a window of its own: that window with "own", or with "out" what the main one shows meanwhile.
@@ -357,6 +361,62 @@ internal static class Screenshot
         (model.Settings.Dictation.Language, model.Settings.Dictation.KeepPast) = ("en", true);
         if (view == "dictation-hidden") model.Settings.HideNames = true;
         return new(SettingsPage.AtDictation(model));
+    }
+    private static async Task<AddToolDialog> AddToolOf(MainModel model, ToolKind kind = ToolKind.Server)
+    {
+        var its = new ToolsModel(model);
+        await its.ReadAsync();
+        var dialog = new AddToolDialog(null, its);
+        dialog.Choose(kind);
+        return dialog;
+    }
+    private static async Task<Window> ServiceOf(MainModel model, string view)
+    {
+        var all = (await model.ServicesAsync()).Services;
+        if (view == "service-compare")
+        {
+            var compare = new CompareDialog(null, model, all);
+            compare.Add();
+            compare.ServiceChoice.SelectedIndex = 1;
+            compare.Add();
+            await compare.AskAsync();
+            return compare;
+        }
+        var dialog = view == "service-from" ? new ServiceDialog(null, model, all[1] with { Id = "" }, null, Phrase.Of("a link")) : new ServiceDialog(null, model, view == "service-new" ? new() : all[0]);
+        if (view == "service-more") dialog.ContentRendered += (_, _) => { dialog.MoreBox.IsExpanded = true; dialog.UpdateLayout(); dialog.Scroller.ScrollToEnd(); };
+        return dialog;
+    }
+    private static async Task<Window> PhoneOf(MainModel model)
+    {
+        model.Settings.AcceptedRisks.Add($"{Risk.Phone}");
+        await model.TurnPhonePageAsync(true);
+        return new PhoneDialog(null, model);
+    }
+    private static async Task<Window> PlannedOf(MainModel model)
+    {
+        var (its, day) = (MainModel.LinkTo(model.Rows.First(r => r.IsExtra)), DateTime.Today.AddDays(1));
+        await model.Planned.SaveAsync(new(Guid.NewGuid(), "Morning summary", its, @"C:\Projects\website", "Sum up what changed since yesterday.", day.AddHours(8), Repeats.Workdays));
+        await model.Planned.RunAsync(model.Planned.Rows[0].Its);
+        await model.Planned.SaveAsync(new(Guid.NewGuid(), "", its, @"C:\Projects\notes", "Look for links that no longer work.", day.AddHours(20), Repeats.Once));
+        return new PlannedDialog(null, model);
+    }
+    private static async Task<StartDialog> Choosing(MainModel model)
+    {
+        var row = model.Rows.First(r => r.OpensApart);
+        await model.UseServiceAsync(row, (await model.ServicesAsync()).Services[0].Id);
+        return new(null, model, row);
+    }
+    private static async Task<ProjectDetailsDialog> ProjectOf(MainModel model)
+    {
+        var its = new ProjectsModel(model);
+        await its.ReadAsync();
+        return new(null, its, its.Rows[0]);
+    }
+    private static async Task<CopyToolsDialog> CopyToolsOf(MainModel model)
+    {
+        var its = new ToolsModel(model);
+        await its.ReadAsync();
+        return new(null, its, its.CopySources[0], null);
     }
     private static DictationsDialog PastOf(MainModel model, string view)
     {

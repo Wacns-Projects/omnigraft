@@ -2,6 +2,43 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.9.0
+
+**Tools and skills**
+
+- **A page for tools and skills** shows the connected tools (MCP servers), skills, commands, helper agents, plugins, hooks, instructions and memory of every account in one list. Add, test, copy or remove them, and switch them on and off. Connected tools of Codex and Grok are only shown.
+- **Hooks**, the commands an app runs by itself, can be added from examples.
+- **Settings and permissions…** changes the settings and permission rules of Claude Code in fields, says which value counts, and keeps sets of them for other accounts. Settings of Codex are only shown.
+- **Antigravity’s command can go on with paid AI credits** after the limit. This is off until you turn it on there.
+
+**API services**
+
+- **Use another AI service** with the commands `claude`, `codex`, `kimi` and `grok`, such as OpenRouter, DeepSeek or Ollama on your own PC. Add it under **Settings > API services**, and choose it in the **Terminal options…** of an account or once with `omnigraft with`. The sign-in stays as it is.
+- Test a service, see its credit, choose which model stands for Opus or Sonnet, and **compare models** with one question.
+- **Use in the Claude app…** shows how to enter a service in the Claude app itself.
+
+**Projects**
+
+- **A page for your project folders**, with names, colours and groups. Open one in Explorer, a terminal or your editor, or as an account.
+
+**Agents**
+
+- **Planned tasks…** gives an agent a prompt at a time you choose, once or repeatedly, while OmniGraft runs.
+- `omnigraft ask` gives an agent one prompt from a script and prints its answer.
+- A connected assistant can **control OmniGraft** if you allow it: see open sessions, open and close accounts, and ask an agent of another account.
+- **Remote control from your phone…** starts the one of Claude Code or Antigravity on the account you choose.
+
+**Limits elsewhere**
+
+- **On your phone…** shows your limits on devices in your own network, added with a QR code. Off until you turn it on.
+- **Other computers…** adds up what all your computers used, through a shared folder or `ssh`. `omnigraft pc` shows it in a terminal.
+- Notifications can go to **a web address of your own**, such as n8n, and also say when an agent waits or has finished.
+
+**Also new**
+
+- An account can open **through a proxy** that runs on your PC.
+- What is risky explains itself first and asks you to accept it.
+
 ## 0.8.1
 
 - **Updates install while you work in a terminal.** An `omnigraft` session that was open held every update back. Now the update goes ahead, the session goes on with the version it began with, and the next one gets the new version. An update still waits for `omnigraft screen` and `omnigraft mcp`.

@@ -51,6 +51,26 @@ internal partial class AskUsageDialog : Window
         Loaded += (_, _) => CloseButton.Focus();
     }
 
+    /// Where the switch is kept. Without it, only reading is explained.
+    public MainModel? Model
+    {
+        get;
+        init
+        {
+            field = value;
+            ControlPart.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
+            ControlSwitch.IsChecked = value?.ControlByPrograms == true;
+        }
+    }
+
+    private void ControlClick(object sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model) return;
+        var on = ControlSwitch.IsChecked == true && RiskDialog.Accepts(this, model, Risk.Control);
+        ControlSwitch.IsChecked = model.ControlByPrograms = on;
+        ControlText.Text = on ? Phrase.Of("On. In Claude Code, open /mcp and choose Reconnect. Open other apps again.") : Phrase.Of("Off. They can only read.");
+    }
+
     private static string TakeOut(string command) => Phrase.Of($"To take it out: {command}");
 
     private void CopyText(object sender, RoutedEventArgs e)

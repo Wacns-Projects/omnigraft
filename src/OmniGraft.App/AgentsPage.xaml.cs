@@ -16,6 +16,18 @@ internal partial class AgentsPage : AppPage
 
     public Action<Chat, string, StepPlace?> OpenChat { get; init; } = (_, _, _) => { };
 
+    public Action OpenPlanned { get; init; } = () => { };
+    private void ShowPlanned(object sender, RoutedEventArgs e) => OpenPlanned();
+    /// What is planned next.
+    public PlannedModel? Planned
+    {
+        init
+        {
+            if (value is not { } its) { PlannedPart.Visibility = Visibility.Collapsed; return; }
+            PlannedText.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(PlannedModel.Line)) { Source = its, Mode = System.Windows.Data.BindingMode.OneWay });
+        }
+    }
+
     /// How many wait for the person, while this page is on screen. Null when it is left.
     public Action<int?> Waiting { get; init; } = _ => { };
 

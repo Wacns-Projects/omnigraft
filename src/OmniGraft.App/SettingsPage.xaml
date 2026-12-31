@@ -375,7 +375,7 @@
                 <TextBlock x:Name="CommandSummary" Text="{Binding CommandSummary}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
               </local:SettingLine.Below>
             </local:SettingLine>
-            <local:SettingLine Text="Send limit notifications to a messaging service" Words="phone push ntfy telegram discord slack webhook message mobile" Note="Reaches your phone through ntfy, Telegram, Discord or Slack">
+            <local:SettingLine Text="Send limit notifications to a messaging service" Words="phone push ntfy telegram discord slack webhook message mobile n8n zapier web address agent" Note="Reaches your phone through ntfy, Telegram, Discord or Slack, or a web address of your own. Agents only if you want">
               <Button x:Name="ServiceButton" Content="Service…" Click="ShowService" AutomationProperties.Name="Messaging service for limit notifications" AutomationProperties.HelpText="{Binding MessageSummary, Mode=OneWay}" />
               <local:SettingLine.Below>
                 <TextBlock x:Name="MessageSummary" local:Messages.Announces="True" Text="{Binding MessageSummary, Mode=OneWay}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
@@ -484,7 +484,8 @@
           </local:SettingCard>
           <local:SettingCard Heading="Asking about your usage">
             <local:SettingLine Text="Let Claude or Codex look up your usage"
-                         Note="They can then read limits and tokens here when you ask them. Off until you add OmniGraft there yourself.">
+                         Words="mcp control sessions assistant agent open close"
+                         Note="They can then read limits and tokens here when you ask them. Off until you add OmniGraft there yourself. If you allow it, they can also control OmniGraft.">
               <Button x:Name="AskUsageButton" Content="Show how…" Click="ShowAskUsage" AutomationProperties.Name="Show how Claude or Codex can look up your usage" />
             </local:SettingLine>
           </local:SettingCard>
@@ -576,6 +577,9 @@
               </WrapPanel>
             </local:SettingLine>
           </local:SettingCard>
+        </local:SettingCategory>
+        <local:SettingCategory x:Name="Services" Title="API services" Icon="&#xE774;">
+          <local:ServicesBox x:Name="ServicesPart" />
         </local:SettingCategory>
         <local:SettingCategory x:Name="Storage" Title="Storage" Icon="&#xEDA2;">
           <local:StorageBox x:Name="StoragePart" DataContext="{Binding Storage}" />

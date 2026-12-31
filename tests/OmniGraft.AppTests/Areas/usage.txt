@@ -1,5 +1,10 @@
 # Usage: tokens and prices, plans, resets, the status line, what assistants may ask, exports of conversations.
 TokensModel
+ComputersDialog
+PhoneDialog
+MainModel.Devices
+OtherPcs
+PcUsage
 TokenBudget
 TokenLines
 TokensModel.Look
@@ -55,3 +60,6 @@ no: codex mcp remove omnigraft
 no: {0} export of {1}
 no: & {0} statusline
 no: cd /d {0}&& .\{1} statusline
+no: omnigraft pc --json
+no: Host key verification failed
+no: Limit

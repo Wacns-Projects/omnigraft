@@ -12,11 +12,13 @@ public sealed class MessageServicesTests
     internal static readonly string BotToken = "123456789" + ":" + new string('A', 35), WebhookToken = string.Concat(Enumerable.Repeat("madeup", 8));
     private static readonly string Discord = "https://discord.com/api/" + "webhooks/" + "123456789012345678/" + WebhookToken, Slack = "https://hooks.slack.com/" + "services/" + "T0MADEUP/B0MADEUP/" + "madeupmadeupmadeup";
 
+    private const string Own = "https://flows.example.com/webhook/made-up-path?key=made-up";
     private static MessageTarget Of(MessageService service) => service switch
     {
         MessageService.Telegram => MessageTarget.Read(service, "", "-1001234", BotToken).Its!,
         MessageService.Discord => MessageTarget.Read(service, "", "", Discord).Its!,
         MessageService.Slack => MessageTarget.Read(service, "", "", Slack).Its!,
+        MessageService.Web => MessageTarget.Read(service, "", "", Own).Its!,
         _ => MessageTarget.Read(service, "", "", "made-up_Topic").Its!,
     };
 
@@ -82,8 +84,24 @@ public sealed class MessageServicesTests
         }
     }
 
+    [Fact]
+    public async Task An_own_address_gets_the_kind_of_event_and_may_be_at_home()
+    {
+        var service = new Service(() => new(HttpStatusCode.OK));
+        using var http = new HttpClient(service);
+        await MessageSender.SendAsync(Of(MessageService.Web), "Claude has finished", "work", http, default, MessageEvent.Agent);
+        var (address, body, _) = Assert.Single(service.Got);
+        Assert.Equal(Own, address);
+        Assert.Equal(["source", "event", "title", "text", "time"], Names(body));
+        Assert.Equal(("agent", "work"), (body.GetProperty("event").GetString(), body.GetProperty("text").GetString()));
+        Assert.Equal("localhost", MessageTarget.Read(MessageService.Web, "", "", "http://localhost:5678/webhook/x").Its!.Host);
+        var saved = Of(MessageService.Web);
+        Assert.Equal(saved, MessageSecret.Reveal(saved.Service, saved.Server, "", MessageSecret.Hide(saved)));
+    }
+
     public static TheoryData<MessageService, string, string, string, MessagePart> Wrong => new()
     {
+        { MessageService.Web, "", "", "", MessagePart.Secret }, { MessageService.Web, "", "", "http://flows.example.com/x", MessagePart.Secret }, { MessageService.Web, "", "", "https://sam:pass@flows.example.com/x", MessagePart.Secret }, { MessageService.Web, "", "", "file:///c:/made-up", MessagePart.Secret },
         { MessageService.Ntfy, "http://ntfy.sh", "", "topic", MessagePart.Server }, { MessageService.Ntfy, "https://sam:pass@ntfy.example.com", "", "topic", MessagePart.Server },
         { MessageService.Ntfy, "https://ntfy.example.com/?a=b", "", "topic", MessagePart.Server }, { MessageService.Ntfy, "file:///c:/a", "", "topic", MessagePart.Server },
         { MessageService.Ntfy, "", "", "", MessagePart.Secret }, { MessageService.Ntfy, "", "", "a/b", MessagePart.Secret }, { MessageService.Ntfy, "", "", new string('a', 65), MessagePart.Secret },

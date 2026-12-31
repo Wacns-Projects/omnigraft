@@ -82,6 +82,7 @@ internal partial class AccountsPage : AppPage
     [
         new(SeveralWork.Open, "\uE756", _ => Phrase.Of("Open _terminal as this account"), r => r.OpensApart && !r.IsInTerminal, async r => await model.OpenTerminalAsync(r)),
         new(SeveralWork.Open, "\uE838", _ => Phrase.Of("Open terminal in _another folder…"), r => r.OpensApart && !r.PageIsOn, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Open, "\uE8EA", _ => Phrase.Of("Remote control from your phone…"), r => r.OpensApart && AppParts.HasRemoteControl(r.Provider), r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r, forRemote: true).ShowDialog(); }),
         new(SeveralWork.Open, "\uE756", _ => Phrase.Of("Open terminal in Linux"), r => r.OpensApart && Linux.CanUse(r.Account) && model.HasLinux, async r => await model.OpenLinuxAsync(r)),
         new(SeveralWork.Open, "\uE774", r => r.BrowserAction, r => r.OpensApart && AppParts.HasPage(r.Provider), r => OpenBrowser(r)),
         new(SeveralWork.Open, "\uE753", r => r.Provider == Provider.Claude ? Phrase.Of("Chats, pro_jects and artifacts online…") : Phrase.Of("Usage and chats online…"), r => OnlinePages.CanHave(r.Account), OpenOnline),
@@ -99,6 +100,7 @@ internal partial class AccountsPage : AppPage
         new(SeveralWork.Account, "\uE8FA", _ => Phrase.Of("Keep this sign-in as an account…"), r => LoginMove.CanMove(r.Account) && r.SignIn is { SignedIn: true }, r => { if (HiddenNames.MayShowReal(Host)) NameDialog.Keep(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE8EC", _ => Phrase.Of("Colour, ta_gs and note…"), _ => true, r => { if (HiddenNames.MayShowReal(Host)) new DetailsDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE713", _ => Phrase.Of("Terminal _options…"), r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new StartDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Account, "\uE90F", _ => Phrase.Of("Settings and per_missions…"), r => CodeSettings.Has(r.Account), r => { if (HiddenNames.MayShowReal(Host)) new CodeSettingsDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE943", _ => Phrase.Of("S_hort command and project folders…"), r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new ShortDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE8F2", _ => Phrase.Of("Share con_versations…"), r => ChatShares.CanShare(r.Account) && model.CanShareWith(r).Count > 0, r => { if (HiddenNames.MayShowReal(Host)) new ShareDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE8B8", _ => Phrase.Of("Share setup…"), r => model.SetupSources(r).Count > 0 || model.HasSetupOfAnother(r), r => { if (HiddenNames.MayShowReal(Host)) new SetupDialog(Host, model, r).ShowDialog(); }),
