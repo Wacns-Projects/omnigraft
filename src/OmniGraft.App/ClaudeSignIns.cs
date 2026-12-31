@@ -31,10 +31,11 @@ internal static class ClaudeSignIns
         };
     }
 
-    /// Two lines, or "" when neither is there or nothing is known, as the line above them says that.
+    /// Whether the app and the command are each signed in, or "" when nothing is known, as another line says that.
     public static string States(AccountRow row, IReadOnlyList<AccountRow> rows)
     {
-        if (row.SignIn is not { SignedIn: not false, Accounts: { } its } || its is { App: SavedLogin.None, Command: SavedLogin.None }) return "";
+        if (row.Provider != Provider.Claude) return OfOthers(row);
+        if (row.SignIn is not { SignedIn: { } isIn, Accounts: { } its } || isIn && its is { App: SavedLogin.None, Command: SavedLogin.None }) return "";
         var (app, command) = (AppIs(row, its, rows), Named(row, its.Owner));
         List<string> lines = [
             its.App switch
@@ -50,6 +51,20 @@ internal static class ClaudeSignIns
         // It is renewed by its own program, so this is nothing to worry about.
         if (its.App == SavedLogin.RanOut && row.IsOpen != true) lines.Add(Phrase.Of("The app’s saved key has run out. Opening Claude renews it."));
         return string.Join("\n", lines);
+    }
+
+    /// The app and the command of ChatGPT have one sign-in between them, and Kimi and Grok only one program.
+    private static string OfOthers(AccountRow row)
+    {
+        if (row.Account.LimitsOnly || row.SignIn is not { SignedIn: { } isIn } its) return "";
+        var email = row.HidesEmail || HiddenNames.Hides ? "" : its.Email ?? "";
+        var state = !isIn ? Phrase.Of("not signed in", "after the name of a program") : email.Length > 0 ? Phrase.Of($"signed in, {email}", "after the name of a program") : Phrase.Of("signed in", "after the name of a program");
+        return row.Provider switch
+        {
+            Provider.ChatGpt => Phrase.Of($"ChatGPT app and Codex: {state}") + (isIn && its.Workspace is { } space ? "\n" + Phrase.Of($"Workspace: {space.Plan} plan, ID ends in {space.End}") : ""),
+            Provider.Antigravity => $"{Phrase.Of($"Antigravity: {state}")}\n{Phrase.Of("The app and the agy command can each have a sign-in. OmniGraft can’t tell which of them this one is.")}",
+            _ => Phrase.Of($"{Apps.ProgramName(row.Provider)}: {state}"),
+        };
     }
 
     /// The app's own files name nobody. But Claude Code's do, for whoever has the same marks, at this entry or another.

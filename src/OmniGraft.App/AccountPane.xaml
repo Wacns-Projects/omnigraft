@@ -58,6 +58,15 @@
           <Button x:Name="OldButton" Content="{local:Said Restart…}" Click="Restart" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="{Binding RestartOldSpoken}"
                   Visibility="{Binding CanRestartOld, Converter={StaticResource Shown}}" />
 
+          <!-- Before its limits, as those are of whoever is signed in. -->
+          <StackPanel x:Name="StrangerPart" Margin="0,12,0,0" Visibility="{Binding StrangerText, Converter={StaticResource HasText}}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,2,8,0" VerticalAlignment="Top" local:AppFont.Beside="14" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Warning" />
+              <TextBlock Text="{Binding StrangerText}" Style="{StaticResource Quiet}" local:Messages.IsMessage="True" />
+            </DockPanel>
+            <Button x:Name="KeepButton" Content="That’s right" Click="Keep" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="{Binding KeepSpoken}" />
+          </StackPanel>
+
           <StackPanel>
             <TextBlock Text="Limits" local:Languages.About="a heading" Style="{StaticResource PaneHeading}" />
             <!-- Only when the one above the list can’t be seen. -->
@@ -66,12 +75,15 @@
             <ItemsControl ItemsSource="{Binding Limits}" ItemTemplate="{StaticResource CardLimit}" Focusable="False" AutomationProperties.Name="Limits" />
             <TextBlock Text="{Binding Outlook}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding Outlook, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding TwinText}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding TwinText, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding ReadWithAlone}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding ReadWithAlone, Converter={StaticResource HasText}}" />
             <DockPanel Margin="0,4,0,0" Visibility="{Binding ShownNote, Converter={StaticResource HasText}}">
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,2,8,0" VerticalAlignment="Top" local:AppFont.Beside="14" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
                          Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
               <TextBlock Text="{Binding ShownNote}" local:Messages.SaysAgain="True" Style="{StaticResource Quiet}" local:Messages.IsMessage="True" />
             </DockPanel>
+            <Button x:Name="BlockButton" Content="Help page" Click="OpenBlockPage" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="{Binding BlockSpoken}"
+                    Visibility="{Binding IsBlocked, Converter={StaticResource Shown}}" />
             <!-- The limits of the entry's other sign-in, when that is somebody else's. -->
             <StackPanel x:Name="SecondGroup" Margin="0,8,0,0" Visibility="{Binding SecondTitle, Converter={StaticResource HasText}}">
               <TextBlock Text="{Binding SecondTitle}" Style="{StaticResource PaneSubheading}" />

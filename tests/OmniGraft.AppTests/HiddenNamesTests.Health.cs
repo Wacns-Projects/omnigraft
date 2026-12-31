@@ -23,15 +23,15 @@ public sealed partial class HiddenNamesTests
         await Settle(window);
         Assert.Contains(Inside<TextBlock>(health.WorthCard), t => t.Text.Contains("work"));
         // The same finding of another account has the same button.
-        Assert.Contains("work", AutomationProperties.GetName(Inside<Button>(health.WorthCard).Single()));
+        Assert.Contains("work", AutomationProperties.GetName(Inside<Button>(health.WorthCard).Single(b => b.IsVisible)));
         backend.ShowProblem = new GraftException("The folder work is locked.");
-        Press(Inside<Button>(health.WorthCard).Single());
+        Press(Inside<Button>(health.WorthCard).Single(b => b.IsVisible));
         await Wait(() => model.Health.WorthKnowing[0].Answer.Length > 0);
         Assert.EndsWith("Search.", model.Health.WorthKnowing[0].Answer);
         model.HideNames = true;
         await Settle(window);
         Assert.DoesNotContain(Inside<TextBlock>(health), t => t.IsVisible && t.Text.Contains("work"));
-        Assert.DoesNotContain("work", AutomationProperties.GetName(Inside<Button>(health.WorthCard).Single()));
+        Assert.DoesNotContain("work", AutomationProperties.GetName(Inside<Button>(health.WorthCard).Single(b => b.IsVisible)));
         model.HideNames = false;
         HiddenNames.Follow(null);
         window.Close();

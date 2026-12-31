@@ -35,7 +35,7 @@ public static class Launcher
     public static LaunchPlan CliPlan(Account account, string exe, IReadOnlyList<string> args)
     {
         var (program, all) = KimiGrok.Started(exe, args);
-        return new(program, all, account.IsDefault ? Unredirected() : Isolated(account));
+        return new(program, all, account.IsDefault ? Usual(account.Provider) : Isolated(account));
     }
 
     /// In a terminal, Codex starts a server in the background by itself and talks to it through a file in the account's folder. Windows allows that file's
@@ -44,6 +44,13 @@ public static class Launcher
         account is { IsDefault: false, Provider: Provider.ChatGpt, HomeDir: { } home }
         && Encoding.UTF8.GetByteCount(Path.Combine(home, "app-server-control", "app-server-control.sock")) >= 108
             ? ["-c", "features.daemon_auto_start=false", .. args] : args;
+
+    private static Dictionary<string, string?> Usual(Provider app)
+    {
+        var env = Unredirected();
+        if (ChosenPrograms.HomeOf(app) is { } home) env[AppParts.HomeVariable(app)!] = home;
+        return env;
+    }
 
     /// In a terminal that belongs to one account, variables that lead to its folders would
     /// send every other account, the default included, to the same place.
@@ -67,8 +74,8 @@ public static class Launcher
     private static bool IsOfAccount(string folder) => Files.IsInside(folder, AccountStore.DefaultRoot) || Environment.GetEnvironmentVariable(LedTo) is { Length: > 0 } ours && Files.Same(folder, ours);
 
     /// The folder the person chose for a command's default account, or null when they left it alone.
-    internal static string? ChosenHome(string variable) =>
-        ChosenHome(Environment.GetEnvironmentVariable(variable), AccountStore.DefaultRoot) is { } folder && !IsOfAccount(folder) ? folder : null;
+    internal static string? ChosenHome(string variable) => ChosenPrograms.HomeOf(variable) ??
+        (ChosenHome(Environment.GetEnvironmentVariable(variable), AccountStore.DefaultRoot) is { } folder && !IsOfAccount(folder) ? folder : null);
 
     internal static string? ChosenHome(string? folder, string root) => folder is not null && Path.IsPathFullyQualified(folder) && !Files.IsInside(folder, root) ? folder : null;
 
@@ -76,7 +83,7 @@ public static class Launcher
     /// One that leads into an account of OmniGraft counts for neither, because the command never gets it.
     public static string? LostHome(Account account, Func<string, string?> ours, Func<string, string?> saved)
     {
-        if (!account.IsDefault || AppParts.HomeVariable(account.Provider) is not { } name) return null;
+        if (!account.IsDefault || AppParts.HomeVariable(account.Provider) is not { } name || ChosenPrograms.HomeOf(account.Provider) is not null) return null;
         static string? Counts(string? folder) => folder is not { Length: > 0 } || IsOfAccount(folder) ? null : folder;
         var (here, there) = (Counts(ours(name)), Counts(saved(name)));
         return here is null && there is null || here is not null && there is not null && Files.Same(here, there) ? null : name;
@@ -161,7 +168,7 @@ public static class Launcher
         if (account.IsDefault) return;
         account.RefuseIfOnlyRead();
         if (account.IsPersonsFolder && !Directory.Exists(account.HomeDir)) { var gone = account.HomeDir!; throw new GraftException(Phrase.Of($"{gone} is missing. You made this folder yourself, so OmniGraft doesn’t make it anew. Put it back, or remove the account from the list.")); }
-        if (account.Imported && !Directory.Exists(account.DataDir))
+        if (account is { Imported: true, InPersonsHome: false } && !Directory.Exists(account.DataDir))
             throw new GraftException(Phrase.Of($"{account.DataDir} is missing. It belongs to the tool it was imported from."));
         Directory.CreateDirectory(account.DataDir!);
         Directory.CreateDirectory(account.HomeDir!);
@@ -189,6 +196,8 @@ public static class Launcher
         var app = Apps.RequireDesktop(account.Provider);
         var store = new AccountStore(AccountStore.DefaultRoot);
         Prepare(account, store);
+        ChatShares.BeforeOpening(store, account);
+        SetupShare.BeforeOpening(store, account);
         // Refused while its login is being moved. Once the app runs, that is seen by itself.
         using var login = LoginUse.Share(account);
         store.RefuseToOpen(account);
@@ -271,6 +280,8 @@ public static class Launcher
         var exe = Apps.Cli(account.Provider);
         var store = new AccountStore(AccountStore.DefaultRoot);
         Prepare(account, store);
+        ChatShares.BeforeOpening(store, account);
+        SetupShare.BeforeOpening(store, account);
         using var login = LoginUse.Share(account);
         var start = StartInfo(TerminalPlan(account, exe, args, chosen, Console.Error.WriteLine));
         store.RefuseToOpen(account);
@@ -297,7 +308,7 @@ public static class Launcher
     /// Runs a program in this terminal, with the same input, output and exit code.
     public static int HandOn(string program, IReadOnlyList<string> args) => WaitFor(new(program, args) { UseShellExecute = false });
 
-    private static int WaitFor(ProcessStartInfo start)
+    internal static int WaitFor(ProcessStartInfo start)
     {
         ConsoleCancelEventHandler leaveToChild = (_, e) => e.Cancel = true;
         Console.CancelKeyPress += leaveToChild;
@@ -319,12 +330,23 @@ public static class Launcher
             var names = string.Join(Phrase.Comma, left);
             say(Phrase.Count(left.Count, $"{names} is set on this PC and was left out, because it can change whose account is used.", $"{names} are set on this PC and were left out, because they can change whose account is used."));
         }
-        if (chosen is null || !AccountStarts.Fits(account.Provider, args)) return CliPlan(account, exe, ForTerminal(account, args));
+        if (chosen is null) return CliPlan(account, exe, ForTerminal(account, args));
+        if (!AccountStarts.Fits(account.Provider, args))
+        {
+            // Whoever types arguments gets just those, but still as the account. What can't be read keeps nobody from it.
+            var bare = CliPlan(account, exe, ForTerminal(account, args));
+            if (StartVariables.KeysOf(account).Count == 0) return bare;
+            AccountStart typed;
+            try { typed = chosen.Load(account); }
+            catch (GraftException e) { say(e.Message); return bare; }
+            var keys = typed.Variables.Where(v => StartVariables.IsKey(v.Name, account)).ToList();
+            return keys.Count == 0 ? bare : bare with { Environment = keys.Aggregate(new Dictionary<string, string?>(bare.Environment, StringComparer.OrdinalIgnoreCase), (all, key) => { all[key.Name] = key.Value; return all; }) };
+        }
         var start = chosen.Load(account);
         var plan = CliPlan(account, exe, ForTerminal(account, AccountStarts.Together(account.Provider, args, start)));
         var environment = new Dictionary<string, string?>(plan.Environment, StringComparer.OrdinalIgnoreCase);
         foreach (var (name, value) in start.Variables)
-            if (StartVariables.Problem(name, account.Provider) is null) environment[name] = value;
+            if (StartVariables.Problem(name, account) is null) environment[name] = value;
             else say(Phrase.Of($"{name} was left out, because it can change whose account is used."));
         return plan with { Environment = environment };
     }

@@ -8,7 +8,7 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>Shows what an account has on claude.ai, on the site's own pages, with a sign-in only for this account. OmniGraft doesn't look into the page:
+/// <summary>Shows what an account has on claude.ai or chatgpt.com, on the site's own pages, with a sign-in only for this account. OmniGraft doesn't look into the page:
 /// it runs nothing in it, reads nothing from it and only knows its address.</summary>
 internal partial class OnlineWindow : Window
 {
@@ -34,8 +34,9 @@ internal partial class OnlineWindow : Window
         foreach (var its in open.Where(w => account is null || AppUpdate.IsSame(w.row.Account, account)).ToList()) its.Close();
     }
 
-    public OnlineWindow(MainModel model, AccountRow row, Action<string?> outside, string page = "artifacts")
+    public OnlineWindow(MainModel model, AccountRow row, Action<string?> outside, string? first = null)
     {
+        var page = first ?? (row.Provider == Provider.Claude ? "artifacts" : OwnBrowser.Pages(row.Provider)[0].Key);
         (this.model, this.row, this.outside, this.page) = (model, row, outside, page);
         InitializeComponent();
         Languages.Dress(this);

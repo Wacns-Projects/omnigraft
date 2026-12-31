@@ -145,12 +145,12 @@ public sealed class OwnFolderTests : IDisposable
         // The one around it.
         Assert.Contains("Nothing of Kimi", Refused(Provider.Kimi, temp.At("person")));
         foreach (var file in new[] { "auth.json", "config.toml", "sessions/2026/12/rollout-1.jsonl" }) temp.File("{}", ["codex", .. file.Split('/')]);
-        Assert.Contains("Codex", Refused(Provider.Grok, temp.At("codex")));
+        Assert.Contains("folder of ChatGPT, not of Grok", Refused(Provider.Grok, temp.At("codex")));
         foreach (var file in new[] { "kimi.json", "credentials/kimi-code.json", "sessions/a/b/context.jsonl" }) temp.File("{}", ["older", .. file.Split('/')]);
         Assert.Contains("older Kimi CLI", Refused(Provider.Kimi, temp.At("older")));
         temp.File("{}", "other", "user-settings.json");
         Assert.Contains("another program called grok", Refused(Provider.Grok, temp.At("other")));
-        foreach (var app in Enum.GetValues<Provider>().Where(a => !AppParts.CanUseFolder(a))) Assert.Contains("only for Kimi and Grok", Refused(app, kimi));
+        foreach (var app in Enum.GetValues<Provider>().Where(a => !AppParts.CanUseFolder(a))) Assert.Contains("can’t be used for", Refused(app, kimi));
         Assert.Empty(store.Saved());
     }
 
@@ -408,6 +408,41 @@ public sealed class OwnFolderTests : IDisposable
             Assert.StartsWith(other.Root, added.HomeDir);
             Assert.Empty(Directory.EnumerateFileSystemEntries(added.HomeDir!));
         });
+    }
+
+    [Theory]
+    [InlineData(Provider.Claude, ".credentials.json", "projects/C--work/1.jsonl", "settings.json")]
+    [InlineData(Provider.ChatGpt, "auth.json", "sessions/2026/12/30/rollout-1.jsonl", "config.toml")]
+    public void An_app_with_a_window_gets_a_folder_of_ours_for_it(Provider app, params string[] files)
+    {
+        foreach (var file in files) temp.File("{}", ["person", "mine", .. file.Split('/')]);
+        Account its = null!;
+        Unchanged(() =>
+        {
+            Assert.Equal((1, true, true, false), store.LookAtFolder(app, temp.At("person", "mine")) is var look ? (look.Conversations, look.HasSettings, look.HasSignIn, look.IsProfile) : default);
+            its = store.UseFolder(app, "side", temp.At("person", "mine"));
+            Assert.True(its.IsPersonsFolder && store.Saved().Single().IsPersonsFolder);
+            Assert.True(Files.Same(its.HomeDir!, temp.At("person", "mine")) && Files.IsInside(its.DataDir!, store.Root));
+            Assert.Equal(its.HomeDir, Launcher.CliPlan(its, @"C:\x\app.exe", []).Environment[AppParts.HomeVariable(app)!]);
+            Assert.Equal(its.HomeDir, AccountFolder.Of(its));
+            Assert.Contains("in the list already", Refused(app, temp.At("person", "mine")));
+            Assert.Contains("yourself", Refused(() => store.Remove(app, "side", deleteData: true)));
+            Assert.Empty(store.LeftFolders());
+            store.Remove(app, "side", deleteData: false);
+        });
+        // The one for the window can be cleared away as any other that was left.
+        Assert.Equal(store.WindowFolderOf(its), Assert.Single(store.LeftFolders()));
+    }
+
+    [Fact]
+    public void A_folder_of_the_window_of_Claude_is_used_as_an_imported_one()
+    {
+        foreach (var file in new[] { "Local State", "config.json", "claude_desktop_config.json" }) temp.File("{}", "person", "window", file);
+        var its = store.UseFolder(Provider.Claude, "side", temp.At("person", "window"));
+        Assert.True(its is { Imported: true, IsPersonsFolder: false } && Files.Same(its.DataDir!, temp.At("person", "window")) && Files.IsInside(its.HomeDir!, store.Root));
+        store.Remove(Provider.Claude, "side", deleteData: true);
+        Assert.True(File.Exists(temp.At("person", "window", "config.json")));
+        Assert.Contains("Nothing of ChatGPT", Refused(Provider.ChatGpt, temp.At("person", "window")));
     }
 
     [Fact]

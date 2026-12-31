@@ -33,8 +33,8 @@ public static partial class Erase
     internal static readonly IReadOnlySet<string> Items = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", "subscriptions.json",
-        "conversations.json", HarmlessSecrets.FileName, "limits.json", "tokens.json", "sync.json", "notices.jsonl", PastDictations.FileName, LeftWatch.FileName, StoppedWatch.FileName, CommandNews.FileName, ClaudeStop.FileName, "usage-log.txt", "usage-log.old.txt", ProblemLog.FileName, ProblemLog.OldName, "hooks left behind.txt", "wallpaper.jpg",
-        NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", "kept", "deleted", "exports", OnlinePages.FolderName, "short-commands", "short-commands-old",
+        "conversations.json", HarmlessSecrets.FileName, ChosenPrograms.FileName, AppLock.FileName, WebFolder.FileName, WebFolder.MirrorName, WebFolder.PendingName, "limits.json", "tokens.json", "sync.json", "notices.jsonl", PastDictations.FileName, LeftWatch.FileName, StoppedWatch.FileName, CommandNews.FileName, ClaudeStop.FileName, LastOpen.FileName, SignedAs.FileName, AccountBin.FileName, PreferredAccounts.FileName, RemovedKeys.FileName, ChatShares.FileName, SetupShare.FileName, SetupShare.FolderName, "usage-log.txt", "usage-log.old.txt", ProblemLog.FileName, ProblemLog.OldName, "hooks left behind.txt", "wallpaper.jpg",
+        NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", AccountPictures.FolderName, "kept", "deleted", "exports", OnlinePages.FolderName, "short-commands", "short-commands-old",
     };
     internal const string Aside = "erased OmniGraft files", Backups = "backups";
 
@@ -122,6 +122,7 @@ public static partial class Erase
     internal static string? InUse(AccountStore store, Account account, IReadOnlyList<Account> accounts, Asks asks)
     {
         if (account.LimitsOnly) return null;
+        if (AccountPlace.WhyMoving(store.Root, account) is { } moving) return moving;
         var all = accounts.Prepend(Account.Default(Provider.Claude)).ToList();
         try
         {
@@ -130,7 +131,7 @@ public static partial class Erase
             if (ChatResume.UserOf(account, all, isUnclear: true) is not null) return Phrase.Of("One of its conversations may be open in Claude Code. Close Claude Code first.");
         }
         catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException or InvalidOperationException) { return Phrase.Of("Windows doesn’t say whether it is open. Try again in a moment."); }
-        return store.OwnFolderOf(account) is { } folder ? Works(folder, asks) : null;
+        return (store.OwnFolderOf(account) ?? store.WindowFolderOf(account)) is { } folder ? Works(folder, asks) : null;
     }
 
     /// Seen before any account goes, with the same rules as in Rest.

@@ -43,6 +43,25 @@ internal sealed class LeftLine(LeftSpace left) : Observable
     public bool IsFree => waits.Length == 0 && !left.IsTooLong;
 }
 
+/// <summary>An account that was removed with its files, which are in the Recycle Bin.</summary>
+internal sealed class BinnedLine(BinnedAccount its) : Observable
+{
+    private Func<string> answer = () => "";
+    private bool isFree = true;
+    public BinnedAccount Its => its;
+    private string Said => StorageModel.NameOf(its.Account);
+    /// The label takes a single _ for a key.
+    public string Name => Said.Replace("_", "__");
+    /// For the search of the settings.
+    public override string ToString() => Name;
+    public string Text => its.IsOut ? Phrase.Of($"Removed {Wording.Day(its.At, DateTimeOffset.Now)}. Its files were taken out of the bin again.") : Phrase.Of($"Removed {Wording.Day(its.At, DateTimeOffset.Now)}.");
+    public string BackSpoken => Phrase.Of($"Bring back {Said}");
+    public string Answer => answer();
+    public void Say(Func<string> says) { answer = says; Changed(nameof(Answer)); }
+    public bool IsFree { get => isFree; set => Set(ref isFree, value); }
+    public void NamesChanged() => Changed("");
+}
+
 /// <summary>One line in the question before something is deleted.</summary>
 internal abstract class DeleteLine(string name, long bytes, string text, bool canChoose) : Observable
 {
@@ -100,8 +119,44 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     /// Told of the folders before they are shown, as nothing else knows their names.
     public Action<IReadOnlyList<LeftSpace>>? Found { get; init; }
 
+    /// Reads the list of accounts again when one came back.
+    public Func<Task>? Returned { get; init; }
+    public IReadOnlyList<BinnedLine> Binned { get; private set; } = [];
+    public bool HasBinned => Binned.Count > 0;
+
+    /// Quick, so it doesn't wait for the measuring. What can't be looked at isn't offered.
+    public async Task LookIntoBinAsync()
+    {
+        try
+        {
+            var all = await Task.Run(backend.Binned);
+            Binned = [.. all.Select(b => Binned.FirstOrDefault(l => l.Its == b) ?? new BinnedLine(b))];
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { Binned = []; }
+        Changed(nameof(Binned));
+        Changed(nameof(HasBinned));
+    }
+
+    /// What it is called now that it is back, or null when the line says why it isn't.
+    public async Task<string?> BringBackAsync(BinnedLine line)
+    {
+        if (!line.IsFree) return null;
+        line.IsFree = false;
+        line.Say(() => Phrase.Of("Bringing it back…"));
+        try
+        {
+            var back = await Task.Run(() => backend.BringBack(line.Its));
+            if (Returned is { } load) await load();
+            await LookIntoBinAsync();
+            return NameOf(back);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => Told(e, Phrase.Of("The account couldn’t be brought back."))); return null; }
+        finally { line.IsFree = true; }
+    }
+
     public void NamesChanged()
     {
+        foreach (var line in Binned) line.NamesChanged();
         if (report is not null) ShowBars(report);
         foreach (var line in Left) line.NamesChanged();
         Changed("");
@@ -144,7 +199,9 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     public bool CanShowOwn => work == Work.None && report?.Own.Total > 0;
     public string OwnNote => Joined(report is null or { IsWhole: false, Own.Total: 0 } ? IsMeasuring ? "" : Phrase.Of("Not measured yet.") : report.Own.Total == 0 ? Phrase.Of("None were found.")
         : Joined(Phrase.Of($"{Size(report.Own.Total)} in all."), report.CanFreeOwn > 0 ? Phrase.Of($"{Size(report.CanFreeOwn)} of it, logs and leftovers, can be deleted.") : Phrase.Of("There are no logs or leftovers to delete now.")), work is Work.ChoosingOwn or Work.CleaningOwn ? "" : Waits);
-    /// For the search of the settings, as the kinds stand only in the list that the button opens.
+    /// For the search of the settings.
+    public static string BinWords => Phrase.Of("restore undelete undo deleted");
+    /// The same, as the kinds stand only in the list that the button opens.
     public static string OwnWords => string.Join(' ', Enum.GetValues<OwnKind>().Where(k => k is not (OwnKind.Other or OwnKind.Notices or OwnKind.Dictations)).SelectMany(k => NameOf(k).Split(' ')).Select(w => w.ToLowerInvariant()).Where(w => w is not ("and" or "of" or "from")).Concat(Phrase.Of("clean up cleanup delete copies temporary model").Split(' ')).Distinct());
     public string OwnState => ownState();
     private void SayOwn(Func<string> its) { ownState = its; Changed(nameof(OwnState)); }
@@ -158,6 +215,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     public Task ComeAsync()
     {
         isHere = true;
+        _ = LookIntoBinAsync();
         if (work != Work.None) return Task.CompletedTask;
         ShowState();
         if (!wasLeft && !IsOld && (stoppedByPerson || report is { IsWhole: true })) return Task.CompletedTask;

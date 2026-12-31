@@ -39,6 +39,7 @@ internal partial class ShortDialog : Window
         Title = Phrase.Of($"Short command and project folders of {row.FullName}");
         WordLine.Note = Phrase.Of($"Starts {Command} as this account from any terminal. Plain “{Command}” doesn’t change");
         FolderLine.Note = Phrase.Of($"In them and in all below, “{Run}” uses this account when you name none. Plain “{Command}” doesn’t change");
+        PreferLine.Note = Phrase.Of($"In every folder that is tied to no account, “{Run}” uses this one. One account of each app can have this");
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -54,6 +55,7 @@ internal partial class ShortDialog : Window
             await ShowWordAsync(fill: true);
             await ShowFoldersAsync();
             await ShowItselfAsync();
+            await ShowPreferredAsync();
             Parts.IsEnabled = true;
             WordBox.Focus();
             WordBox.CaretIndex = WordBox.Text.Length;
@@ -175,6 +177,24 @@ internal partial class ShortDialog : Window
             Say(FolderNews, Problem.Describe(e, Phrase.Of("The project folders couldn’t be read.")));
         }
     }
+
+    private async Task ShowPreferredAsync()
+    {
+        try { PreferBox.IsChecked = await model.IsPreferredAsync(row); }
+        catch (Exception e)
+        {
+            PreferBox.IsEnabled = false;
+            Say(PreferText, Problem.Describe(e, Phrase.Of("This couldn’t be read.")));
+        }
+    }
+
+    private async void Prefer(object sender, RoutedEventArgs e) => await PreferAsync(PreferBox.IsChecked == true);
+    internal Task PreferAsync(bool on) => OnceAsync(async () =>
+    {
+        var problem = await model.PreferAsync(row, on);
+        await ShowPreferredAsync();
+        if (problem is null) Say(PreferText, ""); else Tell(PreferText, problem);
+    });
 
     private async Task ShowItselfAsync()
     {

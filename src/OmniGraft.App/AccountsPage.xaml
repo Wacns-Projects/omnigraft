@@ -106,7 +106,14 @@
             </StackPanel>
             <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
                        Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding TwinText}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
+                       Visibility="{Binding TwinText, Converter={StaticResource HasText}}" />
             <!-- On one line too, as the figures may be another person's. -->
+            <DockPanel Margin="0,4,0,0" Visibility="{Binding StrangerText, Converter={StaticResource HasText}}">
+              <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,2,8,0"
+                         Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="{local:Said Warning}" />
+              <TextBlock Text="{Binding StrangerText}" Style="{StaticResource Quiet}" />
+            </DockPanel>
             <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
                        Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
             <DockPanel Visibility="{Binding ShownNote, Converter={StaticResource HasText}}">
@@ -451,7 +458,11 @@
                      Visibility="{Binding HidesEverything, Converter={StaticResource Shown}}" />
           <!-- Two answers for all apps. Without anything to say, they take no room. -->
           <WrapPanel x:Name="StripPart" Margin="0,0,0,8">
-            <Button DataContext="{Binding MostLeft}" Style="{StaticResource StripButton}" />
+            <DockPanel DataContext="{Binding Best}">
+              <Button x:Name="BestOpen" DockPanel.Dock="Right" DataContext="{Binding Opens}" Content="{Binding Action}" Click="Open" MinWidth="64" Margin="-8,0,20,0" VerticalAlignment="Center"
+                      Visibility="{Binding FullName, Converter={StaticResource HasText}, FallbackValue=Collapsed, TargetNullValue=Collapsed}" AutomationProperties.Name="{Binding ActionSpoken}" />
+              <Button Style="{StaticResource StripButton}" />
+            </DockPanel>
             <Button DataContext="{Binding RunsOutFirst}" Style="{StaticResource StripButton}" />
           </WrapPanel>
           <ContentControl x:Name="BarKey" Focusable="False" />

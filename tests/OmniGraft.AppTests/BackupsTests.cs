@@ -754,4 +754,28 @@ public sealed partial class BackupsTests : IDisposable
         Its.Start();
         Assert.True(Its.Made().Single().IsLastGood);
     }
+
+    [Fact]
+    public void A_daily_backup_is_copied_to_a_second_folder_and_only_the_last_seven_stay_there()
+    {
+        var cloud = Directory.CreateDirectory(Path.Combine(root, "cloud")).FullName;
+        Assert.Throws<GraftException>(() => Its.Choose(new(In("nowhere"))));
+        Its.Choose(new(cloud));
+        for (var day = 0; day < 9; day++)
+        {
+            now = now.AddDays(1);
+            // One like the last isn't made again.
+            Set(s => s.AlertBelow = day % 2 == 0 ? 5 : 10);
+            Its.SaveDaily();
+        }
+        var there = Path.Combine(cloud, "OmniGraft backups", Environment.MachineName);
+        Assert.Equal(7, Directory.GetFiles(there).Length);
+        Assert.Equal(Path.GetFileName(Its.Made()[0].File), Directory.GetFiles(there).Select(Path.GetFileName).Max());
+        Directory.Delete(cloud, true);
+        now = now.AddDays(1);
+        Set(s => s.AlertBelow = 40);
+        // The one here is made all the same.
+        Assert.Contains("second folder", Assert.Throws<GraftException>(Its.SaveDaily).Message);
+        Assert.Equal(now.LocalDateTime.Date, Its.Made()[0].Made.LocalDateTime.Date);
+    }
 }

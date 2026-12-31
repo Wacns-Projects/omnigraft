@@ -84,7 +84,8 @@ internal sealed class ScreenWorker(string root, string version, Func<Account, st
     private Outcome Rename(Account account, string name)
     {
         var renamed = Store().Rename(account, name);
-        return Said(AccountCommands.AfterRename(Store(), renamed).Prepend($"It is now {title(renamed)}.").Concat(renamed.LimitsOnly ? [] : ["A desktop shortcut with the old name no longer works."]));
+        if (launcher is not null) Shortcuts.Renamed(account, renamed, launcher);
+        return Said(AccountCommands.AfterRename(Store(), renamed).Prepend($"It is now {title(renamed)}."));
     }
 
     private Outcome Move(Account account, bool down)

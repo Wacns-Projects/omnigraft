@@ -60,7 +60,7 @@ internal partial class MainWindow
         KeyTip.SetKeys(window, model.Keys);
         WindowFamily.Follow(window, model);
         FollowZoomKeys(window);
-        window.PreviewKeyDown += (_, e) => { if (!model.IsChoosingKey && model.Keys.Pressed(e) is { } action) e.Handled = Do(action, held: e.IsRepeat, window); };
+        window.PreviewKeyDown += (_, e) => { if (!model.IsChoosingKey && !Locking.Covers(window) && model.Keys.Pressed(e) is { } action) e.Handled = Do(action, held: e.IsRepeat, window); };
         window.KeyDown += (_, e) => PageKey(page, e);
         window.StateChanged += (_, _) =>
         {

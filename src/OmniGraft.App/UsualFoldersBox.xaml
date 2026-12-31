@@ -1,0 +1,34 @@
+<UserControl x:Class="OmniGraft.App.UsualFoldersBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <local:SettingCard Heading="Settings folder of your default accounts" Note="Choose one if you keep the settings of a command elsewhere. OmniGraft then reads it and starts the command with it; elsewhere, only a variable in Windows does that.">
+    <local:SettingLine x:Name="ClaudeLine" Text="Claude Code" Words="settings folder config home directory usual default account path choose CLAUDE_CONFIG_DIR CODEX_HOME" Note="Looking…">
+      <WrapPanel>
+        <Button x:Name="ClaudeButton" Tag="Claude" Content="Choose…" Click="Choose" Margin="0,2,0,2" AutomationProperties.Name="Choose the settings folder of Claude Code" />
+        <Button x:Name="ClaudeUsual" Tag="Claude" Content="Use the usual one" Click="UseUsual" Margin="8,2,0,2" Visibility="Collapsed" AutomationProperties.Name="Use the usual settings folder of Claude Code" />
+      </WrapPanel>
+    </local:SettingLine>
+    <local:SettingLine x:Name="ChatGptLine" Text="Codex" Words="settings folder config home directory usual default account path choose CLAUDE_CONFIG_DIR CODEX_HOME" Note="Looking…">
+      <WrapPanel>
+        <Button x:Name="ChatGptButton" Tag="ChatGpt" Content="Choose…" Click="Choose" Margin="0,2,0,2" AutomationProperties.Name="Choose the settings folder of Codex" />
+        <Button x:Name="ChatGptUsual" Tag="ChatGpt" Content="Use the usual one" Click="UseUsual" Margin="8,2,0,2" Visibility="Collapsed" AutomationProperties.Name="Use the usual settings folder of Codex" />
+      </WrapPanel>
+    </local:SettingLine>
+    <local:SettingLine x:Name="KimiLine" Text="Kimi Code" Words="settings folder config home directory usual default account path choose CLAUDE_CONFIG_DIR CODEX_HOME" Note="Looking…">
+      <WrapPanel>
+        <Button x:Name="KimiButton" Tag="Kimi" Content="Choose…" Click="Choose" Margin="0,2,0,2" AutomationProperties.Name="Choose the settings folder of Kimi Code" />
+        <Button x:Name="KimiUsual" Tag="Kimi" Content="Use the usual one" Click="UseUsual" Margin="8,2,0,2" Visibility="Collapsed" AutomationProperties.Name="Use the usual settings folder of Kimi Code" />
+      </WrapPanel>
+    </local:SettingLine>
+    <local:SettingLine x:Name="GrokLine" Text="Grok Build" Words="settings folder config home directory usual default account path choose CLAUDE_CONFIG_DIR CODEX_HOME" Note="Looking…">
+      <WrapPanel>
+        <Button x:Name="GrokButton" Tag="Grok" Content="Choose…" Click="Choose" Margin="0,2,0,2" AutomationProperties.Name="Choose the settings folder of Grok Build" />
+        <Button x:Name="GrokUsual" Tag="Grok" Content="Use the usual one" Click="UseUsual" Margin="8,2,0,2" Visibility="Collapsed" AutomationProperties.Name="Use the usual settings folder of Grok Build" />
+      </WrapPanel>
+    </local:SettingLine>
+  </local:SettingCard>
+</UserControl>

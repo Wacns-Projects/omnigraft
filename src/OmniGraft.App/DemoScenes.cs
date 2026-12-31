@@ -27,6 +27,7 @@ internal static class DemoScenes
         new("many", () => Phrase.Of("Many accounts"), () => Phrase.Of("Shows a long list with many tags."), () => new() { HasMany = true }),
         new("used-up", () => Phrase.Of("A limit is used up"), () => Phrase.Of("Shows an account with nothing left of its 5-hour limit."), () => new() { HasUsedUp = true }),
         new("unpaid", () => Phrase.Of("A payment is overdue"), () => Phrase.Of("Shows a Claude account whose subscription wasn’t paid."), () => new() { IsUnpaid = true }),
+        new("blocked", () => Phrase.Of("An account is blocked"), () => Phrase.Of("Shows a Claude account that the service has blocked."), () => new() { IsBlocked = true }),
         new("update", () => Phrase.Of("An update of OmniGraft"), () => Phrase.Of("Shows a new version. Restarting to install it only closes the demo."), () => new() { NewVersion = "9.0.0", Downloads = true }),
         new("claude-closed", () => Phrase.Of("Claude closed your accounts"), () => Phrase.Of("Shows how to open them again after an update of Claude."), () => new DemoBackend { IsUpdated = true }.CloseExtras())
         {

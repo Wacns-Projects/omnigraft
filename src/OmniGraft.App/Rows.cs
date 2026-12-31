@@ -67,6 +67,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     private Account account = account;
     private bool installed = installed;
     private bool? isOpen;
+    /// Whether its files could only be deleted for good when it was last to go.
+    public bool IsBinRefused { get; set; }
     private bool isHidden;
     private SignIn? signIn;
     private IReadOnlyList<LimitRow> limits = [];
@@ -129,12 +131,16 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
         set
         {
             // Otherwise the next failure would bring back a reason from before a reading that worked.
-            if (!value) (IsUnpaid, Refused) = (false, null);
+            if (!value) (IsUnpaid, Refused, Block) = (false, null, null);
             Set(ref usageFailed, value);
         }
     }
     /// What the last reading failed with. A reading that works ends it.
     public bool IsUnpaid { get => usageFailed && field; set; }
+    /// The service has blocked the account, or wants it verified.
+    public BlockedException? Block { get => usageFailed ? field : null; set; }
+    public bool IsBlocked => Block is not null;
+    public string BlockSpoken => Phrase.Of($"Help page of {Providers.Label(account.Provider)} about this");
     /// Why the service doesn't let its limits be read. A wait that comes after it doesn't change that.
     public string? Refused { get => usageFailed ? field : null; set; }
     public bool Busy { get => busy; set { busy = value; Changed(""); } }
@@ -255,7 +261,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     /// The same for accounts that use up one allowance, by the last answer.
     public string? Allowance { get; set; }
     /// What the sign-in itself says goes first, as that is known before anything is read.
-    public string? Shares => account.Paused ? null : signIn?.Allowance ?? Allowance;
+    public string? Shares => account.Paused || account is { LimitsOnly: true, Provider: Provider.ChatGpt } ? null : signIn?.Allowance ?? Allowance;
     public AccountRow? SharesWith { get; set; }
     /// All entries that certainly use its allowance, itself among them. Empty when it is alone.
     public IReadOnlyList<AccountRow> Joined { get; set; } = [];
@@ -288,6 +294,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public string Letter => HiddenNames.Letter(account);
     /// Under it, when the person chose one.
     public string? Colour => account.Colour;
+    /// In place of the letter, when the person chose one.
+    public string? Picture => HiddenNames.Picture(account);
     /// Under the name in the list. All else about the account is beside the list.
     public string Brief => string.Join(Phrase.Comma, new[] { isOpen == true ? State : "", OldBrief, signIn?.SignedIn == true && PlanText.Length > 0 ? PlanText : Identity }.Where(t => t.Length > 0));
     public string AppAndState => string.Join(Phrase.Comma, new[] { App, State }.Where(t => t.Length > 0));
@@ -306,9 +314,12 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public string RealNameShown => account.IsDefault ? Phrase.Of("Default", "an account") : account.Name;
     public string RealFullName => account.IsDefault ? FullName : Phrase.Of($"{App} account {account.Name}");
     public string Origin => account.IsDefault ? Phrase.Of($"{App}’s own account") : account.LimitsOnly ? Phrase.Of("Limits only, from another folder") : account.IsPersonsFolder ? Phrase.Of("In a folder of yours") : account.Imported ? Phrase.Of("From Claude Graft") : "";
+    /// Its command has a key or a token of its own instead of a sign-in.
+    public bool UsesKey { get; set { if (field == value) return; field = value; Changed(""); } }
     public string Identity => signIn switch
     {
         null => Phrase.Of("Checking sign-in…"),
+        { SignedIn: false } when UsesKey => Phrase.Of("Uses a key in the terminal"),
         { SignedIn: false } => Phrase.Of("Not signed in"),
         { Email.Length: > 0 } when hidesEmail => Phrase.Of(HiddenNames.Hides ? "Signed in" : "Signed in, email hidden"),
         { Email: { Length: > 0 } email } => email,
@@ -360,7 +371,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public bool Closes { get; set; }
     public string ActionSpoken => !busy ? PanelActionSpoken : Closes ? Phrase.Of($"Closing… {FullName}") : Phrase.Of($"Opening… {FullName}");
     public string MenuSpoken => Phrase.Of($"More for {FullName}");
-    public string Spoken => string.Join(Phrase.Comma, new[] { FullName, Badge, string.Join(Phrase.Comma, Tags), Origin, State, OldBrief, Identity, PlanText, PaidText, SignInEndText, Subscribed, Note, SharedText, ReadWith }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(Phrase.Comma, new[] { FullName, Badge, string.Join(Phrase.Comma, Tags), Origin, State, OldBrief, Identity, PlanText, PaidText, SignInEndText, Subscribed, Note, SharedText, TwinText, StrangerText, ReadWith }.Where(t => t.Length > 0));
 
     /// What a screen reader calls the item in the list.
     public override string ToString() => Spoken;
@@ -386,11 +397,11 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public bool LineSaysMost { get; set { if (field != value) { field = value; Changed(""); } } }
     private string StandingText => standing switch
     {
-        Standing.Unpaid => Phrase.Of("Payment overdue"), Standing.UsedUp => Phrase.Of("Used up"), Standing.Low => Phrase.Of("Low", "how much is left"), Standing.ResetsSoon => Phrase.Of("Use soon"),
+        Standing.Blocked => Phrase.Of("Blocked", "an account"), Standing.Verify => Phrase.Of("Verify first", "an account"), Standing.Unpaid => Phrase.Of("Payment overdue"), Standing.UsedUp => Phrase.Of("Used up"), Standing.Low => Phrase.Of("Low", "how much is left"), Standing.ResetsSoon => Phrase.Of("Use soon"),
         Standing.MostLeft => Phrase.Of("Most left", "an account"), _ => "",
     };
     public string? BadgeHelp => standing == Standing.ResetsSoon && Badge.Length > 0 ? Phrase.Of("A longer limit resets within a day, and a good part of it is still unused") : null;
-    public bool IsUrgent => standing is Standing.Unpaid or Standing.UsedUp or Standing.Low;
+    public bool IsUrgent => standing is Standing.Blocked or Standing.Verify or Standing.Unpaid or Standing.UsedUp or Standing.Low;
 
     public Layout Layout { get => layout; set { if (layout != value) { (layout, unfolded) = (value, false); Changed(""); } } }
     public bool CanFold => layout == Layout.Lines || layout == Layout.FoldPlenty && HasPlenty;

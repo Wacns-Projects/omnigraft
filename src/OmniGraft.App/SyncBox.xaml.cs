@@ -32,7 +32,7 @@ internal partial class SyncBox : UserControl
     {
         await Model!.ComeAsync();
         var dialog = new SyncDialog(Model);
-        if (!Ask(dialog)) return;
+        if (!Ask(dialog)) { await Model.DropAsync(); return; }
         await Model.TurnOnAsync(dialog.Folder, dialog.Groups, dialog.Without);
         Answer(SetUpButton);
     }

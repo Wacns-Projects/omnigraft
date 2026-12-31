@@ -22,6 +22,9 @@ public sealed record SignIn(bool? SignedIn, string? Email)
     /// and an email address can be in several workspaces. Only to compare entries with. Never shown, and saved only as ReadGate.CodeOf.
     public string? Allowance { get; init; }
 
+    /// Tells the workspaces of one ChatGPT sign-in apart: the plan and the end of its ID. The sign-in holds no name of it.
+    public (string Plan, string End)? Workspace { get; init; }
+
     /// Usage.ClaudeLoginsOf, where it was asked for.
     public ClaudeLogins? Claude { get; init; }
 
@@ -64,6 +67,11 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         ? Phrase.Of("Sign in with your email address and the code Claude emails you, not with Google, your company or an emailed link: those finish in the browser, which can sign in your usual Claude instead.")
         : null;
 
+    /// What to ask before an app opens in which somebody is about to sign in with that risk, or null.
+    public static string? Question(Account account, SignIn? now) => account is { IsDefault: false, LimitsOnly: false } && now is { SignedIn: false } or { OutOfApp: true } && Caution(account.Provider) is { } caution
+        // It names no account, as names can be hidden.
+        ? $"{Phrase.Of("Nobody is signed in to this app yet, and one way to do it is risky.")} {caution}" : null;
+
     /// The same, for the folders given.
     internal static SignIn Read(Provider provider, string? dataDir, string homeDir)
     {
@@ -80,6 +88,7 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         catch (Exception) { return Unknown; }
     }
 
+    internal static SignIn OfCodexIn(string home) => ChatGpt(Path.Combine(home, "auth.json"));
     private static SignIn ChatGpt(string file)
     {
         if (!File.Exists(file)) return new(false, null);
@@ -89,7 +98,8 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         if (!signedIn) return new(false, null);
         var claims = Claims(tokens.Field("id_token").Text());
         var email = claims.Field("email").Text();
-        return new(true, email) { Paid = PaidIn(claims), Allowance = AllowanceOf(tokens.Field("account_id").Text(), email) };
+        return new(true, email) { Paid = PaidIn(claims), Allowance = AllowanceOf(tokens.Field("account_id").Text(), email),
+            Workspace = claims.Field("https://api.openai.com/auth").Field("chatgpt_plan_type").Text() is { Length: > 0 and < 40 } plan && tokens.Field("account_id").Text() is { Length: > 8 } id ? (plan, id[^4..]) : null };
     }
 
     /// The IDs of the person and the account signed in there, to compare them with others on this PC. Null when unknown.

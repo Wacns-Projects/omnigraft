@@ -11,11 +11,15 @@ internal static class Help
               --folder <folder>              Only for Kimi and Grok: use a data folder that you made yourself, where it is
           rename <app> <old> <new>           Give an account another name
           remove <app> <name>                Take an account off the list and keep its files
-              --delete-data                  Delete its files too, after asking
+              --delete-data                  Put its files into the Recycle Bin, after asking
+              --for-good                     Delete its files for good, after asking
               --yes                          Don't ask
+          restore [<app> <removed>]          Bring back a removed account whose files are in the Recycle Bin, or list them
           import claude-graft                Add the profiles you made in Claude Graft
           import codex-switcher              Add the accounts in Codex Account Switcher, by name
               --with-logins                  Bring their logins too. Stop using the Switcher for them
+          import other-tools                 The same for codex-auth, caam, claude-swap and codex-switcher. --with-logins
+                                             brings those of ChatGPT that codex-auth and caam keep
           import <file>                      Add accounts from a file that 'export' made, or a ChatGPT login from
                                              the auth.json of Codex, after showing what is in it
               --yes                          Don't ask
@@ -32,7 +36,8 @@ internal static class Help
               --before <name>, --after <name>, --first, --last
 
         Desktop apps
-          open <app> <name>                  Open the app as an account. Kimi and Grok start in this terminal
+          open <app> [<name>]                Open the app as an account, or as the one you prefer. Kimi and Grok start
+                                             in this terminal
           close <app> <name> [--quit]        Ask the app to close, or stop it for good
           shortcut <app> <name>              Put a shortcut for an account on the desktop
           web <app> <name>                   Open claude.ai, chatgpt.com or the Google Account page as an account, in your
@@ -65,10 +70,19 @@ internal static class Help
 
         Command line
           run <app> [<name>] [--] [args...]  Run claude, codex, agy, kimi or grok as an account. Without a name, as the one that this
-                                             folder or the nearest one above it is tied to with 'project'. Then put -- before a word for that command
+                                             folder or the nearest one above it is tied to with 'project', or else the one you
+                                             chose with 'prefer'. Then put -- before a word for that command
           project [--json]                   Show which folders are tied to which accounts
           project <app> <name> [<folder>]    Tie a folder, and all below it, to an account. This folder if you name none
           project <app> --remove [<folder>]  Untie it
+          prefer                             Show which accounts are used when you name none
+          prefer <app> <name>                Use this account of an app when you name none
+          prefer <app> --remove              Ask for a name again
+          share                              Show which accounts share conversations
+          share <app> <name>                 Bring what it shares in step now
+          share <app> <name> <other>         Let two accounts show the same conversations
+          unshare <app> <name>               Let it go back to its own
+              --keep                         Keep the conversations that came from the others
           alias [--json]                     Show the short commands
           alias <app> <name> <word>          Start this account's command from any terminal by a word such as claude-work.
                                              Asks before it adds the folder of these commands to your PATH
@@ -76,6 +90,8 @@ internal static class Help
           alias <app> <name> --remove        Take it away. The last one takes the folder out of your PATH
           alias <word> --remove              The same by its word, also when its account is gone
           alias omnigraft [--yes|--remove]   Let terminals find the omnigraft command itself, in the same way
+          linux <app> <name>                 Run claude, codex, kimi or grok inside Linux on Windows (WSL) as this account, with
+                                             the command that is installed there. Not while Windows uses the account
           login <app> <name>                 Sign that command in
               --region <region>              Only for Kimi: global for kimi.ai, or mainland-cn for kimi.com
 

@@ -33,6 +33,8 @@ public sealed record Chat(Account Home, string Id, string File, string Title, st
 
     /// The app has a list, and this isn't in it. Only for Codex.
     public bool IsUnlisted { get; init; }
+    /// The same for the Claude app, in whose list most conversations of the command never are.
+    public bool MissesInClaude { get; init; }
 
     /// When the tool deletes it, unless it is used until then. Null when it never does.
     public DateTimeOffset? EndsOn { get; init; }

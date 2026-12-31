@@ -23,6 +23,7 @@ internal sealed class AgentRow(Agent agent) : TalkRow
     public Provider Provider => Agent.Home.Provider;
     public string Letter { get; private set; } = "";
     public string? Colour => Agent.Home.Colour;
+    public string? Picture { get; private set; }
     /// Its account and project, without what it waits for.
     public string Place { get; private set; } = "";
     /// Only while it waits, because that is what the person came for.
@@ -63,8 +64,9 @@ internal sealed class AgentRow(Agent agent) : TalkRow
         heading = first > 0 ? $"{StateText} ({Numbers.Count(first)})" : "";
         Steps = agent.Steps.Select(HiddenNames.Own).ToList();
         Letter = LetterOf(agent.Home);
+        Picture = HiddenNames.Picture(agent.Home);
         CacheText = AgentsModel.CacheOf(agent.Cache, now);
-        var next = string.Join("\n", [CacheText, Letter, Colour ?? "", Title, $"{agent.State}", Time, Detail, Heading, $"{isLast}", Warning, .. Steps]);
+        var next = string.Join("\n", [CacheText, Letter, Colour ?? "", Picture ?? "", Title, $"{agent.State}", Time, Detail, Heading, $"{isLast}", Warning, .. Steps]);
         if (next == shown) return;
         shown = next;
         Changed("");

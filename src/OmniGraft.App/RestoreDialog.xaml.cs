@@ -173,8 +173,8 @@ internal partial class RestoreDialog : Window
             + (line.ComesPaused ? " " + Phrase.Of("It comes back paused, as its sign-in may be in use on another PC by now.") : ""),
         RestoreKind.Leaves => Phrase.Of("Came with the restore and leaves the list. Its folder stays, unless it is still empty."),
         RestoreKind.New => Phrase.Of("Is added. Its folder isn’t here, so it needs a sign-in."),
-        _ when AppParts.CanUseFolder(line.App) => Phrase.Of("Is left out. You made its folder yourself, so add it again with Add account."),
-        _ => Phrase.Of("Is left out. Its folder belongs to another tool, so add it from there."),
+        _ when !AppParts.HasDesktop(line.App) => Phrase.Of("Is left out. You made its folder yourself, so add it again with Add account."),
+        _ => Phrase.Of("Is left out. Its folder isn’t from OmniGraft, so import it or choose the folder again with Add account."),
     };
 
     private void Count(object sender, RoutedEventArgs e)

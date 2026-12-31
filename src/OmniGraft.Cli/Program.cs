@@ -102,8 +102,9 @@ static async Task<int> Dispatch(string[] args)
         case "add":
             var own = TakeValue(ref rest, "--folder", "a folder");
             return own is null ? Add(Read(rest, AccountCommands.AddUsage, 2, 2)) : Say(AccountCommands.AddFolder(Store(), Read(rest, AccountCommands.AddUsage, 2, 2), own));
-        case "open": return Open(Read(rest, "omnigraft open <app> <name>", 2, 2));
+        case "open": return Open(Read(rest, "omnigraft open <app> [<name>]", 1, 2));
         case "close": return Close(Read(rest, "omnigraft close <app> <name> [--quit]", 2, 2, "--quit"));
+        case "linux": return InLinux(Read(rest, "omnigraft linux <app> <name>", 2, 2));
         case "login":
             var region = TakeValue(ref rest, "--region", "global or mainland-cn");
             return Login(Read(rest, "omnigraft login <app> <name> [--region <region>]", 2, 2), region);
@@ -138,8 +139,11 @@ static async Task<int> Dispatch(string[] args)
             if (asked.Words.Length == 2) places = places.Where(a => a.Name.Equals(asked.Words[1], StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } its ? its : [Chosen(asked)];
             return SecretsCommand.Run(home, places, asked.Has("--json"), Console.Out, Console.IsErrorRedirected ? null : Console.Error);
         case "rename": return Rename(Read(rest, "omnigraft rename <app> <old> <new>", 3, 3));
-        case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
-        case "import": RefuseTypedPassword(rest); return Import(Read(rest, "omnigraft import claude-graft|codex-switcher|<file> [--with-logins] [--yes]", 1, 1, "--with-logins", "--yes"));
+        case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data|--for-good] [--yes]", 2, 2, "--delete-data", "--for-good", "--yes"));
+        case "share": return Share(Read(rest, "omnigraft share [<app> <name> [<other>]]", 0, 3));
+        case "unshare": return Unshare(Read(rest, "omnigraft unshare <app> <name> [--keep]", 2, 2, "--keep"));
+        case "restore": return Restore(Read(rest, "omnigraft restore [<app> <removed>]", 0, 2));
+        case "import": RefuseTypedPassword(rest); return Import(Read(rest, "omnigraft import claude-graft|codex-switcher|other-tools|<file> [--with-logins] [--yes]", 1, 1, "--with-logins", "--yes"));
         case "export": RefuseTypedPassword(rest); return Export(Read(rest, "omnigraft export <file> [<app> [<name>]] [--with-logins]", 1, 3, "--with-logins"));
         case "tags": return Say(AccountCommands.Tags(Store(), ReadText(rest, AccountCommands.TagsUsage, "--add", "--remove", "--clear")));
         case "note": return Say(AccountCommands.Note(Store(), ReadText(rest, AccountCommands.NoteUsage, "--clear")));
@@ -154,6 +158,7 @@ static async Task<int> Dispatch(string[] args)
             var project = Read(rest, AccountCommands.ProjectUsage, 0, 3, "--remove", "--json");
             if (project.Has("--json")) { WriteJson(AccountCommands.ProjectList(Store(), project)); return 0; }
             return Say(AccountCommands.Project(Store(), project, Environment.CurrentDirectory));
+        case "prefer": return Say(AccountCommands.Prefer(Store(), Read(rest, AccountCommands.PreferUsage, 0, 2, "--remove")));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
         case "web": return Web(Read(rest, "omnigraft web <app> <name> [chats | projects | artifacts | usage]", 2, 3));
         case "hooks": return Hooks(Read(rest, "omnigraft hooks [remove]", 0, 1));

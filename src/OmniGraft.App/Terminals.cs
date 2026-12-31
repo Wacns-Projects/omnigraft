@@ -120,6 +120,14 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
 
     public void SignIn(Account account, string? region = null) => Open(tool(account), CommandTool.Login(account, region), null, account);
 
+    /// Said here rather than in a terminal.
+    public void OpenLinux(Account account)
+    {
+        if (Linux.Refusal(account) is { } why) throw new GraftException(why);
+        var there = Starts.Look(account).Folder;
+        Open(tool(account), CommandTool.InLinux(account), there.Length == 0 ? null : there, account);
+    }
+
     public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null)
     {
         var all = store.All();

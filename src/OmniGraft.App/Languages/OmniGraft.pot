@@ -84,6 +84,16 @@ msgstr ""
 msgid "Restart…"
 msgstr ""
 
+#: AccountPane.xaml
+#: AccountsPage.xaml
+msgid "Warning"
+msgstr ""
+
+#. It is a button.
+#: AccountPane.xaml
+msgid "That’s right"
+msgstr ""
+
 #. It is a heading.
 #: AccountPane.xaml
 #: MiniLimitsDialog.xaml
@@ -103,6 +113,11 @@ msgstr ""
 #: TokensPage.xaml
 #: TrayPanel.xaml
 msgid "Problem"
+msgstr ""
+
+#. It is a button.
+#: AccountPane.xaml
+msgid "Help page"
 msgstr ""
 
 #. It is a name.
@@ -160,6 +175,7 @@ msgstr ""
 #: AccountsPage.Several.cs
 #: AccountsPage.xaml.cs
 #: BackgroundBox.xaml
+#: HealthBox.xaml
 #: PlacesDialog.xaml
 #: SubscriptionsPage.xaml
 msgid "Remove…"
@@ -252,6 +268,7 @@ msgstr ""
 
 #. It is a button.
 #: AccountsPage.xaml
+#: BackupModel.cs
 #: ChatsPage.xaml
 #: HealthModel.cs
 #: SecretsModel.cs
@@ -262,13 +279,10 @@ msgstr ""
 msgid "Stop updating Claude"
 msgstr ""
 
-#: AccountsPage.xaml
-msgid "Warning"
-msgstr ""
-
 #. It is a name.
 #: AccountsPage.xaml
 #: ExportAccountsDialog.xaml
+#: ShareDialog.xaml
 msgctxt "a heading"
 msgid "Accounts"
 msgstr ""
@@ -498,7 +512,15 @@ msgid "Open terminal in another folder…"
 msgstr ""
 
 #: AccountsPage.xaml.cs
+msgid "Open terminal in Linux"
+msgstr ""
+
+#: AccountsPage.xaml.cs
 msgid "Chats, projects and artifacts online…"
+msgstr ""
+
+#: AccountsPage.xaml.cs
+msgid "Usage and chats online…"
 msgstr ""
 
 #: AccountsPage.xaml.cs
@@ -530,6 +552,10 @@ msgid "Status line in the terminal…"
 msgstr ""
 
 #: AccountsPage.xaml.cs
+msgid "Keep this sign-in as an account…"
+msgstr ""
+
+#: AccountsPage.xaml.cs
 msgid "Colour, tags and note…"
 msgstr ""
 
@@ -539,6 +565,34 @@ msgstr ""
 
 #: AccountsPage.xaml.cs
 msgid "Short command and project folders…"
+msgstr ""
+
+#: AccountsPage.xaml.cs
+msgid "Share conversations…"
+msgstr ""
+
+#: AccountsPage.xaml.cs
+msgid "Share setup…"
+msgstr ""
+
+#: AccountsPage.xaml.cs
+msgid "Move its files…"
+msgstr ""
+
+#: AccountsPage.xaml.cs
+msgid "Move its files back"
+msgstr ""
+
+#: AccountsPage.xaml.cs
+msgid "Google Cloud project…"
+msgstr ""
+
+#: AccountsPage.xaml.cs
+msgid "Login file…"
+msgstr ""
+
+#: AccountsPage.xaml.cs
+msgid "Repair command sandbox…"
 msgstr ""
 
 #: AccountsPage.xaml.cs
@@ -589,7 +643,7 @@ msgid "Bring the saved logins for {0} too, so you don’t have to sign in again?
 msgstr ""
 
 #: AccountsPage.xaml.cs
-msgid "Quit Codex Account Switcher first, and stop using it for these accounts afterwards: a login used by both apps can stop working."
+msgid "Quit the other tool first, and stop using it for these accounts afterwards: a login used by both can stop working."
 msgstr ""
 
 #: AccountsPage.xaml.cs
@@ -600,6 +654,20 @@ msgstr ""
 #: AccountsPage.xaml.cs
 #: ImportAccountsDialog.xaml
 msgid "Import accounts"
+msgstr ""
+
+#: AccountsPage.xaml.cs
+msgid "Choose a folder for the files of this account"
+msgstr ""
+
+#. {0}: row.FullName
+#: AccountsPage.xaml.cs
+msgid "Move the files of {0} back into OmniGraft’s folder?"
+msgstr ""
+
+#. {0}: row.FullName
+#: AccountsPage.xaml.cs
+msgid "Move the files of {0} there, with its sign-in and conversations? The drive has to be there whenever you open the account."
 msgstr ""
 
 #. {0}: page
@@ -778,7 +846,9 @@ msgstr ""
 #: CommandsDialog.xaml.cs
 #: MadeFilesModel.cs
 #: MainModel.Guide.cs
+#: ProgramsBox.xaml
 #: SettingsPage.xaml
+#: UsualFoldersBox.xaml
 msgid "Looking…"
 msgstr ""
 
@@ -1272,12 +1342,16 @@ msgstr ""
 #: LimitWindow.xaml
 #: LimitsDialog.xaml
 #: LinkOfferBox.xaml
+#: LoginFileDialog.xaml
 #: MiniLimitsDialog.xaml
 #: NewsWindow.xaml
 #: PastNoticesDialog.xaml
 #: PlacesDialog.xaml
 #: PricesDialog.xaml
+#: ProjectDialog.xaml
 #: ReportDialog.xaml
+#: SetupDialog.xaml
+#: ShareDialog.xaml
 #: SharePictureDialog.xaml
 #: ShortDialog.xaml
 #: SignInsDialog.xaml
@@ -1291,6 +1365,7 @@ msgstr ""
 
 #. It is a name.
 #: AnswersDialog.xaml
+#: UsualFoldersBox.xaml
 msgid "Claude Code"
 msgstr ""
 
@@ -1348,6 +1423,7 @@ msgstr ""
 
 #. It is a name.
 #: AnswersDialog.xaml
+#: UsualFoldersBox.xaml
 msgid "Codex"
 msgstr ""
 
@@ -1710,6 +1786,7 @@ msgstr ""
 #: RestoreDialog.xaml
 #: SeveralDialog.xaml
 #: StartDialog.xaml
+#: StorageServiceDialog.xaml
 #: SubscriptionDialog.xaml
 #: SyncBackDialog.xaml
 #: SyncDialog.xaml
@@ -2263,7 +2340,9 @@ msgstr ""
 msgid "Paste this line into PowerShell. For another account, first choose “Open terminal as this account” in its menu."
 msgstr ""
 
+#. It is a name.
 #: AskUsageDialog.xaml.cs
+#: ProgramsBox.xaml
 msgid "Claude app"
 msgstr ""
 
@@ -2487,11 +2566,15 @@ msgstr ""
 #. It is a button.
 #: BackgroundBox.xaml
 #: BackupBox.xaml
+#: BackupModel.cs
+#: DetailsDialog.xaml
 #: PanelBox.xaml
+#: ProgramsBox.xaml
 #: SchemeBox.xaml
 #: SettingsPage.xaml
 #: StorageBox.xaml
 #: TrayIconBox.xaml
+#: UsualFoldersBox.xaml
 msgid "Choose…"
 msgstr ""
 
@@ -2508,10 +2591,13 @@ msgid "Remove picture"
 msgstr ""
 
 #: BackgroundBox.xaml.cs
+#: DetailsDialog.xaml
+#: DetailsDialog.xaml.cs
 msgid "Choose a picture"
 msgstr ""
 
 #: BackgroundBox.xaml.cs
+#: DetailsDialog.xaml.cs
 msgid "Pictures (*.png, *.jpg, *.jpeg, *.bmp)"
 msgstr ""
 
@@ -2559,6 +2645,35 @@ msgstr ""
 #. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
 #: BackupBox.xaml
 msgid "automatic daily backup"
+msgstr ""
+
+#. It is a name.
+#: BackupBox.xaml
+msgid "Keep a copy in a second folder"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: BackupBox.xaml
+msgid "cloud onedrive google drive dropbox usb online storage"
+msgstr ""
+
+#. It is a name.
+#: BackupBox.xaml
+msgid "Back up sign-ins too"
+msgstr ""
+
+#: BackupBox.xaml
+msgid "Encrypted for your Windows user, and only on this PC. Put back only for an account that has lost its own."
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: BackupBox.xaml
+msgid "logins tokens credentials restore lost"
+msgstr ""
+
+#. It is a button.
+#: BackupBox.xaml
+msgid "Put back lost sign-ins"
 msgstr ""
 
 #. It is a heading.
@@ -2660,6 +2775,10 @@ msgstr ""
 msgid "Save a backup"
 msgstr ""
 
+#: BackupBox.xaml.cs
+msgid "Choose a second folder for backups"
+msgstr ""
+
 #: BackupModel.cs
 msgid "Once a day, when something changed. The last 1 is kept in OmniGraft’s folder."
 msgid_plural "Once a day, when something changed. The last {count} are kept in OmniGraft’s folder."
@@ -2708,6 +2827,34 @@ msgstr ""
 
 #: BackupModel.cs
 msgid "It couldn’t be done."
+msgstr ""
+
+#. {0}: HiddenNames.Folder(folder)
+#: BackupModel.cs
+msgid "Each daily backup is copied to {0} too."
+msgstr ""
+
+#: BackupModel.cs
+msgid "A copy of each daily backup in a folder of your choice, such as one of OneDrive or on another drive."
+msgstr ""
+
+#: BackupModel.cs
+#: MainModel.Accounts.cs
+#: UsualTerminal.cs
+msgid "The choice couldn’t be saved."
+msgstr ""
+
+#: BackupModel.cs
+msgid "No account lacks a sign-in that is in the backup."
+msgstr ""
+
+#. {0}: MainModel.Listed([.. back.Select(HiddenNames.Name)])
+#: BackupModel.cs
+msgid "Put back for {0}. If the app asks to sign in anyway, the copy was too old."
+msgstr ""
+
+#: BackupModel.cs
+msgid "The sign-ins couldn’t be put back."
 msgstr ""
 
 #: BackupModel.cs
@@ -2802,6 +2949,19 @@ msgstr ""
 #: AccountStore.Backup.cs
 #: Backups.cs
 msgid "{0} can’t be opened now, so nothing was changed. Another program may be using it. Try again in a moment."
+msgstr ""
+
+#: Backups.cs
+msgid "This folder isn’t there."
+msgstr ""
+
+#: Backups.cs
+msgid "The second folder for backups isn’t there. The backup in OmniGraft’s own folder is made as always."
+msgstr ""
+
+#. {0}: e.Message
+#: Backups.cs
+msgid "The copy in the second folder couldn’t be made. {0}"
 msgstr ""
 
 #. {0}: Names(found.Files)
@@ -3548,6 +3708,7 @@ msgstr ""
 #. {0}: what
 #. {1}: name
 #: ChatModel.cs
+#: ClaudeSignIns.cs
 #: KeysDialog.xaml.cs
 #: MainModel.Tray.cs
 msgid "{0}: {1}"
@@ -3950,6 +4111,19 @@ msgstr ""
 msgid "OmniGraft can’t continue conversations of {0} in another folder."
 msgstr ""
 
+#: ChatModel.cs
+msgid "Its cached text has run out, so the next message reads the whole conversation anew and costs more."
+msgstr ""
+
+#. {0}: Wording.In(cache.Until, now)
+#: ChatModel.cs
+msgid "Its cached text is kept {0}. After that, the next message costs more."
+msgstr ""
+
+#: ChatModel.cs
+msgid "For another account it costs more at once."
+msgstr ""
+
 #. {0}: ChatsModel.TitleOf(signer)
 #. {1}: ChatsModel.TitleOf(Chat.Home)
 #: ChatModel.cs
@@ -4219,8 +4393,18 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ChatsModel.cs
+msgid "Adding it to the list…"
+msgstr ""
+
+#: ChatsModel.cs
 msgid "Asking Codex…"
 msgstr ""
+
+#: ChatsModel.cs
+msgid "1 conversation is in the Claude app’s list now."
+msgid_plural "{count} conversations are in the Claude app’s list now."
+msgstr[0] ""
+msgstr[1] ""
 
 #: ChatsModel.cs
 msgid "1 conversation is in ChatGPT’s list again."
@@ -4873,6 +5057,16 @@ msgstr[1] ""
 
 #: ChatsPage.xaml.cs
 msgid "Save for another PC…"
+msgstr ""
+
+#: ChatsPage.xaml.cs
+msgid "Show 1 conversation in the Claude app"
+msgid_plural "Show {count} conversations in the Claude app"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ChatsPage.xaml.cs
+msgid "Show in the Claude app"
 msgstr ""
 
 #: ChatsPage.xaml.cs
@@ -5698,6 +5892,33 @@ msgstr ""
 msgid "The app’s saved key has run out. Opening Claude renews it."
 msgstr ""
 
+#: ClaudeSignIns.cs
+msgctxt "after the name of a program"
+msgid "not signed in"
+msgstr ""
+
+#. {0}: email
+#: ClaudeSignIns.cs
+msgctxt "after the name of a program"
+msgid "signed in, {0}"
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgctxt "after the name of a program"
+msgid "signed in"
+msgstr ""
+
+#. {0}: state
+#: ClaudeSignIns.cs
+msgid "ChatGPT app and Codex: {0}"
+msgstr ""
+
+#. {0}: space.Plan
+#. {1}: space.End
+#: ClaudeSignIns.cs
+msgid "Workspace: {0} plan, ID ends in {1}"
+msgstr ""
+
 #. {0}: same.Name
 #: ClaudeSignIns.cs
 msgctxt "inside a sentence"
@@ -5736,6 +5957,15 @@ msgstr ""
 #: MainModel.Reading.cs
 #: Rows.cs
 msgid "Usage couldn’t be read."
+msgstr ""
+
+#. {0}: state
+#: ClaudeSignIns.cs
+msgid "Antigravity: {0}"
+msgstr ""
+
+#: ClaudeSignIns.cs
+msgid "The app and the agy command can each have a sign-in. OmniGraft can’t tell which of them this one is."
 msgstr ""
 
 #. It is a name.
@@ -5981,6 +6211,11 @@ msgstr ""
 msgid "Update…"
 msgstr ""
 
+#. It is a button.
+#: CommandsDialog.xaml
+msgid "Use this one"
+msgstr ""
+
 #: CommandsDialog.xaml
 msgid "How to remove this copy"
 msgstr ""
@@ -5999,6 +6234,18 @@ msgstr ""
 #. It is a name.
 #: CommandsDialog.xaml
 msgid "Looking on this PC…"
+msgstr ""
+
+#. It is a button.
+#: CommandsDialog.xaml
+#: ImportAccountsDialog.xaml
+#: SettingsPage.xaml
+msgid "Choose a file…"
+msgstr ""
+
+#. It is a button.
+#: CommandsDialog.xaml
+msgid "Let OmniGraft choose"
 msgstr ""
 
 #. It is a button.
@@ -6062,6 +6309,11 @@ msgstr ""
 msgid "OmniGraft uses this one"
 msgstr ""
 
+#. {0}: copy.File
+#: CommandsDialog.xaml.cs
+msgid "Use {0} in OmniGraft"
+msgstr ""
+
 #. {0}: Name
 #. {1}: copy.File
 #: CommandsDialog.xaml.cs
@@ -6090,6 +6342,20 @@ msgstr ""
 #. {0}: copy.File
 #: CommandsDialog.xaml.cs
 msgid "Copy the command that removes {0}"
+msgstr ""
+
+#: CommandsDialog.xaml.cs
+msgid "You chose the copy that OmniGraft uses. Your own terminals still use the one that Windows finds."
+msgstr ""
+
+#. {0}: Name
+#: CommandsDialog.xaml.cs
+msgid "Choose a file for {0}"
+msgstr ""
+
+#. {0}: Name
+#: CommandsDialog.xaml.cs
+msgid "Let OmniGraft choose the copy of {0}"
 msgstr ""
 
 #: CommandsDialog.xaml.cs
@@ -6388,11 +6654,14 @@ msgid "A day off, and no working day comes before the reset."
 msgstr ""
 
 #: DemoBackend.Backup.cs
+#: DemoBackend.cs
 msgid "The demo changes nothing."
 msgstr ""
 
+#: AccountPlace.cs
 #: DemoBackend.Backup.cs
 #: Erase.cs
+#: SetupShare.cs
 msgid "It is open. Quit it first."
 msgstr ""
 
@@ -6445,6 +6714,11 @@ msgstr ""
 #: DemoBackend.cs
 #: StartFolder.cs
 msgid "Drive {0}: isn’t there now."
+msgstr ""
+
+#: DemoBackend.cs
+#: SyncFiles.cs
+msgid "The demo changes nothing on this PC."
 msgstr ""
 
 #: DemoBackend.cs
@@ -6701,6 +6975,14 @@ msgid "Shows a Claude account whose subscription wasn’t paid."
 msgstr ""
 
 #: DemoScenes.cs
+msgid "An account is blocked"
+msgstr ""
+
+#: DemoScenes.cs
+msgid "Shows a Claude account that the service has blocked."
+msgstr ""
+
+#: DemoScenes.cs
 msgid "An update of OmniGraft"
 msgstr ""
 
@@ -6828,6 +7110,29 @@ msgstr ""
 
 #. It is a name.
 #: DetailsDialog.xaml
+msgid "Picture"
+msgstr ""
+
+#: DetailsDialog.xaml
+msgid "It stands in the square in place of the letter. OmniGraft keeps a small copy."
+msgstr ""
+
+#. It is a button.
+#: DetailsDialog.xaml
+#: Dictation.cs
+#: RemoveDialog.xaml
+#: ShortDialog.xaml
+#: SyncBox.xaml
+#: WidgetsDialog.xaml
+msgid "Remove"
+msgstr ""
+
+#: DetailsDialog.xaml
+msgid "Remove the picture"
+msgstr ""
+
+#. It is a name.
+#: DetailsDialog.xaml
 #: NameDialog.xaml.cs
 msgid "Tags, with commas between them"
 msgstr ""
@@ -6864,6 +7169,15 @@ msgstr ""
 
 #. It is a name.
 #: DetailsDialog.xaml
+msgid "Refresh it"
+msgstr ""
+
+#: DetailsDialog.xaml
+msgid "Refresh its usage"
+msgstr ""
+
+#. It is a name.
+#: DetailsDialog.xaml
 msgid "Read limits with"
 msgstr ""
 
@@ -6891,9 +7205,12 @@ msgstr ""
 
 #. It is a button.
 #: DetailsDialog.xaml
+#: LoginFileDialog.xaml
 #: MessageServiceDialog.xaml
 #: NameDialog.xaml.cs
+#: ProjectDialog.xaml
 #: ProxyDialog.xaml
+#: SetupDialog.xaml
 #: SeveralDialog.xaml
 #: ShortDialog.xaml
 #: StartDialog.xaml
@@ -6916,6 +7233,10 @@ msgid "None"
 msgstr ""
 
 #: DetailsDialog.xaml.cs
+msgid "Like the others"
+msgstr ""
+
+#: DetailsDialog.xaml.cs
 msgid "Tags can’t be changed now, as they couldn’t be read. Everything else here can be saved."
 msgstr ""
 
@@ -6925,15 +7246,6 @@ msgstr ""
 
 #: Dictation.cs
 msgid "This PC’s processor isn’t supported. Recognising speech needs one with AVX2."
-msgstr ""
-
-#. It is a button.
-#: Dictation.cs
-#: RemoveDialog.xaml
-#: ShortDialog.xaml
-#: SyncBox.xaml
-#: WidgetsDialog.xaml
-msgid "Remove"
 msgstr ""
 
 #: Dictation.cs
@@ -7037,6 +7349,7 @@ msgid "It was removed from this PC."
 msgstr ""
 
 #: Dictation.cs
+#: HealthModel.cs
 msgid "It couldn’t be removed."
 msgstr ""
 
@@ -8003,13 +8316,15 @@ msgid "Logins"
 msgstr ""
 
 #: ExportAccountsDialog.xaml
-msgid "Include the logins of ChatGPT, behind a password"
+msgid "Include the logins, behind a password"
 msgstr ""
 
 #. It is a name.
 #: ExportAccountsDialog.xaml
+#: Locking.cs
 #: ProxyDialog.xaml
 #: SecretRules.cs
+#: StorageServiceDialog.xaml
 msgid "Password"
 msgstr ""
 
@@ -8037,7 +8352,7 @@ msgid "There are no accounts to export yet. Those you add show up here."
 msgstr ""
 
 #: ExportAccountsDialog.xaml.cs
-msgid "Only logins of ChatGPT can be moved. Sign in once to the other accounts on the other PC. Conversations aren’t in the file either."
+msgid "Logins of ChatGPT and of the commands claude, kimi and grok move to the other PC. Sign in there once to the Claude app and to Antigravity. Conversations aren’t in the file."
 msgstr ""
 
 #: ExportAccountsDialog.xaml.cs
@@ -8131,6 +8446,7 @@ msgstr ""
 #: NameDialog.xaml
 #: ProxyDialog.xaml
 #: StartDialog.xaml
+#: StorageServiceDialog.xaml
 #: SubscriptionDialog.xaml
 msgid "Name"
 msgstr ""
@@ -8153,6 +8469,12 @@ msgstr ""
 
 #. {0}: label
 #: FolderDialog.xaml.cs
+msgid "The window of {0} gets a folder of its own, where you sign in once more."
+msgstr ""
+
+#. {0}: label
+#: FolderDialog.xaml.cs
+#: UsualFoldersBox.xaml.cs
 msgid "Choose the data folder of {0}"
 msgstr ""
 
@@ -8160,6 +8482,10 @@ msgstr ""
 #: SyncDialog.xaml.cs
 #: SyncModel.cs
 msgid "Looking at the folder…"
+msgstr ""
+
+#: FolderDialog.xaml.cs
+msgid "A folder of the Claude app’s window. Claude Code gets one of its own."
 msgstr ""
 
 #: FolderDialog.xaml.cs
@@ -8546,6 +8872,18 @@ msgstr ""
 msgid "The record couldn’t be saved in this folder."
 msgstr ""
 
+#. It is a button.
+#: HealthBox.xaml
+msgid "Protect…"
+msgstr ""
+
+#. It is a button.
+#: HealthBox.xaml
+#: OrderBox.xaml
+#: SyncBackDialog.xaml
+msgid "Put back"
+msgstr ""
+
 #. It is a heading.
 #: HealthBox.xaml
 msgid "Health check"
@@ -8571,6 +8909,31 @@ msgstr ""
 #: HealthBox.xaml
 #: HealthCheck.cs
 msgid "Worth knowing"
+msgstr ""
+
+#. It is a heading.
+#: HealthBox.xaml
+msgid "Removed keys"
+msgstr ""
+
+#. {0}: line.Name
+#: HealthBox.xaml.cs
+msgid "{0} is back in your Windows variables."
+msgstr ""
+
+#. {0}: Title
+#: HealthModel.cs
+msgid "Remove: {0}"
+msgstr ""
+
+#. {0}: Wording.At(its.At, now())
+#: HealthModel.cs
+msgid "Removed {0}"
+msgstr ""
+
+#. {0}: Name
+#: HealthModel.cs
+msgid "Put back {0}"
 msgstr ""
 
 #: HealthModel.cs
@@ -8635,6 +8998,38 @@ msgstr ""
 #. {0}: l.Title
 #: HealthModel.cs
 msgid "Worth knowing: {0}."
+msgstr ""
+
+#. {0}: string.Join(Phrase.Comma, line.Its.Removable)
+#: HealthModel.cs
+msgid "Remove {0} from your Windows variables? OmniGraft keeps it encrypted on this PC, and you can put it back here. Programs that need it stop working with it."
+msgid_plural "Remove {0} from your Windows variables? OmniGraft keeps them encrypted on this PC, and you can put them back here. Programs that need them stop working with them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: HealthModel.cs
+msgid "Removed. Programs that are open keep it until you open them again, OmniGraft too."
+msgstr ""
+
+#. {0}: line.About
+#: HealthModel.cs
+msgid "Leave the folders of {0} to your Windows user only? Other users of this PC, and programs that run as them, can’t open them any more. Administrators still can. To undo it, change the rights in the folder’s properties in Windows."
+msgstr ""
+
+#: HealthModel.cs
+msgid "Changing the rights… With many files this takes a while."
+msgstr ""
+
+#: HealthModel.cs
+msgid "Done. Other Windows users can’t read them any more."
+msgstr ""
+
+#: HealthModel.cs
+msgid "The rights couldn’t be changed."
+msgstr ""
+
+#: HealthModel.cs
+msgid "It couldn’t be put back."
 msgstr ""
 
 #: HealthModel.cs
@@ -8952,6 +9347,7 @@ msgid "Delete the folder “{0}” of a removed {1} account"
 msgstr ""
 
 #: ChatResume.cs
+#: ChatShares.cs
 #: DeletedChats.cs
 #: HiddenNames.cs
 #: PastNoticesModel.cs
@@ -9043,7 +9439,7 @@ msgid "best free compare sort"
 msgstr ""
 
 #: HowTo.cs
-msgid "On the page Accounts, look above the list. With the limits of two accounts or more, it can say which one has the most left, and which one runs out first."
+msgid "On the page Accounts, look above the list. With the limits of two accounts or more, it can say which one to use next, and which one runs out first. That is one whose limit still has something and resets within a day, or else the one with the most left. Open beside it opens it."
 msgstr ""
 
 #: HowTo.cs
@@ -9071,11 +9467,39 @@ msgid "Take the file to the other PC, and choose Import at the same place there.
 msgstr ""
 
 #: HowTo.cs
-msgid "Sign in to each account there. Only logins of ChatGPT can go along, behind a password, if you tick that."
+msgid "Sign in to each account there. If you tick it, the logins of the commands of Claude, ChatGPT, Kimi and Grok go along, behind a password. Those of Antigravity and of the Claude app can’t."
 msgstr ""
 
 #: HowTo.cs
-msgid "A login of ChatGPT that goes along is moved, not copied. Don’t use that account on this PC any more."
+msgid "A login that goes along is moved, not copied. Don’t use that account on this PC any more."
+msgstr ""
+
+#: HowTo.cs
+msgid "Lock OmniGraft"
+msgstr ""
+
+#: HowTo.cs
+msgid "With a password of its own or Windows Hello"
+msgstr ""
+
+#: HowTo.cs
+msgid "password fingerprint face pin privacy security"
+msgstr ""
+
+#: HowTo.cs
+msgid "In Settings, turn on a password, Windows Hello or both."
+msgstr ""
+
+#: HowTo.cs
+msgid "Choose after how long without use it locks by itself. Lock now does it at once."
+msgstr ""
+
+#: HowTo.cs
+msgid "Notifications, widgets, shortcuts and the omnigraft command go on as before while it is locked."
+msgstr ""
+
+#: HowTo.cs
+msgid "It keeps others from looking. The files on this PC stay as readable for your Windows account as before."
 msgstr ""
 
 #: HowTo.cs
@@ -9227,6 +9651,34 @@ msgid "To leave the old one as it is, choose Resume as a copy instead. Kimi does
 msgstr ""
 
 #: HowTo.cs
+msgid "Go on with another account"
+msgstr ""
+
+#: HowTo.cs
+msgid "When one account has reached its limit"
+msgstr ""
+
+#: HowTo.cs
+msgid "share conversations setup skills switch"
+msgstr ""
+
+#: HowTo.cs
+msgid "On the page Accounts, open the menu beside the account and choose Share conversations. Tick the accounts that should show the same ones."
+msgstr ""
+
+#: HowTo.cs
+msgid "Close both accounts first. From then on, OmniGraft brings them up to date each time one of them opens."
+msgstr ""
+
+#: HowTo.cs
+msgid "For the same skills, instructions and settings, choose Share setup in the same menu."
+msgstr ""
+
+#: HowTo.cs
+msgid "The other account sends the whole conversation to its own service, so only share between accounts that may see it."
+msgstr ""
+
+#: HowTo.cs
 msgid "Answer an agent without its window"
 msgstr ""
 
@@ -9308,12 +9760,6 @@ msgstr ""
 #. It is a name.
 #: ImportAccountsDialog.xaml
 msgid "Choose a file that OmniGraft saved on another PC, or the auth.json in which Codex keeps a ChatGPT login. You see what is in it before anything is added."
-msgstr ""
-
-#. It is a button.
-#: ImportAccountsDialog.xaml
-#: SettingsPage.xaml
-msgid "Choose a file…"
 msgstr ""
 
 #: ImportAccountsDialog.xaml
@@ -9492,6 +9938,25 @@ msgstr ""
 #: InternetBox.xaml
 msgctxt "a button"
 msgid "Test the connection"
+msgstr ""
+
+#. It is a name.
+#: InternetBox.xaml
+msgid "Your public address and speed"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: InternetBox.xaml
+msgid "ip country location vpn bandwidth fast slow download"
+msgstr ""
+
+#. It is a button.
+#: InternetBox.xaml
+msgid "Look up"
+msgstr ""
+
+#: InternetBox.xaml
+msgid "Look up your public address and speed"
 msgstr ""
 
 #: KeyList.cs
@@ -9846,6 +10311,7 @@ msgstr ""
 
 #: LeftDialog.xaml.cs
 #: LeftModel.cs
+#: ShareDialog.xaml.cs
 msgid "Stopping…"
 msgstr ""
 
@@ -10888,6 +11354,195 @@ msgstr[1] ""
 msgid "Some may use the same account."
 msgstr ""
 
+#. It is a heading.
+#: LockBox.xaml
+msgid "Lock"
+msgstr ""
+
+#: LockBox.xaml
+msgid "Keeps others from looking at your accounts on your open PC. It protects no files, and the omnigraft command, widgets and limits by the clock stay usable."
+msgstr ""
+
+#. It is a name.
+#: LockBox.xaml
+msgid "Unlock with Windows Hello"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: LockBox.xaml
+msgid "lock fingerprint face pin biometric security privacy"
+msgstr ""
+
+#: LockBox.xaml
+#: LockBox.xaml.cs
+msgid "Your fingerprint, your face or the PIN of Windows"
+msgstr ""
+
+#. It is a name.
+#: LockBox.xaml
+msgid "Unlock with a password"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: LockBox.xaml
+msgid "lock security privacy pin"
+msgstr ""
+
+#: LockBox.xaml
+msgid "Of its own, only for OmniGraft"
+msgstr ""
+
+#. It is a button.
+#: LockBox.xaml
+#: LockBox.xaml.cs
+msgctxt "a password"
+msgid "Set"
+msgstr ""
+
+#: LockBox.xaml
+msgctxt "a password"
+msgid "Set the password"
+msgstr ""
+
+#. It is a button.
+#: LockBox.xaml
+#: RemoveDialog.xaml.cs
+#: StartDialog.xaml
+msgctxt "a button"
+msgid "Remove"
+msgstr ""
+
+#: LockBox.xaml
+msgctxt "a button"
+msgid "Remove the password"
+msgstr ""
+
+#: LockBox.xaml
+msgid "New password"
+msgstr ""
+
+#. It is a name.
+#: LockBox.xaml
+msgid "Lock again"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: LockBox.xaml
+msgid "minutes idle time automatic"
+msgstr ""
+
+#: LockBox.xaml
+msgid "It is always locked when it starts"
+msgstr ""
+
+#. It is a button.
+#: LockBox.xaml
+msgid "Lock now"
+msgstr ""
+
+#: LockBox.xaml.cs
+msgid "Only when it starts"
+msgstr ""
+
+#: LockBox.xaml.cs
+msgid "After 1 minute without use"
+msgid_plural "After {count} minutes without use"
+msgstr[0] ""
+msgstr[1] ""
+
+#: LockBox.xaml.cs
+msgid "Windows Hello isn’t set up on this PC."
+msgstr ""
+
+#: LockBox.xaml.cs
+msgctxt "a password"
+msgid "Change"
+msgstr ""
+
+#: LockBox.xaml.cs
+msgid "The lock couldn’t be saved."
+msgstr ""
+
+#: LockBox.xaml.cs
+msgid "Use this to unlock OmniGraft"
+msgstr ""
+
+#: LockBox.xaml.cs
+msgid "Windows didn’t confirm that it’s you, so nothing was changed."
+msgstr ""
+
+#: LockBox.xaml.cs
+msgid "The password is set. If you forget it, delete lock.json in OmniGraft’s folder."
+msgstr ""
+
+#: LockBox.xaml.cs
+msgid "The password is removed."
+msgstr ""
+
+#: Locking.cs
+msgid "This isn’t the password."
+msgstr ""
+
+#: Locking.cs
+msgid "Unlock OmniGraft"
+msgstr ""
+
+#: Locking.cs
+msgid "Windows didn’t confirm that it’s you."
+msgstr ""
+
+#: Locking.cs
+msgid "OmniGraft is locked."
+msgstr ""
+
+#: Locking.cs
+msgid "Unlock…"
+msgstr ""
+
+#: Locking.cs
+msgid "Unlock"
+msgstr ""
+
+#: Locking.cs
+msgid "Use Windows Hello"
+msgstr ""
+
+#. It is a heading.
+#: LoginFileDialog.xaml
+msgid "Login file"
+msgstr ""
+
+#. It is a name.
+#: LoginFileDialog.xaml
+msgid "Whoever has the text of this file can use your ChatGPT account. Don’t show it while you share your screen, and never send it to anybody."
+msgstr ""
+
+#. It is a button.
+#: LoginFileDialog.xaml
+msgid "Show the file"
+msgstr ""
+
+#: LoginFileDialog.xaml
+msgid "Text of the login file"
+msgstr ""
+
+#. It is a button.
+#: LoginFileDialog.xaml
+msgid "Put back what was there"
+msgstr ""
+
+#: LoginFileDialog.xaml.cs
+msgid "The login file couldn’t be read."
+msgstr ""
+
+#: LoginFileDialog.xaml.cs
+msgid "What was there is back."
+msgstr ""
+
+#: LoginFileDialog.xaml.cs
+msgid "Saved. Until you close this window, you can put back what was there."
+msgstr ""
+
 #: MadeFilesModel.cs
 msgid "Not changed since"
 msgstr ""
@@ -11107,6 +11762,12 @@ msgstr ""
 msgid "Added “{0}”. {1} for Windows isn’t installed, so for now only a terminal can use it."
 msgstr ""
 
+#. {0}: HiddenNames.Name(row.Account)
+#. {1}: Providers.Label(row.Provider)
+#: MainModel.Accounts.cs
+msgid "The sign-in is in “{0}” now. Your usual {1} is signed out."
+msgstr ""
+
 #: MainModel.Accounts.cs
 #: MainModel.Folder.cs
 msgid "The account couldn’t be added."
@@ -11124,7 +11785,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: MainModel.Accounts.cs
-msgid "None of them has a login of ChatGPT to take along."
+msgid "None of them has a login that can go along."
 msgstr ""
 
 #. {0}: Listed(saved.Logins.Select(HiddenNames.Name).ToList())
@@ -11199,11 +11860,7 @@ msgid "Renamed to “{0}”."
 msgstr ""
 
 #: MainModel.Accounts.cs
-msgid "Desktop shortcuts made before this still use the old name."
-msgstr ""
-
-#: MainModel.Accounts.cs
-msgid "The initials and the colour couldn’t be saved."
+msgid "The initials, the colour and the picture couldn’t be saved."
 msgstr ""
 
 #: MainModel.Accounts.cs
@@ -11222,6 +11879,11 @@ msgstr ""
 #. {0}: row.Name
 #: MainModel.Accounts.cs
 msgid "Removed “{0}” from the list. Its folder stays as it is."
+msgstr ""
+
+#. {0}: row.Name
+#: MainModel.Accounts.cs
+msgid "Removed “{0}”. Its files are in the Recycle Bin. To bring it back, open Settings > Storage."
 msgstr ""
 
 #. {0}: row.Name
@@ -12160,6 +12822,39 @@ msgstr ""
 msgid "The connection couldn’t be tested."
 msgstr ""
 
+#. {0}: PublicAddress.Host
+#. {1}: PublicAddressSize
+#: MainModel.Internet.cs
+msgid "Asks {0} of Cloudflare, which sees your address, and downloads {1} MB. Nothing is kept."
+msgstr ""
+
+#: MainModel.Internet.cs
+msgid "Your address is hidden, as names are."
+msgstr ""
+
+#. {0}: its.Address
+#. {1}: its.Country
+#: MainModel.Internet.cs
+msgid "{0}, seen in {1}"
+msgstr ""
+
+#. {0}: Numbers.Count((int)Math.Max(1, Math.Round(speed)))
+#: MainModel.Internet.cs
+msgid "Downloads about {0} megabits a second"
+msgstr ""
+
+#: MainModel.Internet.cs
+msgid "The speed couldn’t be measured."
+msgstr ""
+
+#: MainModel.Internet.cs
+msgid "Looking it up…"
+msgstr ""
+
+#: MainModel.Internet.cs
+msgid "The address couldn’t be looked up."
+msgstr ""
+
 #: MainModel.Internet.cs
 msgid "Paused now."
 msgstr ""
@@ -12630,6 +13325,10 @@ msgid "OmniGraft can’t read the limits of {0} yet."
 msgstr ""
 
 #: MainModel.Reading.cs
+msgid "A terminal uses the key that you gave this account. There are no limits to show for it."
+msgstr ""
+
+#: MainModel.Reading.cs
 msgid "There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to."
 msgstr ""
 
@@ -12804,6 +13503,46 @@ msgstr[1] ""
 msgid "{0} limit"
 msgstr ""
 
+#: MainModel.Setup.cs
+msgid "It has its own setup again."
+msgstr ""
+
+#: MainModel.Setup.cs
+msgid "Saved. It is brought up to date each time you open the account."
+msgstr ""
+
+#: MainModel.Setup.cs
+msgid "The setup couldn’t be changed."
+msgstr ""
+
+#: MainModel.Setup.cs
+msgid "Saved. No project is offered any more."
+msgstr ""
+
+#: MainModel.Setup.cs
+msgid "Saved. It is offered at the next sign-in."
+msgstr ""
+
+#: MainModel.Setup.cs
+msgid "The project couldn’t be saved."
+msgstr ""
+
+#: MainModel.Setup.cs
+msgid "Moving its files. This can take some minutes. Don’t open the account meanwhile."
+msgstr ""
+
+#: MainModel.Setup.cs
+msgid "Its files are back in OmniGraft’s folder."
+msgstr ""
+
+#: MainModel.Setup.cs
+msgid "Its files were moved."
+msgstr ""
+
+#: MainModel.Setup.cs
+msgid "The files couldn’t be moved."
+msgstr ""
+
 #: MainModel.Several.cs
 msgid "It is being opened or closed. Try again in a moment."
 msgstr ""
@@ -12873,6 +13612,14 @@ msgid "it was closed. It isn’t in the list any more, so it wasn’t started ag
 msgstr ""
 
 #: MainModel.Several.cs
+msgid "It stays closed, because an open account has some of the same conversations."
+msgstr ""
+
+#: MainModel.Several.cs
+msgid "it stays closed, because an open account has some of the same conversations."
+msgstr ""
+
+#: MainModel.Several.cs
 msgid "It stays closed, as you chose."
 msgstr ""
 
@@ -12918,6 +13665,24 @@ msgstr ""
 msgid "it was closed."
 msgstr ""
 
+#: MainModel.Sharing.cs
+msgid "It shares no more. 1 conversation moved to Deleted."
+msgid_plural "It shares no more. {count} conversations moved to Deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+#: MainModel.Sharing.cs
+msgid "It shares no more."
+msgstr ""
+
+#: MainModel.Sharing.cs
+msgid "Stopped. What was copied stays, and the rest follows the next time."
+msgstr ""
+
+#: MainModel.Sharing.cs
+msgid "The conversations couldn’t be brought in step."
+msgstr ""
+
 #: MainModel.Short.cs
 msgid "The short command couldn’t be changed."
 msgstr ""
@@ -12959,6 +13724,11 @@ msgstr ""
 msgid "This folder is tied to another account by now, so nothing was changed."
 msgstr ""
 
+#: MainModel.Short.cs
+#: TokensModel.cs
+msgid "This couldn’t be saved."
+msgstr ""
+
 #. {0}: Apps.ProgramName(account.Provider)
 #: MainModel.SignInEnds.cs
 msgid "A sign-in to {0} ends soon"
@@ -12972,7 +13742,7 @@ msgstr ""
 #. {0}: Apps.ProgramName(row.Account.Provider)
 #. {1}: Wording.When(end, now())
 #: MainModel.SignInEnds.cs
-msgid "The sign-in to {0} ends {1}, unless it is used before."
+msgid "The sign-in to {0} ends {1}. Using it doesn’t extend it, so sign in again before."
 msgstr ""
 
 #: MainModel.Stopped.cs
@@ -13017,6 +13787,30 @@ msgstr ""
 
 #: MainModel.Terminals.cs
 msgid "Opened a terminal."
+msgstr ""
+
+#: MainModel.Terminals.cs
+msgid "Opened a terminal in Linux."
+msgstr ""
+
+#: MainModel.Terminals.cs
+msgid "The login file couldn’t be saved."
+msgstr ""
+
+#: MainModel.Terminals.cs
+msgid "Repair the space that Codex runs commands in?\n\nIf another account has a setup that works, this one gets it. Otherwise ChatGPT makes a new one for all accounts when you open it next, and asks for administrator permission. Quit ChatGPT first. Conversations and sign-ins stay as they are."
+msgstr ""
+
+#: MainModel.Terminals.cs
+msgid "Done. ChatGPT asks for administrator permission at its next start."
+msgstr ""
+
+#: MainModel.Terminals.cs
+msgid "Done. This account has the setup of another account now."
+msgstr ""
+
+#: MainModel.Terminals.cs
+msgid "It couldn’t be repaired."
 msgstr ""
 
 #: MainModel.Terminals.cs
@@ -13983,6 +14777,19 @@ msgid "Only the name in OmniGraft changes, not the folder."
 msgstr ""
 
 #: NameDialog.xaml.cs
+msgid "Keep this sign-in as an account"
+msgstr ""
+
+#: NameDialog.xaml.cs
+msgid "Move"
+msgstr ""
+
+#. {0}: Providers.Label(row.Provider)
+#: NameDialog.xaml.cs
+msgid "The sign-in moves to a new account, and your usual {0} and its command are then signed out, so that somebody else can sign in there. Close both first. Conversations stay where they are."
+msgstr ""
+
+#: NameDialog.xaml.cs
 msgid "Rename conversation"
 msgstr ""
 
@@ -14034,7 +14841,9 @@ msgstr ""
 msgid "This is for {0}. The {1} app for Windows can’t be opened as an account yet."
 msgstr ""
 
+#. It is a button.
 #: NameDialog.xaml.cs
+#: StartDialog.xaml
 msgctxt "a button"
 msgid "Add"
 msgstr ""
@@ -14260,12 +15069,6 @@ msgstr ""
 msgid "put back reset default restore order"
 msgstr ""
 
-#. It is a button.
-#: OrderBox.xaml
-#: SyncBackDialog.xaml
-msgid "Put back"
-msgstr ""
-
 #: OrderBox.xaml
 msgid "Put back the original order"
 msgstr ""
@@ -14337,6 +15140,31 @@ msgstr ""
 #: OwnLevels.cs
 msgid "Usual: below {0} and {1}%"
 msgstr ""
+
+#. It is a choice.
+#: OwnPaces.cs
+#: SettingsPage.xaml
+msgid "Only when I choose Refresh"
+msgstr ""
+
+#. It is a choice.
+#: OwnPaces.cs
+#: SettingsPage.xaml
+msgid "When I open OmniGraft"
+msgstr ""
+
+#. It is a choice.
+#: OwnPaces.cs
+#: SettingsPage.xaml
+msgid "Every hour"
+msgstr ""
+
+#: OwnPaces.cs
+#: SettingsBackup.cs
+msgid "Every minute"
+msgid_plural "Every {count} minutes"
+msgstr[0] ""
+msgstr[1] ""
 
 #. It is a heading.
 #: PaceBox.xaml
@@ -14877,6 +15705,28 @@ msgstr ""
 msgid "This is from a newer version of OmniGraft, which knows what it leads to."
 msgstr ""
 
+#. {0}: FullName
+#: People.cs
+msgid "That’s right, keep this sign-in of {0}"
+msgstr ""
+
+#: People.cs
+msgid "The Claude app is signed in to another account or organization here than before."
+msgstr ""
+
+#: People.cs
+msgid "Claude Code is signed in to another account or organization here than before."
+msgstr ""
+
+#. {0}: Providers.Label(row.Provider)
+#: People.cs
+msgid "Your usual {0} is signed in to another account than before."
+msgstr ""
+
+#: People.cs
+msgid "Somebody else is signed in here than before."
+msgstr ""
+
 #. {0}: folder
 #: Picture.cs
 msgid "Could not find the folder '{0}'."
@@ -14884,6 +15734,7 @@ msgstr ""
 
 #. It is a heading.
 #: PlacesDialog.xaml
+#: SettingsPage.xaml
 msgid "Other folders"
 msgstr ""
 
@@ -14952,6 +15803,7 @@ msgstr ""
 #. {0}: line.Heading
 #: PlacesDialog.xaml.cs
 #: ShortDialog.xaml.cs
+#: StorageModel.cs
 msgid "Removed {0}."
 msgstr ""
 
@@ -15287,6 +16139,94 @@ msgid "Open it anyway?"
 msgstr ""
 
 #. It is a heading.
+#: ProgramsBox.xaml
+msgid "Programs"
+msgstr ""
+
+#: ProgramsBox.xaml
+msgid "Choose one yourself if you have several copies, or if OmniGraft doesn’t find it. Commands such as claude and codex are chosen under Windows and updates, Commands…"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: ProgramsBox.xaml
+msgid "program exe path location folder installed copy choose"
+msgstr ""
+
+#: ProgramsBox.xaml
+msgid "Choose the program of the Claude app"
+msgstr ""
+
+#. It is a button.
+#: ProgramsBox.xaml
+#: UsualFoldersBox.xaml
+msgid "Use the usual one"
+msgstr ""
+
+#: ProgramsBox.xaml
+msgid "Use the usual program of the Claude app"
+msgstr ""
+
+#. It is a name.
+#: ProgramsBox.xaml
+msgid "Antigravity app"
+msgstr ""
+
+#: ProgramsBox.xaml
+msgid "Choose the program of the Antigravity app"
+msgstr ""
+
+#: ProgramsBox.xaml
+msgid "Use the usual program of the Antigravity app"
+msgstr ""
+
+#: ProgramsBox.xaml.cs
+msgid "Not found."
+msgstr ""
+
+#: ProgramsBox.xaml.cs
+msgid "Found."
+msgstr ""
+
+#: ProgramsBox.xaml.cs
+#: UsualFoldersBox.xaml.cs
+msgid "OmniGraft couldn’t look for it."
+msgstr ""
+
+#: ProgramsBox.xaml.cs
+#: UsualFoldersBox.xaml.cs
+msgid "You chose this one:"
+msgstr ""
+
+#. It is a name.
+#: ProjectDialog.xaml
+msgid "Project ID"
+msgstr ""
+
+#. It is a name.
+#: ProjectDialog.xaml
+msgid "Location"
+msgstr ""
+
+#. It is a name.
+#: ProjectDialog.xaml
+msgid "Use then goes to the bill of that project. The agy command offers it at the next sign-in: open a terminal as this account, use /logout if you are signed in, and choose Continue with Google, then Other billing options. In the Antigravity app, choose it under Settings, Account."
+msgstr ""
+
+#. {0}: row.FullName
+#: ProjectDialog.xaml.cs
+msgid "Google Cloud project of {0}"
+msgstr ""
+
+#. {0}: row.FullName
+#: ProjectDialog.xaml.cs
+msgid "With a company or team, {0} can sign in with a Google Cloud project instead of a plan. Leave the ID empty for none."
+msgstr ""
+
+#: ProjectDialog.xaml.cs
+msgid "The project couldn’t be read."
+msgstr ""
+
+#. It is a heading.
 #: ProxyDialog.xaml
 msgctxt "a heading"
 msgid "Proxy"
@@ -15373,12 +16313,12 @@ msgid "The first expires {0}."
 msgstr ""
 
 #: QuietHours.cs
-msgid "It has ended since, if you didn’t use it."
+msgid "It has ended since, unless you signed in again."
 msgstr ""
 
 #. {0}: Wording.When(At, now)
 #: QuietHours.cs
-msgid "It ends {0}, unless you use it before."
+msgid "It ends {0}. Using it doesn’t extend it, so sign in again before."
 msgstr ""
 
 #. {0}: Wording.Due(At, now)
@@ -15533,7 +16473,12 @@ msgstr ""
 
 #. It is a name.
 #: RemoveDialog.xaml
-msgid "Delete its files for good, including the sign-in, local history and kept copies of conversations. Those under Deleted go to the Recycle Bin"
+msgid "Put its files into the Recycle Bin, including the sign-in, local history and kept copies of conversations. You can bring the account back until the bin is emptied"
+msgstr ""
+
+#. It is a name.
+#: RemoveDialog.xaml
+msgid "Delete its files for good. This can’t be undone"
 msgstr ""
 
 #. {0}: row.RealNameShown
@@ -15550,7 +16495,11 @@ msgid "You made its folder yourself, so it stays as it is, with the sign-in and 
 msgstr ""
 
 #: RemoveDialog.xaml.cs
-msgid "Its files belong to Claude Graft, so they stay where they are and it keeps working there."
+msgid "The folder that OmniGraft made for its window stays too. You can delete that one in Settings, under Storage."
+msgstr ""
+
+#: RemoveDialog.xaml.cs
+msgid "The folder of its window isn’t from OmniGraft, so it stays where it is and goes on working there."
 msgstr ""
 
 #: RemoveDialog.xaml.cs
@@ -15562,11 +16511,11 @@ msgid "Keep its files, including the sign-in and the live web sign-in in its own
 msgstr ""
 
 #: RemoveDialog.xaml.cs
-msgid "Delete what OmniGraft made for it for good, including Claude Code’s sign-in, the web sign-in in its own browser, local history and kept copies of conversations. Those under Deleted go to the Recycle Bin"
+msgid "Put what OmniGraft made for it into the Recycle Bin, including Claude Code’s sign-in, the web sign-in in its own browser, local history and kept copies of conversations. You can bring the account back until the bin is emptied"
 msgstr ""
 
 #: RemoveDialog.xaml.cs
-msgid "Delete its files for good, including the sign-in, the web sign-in in its own browser, local history and kept copies of conversations. Those under Deleted go to the Recycle Bin"
+msgid "Put its files into the Recycle Bin, including the sign-in, the web sign-in in its own browser, local history and kept copies of conversations. You can bring the account back until the bin is emptied"
 msgstr ""
 
 #. {0}: row.RealNameShown
@@ -15578,11 +16527,9 @@ msgstr ""
 msgid "Remove and delete files"
 msgstr ""
 
-#. It is a button.
-#: RemoveDialog.xaml.cs
-#: StartDialog.xaml
-msgctxt "a button"
-msgid "Remove"
+#. {0}: row.FullName
+#: Reopening.cs
+msgid "{0} was open before Windows restarted."
 msgstr ""
 
 #. It is a name.
@@ -16030,7 +16977,7 @@ msgid "Is left out. You made its folder yourself, so add it again with Add accou
 msgstr ""
 
 #: RestoreDialog.xaml.cs
-msgid "Is left out. Its folder belongs to another tool, so add it from there."
+msgid "Is left out. Its folder isn’t from OmniGraft, so import it or choose the folder again with Add account."
 msgstr ""
 
 #: RestoreDialog.xaml.cs
@@ -16100,6 +17047,11 @@ msgstr ""
 msgid "Restart {0} in the installed version"
 msgstr ""
 
+#. {0}: Providers.Label(account.Provider)
+#: Rows.cs
+msgid "Help page of {0} about this"
+msgstr ""
+
 #. {0}: FullName
 #: Rows.cs
 msgid "Choose {0}"
@@ -16124,6 +17076,10 @@ msgstr ""
 
 #: Rows.cs
 msgid "Checking sign-in…"
+msgstr ""
+
+#: Rows.cs
+msgid "Uses a key in the terminal"
 msgstr ""
 
 #: ComingResets.cs
@@ -16231,6 +17187,16 @@ msgstr ""
 #. {0}: FullName
 #: Rows.cs
 msgid "More for {0}"
+msgstr ""
+
+#: Rows.cs
+msgctxt "an account"
+msgid "Blocked"
+msgstr ""
+
+#: Rows.cs
+msgctxt "an account"
+msgid "Verify first"
 msgstr ""
 
 #: Rows.cs
@@ -16357,6 +17323,16 @@ msgstr ""
 
 #: SameAccount.cs
 msgid "OmniGraft can’t tell whether another Claude entry shares these limits."
+msgstr ""
+
+#. {0}: Names(open)
+#: SameAccount.cs
+msgid "Also open now: {0}."
+msgstr ""
+
+#. {0}: Names(twins)
+#: SameAccount.cs
+msgid "Signed in to the same account as {0}."
 msgstr ""
 
 #: SameAccount.cs
@@ -16794,12 +17770,6 @@ msgstr ""
 msgid "When the window is shown"
 msgstr ""
 
-#: SettingsBackup.cs
-msgid "Every minute"
-msgid_plural "Every {count} minutes"
-msgstr[0] ""
-msgstr[1] ""
-
 #. It is a choice.
 #: SettingsBackup.cs
 #: SettingsPage.xaml
@@ -17092,6 +18062,10 @@ msgstr ""
 msgid "Limits turn red"
 msgstr ""
 
+#: SettingsBackup.cs
+msgid "Accounts refreshed more or less often"
+msgstr ""
+
 #. It is a name.
 #: SettingsBackup.cs
 #: SettingsPage.xaml
@@ -17326,6 +18300,14 @@ msgstr ""
 
 #: SettingsBackup.cs
 msgid "Show the window when Windows starts OmniGraft"
+msgstr ""
+
+#: SettingsBackup.cs
+msgid "Open my accounts again when Windows starts OmniGraft"
+msgstr ""
+
+#: SettingsBackup.cs
+msgid "Name the account in the windows of its app"
 msgstr ""
 
 #: SettingsBackup.cs
@@ -18101,21 +19083,6 @@ msgstr ""
 msgid "Every 30 minutes"
 msgstr ""
 
-#. It is a choice.
-#: SettingsPage.xaml
-msgid "Every hour"
-msgstr ""
-
-#. It is a choice.
-#: SettingsPage.xaml
-msgid "When I open OmniGraft"
-msgstr ""
-
-#. It is a choice.
-#: SettingsPage.xaml
-msgid "Only when I choose Refresh"
-msgstr ""
-
 #: SettingsPage.xaml
 msgid "On this PC, for 90 days"
 msgstr ""
@@ -18175,7 +19142,7 @@ msgid "Tell me 3 days before a sign-in to Claude Code ends"
 msgstr ""
 
 #: SettingsPage.xaml
-msgid "Claude Code renews one that you use. The other commands don’t say when theirs ends."
+msgid "Using it doesn’t extend it. The other commands don’t say when theirs ends."
 msgstr ""
 
 #. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
@@ -18608,11 +19575,11 @@ msgstr ""
 #. It is a name.
 #: SettingsPage.xaml
 #: SignInsDialog.xaml
-msgid "Claude sign-ins in other folders"
+msgid "Sign-ins in other folders"
 msgstr ""
 
 #: SettingsPage.xaml
-msgid "Some tools keep a Claude sign-in in a folder of their own, such as .claude-work. OmniGraft can show its limits in your list. It only reads there, and never opens or signs in to such an account."
+msgid "Some tools keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work. OmniGraft can show its limits in your list. It only reads there, and never opens or signs in to such an account."
 msgstr ""
 
 #: SettingsPage.xaml
@@ -18626,7 +19593,7 @@ msgid "Other folders…"
 msgstr ""
 
 #: SettingsPage.xaml
-msgid "Show limits of Claude sign-ins in other folders"
+msgid "Show limits of sign-ins in other folders"
 msgstr ""
 
 #. It is a heading.
@@ -18799,6 +19766,39 @@ msgstr ""
 #. It is a choice.
 #: SettingsPage.xaml
 msgid "Open the window"
+msgstr ""
+
+#. It is a name.
+#: SettingsPage.xaml
+msgid "Open my accounts again after a restart"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "restore reopen reboot shut down session startup sign in"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "Those of Claude, ChatGPT and Antigravity that were open when Windows restarted, shut down or signed you out. OmniGraft has to be running then."
+msgstr ""
+
+#. It is a heading.
+#: SettingsPage.xaml
+msgid "Windows of your accounts"
+msgstr ""
+
+#. It is a name.
+#: SettingsPage.xaml
+msgid "Name the account in the title"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "alt tab switch window title icon taskbar badge copies"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "So you can tell the windows apart when you switch with Alt+Tab. They get the account’s icon too."
 msgstr ""
 
 #. It is a heading.
@@ -19045,6 +20045,60 @@ msgstr ""
 
 #: SettingStyles.xaml
 msgid "What does this mean?"
+msgstr ""
+
+#. It is a name.
+#: SetupDialog.xaml
+msgid "Use the setup of"
+msgstr ""
+
+#. It is a name.
+#: SetupDialog.xaml
+msgid "What it takes from there"
+msgstr ""
+
+#: SetupDialog.xaml
+msgid "Instructions, such as CLAUDE.md or AGENTS.md"
+msgstr ""
+
+#: SetupDialog.xaml
+msgid "Skills, commands and helper agents"
+msgstr ""
+
+#: SetupDialog.xaml
+msgid "Extensions and MCP servers"
+msgstr ""
+
+#: SetupDialog.xaml
+msgid "Settings, theme and keys"
+msgstr ""
+
+#. It is a name.
+#: SetupDialog.xaml
+msgid "Change these in the other account from now on, as changes made here are replaced. Sign-ins, API keys, hooks and permissions stay each account’s own. MCP servers can have keys of their services in them."
+msgstr ""
+
+#. It is a button.
+#: SetupDialog.xaml
+msgid "Use its own setup again"
+msgstr ""
+
+#. {0}: row.FullName
+#: SetupDialog.xaml.cs
+msgid "Setup of {0}"
+msgstr ""
+
+#. {0}: row.FullName
+#: SetupDialog.xaml.cs
+msgid "{0} can use the setup of another account. What it has now is kept, and comes back when you stop this."
+msgstr ""
+
+#: SetupDialog.xaml.cs
+msgid "The setup couldn’t be read."
+msgstr ""
+
+#: SetupDialog.xaml.cs
+msgid "The account it used isn’t in the list any more. It keeps what it got until you give it its own setup back."
 msgstr ""
 
 #: SeveralDialog.xaml
@@ -19413,6 +20467,66 @@ msgstr ""
 msgid "AI tokens, counted by OmniGraft on one PC"
 msgstr ""
 
+#: ShareDialog.xaml
+#: ShareDialog.xaml.cs
+msgid "Share"
+msgstr ""
+
+#: ShareDialog.xaml
+msgid "Accounts to share with"
+msgstr ""
+
+#. It is a name.
+#: ShareDialog.xaml
+msgid "Go back to its own"
+msgstr ""
+
+#: ShareDialog.xaml
+msgid "Keep the conversations that came from the others"
+msgstr ""
+
+#. It is a name.
+#: ShareDialog.xaml
+msgid "Without this, those that this account didn’t go on with move to Deleted, from where you can restore them. The other accounts keep theirs."
+msgstr ""
+
+#. It is a button.
+#: ShareDialog.xaml
+msgid "Stop sharing"
+msgstr ""
+
+#. {0}: row.FullName
+#: ShareDialog.xaml.cs
+msgid "{0} (shares already)"
+msgstr ""
+
+#. {0}: row.FullName
+#: ShareDialog.xaml.cs
+msgid "Share conversations of {0}"
+msgstr ""
+
+#. {0}: row.FullName
+#: ShareDialog.xaml.cs
+msgid "The chosen accounts show the same conversations of this PC as {0}. Each keeps files of its own, which OmniGraft brings in step while nobody uses them."
+msgstr ""
+
+#: ShareDialog.xaml.cs
+msgid "Bring in step now"
+msgstr ""
+
+#. {0}: Providers.Label(row.Provider)
+#: ShareDialog.xaml.cs
+msgid "There is no other account of {0} to share with. Add one first."
+msgstr ""
+
+#: ShareDialog.xaml.cs
+msgid "Whoever goes on with a conversation sends its text to the account they use then. One that two accounts went on with differently becomes two conversations."
+msgstr ""
+
+#: ShareDialog.xaml.cs
+msgid "Copying conversations. This can take a while the first time…"
+msgstr ""
+
 #. It is a heading.
 #: SharePictureDialog.xaml
 msgid "Make a picture"
@@ -19524,6 +20638,11 @@ msgstr ""
 
 #. It is a name.
 #: ShortDialog.xaml
+msgid "Use it when I name no account"
+msgstr ""
+
+#. It is a name.
+#: ShortDialog.xaml
 #: ShortDialog.xaml.cs
 msgid "Let terminals find omnigraft"
 msgstr ""
@@ -19548,6 +20667,11 @@ msgstr ""
 #. {1}: Command
 #: ShortDialog.xaml.cs
 msgid "In them and in all below, “{0}” uses this account when you name none. Plain “{1}” doesn’t change"
+msgstr ""
+
+#. {0}: Run
+#: ShortDialog.xaml.cs
+msgid "In every folder that is tied to no account, “{0}” uses this one. One account of each app can have this"
 msgstr ""
 
 #: ShortDialog.xaml.cs
@@ -19575,6 +20699,10 @@ msgstr ""
 #: ShortDialog.xaml.cs
 #: TerminalFolderDialog.xaml.cs
 msgid "The project folders couldn’t be read."
+msgstr ""
+
+#: ShortDialog.xaml.cs
+msgid "This couldn’t be read."
 msgstr ""
 
 #: ShortDialog.xaml.cs
@@ -19657,12 +20785,12 @@ msgstr ""
 
 #. It is a name.
 #: SignInsDialog.xaml
-msgid "Other tools can keep a Claude sign-in in a folder of their own, such as .claude-work. OmniGraft can show its limits in the list of accounts."
+msgid "Other tools can keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work. OmniGraft can show its limits in the list of accounts."
 msgstr ""
 
 #. It is a name.
 #: SignInsDialog.xaml
-msgid "It reads the sign-in to check usage, and counts the chats there for Usage and cost. It never signs in there or changes the folder."
+msgid "For Claude it checks the usage with that sign-in. For Codex it reads only what was noted there when it was last used. The chats there count for Usage and cost. It never signs in there or changes the folder."
 msgstr ""
 
 #. It is a name.
@@ -19689,7 +20817,7 @@ msgid "Choose a folder with a Claude sign-in"
 msgstr ""
 
 #: SignInsDialog.xaml.cs
-msgid "No other Claude sign-ins were found in your user folder."
+msgid "No other sign-ins were found in your user folder."
 msgstr ""
 
 #: SignInsDialog.xaml.cs
@@ -19827,6 +20955,35 @@ msgstr ""
 
 #. It is a heading.
 #: StartDialog.xaml
+msgid "Key instead of a sign-in"
+msgstr ""
+
+#: StartDialog.xaml
+msgid "For the command only, not the app. An API key is paid for apart from any plan, and there are no limits to show for it."
+msgstr ""
+
+#. It is a name.
+#: StartDialog.xaml
+msgctxt "of a key"
+msgid "Kind"
+msgstr ""
+
+#. It is a name.
+#: StartDialog.xaml
+msgid "Key or token"
+msgstr ""
+
+#: StartDialog.xaml
+msgid "It is kept as a variable, encrypted for your Windows account"
+msgstr ""
+
+#: StartDialog.xaml
+msgctxt "a button"
+msgid "Add the key"
+msgstr ""
+
+#. It is a heading.
+#: StartDialog.xaml
 msgid "Variables"
 msgstr ""
 
@@ -19942,6 +21099,10 @@ msgstr ""
 #. {0}: ((StartVariable)((FrameworkElement)sender).DataContext).Name
 #: StartDialog.xaml.cs
 msgid "Remove the variable {0}"
+msgstr ""
+
+#: StartDialog.xaml.cs
+msgid "Added to the variables below. It counts once you save."
 msgstr ""
 
 #. {0}: name
@@ -20438,6 +21599,20 @@ msgstr ""
 
 #. It is a heading.
 #: StorageBox.xaml
+msgid "Removed accounts in the Recycle Bin"
+msgstr ""
+
+#: StorageBox.xaml
+msgid "They can come back with their files and sign-in until the bin is emptied."
+msgstr ""
+
+#. It is a button.
+#: StorageBox.xaml
+msgid "Bring back"
+msgstr ""
+
+#. It is a heading.
+#: StorageBox.xaml
 #: StorageModel.cs
 msgid "OmniGraft itself"
 msgstr ""
@@ -20448,6 +21623,11 @@ msgstr ""
 
 #: StorageBox.xaml.cs
 msgid "Delete folder"
+msgstr ""
+
+#. {0}: name
+#: StorageBox.xaml.cs
+msgid "{0} is back in the list of accounts."
 msgstr ""
 
 #: StorageBox.xaml.cs
@@ -20493,6 +21673,16 @@ msgstr ""
 msgid "The space is free after you empty the Recycle Bin."
 msgstr ""
 
+#. {0}: Wording.Day(its.At, DateTimeOffset.Now)
+#: StorageModel.cs
+msgid "Removed {0}. Its files were taken out of the bin again."
+msgstr ""
+
+#. {0}: Said
+#: StorageModel.cs
+msgid "Bring back {0}"
+msgstr ""
+
 #: StorageModel.cs
 msgid "Open now. Quit it first, then its caches can be deleted."
 msgstr ""
@@ -20510,6 +21700,14 @@ msgstr ""
 #. {0}: size
 #: StorageModel.cs
 msgid "Graphics {0}"
+msgstr ""
+
+#: StorageModel.cs
+msgid "Bringing it back…"
+msgstr ""
+
+#: StorageModel.cs
+msgid "The account couldn’t be brought back."
 msgstr ""
 
 #: StorageModel.cs
@@ -20613,6 +21811,10 @@ msgstr ""
 
 #: StorageModel.cs
 msgid "There are no logs or leftovers to delete now."
+msgstr ""
+
+#: StorageModel.cs
+msgid "restore undelete undo deleted"
 msgstr ""
 
 #: StorageModel.cs
@@ -20731,6 +21933,7 @@ msgstr ""
 msgid "{0} deleted."
 msgstr ""
 
+#: AccountBin.cs
 #: AccountStore.cs
 #: StorageModel.cs
 msgid "Nothing was deleted."
@@ -20923,16 +22126,47 @@ msgstr ""
 msgid "The caches couldn’t be deleted."
 msgstr ""
 
+#. It is a heading.
+#: StorageServiceDialog.xaml
+msgid "A folder at a storage service"
+msgstr ""
+
+#. It is a heading.
+#: StorageServiceDialog.xaml
+msgid "WebDAV"
+msgstr ""
+
+#: StorageServiceDialog.xaml
+msgid "Nextcloud, ownCloud and many others have such an address in their settings. OmniGraft sends only its small files there. The password is encrypted for your Windows account and goes only to this address."
+msgstr ""
+
+#. It is a name.
+#: StorageServiceDialog.xaml
+msgid "Address of the folder"
+msgstr ""
+
+#: StorageServiceDialog.xaml
+msgid "Such as https://cloud.example.com/remote.php/dav/files/me/OmniGraft"
+msgstr ""
+
+#: StorageServiceDialog.xaml
+msgid "Best an app password, which you can take back at the service"
+msgstr ""
+
+#. It is a button.
+#: StorageServiceDialog.xaml
+msgid "Connect"
+msgstr ""
+
+#: StorageServiceDialog.xaml.cs
+msgid "Asking the storage service…"
+msgstr ""
+
 #. {0}: What
 #. {1}: Name
 #. {2}: Figure
 #: Strip.cs
 msgid "{0}: {1}, {2}. Show this account"
-msgstr ""
-
-#: Strip.cs
-msgctxt "what is left of a limit"
-msgid "Most left"
 msgstr ""
 
 #: Strip.cs
@@ -20943,6 +22177,28 @@ msgstr ""
 #. {1}: Wording.When(first.End!.Value, now)
 #: Strip.cs
 msgid "{0} limit about {1}"
+msgstr ""
+
+#: Strip.cs
+msgctxt "an account"
+msgid "Use first"
+msgstr ""
+
+#. {0}: Figure(soon.Limit.Remaining)
+#. {1}: Wording.When(soon.Limit.Resets!.Value, now)
+#: Strip.cs
+msgctxt "a limit"
+msgid "{0}, resets {1}"
+msgstr ""
+
+#: Strip.cs
+msgctxt "what is left of a limit"
+msgid "Most left"
+msgstr ""
+
+#: Strip.cs
+msgctxt "an account whose limits are used up"
+msgid "Back first"
 msgstr ""
 
 #: SubscriptionDialog.xaml
@@ -21407,7 +22663,16 @@ msgstr ""
 
 #. It is a name.
 #: SyncDialog.xaml
-msgid "One that OneDrive, Dropbox, Google Drive or another program of yours keeps the same on them. Choose the same folder on each PC. That program sends what is in it, as with your other files there. OmniGraft sends nothing."
+msgid "One that OneDrive, Dropbox, Google Drive or another program of yours keeps the same on them. Choose the same folder on each PC. That program sends what is in it, as with your other files there. OmniGraft sends nothing then."
+msgstr ""
+
+#. It is a button.
+#: SyncDialog.xaml
+msgid "Use a storage service…"
+msgstr ""
+
+#: SyncDialog.xaml
+msgid "Use a storage service with WebDAV"
 msgstr ""
 
 #. It is a name.
@@ -21578,13 +22843,22 @@ msgstr ""
 msgid "Set up the same settings on several PCs"
 msgstr ""
 
+#: SyncModel.cs
+msgid "The storage service couldn’t be set up."
+msgstr ""
+
+#. {0}: host
+#: SyncModel.cs
+msgid "Through a folder at {0}"
+msgstr ""
+
 #. {0}: HiddenNames.Folder(Folder)
 #: SyncModel.cs
 msgid "Through the folder {0}"
 msgstr ""
 
 #: SyncModel.cs
-msgid "Through a folder that OneDrive, Dropbox, Google Drive or another program of yours keeps the same on your PCs. You see first what goes along. OmniGraft itself sends nothing."
+msgid "Through a folder that OneDrive, Dropbox, Google Drive or another program of yours keeps the same on your PCs, or through a storage service such as Nextcloud. You see first what goes along."
 msgstr ""
 
 #: SyncModel.cs
@@ -21595,7 +22869,7 @@ msgstr ""
 msgid "OmniGraft’s own note about this was damaged, so it is off. Choose Set up to go on."
 msgstr ""
 
-#. {0}: HiddenNames.Folder(SyncFiles.PlaceIn(Folder))
+#. {0}: files.Named(Folder) ?? HiddenNames.Folder(SyncFiles.PlaceIn(Folder))
 #: SyncModel.cs
 msgid "The one in {0}. Other PCs keep the settings they have."
 msgstr ""
@@ -21674,6 +22948,10 @@ msgid "1 file there has changes with a date that is still to come, and these don
 msgid_plural "{count} files there have changes with a date that is still to come, and these don’t count yet. Look whether the clock of each PC is right."
 msgstr[0] ""
 msgstr[1] ""
+
+#: SyncModel.cs
+msgid "The storage service couldn’t be saved."
+msgstr ""
 
 #: SyncModel.cs
 msgid "This is off now. The settings here stay as they are."
@@ -22033,10 +23311,6 @@ msgstr ""
 
 #: TokensModel.cs
 msgid "Until then, list prices and US dollars are used, new chats aren’t counted and folders you added may be missing."
-msgstr ""
-
-#: TokensModel.cs
-msgid "This couldn’t be saved."
 msgstr ""
 
 #: TokensModel.cs
@@ -23019,6 +24293,62 @@ msgstr ""
 msgid "Turn off the shortcut key for usage"
 msgstr ""
 
+#. It is a heading.
+#: UsualFoldersBox.xaml
+msgid "Settings folder of your default accounts"
+msgstr ""
+
+#: UsualFoldersBox.xaml
+msgid "Choose one if you keep the settings of a command elsewhere. OmniGraft then reads it and starts the command with it; elsewhere, only a variable in Windows does that."
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: UsualFoldersBox.xaml
+msgid "settings folder config home directory usual default account path choose CLAUDECONFIGDIR CODEXHOME"
+msgstr ""
+
+#: UsualFoldersBox.xaml
+msgid "Choose the settings folder of Claude Code"
+msgstr ""
+
+#: UsualFoldersBox.xaml
+msgid "Use the usual settings folder of Claude Code"
+msgstr ""
+
+#: UsualFoldersBox.xaml
+msgid "Choose the settings folder of Codex"
+msgstr ""
+
+#: UsualFoldersBox.xaml
+msgid "Use the usual settings folder of Codex"
+msgstr ""
+
+#. It is a name.
+#: UsualFoldersBox.xaml
+msgid "Kimi Code"
+msgstr ""
+
+#: UsualFoldersBox.xaml
+msgid "Choose the settings folder of Kimi Code"
+msgstr ""
+
+#: UsualFoldersBox.xaml
+msgid "Use the usual settings folder of Kimi Code"
+msgstr ""
+
+#. It is a name.
+#: UsualFoldersBox.xaml
+msgid "Grok Build"
+msgstr ""
+
+#: UsualFoldersBox.xaml
+msgid "Choose the settings folder of Grok Build"
+msgstr ""
+
+#: UsualFoldersBox.xaml
+msgid "Use the usual settings folder of Grok Build"
+msgstr ""
+
 #. {0}: Terminals.NameOf(chosen)
 #: UsualTerminal.cs
 msgid "{0} (not found)"
@@ -23035,10 +24365,6 @@ msgstr ""
 
 #: UsualTerminal.cs
 msgid "The terminal couldn’t be saved."
-msgstr ""
-
-#: UsualTerminal.cs
-msgid "The choice couldn’t be saved."
 msgstr ""
 
 #: Wallpaper.cs
@@ -23059,6 +24385,15 @@ msgstr ""
 
 #: Wallpaper.cs
 msgid "The file is too large. It can have up to 50 MB."
+msgstr ""
+
+#: WebSync.cs
+msgid "your storage service"
+msgstr ""
+
+#: WebFolder.cs
+#: WebSync.cs
+msgid "The address of your storage service is missing. Set it up again."
 msgstr ""
 
 #. It is a name.
@@ -23557,6 +24892,37 @@ msgstr ""
 msgid "On your keyboard, the minus beside the letters is {0}, which already does something else, so use that of the number pad."
 msgstr ""
 
+#. {0}: account.HomeDir
+#: AccountBin.cs
+#: AccountStore.cs
+msgid "{0} isn't a folder OmniGraft made for this account alone, so nothing was deleted."
+msgstr ""
+
+#: AccountBin.cs
+#: SettingsFile.cs
+msgid "OmniGraft is erasing its data, so nothing was changed. If it isn't, open OmniGraft once and try again."
+msgstr ""
+
+#. {0}: its.Account.Name
+#: AccountBin.cs
+msgid "The files of “{0}” aren’t in the Recycle Bin any more, so it can’t come back."
+msgstr ""
+
+#: AccountBin.cs
+#: EraseWork.cs
+msgid "OmniGraft can’t tell how much is in the folder."
+msgstr ""
+
+#. {0}: its.Account.Name
+#: AccountBin.cs
+msgid "“{0}” couldn’t be brought back."
+msgstr ""
+
+#: AccountBin.cs
+#: EraseWork.cs
+msgid "OmniGraft couldn’t note down what it does, so it stopped."
+msgstr ""
+
 #: AccountFile.cs
 msgid "This file has a password."
 msgstr ""
@@ -23671,6 +25037,78 @@ msgstr ""
 #. {0}: file
 #: AccountMarks.cs
 msgid "{0} can't be read. It holds initials and colours, so fix it or move it aside."
+msgstr ""
+
+#: AccountPictures.cs
+msgid "The picture is larger than 40 MB. Choose a smaller one."
+msgstr ""
+
+#: AccountPictures.cs
+msgid "The picture couldn't be opened. Choose a PNG, JPG or BMP file."
+msgstr ""
+
+#: AccountPlace.cs
+msgid "Only the files of accounts that OmniGraft made can be moved."
+msgstr ""
+
+#: AccountPlace.cs
+msgid "Its files are in another folder already. Move them back first."
+msgstr ""
+
+#: AccountPlace.cs
+msgid "Choose a folder on a drive that is built into this PC. A network, a USB stick or a cloud folder can be gone when the app needs it."
+msgstr ""
+
+#: AccountPlace.cs
+msgid "This folder belongs to OmniGraft or to one of your accounts. Choose another one."
+msgstr ""
+
+#. {0}: target
+#: AccountPlace.cs
+msgid "{0} is there already. Choose another folder."
+msgstr ""
+
+#. {0}: aside
+#: AccountPlace.cs
+msgid "{0} is left from an earlier move. Look at it, then delete it."
+msgstr ""
+
+#: AccountPlace.cs
+msgid "There isn’t enough room on that drive."
+msgstr ""
+
+#: AccountPlace.cs
+msgid "Something keeps writing into its files, so they weren’t moved. Close what uses the account, then try again."
+msgstr ""
+
+#. {0}: target
+#. {1}: e.Message
+#: AccountPlace.cs
+msgid "The files couldn’t be moved, and are where they were. A copy of them with the sign-in is still in {0}. Delete it. {1}"
+msgstr ""
+
+#. {0}: e.Message
+#: AccountPlace.cs
+msgid "The files couldn’t be moved, and are where they were. {0}"
+msgstr ""
+
+#. {0}: old
+#: AccountPlace.cs
+msgid "The files were moved, but some of the old ones couldn’t be deleted: {0}"
+msgstr ""
+
+#: AccountPlace.cs
+msgid "Its files are being moved. Wait until that is done."
+msgstr ""
+
+#. {0}: file.Name
+#: AccountPlace.cs
+msgid "{0} wasn’t copied whole."
+msgstr ""
+
+#. {0}: folder.Name
+#: AccountPlace.cs
+msgid "The link {0} can’t be read."
 msgstr ""
 
 #. {0}: Place
@@ -23819,6 +25257,11 @@ msgstr ""
 msgid "“{0}” is open. Quit it first, then import its login."
 msgstr ""
 
+#. {0}: account.Name
+#: AccountStore.cs
+msgid "“{0}” was signed in meanwhile. Choose the file again."
+msgstr ""
+
 #. {0}: offer.Name
 #. {1}: user.Name
 #: AccountStore.cs
@@ -23895,11 +25338,6 @@ msgstr ""
 msgid "A conversation of '{0}' may be open in Claude Code as '{1}', so nothing was deleted. Close Claude Code there, then try again."
 msgstr ""
 
-#. {0}: folder
-#: AccountStore.cs
-msgid "{0} isn't a folder OmniGraft made for this account alone, so nothing was deleted."
-msgstr ""
-
 #. {0}: account.Name
 #: AccountStore.cs
 msgid "Only some files of '{0}' could be deleted, so it is no longer signed in."
@@ -23907,6 +25345,10 @@ msgstr ""
 
 #: AccountStore.cs
 msgid "Remove it again to delete the rest."
+msgstr ""
+
+#: AccountStore.cs
+msgid "Its files were moved to another folder. Move them back first, under … beside the account."
 msgstr ""
 
 #. {0}: account.Name
@@ -24042,10 +25484,11 @@ msgstr ""
 
 #. {0}: label
 #: AccountStore.Own.cs
-msgid "A folder that you already have can be used only for Kimi and Grok, not for {0}."
+msgid "A folder that you already have can’t be used for {0}."
 msgstr ""
 
 #: AccountStore.Own.cs
+#: ChosenPrograms.cs
 msgid "There is no such folder now."
 msgstr ""
 
@@ -24063,6 +25506,7 @@ msgid "This folder is on a drive that can be taken out. Only one on a drive that
 msgstr ""
 
 #: AccountStore.Own.cs
+#: ChosenPrograms.cs
 msgid "OmniGraft keeps its own files there, so this folder can’t be used."
 msgstr ""
 
@@ -24122,14 +25566,10 @@ msgid "This is a folder of another program called grok. Only one of Grok Build, 
 msgstr ""
 
 #. {0}: label
-#: AccountStore.Own.cs
-msgid "This looks like a folder of Codex or Claude Code, not of {0}."
-msgstr ""
-
-#. {0}: label
 #. {1}: variable
+#. {2}: inside
 #: AccountStore.Own.cs
-msgid "Nothing of {0} was found there. Choose the folder itself that {1} led to, with “sessions” in it."
+msgid "Nothing of {0} was found there. Choose the folder itself that {1} led to, with “{2}” in it."
 msgstr ""
 
 #: AgentGuard.cs
@@ -24212,6 +25652,12 @@ msgstr ""
 #: AntigravityWork.cs
 msgid "Not checked now, because OmniGraft can’t tell whether Antigravity is working and could be interrupted."
 msgstr ""
+
+#: AppLock.cs
+msgid "The password needs at least 1 character."
+msgid_plural "The password needs at least {count} characters."
+msgstr[0] ""
+msgstr[1] ""
 
 #. {0}: Providers.Label(provider)
 #: Apps.cs
@@ -24326,6 +25772,15 @@ msgstr ""
 msgid "OmniGraft can’t look into the Recycle Bin now, so it stopped."
 msgstr ""
 
+#: BlockedAccounts.cs
+msgid "Google wants you to verify this account before Antigravity works with it. Open this account and follow its link, or look at the help page."
+msgstr ""
+
+#. {0}: Providers.Label(app)
+#: BlockedAccounts.cs
+msgid "{0}'s service has blocked this account. Its help page says why that happens and how to ask for a review."
+msgstr ""
+
 #: ChatCleaner.cs
 msgid "A record of this conversation is damaged."
 msgstr ""
@@ -24341,7 +25796,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: ChatCopies.cs
-msgid "OmniGraft can't show this conversation in ChatGPT."
+msgid "OmniGraft can’t show this conversation in its app."
 msgstr ""
 
 #: ChatCopies.cs
@@ -24355,6 +25810,7 @@ msgid "OmniGraft can't copy this conversation to that account."
 msgstr ""
 
 #: ChatCopies.cs
+#: ClaudeList.cs
 #: DeletedChats.cs
 #: SessionFiles.cs
 msgid "This conversation isn't there any more."
@@ -24362,6 +25818,7 @@ msgstr ""
 
 #: ChatCopies.cs
 #: ChatPackages.cs
+#: ChatShares.cs
 msgid "That account has no folder yet. Open its app once first."
 msgstr ""
 
@@ -24375,6 +25832,7 @@ msgid "A folder of this conversation is a link to another place, so OmniGraft do
 msgstr ""
 
 #: ChatCopies.cs
+#: ChatShares.cs
 #: KimiCopy.cs
 msgid "There is too little room on the disk to copy it."
 msgstr ""
@@ -24713,6 +26171,104 @@ msgstr ""
 msgid "Its app doesn’t list this conversation, so it can only be read here."
 msgstr ""
 
+#: ChatShares.cs
+msgid "All of them are in step."
+msgstr ""
+
+#: ChatShares.cs
+msgid "1 conversation was copied."
+msgid_plural "{count} conversations were copied."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ChatShares.cs
+msgid "1 got what was added to it."
+msgid_plural "{count} got what was added to them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ChatShares.cs
+msgid "1 went on in two accounts and is two conversations now."
+msgid_plural "{count} went on in two accounts and are two conversations each now."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ChatShares.cs
+msgid "1 has to wait."
+msgid_plural "{count} have to wait."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ChatShares.cs
+msgid "These accounts can’t share conversations."
+msgstr ""
+
+#: ChatShares.cs
+msgid "Two of these accounts use the same folder, so they show the same conversations already."
+msgstr ""
+
+#: ChatShares.cs
+msgid "Another program uses it now."
+msgstr ""
+
+#: ChatShares.cs
+msgid "A line of it is too long to compare."
+msgstr ""
+
+#: ChatShares.cs
+msgid "Codex has packed this conversation. Open it once in that account."
+msgstr ""
+
+#: ChatShares.cs
+msgid "OmniGraft doesn’t rewrite what is in the app’s own folder."
+msgstr ""
+
+#. {0}: second.Title
+#. {1}: (other.IsDefault ? Phrase.Of("Default", "an account") : other.Name)
+#: ChatShares.cs
+msgid "{0} (from {1})"
+msgstr ""
+
+#. {0}: (open.IsDefault ? Phrase.Of("Default", "an account") : open.Name)
+#: ChatShares.cs
+msgid "The Claude app of “{0}” is open. Close it first."
+msgstr ""
+
+#: ChatShares.cs
+msgid "OmniGraft couldn’t read which accounts share conversations."
+msgstr ""
+
+#: ChatShares.cs
+msgid "OmniGraft couldn’t note down which accounts share conversations."
+msgstr ""
+
+#. {0}: Providers.Label(user.Provider)
+#. {1}: user.Name
+#: ChosenPrograms.cs
+msgid "This folder is one of {0} ({1}), which is in the list already."
+msgstr ""
+
+#: ChosenPrograms.cs
+msgid "This folder is of the app’s window. Choose the one of its command."
+msgstr ""
+
+#. {0}: Core.Apps.ProgramName(app)
+#. {1}: Core.Apps.CliName(app)
+#. {2}: Core.Apps.CliName(app)
+#: ChosenPrograms.cs
+msgid "This isn’t the command of {0}. Choose its {1}.exe, or the {2}.cmd of npm."
+msgstr ""
+
+#. {0}: Providers.Label(app)
+#. {1}: ExeOf(app)
+#: ChosenPrograms.cs
+msgid "This isn’t the {0} app. Choose its {1}."
+msgstr ""
+
+#: ChosenPrograms.cs
+msgid "This is a command for a terminal, not the app."
+msgstr ""
+
 #: ClaudeAccounts.cs
 #: Usage.cs
 msgid "OmniGraft is erasing its data, so no usage is read now. If it isn’t, quit OmniGraft and open it again."
@@ -24756,6 +26312,18 @@ msgstr ""
 #. {1}: (int)code
 #: ClaudeInstall.cs
 msgid "{0} answered with error {1}. Try again later."
+msgstr ""
+
+#: ClaudeList.cs
+msgid "The Claude app of this account is open. Quit it first, as it reads its list only when it starts."
+msgstr ""
+
+#: ClaudeList.cs
+msgid "The Claude app has no list for this account yet. Begin one conversation in its Code tab first."
+msgstr ""
+
+#: ClaudeList.cs
+msgid "The folder of this conversation isn’t there any more, so the Claude app couldn’t open it."
 msgstr ""
 
 #: ClaudeMessage.cs
@@ -24877,6 +26445,10 @@ msgstr ""
 
 #: CodexSandbox.cs
 msgid "ChatGPT may ask for administrator permission to run codex-windows-sandbox-setup.exe, from OpenAI. It sets up the restricted space Codex runs commands in."
+msgstr ""
+
+#: CodexSandbox.cs
+msgid "ChatGPT is open. Quit it as every account first, then try again."
 msgstr ""
 
 #: CodexSignIn.cs
@@ -25366,14 +26938,6 @@ msgstr ""
 msgid "It isn’t back in its place yet: quit OmniGraft and open it again, which puts it there."
 msgstr ""
 
-#: EraseWork.cs
-msgid "OmniGraft can’t tell how much is in the folder."
-msgstr ""
-
-#: EraseWork.cs
-msgid "OmniGraft couldn’t note down what it does, so it stopped."
-msgstr ""
-
 #: Exports.cs
 msgid "No conversations of claude.ai or ChatGPT were found in this file. Choose the ZIP they sent, or the conversations.json in it."
 msgstr ""
@@ -25467,6 +27031,24 @@ msgstr ""
 msgid "Could not link {0}."
 msgstr ""
 
+#: GoogleProject.cs
+msgid "A project can be set only for an Antigravity account you added."
+msgstr ""
+
+#: GoogleProject.cs
+msgid "This isn’t the ID of a project. An ID has small letters, digits and hyphens, such as my-project-123. It isn’t the project’s name or number."
+msgstr ""
+
+#: GoogleProject.cs
+msgid "Choose one of the locations."
+msgstr ""
+
+#. {0}: file
+#: GoogleProject.cs
+#: SetupShare.cs
+msgid "{0} can’t be read, so nothing was changed."
+msgstr ""
+
 #. {0}: Path.Combine(project, Folder)
 #: HandOver.cs
 msgid "{0} isn’t from OmniGraft, so nothing was written there. Rename it, or choose another folder."
@@ -25522,6 +27104,10 @@ msgstr ""
 
 #: HealthCheck.cs
 msgid "Saved keys couldn't be checked"
+msgstr ""
+
+#: HealthCheck.cs
+msgid "The rights to the saved logins couldn't be checked"
 msgstr ""
 
 #: HealthCheck.cs
@@ -25699,6 +27285,20 @@ msgstr ""
 
 #: HealthCheck.cs
 msgid "The list of accounts and the settings can be read."
+msgstr ""
+
+#: HealthCheck.cs
+msgid "Other Windows users of this PC can read saved logins"
+msgstr ""
+
+#: HealthCheck.cs
+msgid "The folder of 1 account is open to everybody who can sign in to this PC. Whoever copies the login can use the account."
+msgid_plural "The folders of {count} accounts are open to everybody who can sign in to this PC. Whoever copies a login can use that account."
+msgstr[0] ""
+msgstr[1] ""
+
+#: HealthCheck.cs
+msgid "Open OmniGraft, choose Settings > Help and about > Check now, and then Protect."
 msgstr ""
 
 #: HealthCheck.cs
@@ -26442,6 +28042,14 @@ msgid "limit notifications to a messaging service"
 msgstr ""
 
 #: Internet.cs
+msgid "settings that your PCs share"
+msgstr ""
+
+#: Internet.cs
+msgid "your public address and the speed"
+msgstr ""
+
+#: Internet.cs
 msgid "the health check and the test of the connection"
 msgstr ""
 
@@ -26466,6 +28074,7 @@ msgid "Type the address of the proxy, such as proxy.example.com:8080."
 msgstr ""
 
 #: Internet.cs
+#: WebFolder.cs
 msgid "Leave the name and the password out of the address. They have boxes of their own."
 msgstr ""
 
@@ -26842,6 +28451,119 @@ msgstr ""
 msgid "The program didn’t start."
 msgstr ""
 
+#. {0}: Providers.Label(account.Provider)
+#: Linux.cs
+msgid "{0} can’t be used in Linux as an account of this PC."
+msgstr ""
+
+#: Linux.cs
+msgid "There is no Linux on this PC. Install one with: wsl --install"
+msgstr ""
+
+#. {0}: Providers.Label(account.Provider)
+#: Linux.cs
+msgid "{0} is open as this account. Quit it first, as Windows and Linux can’t use one login at the same time."
+msgstr ""
+
+#. {0}: CommandOf(account.Provider)
+#: Linux.cs
+msgid "The command {0} wasn’t found in Linux. Install it there first, as its maker describes."
+msgstr ""
+
+#. {0}: e.Message
+#: LoginBackup.cs
+msgid "The sign-ins couldn’t be backed up. {0}"
+msgstr ""
+
+#: LoginBackup.cs
+msgid "The backup of the sign-ins can’t be opened. Only the Windows user who made it can, on the same PC."
+msgstr ""
+
+#. {0}: e.Message
+#: LoginBackup.cs
+msgid "The backup of the sign-ins can’t be read now, so nothing was changed. {0}"
+msgstr ""
+
+#. {0}: account.Name
+#. {1}: e.Message
+#: LoginBackup.cs
+msgid "The sign-in of “{0}” couldn’t be put back. {1}"
+msgstr ""
+
+#: LoginFile.cs
+msgid "The login file is too large to be shown."
+msgstr ""
+
+#: LoginFile.cs
+msgid "There is no login file. ChatGPT makes one when you sign in."
+msgstr ""
+
+#: LoginFile.cs
+msgid "The login file can’t be read as text."
+msgstr ""
+
+#: LoginFile.cs
+msgid "This is too long for a login file."
+msgstr ""
+
+#: LoginFile.cs
+msgid "A login file begins with { and ends with }."
+msgstr ""
+
+#. {0}: (e.LineNumber ?? 0) + 1
+#: LoginFile.cs
+msgid "This is no valid JSON. Look at line {0}."
+msgstr ""
+
+#: LoginFile.cs
+msgid "ChatGPT couldn’t use this: a part of the login is missing or belongs to another one."
+msgstr ""
+
+#: LoginFile.cs
+msgid "ChatGPT is open as this account. Quit it first, then try again."
+msgstr ""
+
+#: LoginFile.cs
+msgid "The login was changed meanwhile, so nothing was saved. Open this again to see it."
+msgstr ""
+
+#. {0}: folder
+#. {1}: e.Message
+#: LoginGuard.cs
+msgid "The rights of {0} couldn’t be changed: {1}"
+msgstr ""
+
+#. {0}: folder
+#: LoginGuard.cs
+msgid "Others can still read {0}. Look at its properties in Windows, under Security."
+msgstr ""
+
+#: LoginMove.cs
+msgid "Your usual ChatGPT is open. Quit it first, then try again."
+msgstr ""
+
+#: LoginMove.cs
+msgid "Nobody is signed in to your usual ChatGPT."
+msgstr ""
+
+#: LoginMove.cs
+msgid "An API key is saved together with this login, and it would be lost. Nothing was changed."
+msgstr ""
+
+#. {0}: user.Name
+#: LoginMove.cs
+msgid "“{0}” uses this login already."
+msgstr ""
+
+#: LoginMove.cs
+msgid "The login was changed meanwhile, so nothing was moved. Try again."
+msgstr ""
+
+#. {0}: e.Message
+#: LoginMove.cs
+msgid "The login couldn’t be moved. {0}"
+msgstr ""
+
 #. {0}: account.Name
 #: LoginUse.cs
 msgid "The login of “{0}” is being changed. Try again in a moment."
@@ -27038,11 +28760,7 @@ msgid "Grok noted that it is open. Close it there first."
 msgstr ""
 
 #: OtherSignIns.cs
-msgid "This looks like a folder of Codex. Only Claude sign-ins can be shown from other folders."
-msgstr ""
-
-#: OtherSignIns.cs
-msgid "No Claude sign-in was found there. Choose the .claude folder itself, or the folder with the Claude app's data."
+msgid "No sign-in of Claude or Codex was found there. Choose the .claude or .codex folder itself, or the folder with the Claude app’s data."
 msgstr ""
 
 #: OwnBrowser.cs
@@ -27067,6 +28785,17 @@ msgstr ""
 msgid "{0} isn’t in OmniGraft’s folder, so no browser was opened."
 msgstr ""
 
+#. {0}: Place
+#: PreferredAccounts.cs
+msgid "{0} can’t be read. It says which account you prefer, so fix it or move it aside."
+msgstr ""
+
+#: PreferredAccounts.cs
+#: ProjectFolders.cs
+#: ShortCommands.cs
+msgid "This account was removed meanwhile, so nothing was changed."
+msgstr ""
+
 #: ProgramTable.cs
 msgid "It runs as administrator or for somebody else."
 msgstr ""
@@ -27074,11 +28803,6 @@ msgstr ""
 #. {0}: place
 #: ProjectFolders.cs
 msgid "{0} can’t be read. It says which account belongs to which folder, so fix it or move it aside."
-msgstr ""
-
-#: ProjectFolders.cs
-#: ShortCommands.cs
-msgid "This account was removed meanwhile, so nothing was changed."
 msgstr ""
 
 #. {0}: command
@@ -27094,6 +28818,14 @@ msgstr ""
 
 #: ProjectFolders.cs
 msgid "Nothing was changed."
+msgstr ""
+
+#: PublicAddress.cs
+msgid "speed.cloudflare.com can’t be reached now."
+msgstr ""
+
+#: PublicAddress.cs
+msgid "speed.cloudflare.com gave an answer that OmniGraft can’t read."
 msgstr ""
 
 #. {0}: Path.Combine(root, "checks")
@@ -27160,6 +28892,31 @@ msgstr ""
 msgid "Windows doesn’t say how much the Recycle Bin of {0} may hold. Right-click it on the desktop, choose Properties, set a size for this drive and press OK. Then try again."
 msgstr ""
 
+#. {0}: Path.Combine(root, FileName)
+#: RemovedKeys.cs
+msgid "{0} can’t be read. It holds the keys that were removed, so nothing was changed."
+msgstr ""
+
+#. {0}: name
+#: RemovedKeys.cs
+msgid "{0} couldn’t be kept safe, so it was left as it is."
+msgstr ""
+
+#. {0}: name
+#: RemovedKeys.cs
+msgid "{0} isn’t among the removed keys any more."
+msgstr ""
+
+#. {0}: name
+#: RemovedKeys.cs
+msgid "Windows has another {0} saved by now, so nothing was changed. Delete that one first."
+msgstr ""
+
+#. {0}: entry.Name
+#: RemovedKeys.cs
+msgid "{0} was encrypted for another Windows user, so it can’t be put back here."
+msgstr ""
+
 #: Running.cs
 msgid "Windows couldn't say which accounts are open. Try again, or restart the PC if it keeps happening."
 msgstr ""
@@ -27210,6 +28967,10 @@ msgstr ""
 
 #: RunningCommands.cs
 msgid "The command of Antigravity"
+msgstr ""
+
+#: RunningCommands.cs
+msgid "A command in Linux"
 msgstr ""
 
 #. {0}: name
@@ -27365,15 +29126,35 @@ msgid "Another program holds the settings file, or it may not be read. Try again
 msgstr ""
 
 #: SettingsFile.cs
-msgid "OmniGraft is erasing its data, so nothing was changed. If it isn't, open OmniGraft once and try again."
-msgstr ""
-
-#: SettingsFile.cs
 msgid "There are backups, but no settings file, so nothing was changed. Open OmniGraft first: if the file was lost, it says so, and you can go back to a backup."
 msgstr ""
 
 #: SettingsFile.cs
 msgid "The settings couldn't be saved, so nothing was changed. Another program may hold the file. Try again in a moment."
+msgstr ""
+
+#: SetupShare.cs
+msgid "This account can’t use the setup of that one."
+msgstr ""
+
+#. {0}: from.Name
+#. {1}: account.Name
+#: SetupShare.cs
+msgid "“{0}” uses the setup of “{1}” already."
+msgstr ""
+
+#. {0}: Path.GetFileName(target)
+#. {1}: e.Message
+#: SetupShare.cs
+msgid "{0} couldn’t be copied. {1}"
+msgstr ""
+
+#: SetupShare.cs
+msgid "Its folders are too deep, or a link leads back into itself."
+msgstr ""
+
+#: SetupShare.cs
+msgid "There is too much in this folder."
 msgstr ""
 
 #. {0}: Place
@@ -27507,14 +29288,14 @@ msgstr ""
 msgid "The account that {0} was for isn’t in the list any more. Nothing was started. To take the word away: omnigraft alias {1} --remove"
 msgstr ""
 
-#: Shortcuts.cs
-msgid "Windows didn't say where your desktop is. Create the shortcut from the OmniGraft window or an ordinary terminal."
-msgstr ""
-
-#. {0}: label
+#. {0}: Providers.Label(account.Provider)
 #. {1}: account.Name
 #: Shortcuts.cs
 msgid "Opens {0} as {1}"
+msgstr ""
+
+#: Shortcuts.cs
+msgid "Windows didn't say where your desktop is. Create the shortcut from the OmniGraft window or an ordinary terminal."
 msgstr ""
 
 #. {0}: folder
@@ -27524,6 +29305,10 @@ msgstr ""
 
 #: SignIn.cs
 msgid "Sign in with your email address and the code Claude emails you, not with Google, your company or an emailed link: those finish in the browser, which can sign in your usual Claude instead."
+msgstr ""
+
+#: SignIn.cs
+msgid "Nobody is signed in to this app yet, and one way to do it is risky."
 msgstr ""
 
 #. {0}: Providers.Label(account.Provider)
@@ -27700,6 +29485,22 @@ msgstr ""
 #. {0}: name
 #: StartVariables.cs
 msgid "{0} can’t be set here, because names like this can change whose account is used and who pays."
+msgstr ""
+
+#: StartVariables.cs
+msgid "Token from “claude setup-token”"
+msgstr ""
+
+#: StartVariables.cs
+msgid "API key of the Claude Console"
+msgstr ""
+
+#: StartVariables.cs
+msgid "Access token for Codex"
+msgstr ""
+
+#: StartVariables.cs
+msgid "API key of xAI"
 msgstr ""
 
 #: StartVariables.cs
@@ -27888,6 +29689,10 @@ msgid "The spending limit has been reached."
 msgstr ""
 
 #: Usage.ChatGpt.cs
+msgid "Codex has noted no limits in this folder yet. It does so each time it is used there."
+msgstr ""
+
+#: Usage.ChatGpt.cs
 msgid "ChatGPT didn't report any limits for this account."
 msgstr ""
 
@@ -28008,7 +29813,7 @@ msgid "OmniGraft can't read the limits of {0} yet."
 msgstr ""
 
 #: Usage.cs
-msgid "Only Claude sign-ins can be shown from other folders."
+msgid "Only sign-ins of Claude and Codex can be shown from other folders."
 msgstr ""
 
 #. {0}: account.HomeDir
@@ -28017,7 +29822,7 @@ msgid "{0} can't be found now."
 msgstr ""
 
 #: Usage.cs
-msgid "There is no Claude sign-in in this folder now. Sign in with the tool it belongs to."
+msgid "There is no sign-in in this folder now. Sign in with the tool it belongs to."
 msgstr ""
 
 #: Usage.cs
@@ -28088,6 +29893,59 @@ msgstr ""
 
 #: UserPath.cs
 msgid "Your PATH in Windows isn’t saved as text, so it was left as it is."
+msgstr ""
+
+#: WebFolder.cs
+msgid "This is no address of a folder. It looks like https://cloud.example.com/remote.php/dav/files/me/OmniGraft."
+msgstr ""
+
+#: WebFolder.cs
+msgid "Leave out what follows the ? or # in the address."
+msgstr ""
+
+#: WebFolder.cs
+msgid "Only an address with https can be used, as your password goes there."
+msgstr ""
+
+#: WebFolder.cs
+msgid "The folder at your storage service is gone."
+msgstr ""
+
+#: WebFolder.cs
+msgid "The password of your storage service can’t be read on this PC. Set it up again."
+msgstr ""
+
+#: WebFolder.cs
+msgid "There is no WebDAV folder at this address. Look in the settings of your storage service for its WebDAV address."
+msgstr ""
+
+#: WebFolder.cs
+msgid "The storage service gave an answer that OmniGraft can’t read."
+msgstr ""
+
+#: WebFolder.cs
+msgid "Your storage service can’t be reached now."
+msgstr ""
+
+#: WebFolder.cs
+msgid "Your storage service doesn’t accept this name and password. Many want an app password instead of the usual one."
+msgstr ""
+
+#: WebFolder.cs
+msgid "Your storage service doesn’t allow this in that folder."
+msgstr ""
+
+#: WebFolder.cs
+msgid "The folder above this one isn’t there. Make it at your storage service first."
+msgstr ""
+
+#: WebFolder.cs
+msgid "Your storage service has no room left."
+msgstr ""
+
+#. {0}: (int)code
+#: WebFolder.cs
+msgid "Your storage service answered with error {0}."
 msgstr ""
 
 #: WhatGoesOn.cs

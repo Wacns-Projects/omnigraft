@@ -880,10 +880,15 @@ internal sealed partial class ChatModel : Observable
         CanResumeCopy = CanResume && ChatResume.CanCopy(Chat.Home.Provider);
         CanResumeElsewhere = ChatResume.CanMove(Chat.Home.Provider) && (CanResume || found.NeedsFolder);
         ResumeText = found.Refusal is { } refusal ? HiddenNames.Said(refusal, Phrase.Of("This conversation can’t be continued now."))
-            : Phrase.Of($"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {HiddenNames.Folder(found.Folder)}") + (HiddenNames.Said(found.Note, "") is { Length: > 0 } note ? $"\n{note}" : "")
+            : Phrase.Of($"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {HiddenNames.Folder(found.Folder)}") + (HiddenNames.Said(found.Note, "") is { Length: > 0 } note ? $"\n{note}" : "") + (CostOf(found.Cache, Chat.ListedBy is not null, now()) is { Length: > 0 } cost ? $"\n{cost}" : "")
             // That button is off, and one that is off doesn’t say why.
             + (Chat.Home.Provider is not (Provider.Kimi or Provider.Grok) ? "" : "\n" + Phrase.Of($"OmniGraft can’t continue conversations of {Providers.Label(Chat.Home.Provider)} in another folder."));
     }
+
+    /// Said where one goes on with it, as that is when it costs.
+    internal static string CostOf(PromptCache? cache, bool canBeAnother, DateTimeOffset now) => cache is null ? ""
+        : !cache.IsKept(now) ? Phrase.Of("Its cached text has run out, so the next message reads the whole conversation anew and costs more.")
+        : Phrase.Of($"Its cached text is kept {Wording.In(cache.Until, now)}. After that, the next message costs more.") + (canBeAnother ? " " + Phrase.Of("For another account it costs more at once.") : "");
 
     private bool resuming;
     /// When conversations were opened in a terminal, by key. All windows share it.

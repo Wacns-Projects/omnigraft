@@ -217,7 +217,7 @@ public sealed class AccountFileTests : IDisposable
 
     public static TheoryData<string> Refused => new()
     {
-        "", "PK\u0003\u0004", "[]", "null", "{}", Whole(""), Whole(One(), "3"), Whole(One(), "0"), Whole(One(), "\"1\""),
+        "", "PK\u0003\u0004", "[]", "null", "{}", Whole(""), Whole(One(), "4"), Whole(One(), "0"), Whole(One(), "\"1\""),
         Whole(One(name: "..")), Whole(One(name: "a/b")), Whole(One(name: "con")), Whole(One(name: "default")), Whole(One(name: "-x")), Whole(One(name: new('a', 41))),
         Whole(One(app: "other")), Whole(One(id: "x")), Whole(One(id: Id.ToUpperInvariant())), Whole(One() + "," + One(name: "twin")),
         // A login that nothing protects.

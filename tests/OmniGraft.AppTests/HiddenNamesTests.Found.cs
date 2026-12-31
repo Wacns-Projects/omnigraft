@@ -388,18 +388,18 @@ public sealed partial class HiddenNamesTests
             return its;
         }
         var model = await Start("All", false);
-        Assert.NotNull(model.MostLeft);
+        Assert.NotNull(model.Best);
         var tag = "#" + model.Rows.SelectMany(r => r.Tags).First();
         foreach (var listed in new[] { "Open", tag })
         {
             model = await Start(listed, false);
-            Assert.Equal((listed, null, null), (model.Shown, model.MostLeft, model.RunsOutFirst));
+            Assert.Equal((listed, null, null), (model.Shown, model.Best, model.RunsOutFirst));
             Assert.DoesNotContain(model.Rows, r => r.LineSaysMost);
         }
         // The tag is put aside, so the whole list is there, and the line with it.
         model = await Start(tag, true);
-        Assert.Equal(("All", true), (model.Shown, model.MostLeft is not null));
+        Assert.Equal(("All", true), (model.Shown, model.Best is not null));
         model.HideNames = false;
-        Assert.Equal((tag, null), (model.Shown, model.MostLeft));
+        Assert.Equal((tag, null), (model.Shown, model.Best));
     }
 }

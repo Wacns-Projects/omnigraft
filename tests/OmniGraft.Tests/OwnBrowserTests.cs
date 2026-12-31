@@ -43,7 +43,7 @@ public sealed class OwnBrowserTests : IDisposable
         var plans = new List<LaunchPlan>();
         foreach (var page in new[] { "artifacts", "projects", "chats" }) OwnBrowser.Open(_store, _store.All().FirstOrDefault(a => a.Name == "pages") ?? _store.Add(Provider.Claude, "pages"), [Edge], _ => false, plans.Add, page);
         Assert.Equal(["https://claude.ai/artifacts", "https://claude.ai/projects", "https://claude.ai/recents"], plans.Select(p => p.Arguments[^1]));
-        Assert.Empty(OwnBrowser.Pages(Provider.ChatGpt));
+        Assert.Empty(OwnBrowser.Pages(Provider.Antigravity));
         Assert.Throws<ArgumentException>(() => OwnBrowser.Plan(new() { Provider = Provider.ChatGpt, Name = "x", DataDir = _temp.At("a"), HomeDir = _temp.At("b") }, Edge, "artifacts"));
     }
 

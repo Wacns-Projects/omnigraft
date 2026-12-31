@@ -39,6 +39,17 @@ public sealed class SpaceTests : IDisposable
     }
 
     [Fact]
+    public void The_cache_that_Kimi_from_npm_keeps_can_be_deleted_and_nothing_beside_it()
+    {
+        usualData = temp.At("kimi-code");
+        var (cache, other) = (Put(50, usualData, "compile", "a", "b.bin"), Put(5, usualData, "other", "c"));
+        var kimi = Account.Default(Provider.Kimi);
+        Assert.Equal(50, space.Measure([kimi], new Told(_ => { }), default).Accounts.Single().CanFree);
+        Assert.Equal(50, space.Clean(kimi).Freed);
+        Assert.Equal((false, true), (File.Exists(cache), File.Exists(other)));
+    }
+
+    [Fact]
     public void It_says_which_account_it_is_at_and_not_only_its_name()
     {
         var account = Made();

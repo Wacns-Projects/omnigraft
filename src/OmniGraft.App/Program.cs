@@ -50,6 +50,7 @@ internal static class Program
             {
                 var account = ForShortcut(new AccountStore(AccountStore.DefaultRoot), open.Provider, open.Name);
                 if (SameChats.Question(account, new AccountStore(AccountStore.DefaultRoot).All()) is { } question && !Confirms(hides ? SharesChats : question)) return 0;
+                if (SignIn.Question(account, SignIn.Read(account)) is { } risk && Running.Find(account) is null && !Confirms(risk)) return 0;
                 if (!AppParts.HasDesktop(account.Provider)) { LiveBackend.OpenInTerminal(new(AccountStore.DefaultRoot), account); return 0; }
                 Launcher.Open(account);
                 Taskbar.DressWhenShown(account, Environment.ProcessPath!, AccountStore.DefaultRoot, TimeSpan.FromSeconds(30));

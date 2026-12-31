@@ -23,10 +23,11 @@ internal static class ListCommands
 
     public static int Rename(Input input)
     {
+        var was = Store().Find(App(input.Words[0]), input.Words[1]);
         var renamed = Store().Rename(App(input.Words[0]), input.Words[1], input.Words[2]);
+        if (FindLauncher() is { } launcher) Shortcuts.Renamed(was, renamed, launcher);
         Console.WriteLine($"Renamed '{input.Words[1]}' to {Title(renamed)}.");
         Say(AccountCommands.AfterRename(Store(), renamed));
-        if (!renamed.LimitsOnly) Console.WriteLine($"A desktop shortcut with the old name no longer works. To make a new one, run '{Command("shortcut", renamed)}'.");
         return 0;
     }
 
@@ -34,7 +35,8 @@ internal static class ListCommands
     {
         var account = Chosen(input);
         if (account.IsDefault) throw new GraftException("The default account belongs to the app itself and can't be removed.");
-        var delete = input.Has("--delete-data");
+        var forGood = input.Has("--for-good");
+        var delete = forGood || input.Has("--delete-data");
         if (account.LimitsOnly)
         {
             if (delete) account.RefuseIfOnlyRead();
@@ -57,8 +59,9 @@ internal static class ListCommands
         string[] own = [.. account.Imported ? Array.Empty<string>() : [account.DataDir!], account.HomeDir!, .. browser];
         if (delete)
         {
-            Console.WriteLine($"This deletes the saved sign-in, {(hasBrowser ? "the web sign-in in its own browser, " : "")}settings, local history and kept copies of conversations of {Title(account)}, and can't be undone.");
-            Console.WriteLine("Conversations you deleted in OmniGraft before go to the Recycle Bin.");
+            var what = $"the saved sign-in, {(hasBrowser ? "the web sign-in in its own browser, " : "")}settings, local history and kept copies of conversations of {Title(account)}";
+            Console.WriteLine(forGood ? $"This deletes {what}, and can't be undone." : $"This puts {what} into the Recycle Bin. Whoever uses this PC as you can use the sign-in until you empty it.");
+            if (forGood) Console.WriteLine("Conversations you deleted in OmniGraft before go to the Recycle Bin.");
             foreach (var folder in own) Console.WriteLine("  " + folder);
             if (!input.Has("--yes") && !Confirm())
             {
@@ -68,8 +71,11 @@ internal static class ListCommands
             // It may have been opened while the question was on screen.
             RefuseIfOpen(account);
         }
-        Store().Remove(account, delete);
-        if (delete) new DeletedChats(Store().Root, new KeptChats(Store().Root)).ForgetAll(account);
+        if (delete && !forGood)
+            try { new AccountBin(Store()).Put(account); }
+            catch (BinRefusedException e) { throw new GraftException($"{e.Message} Nothing was changed. To delete its files for good instead, add --for-good."); }
+        else Store().Remove(account, delete);
+        if (delete) new DeletedChats(Store().Root, new KeptChats(Store().Root)).ForgetAll(account, toBin: !forGood);
 
         Console.WriteLine($"Removed {Title(account)} from the list.");
         if (!delete)
@@ -77,9 +83,63 @@ internal static class ListCommands
             Console.WriteLine($"Its files were kept, including any saved sign-in{(hasBrowser ? " and the live web sign-in in its own browser" : "")}:");
             foreach (var folder in own) Console.WriteLine("  " + folder);
         }
-        else Console.WriteLine("Its files were deleted.");
+        else Console.WriteLine(forGood ? "Its files were deleted." : $"Its files are in the Recycle Bin. To bring it back from there, run '{Command("restore", account)}'.");
         Say(AccountCommands.AfterRemove(Store(), account));
         if (account.Imported) Console.WriteLine($"The app data still belongs to the tool it was imported from and was kept in {account.DataDir}.");
+        return 0;
+    }
+
+    public static int Share(Input input)
+    {
+        var (shares, accounts) = (new ChatShares(Store().Root), Store().All());
+        if (input.Words.Length == 0)
+        {
+            var told = new HashSet<Account>();
+            foreach (var one in accounts)
+                if (!told.Contains(one) && shares.With(one, accounts) is { Count: > 0 } others)
+                {
+                    Console.WriteLine(string.Join(", ", others.Prepend(one).Select(Title)));
+                    told.UnionWith(others);
+                }
+            if (told.Count == 0) Console.WriteLine("No accounts share conversations.");
+            return 0;
+        }
+        if (input.Words.Length == 1) throw new UsageError("Usage: omnigraft share [<app> <name> [<other>]]");
+        var account = Store().Find(App(input.Words[0]), input.Words[1]);
+        if (!ChatShares.CanShare(account)) throw new GraftException($"{Title(account)} can't share conversations.");
+        if (input.Words.Length == 2 && shares.With(account, accounts).Count == 0) throw new GraftException($"{Title(account)} shares with no other account. Name one behind it.");
+        using var stop = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
+        try { Console.WriteLine(input.Words.Length == 2 ? shares.Bring(account, accounts, stop.Token) : shares.Begin([account, Store().Find(account.Provider, input.Words[2])], accounts, stop.Token)); }
+        catch (OperationCanceledException) { throw new GraftException("Stopped. What was copied stays, and the rest follows the next time."); }
+        return 0;
+    }
+
+    public static int Unshare(Input input)
+    {
+        var (shares, accounts, account) = (new ChatShares(Store().Root), Store().All(), Store().Find(App(input.Words[0]), input.Words[1]));
+        if (shares.With(account, accounts).Count == 0) throw new GraftException($"{Title(account)} shares with no other account.");
+        var count = shares.End(account, accounts, input.Has("--keep"), default);
+        Console.WriteLine($"{Title(account)} shares no more." + (count > 0 ? $" Conversations moved to Deleted: {count}. You can restore them in OmniGraft." : ""));
+        return 0;
+    }
+
+    /// Without words it lists what could come back.
+    public static int Restore(Input input)
+    {
+        var bin = new AccountBin(Store());
+        var all = bin.All();
+        if (input.Words.Length == 0)
+        {
+            if (all.Count == 0) Console.WriteLine("No removed account is in the Recycle Bin.");
+            foreach (var one in all) Console.WriteLine($"{Command("restore", one.Account)}   removed {one.At.LocalDateTime:yyyy-MM-dd HH:mm}");
+            return 0;
+        }
+        if (input.Words.Length != 2) throw new UsageError("Usage: omnigraft restore [<app> <removed>]");
+        var app = App(input.Words[0]);
+        var its = all.FirstOrDefault(b => b.Account.Provider == app && b.Account.Name.Equals(input.Words[1], StringComparison.OrdinalIgnoreCase))
+            ?? throw new GraftException($"No removed account of {Providers.Label(app)} called '{input.Words[1]}' is in the Recycle Bin. To see which are, run 'omnigraft restore'.");
+        Console.WriteLine($"{Title(bin.BringBack(its))} is back in the list with its files.");
         return 0;
     }
 

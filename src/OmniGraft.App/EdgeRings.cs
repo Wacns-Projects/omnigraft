@@ -40,9 +40,10 @@ internal enum RingState { Fine, Amber, Low, UsedUp, Old, Unknown }
 /// <summary>One account at the edge. The ring is the tightest of the limits that the mini window shows for it, and Limits are all it has, that one first.</summary>
 internal sealed record EdgeRing(string Key, Provider? Provider, string Letter, string? Colour, string Name, RingState State, double Bar, string Figure, IReadOnlyList<LimitRow> Limits, string Note, string Shared, bool StartsApp)
 {
+    public string? Picture { get; init; }
     public bool Equals(EdgeRing? other) => other is not null
         && (Key, Provider, Letter, Colour, Name, State, Bar, Figure) == (other.Key, other.Provider, other.Letter, other.Colour, other.Name, other.State, other.Bar, other.Figure)
-        && (Note, Shared, StartsApp) == (other.Note, other.Shared, other.StartsApp) && Limits.SequenceEqual(other.Limits);
+        && (Note, Shared, StartsApp, Picture) == (other.Note, other.Shared, other.StartsApp, other.Picture) && Limits.SequenceEqual(other.Limits);
     public override int GetHashCode() => (Key, Figure, Note).GetHashCode();
 
     /// Beside the figure, so that a state never depends on its colour: the caution sign, or a clock.
@@ -90,7 +91,7 @@ internal static class EdgeRings
         var bar = isStopped && state == RingState.UsedUp ? limit!.ShowsUsed ? 100 : 0 : limit?.Bar ?? 0;
         return new(MainModel.Key(row.Account), row.Account.Provider, row.Letter, row.Colour, shown.Name, state, bar, state switch { RingState.Unknown => "?", RingState.UsedUp => Phrase.Of("Used up"), _ => limit!.Short },
             // Without the mark for even use, whose explanation would take more room than the limits.
-            limit is null ? [] : [.. row.AllLimits.OrderBy(l => !ReferenceEquals(l, limit)).Select(l => l with { Pace = null })], string.Join("\n", new[] { shown.Note, shown.Details, row.PanelAge }.Where(t => t.Length > 0).Distinct()), row.PanelShared, startsApp);
+            limit is null ? [] : [.. row.AllLimits.OrderBy(l => !ReferenceEquals(l, limit)).Select(l => l with { Pace = null })], string.Join("\n", new[] { shown.Note, shown.Details, row.PanelAge }.Where(t => t.Length > 0).Distinct()), row.PanelShared, startsApp) { Picture = row.Picture };
     }
 }
 

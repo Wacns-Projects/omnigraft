@@ -55,7 +55,7 @@ internal partial class SignInsDialog : Window
         {
             var found = await model.FindSignInsAsync();
             List.ItemsSource = found.Select(f => new SignInLine(f)).ToList();
-            Found.Text = found.Count == 0 ? Phrase.Of("No other Claude sign-ins were found in your user folder.") : Phrase.Of("Found in your user folder:");
+            Found.Text = found.Count == 0 ? Phrase.Of("No other sign-ins were found in your user folder.") : Phrase.Of("Found in your user folder:");
         }
         catch (Exception e) { Found.Text = Problem.Describe(e, Phrase.Of("Your user folder couldn’t be searched.")); }
         MainWindow.Announce(Found);

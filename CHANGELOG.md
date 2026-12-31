@@ -2,6 +2,53 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.8.0
+
+**Going on with another account**
+
+- **Share conversations…** in the menu of a Claude, ChatGPT or Kimi account lets several accounts show the same conversations of this PC, so you can go on with another one when a limit is reached. Each keeps files of its own. When two went on differently, the conversation becomes two. The pins of the Claude app and the order of projects of ChatGPT go along.
+- **Share setup…** lets an account use the instructions, skills, extensions and settings of another one, and gives it its own back when you stop.
+- The line about which account to use next weighs when a limit resets, and **Open** beside it opens that account.
+- **Show in the Claude app** brings a conversation of Claude Code back into the app’s list when it is missing there.
+- Where you continue a conversation of Claude Code, OmniGraft says when its cached text no longer helps and the next message costs more.
+
+**Your accounts**
+
+- **Your accounts open again after a restart** of Windows, if you turn it on.
+- **Removed accounts go to the Recycle Bin**, and **Settings > Storage** or `omnigraft restore` brings one back with its sign-in.
+- **Use a folder you have** also takes the folder of Claude Code or Codex. **Move its files…** puts the files of an account on another drive.
+- An account can have **a picture**, also on its shortcuts and taskbar button, its name in the window title, and its own refresh interval. A new name now also reaches desktop shortcuts and pinned buttons.
+- **A preferred account** of each app opens when you name none.
+- Accounts can use **an API key or a setup token** instead of a sign-in. It is kept encrypted.
+- **Google Cloud project…** keeps the project a company signs in to Antigravity with.
+- **Keep this sign-in as an account…** moves the login of your usual ChatGPT to an added account.
+- Accounts of codex-auth, caam, claude-swap and codex-switcher can be brought in too, also with `omnigraft import other-tools`.
+- **Open terminal in Linux** starts a command inside Linux on Windows as an account.
+- **Settings > Accounts and files > Programs** chooses another copy of an app or command, and the folder of your usual Claude or Codex settings.
+
+**Knowing what is going on**
+
+- OmniGraft says when an account was signed in by somebody else, when two entries are the same account, when one is open twice, and when your usual account changed.
+- The details always show whether the app and the command are signed in, and which organisation or workspace it is.
+- Accounts that a service blocked or wants verified are marked, with a button to its help page.
+- **Other folders** also shows the limits of Codex sign-ins, from what Codex noted there.
+- **Usage and chats online…** opens chatgpt.com for a ChatGPT account in a window of OmniGraft.
+- **Your public address and speed** in **Settings > Windows and updates**, only when you choose **Look up**.
+
+**Safety**
+
+- **Lock OmniGraft** with a password of its own, Windows Hello or both. It hides the window and protects no files.
+- **Login protection** lets only your Windows user read the logins of your accounts.
+- **Check for problems** can remove a saved key that overrides an account, with a way back.
+- Backups can keep **sign-ins**, encrypted for your Windows user, and put **a second copy** in a folder you choose. A file for another PC can now hold logins of the commands of Claude, Kimi and Grok too.
+- **Login file…** shows and changes the login file of ChatGPT, and **Repair command sandbox…** has ChatGPT set up its protected area anew.
+- Settings on several PCs can also go through **a WebDAV service**, such as Nextcloud.
+- **Storage** can delete the cache of Kimi from npm.
+
+**Fixed**
+
+- The notice about the end of a sign-in to Claude Code said that using it would extend it. It doesn’t, so sign in again before that day.
+
 ## 0.7.52
 
 - **Links that open ChatGPT can go to the right account.** Buttons on websites that open ChatGPT, and the way back after connecting a service or paying, always brought up your usual one. OmniGraft can now ask which open account is meant, as it does for Claude and Antigravity. Turn it on under **Settings > Accounts and files > Links from your browser**, or on the **Accounts** page once you have a second ChatGPT account. If Windows then shows a small window, click **OmniGraft** and **Always**.

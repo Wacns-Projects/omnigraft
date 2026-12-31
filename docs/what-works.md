@@ -14,7 +14,7 @@ This page is made from OmniGraft's code, and a test compares the two. To change 
 | Run the command as an account | Yes | Yes | Yes | Yes | Yes |
 | Sign in from OmniGraft | Yes | Yes | Yes | Yes | Yes |
 | Sign in without a terminal, in your browser | Yes | Yes | Yes | No | No |
-| Use a folder you already have as an account | No | No | No | Yes | Yes |
+| Use a folder you already have as an account | Yes | Yes | No | Yes | Yes |
 | Open the web page in a browser of the account's own | Yes | Yes | Yes | No | No |
 | Choose what a terminal may do without asking | Yes | Yes | No | Yes | Yes |
 | Clear caches | Yes | Yes | Yes | No | No |
@@ -23,8 +23,7 @@ Why not:
 
 - **Open the desktop app as an account**, Kimi and Grok: It isn't known yet whether its desktop app can run once for each account without mixing them. The command opens in a terminal instead.
 - **Sign in without a terminal, in your browser**, Kimi and Grok: The sign-in runs in a terminal that OmniGraft opens.
-- **Use a folder you already have as an account**, Claude: Its app and its command have a folder each. Profiles of Claude Graft can be imported, and the limits of a sign-in in another folder can be shown.
-- **Use a folder you already have as an account**, ChatGPT and Antigravity: Its app and its command have a folder each, and OmniGraft makes both.
+- **Use a folder you already have as an account**, Antigravity: No setting of its maker leads it to another folder, so nobody has one.
 - **Open the web page in a browser of the account's own**, Kimi and Grok: OmniGraft can't open its maker's web page for its accounts yet.
 - **Choose what a terminal may do without asking**, Antigravity: Its maker doesn't describe such levels for the command. Options of your own can be typed.
 - **Clear caches**, Kimi and Grok: Only desktop apps keep caches that OmniGraft clears. OmniGraft knows only the command, not a desktop app.

@@ -177,3 +177,37 @@ no: Program: (?:About to wait for parent|Parent) PID (\d{1,10})\b
 no: Program: About to launch: '([^'\r\n]+)'
 no: winget upgrade --id Anthropic.Claude --exact --source winget
 no: /d /s /c "{0} {1}"
+ShareDialog
+MainModel.Sharing
+PreferredAccounts
+OwnPaces
+AccountPictures
+BlockedAccounts
+ChosenPrograms
+ProgramsBox
+UsualFoldersBox
+Linux
+LoginFile
+LoginFileDialog
+GoogleProject
+ProjectDialog
+SetupShare
+SetupDialog
+MainModel.Setup
+AccountPlace
+ClaudeList
+LoginMove
+Locking
+LockBox
+AppLock
+# What the services write about a blocked account, which is only looked for.
+no: verify your account to continue
+no: organization has been disabled
+no: account has been disabled
+no: account has been suspended
+no: account has been deactivated
+no: workspace has been deactivated
+no: for violation of Terms of Service
+# Only the command says these: omnigraft run.
+no: The {0} account '{1}' that you prefer isn't in the list any more. Nothing was started. Choose another with 'omnigraft prefer {2} <name>'.
+no:  For everywhere: 'omnigraft prefer {0} <name>'.

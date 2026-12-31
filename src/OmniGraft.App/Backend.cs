@@ -29,6 +29,8 @@ internal partial interface IBackend
     /// Null when the version can't be read. Asked again and again.
     ClaudeVersions? ClaudeVersions();
     IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts);
+    /// Whether the windows of the apps have the names of their accounts, from the next look at what is open.
+    void NameWindows(bool on);
     /// The numbers of the processes of the app, to see cheaply whether one began or ended.
     IReadOnlyList<int> AppProcesses(Provider app);
     /// Null when it can't be read, or while the app is being replaced.
@@ -143,9 +145,13 @@ internal partial interface IBackend
     /// The group is the first tag. Null for both keeps all. The account is as it was shown, and what the person left as it was stays as it is saved now.
     Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null);
     /// Null takes the person's own away.
-    Account Mark(Account account, string? initials, string? colour);
+    Account Mark(Account account, string? initials, string? colour, string? picture = null);
     void Move(Account account, Account beside, bool after);
-    void Remove(Account account, bool deleteFiles);
+    /// Its files go into the Recycle Bin when they go, or for good.
+    void Remove(Account account, bool deleteFiles, bool forGood = false);
+    /// Removed accounts whose files are still in the Recycle Bin. Asked on another thread.
+    IReadOnlyList<BinnedAccount> Binned();
+    Account BringBack(BinnedAccount its);
     /// What to know before opening the account, or null.
     string? Warning(Account account);
     /// What to ask before each time it opens, or null. Not about those that were open together with it just before.
@@ -169,6 +175,8 @@ internal partial interface IBackend
     string? FolderProblem(string folder);
     /// Without the values of its variables.
     AccountStart StartOf(Account account);
+    /// Moves the login of the usual ChatGPT to a new account.
+    Account KeepLogin(string name);
     void SaveStart(Account account, AccountStart start);
     /// Whether SignInAsync has the command it needs.
     bool CanSignIn { get; }
@@ -179,10 +187,39 @@ internal partial interface IBackend
     /// Opens a terminal in which Claude Code signs in.
     /// <param name="region">Only for Kimi: at which of its sites the account is.</param>
     void SignInToCommand(Account account, string? region = null);
+    /// Whether Linux on Windows is on this PC.
+    bool HasLinux();
+    /// Whose setup it uses, and which parts, or null.
+    (Account? From, SetupParts Parts)? SetupOf(Account account);
+    /// The Google Cloud project that Antigravity offers at the next sign-in. Empty for none.
+    (string Project, string Location) ProjectOf(Account account);
+    void SaveProject(Account account, string project, string location);
+    /// Without another account, it gets its own setup back.
+    void UseSetup(Account account, Account? from, SetupParts parts);
+    /// Where its files are, when they were moved away.
+    string? PlaceOf(Account account);
+    bool CanMoveFiles(Account account);
+    void MoveFiles(Account account, string? to, CancellationToken cancel);
+    void OpenLinux(Account account);
+    string ReadLoginFile(Account account);
+    void SaveLoginFile(Account account, string text, string was, bool isBack = false);
+    /// Says whether ChatGPT asks for administrator permission at its next start.
+    bool RepairSandbox(Account account);
     /// The site for which the usual Kimi is set up here, or null.
     string? KimiRegion => null;
     /// Every copy of claude, codex or agy on this PC, the one that Windows uses first.
     IReadOnlyList<CommandCopy> FindCommands(Provider app);
+    /// The command, or the app itself, that the person chose, or null.
+    string? ChosenProgram(Provider app, bool isApp);
+    AppLock ReadLock();
+    void SaveLock(AppLock its);
+    /// Null for the one that OmniGraft finds by itself.
+    void ChooseProgram(Provider app, bool isApp, string? file);
+    /// The folder with the settings of the app's usual account, and whether the person chose it.
+    (string Folder, bool IsChosen) UsualHome(Provider app);
+    void ChooseUsualHome(Provider app, string? folder);
+    /// Where the app is that OmniGraft opens.
+    string? AppPlace(Provider app);
     /// Runs the maker's update in a terminal that the person sees, and ends when that is closed.
     Task UpdateCommandAsync(CommandCopy copy);
     /// The same with the maker's installer, for a command that isn't here.
@@ -223,6 +260,10 @@ internal partial interface IBackend
 
     IReadOnlyDictionary<string, Figures> LoadFigures();
     void SaveFigures(IReadOnlyDictionary<string, Figures> figures);
+    IReadOnlyList<AccountLink> LoadLastOpen();
+    Dictionary<string, KnownPeople> LoadPeople();
+    void SavePeople(IReadOnlyDictionary<string, KnownPeople> people);
+    void SaveLastOpen(IReadOnlyList<AccountLink> open);
     /// Every past reading of the account's limits that is kept, whoever was signed in.
     IReadOnlyList<LimitReading> LoadHistory(Account account);
     void AddHistory(Account account, IReadOnlyList<LimitReading> readings);
@@ -243,6 +284,12 @@ internal partial interface IBackend
     IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts);
     int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel);
     int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel);
+    /// The other accounts that show the same conversations as this one.
+    IReadOnlyList<Account> SharesWith(Account account);
+    ShareResult Share(IReadOnlyList<Account> together, CancellationToken cancel);
+    ShareResult BringShared(Account account, CancellationToken cancel);
+    /// How many conversations left the account with it.
+    int StopSharing(Account account, bool keep, CancellationToken cancel);
     /// Puts them in the list of ChatGPT again.
     int ShowChats(IReadOnlyList<Chat> chats);
     /// Packs them into a file for another PC, and says how many it was.
@@ -393,6 +440,8 @@ internal sealed partial class LiveBackend : IBackend
     public bool HasOther(Provider provider) => WindowsApp.Find(provider) is not null;
     public ClaudeVersions? ClaudeVersions() => ClaudeApp.Versions();
 
+    public void NameWindows(bool on) => WindowNames.Turn(on);
+
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts)
     {
         accounts = accounts.Where(a => !a.LimitsOnly).ToList();
@@ -431,6 +480,8 @@ internal sealed partial class LiveBackend : IBackend
                 .Select(p => new Offer(Provider.Claude, p.Name, "Claude Graft", p.DataDir, null, FromEmail: p.FromEmail))),
             .. From(() => CodexSwitcher.Find().Where(l => !saved.Any(a => a.Source == l.Source))
                 .Select(l => new Offer(l.Provider, l.Name, "Codex Account Switcher", null, l.Source, l.File is null ? null : l, l.FromEmail))),
+            .. From(() => AccountTools.Find(store.All()).Where(f => !saved.Any(a => a.Source == f.Login.Source))
+                .Select(f => new Offer(f.Login.Provider, f.Login.Name, f.Tool, null, f.Login.Source, f.Login.File is null ? null : f.Login, f.Login.FromEmail))),
         ];
     }
 
@@ -456,6 +507,10 @@ internal sealed partial class LiveBackend : IBackend
     public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => Deleted.List(accounts);
     public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Reading.In(cancel, cancel => Deleted.RestoreAll(chats, cancel), isAsked: true);
     public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => Reading.In(cancel, cancel => new ChatCopies().CopyAll(chats, target, cancel, Accounts()), isAsked: true);
+    public IReadOnlyList<Account> SharesWith(Account account) => new ChatShares(store.Root).With(account, store.All());
+    public ShareResult Share(IReadOnlyList<Account> together, CancellationToken cancel) => new ChatShares(store.Root).Begin(together, store.All(), cancel);
+    public ShareResult BringShared(Account account, CancellationToken cancel) => new ChatShares(store.Root).Bring(account, store.All(), cancel);
+    public int StopSharing(Account account, bool keep, CancellationToken cancel) => new ChatShares(store.Root).End(account, store.All(), keep, cancel);
     public int ShowChats(IReadOnlyList<Chat> chats) => new ChatCopies().ShowAll(chats);
     public int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel) => Reading.In(cancel, cancel => ChatPackages.Save(chats, file, cancel), isAsked: true);
     public IReadOnlyList<PackedChat> LookAtChats(string file) => ChatPackages.Look(file);
@@ -528,23 +583,37 @@ internal sealed partial class LiveBackend : IBackend
     public Account Watch(string folder) => store.Watch(folder);
     public PersonsFolder LookAtFolder(Provider app, string folder) => store.LookAtFolder(app, folder);
     public Account UseFolder(Provider app, string name, string folder) => store.UseFolder(app, name, folder);
-    public Account Rename(Account account, string name) => store.Rename(account, name);
+    public Account Rename(Account account, string name)
+    {
+        var renamed = store.Rename(account, name);
+        Shortcuts.Renamed(account, renamed, Environment.ProcessPath!);
+        return renamed;
+    }
     public IReadOnlyList<string> TagsOf(Account account) => store.TagsOf(account);
     public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) =>
         store.Describe(account, group is null && more is null ? null : [.. new[] { group ?? account.Group ?? "" }.Concat(more ?? []).Where(t => t.Length > 0)], note, paused, readFrom);
-    public Account Mark(Account account, string? initials, string? colour) => store.Mark(account, initials, colour);
+    public Account Mark(Account account, string? initials, string? colour, string? picture = null)
+    {
+        var marked = store.Mark(account, initials, colour, picture);
+        // Their icons have it too.
+        RepairShortcuts();
+        return marked;
+    }
     public void Move(Account account, Account beside, bool after) => store.Move(account, beside, after);
 
-    public void Remove(Account account, bool deleteFiles)
+    public IReadOnlyList<BinnedAccount> Binned() => new AccountBin(store).All();
+    public Account BringBack(BinnedAccount its) => new AccountBin(store).BringBack(its);
+    public void Remove(Account account, bool deleteFiles, bool forGood)
     {
         if (!account.LimitsOnly && Running.Find(account) is not null)
             throw new GraftException(Phrase.Of($"“{account.Name}” is open. Close it first, then remove it."));
         // Forgotten, nobody could stop it any more.
         Pages.RefuseIfOn(account, Phrase.Of("Stop it first, then remove the account."));
-        store.Remove(account, deleteFiles);
+        if (deleteFiles && !forGood) new AccountBin(store).Put(account);
+        else store.Remove(account, deleteFiles);
         // They are a part of its history too.
         if (!deleteFiles) return;
-        Deleted.ForgetAll(account);
+        Deleted.ForgetAll(account, toBin: !forGood);
     }
 
     public string? Warning(Account account) => Launcher.Warning(account);
@@ -566,6 +635,7 @@ internal sealed partial class LiveBackend : IBackend
     public IReadOnlyList<string> TerminalFolders() => Opener.Folders;
     public void ForgetTerminalFolders() => Opener.ForgetFolders();
     public string? FolderProblem(string folder) => StartFolder.Problem(folder);
+    public Account KeepLogin(string name) => LoginMove.Keep(store, name);
     public AccountStart StartOf(Account account) => Opener.StartOf(account);
     public void SaveStart(Account account, AccountStart start) => Opener.SaveStart(account, start);
 
@@ -574,9 +644,32 @@ internal sealed partial class LiveBackend : IBackend
         account.Provider == Provider.ChatGpt ? Usage.SignInToCodexAsync(account, withCode, show.Report, cancel) : Usage.SignInByCommandAsync(account, show.Report, cancel);
     public void OpenPage(SignInStep step) => News.OpenPage(step.Link);
     public void SignInToCommand(Account account, string? region = null) => Opener.SignIn(account, region);
+    public bool HasLinux() => Linux.IsThere();
+    public (string Project, string Location) ProjectOf(Account account) => GoogleProject.Of(account);
+    public void SaveProject(Account account, string project, string location) => GoogleProject.Save(account, project, location);
+    public (Account? From, SetupParts Parts)? SetupOf(Account account) => new SetupShare(store.Root).Of(account, store.All());
+    public void UseSetup(Account account, Account? from, SetupParts parts) { var its = new SetupShare(store.Root); if (from is null) its.Stop(account); else its.Follow(account, from, parts, store.All()); }
+    public string? PlaceOf(Account account) => AccountPlace.Of(store, account);
+    public bool CanMoveFiles(Account account) => AccountPlace.CanMove(store, account);
+    public void MoveFiles(Account account, string? to, CancellationToken cancel) => AccountPlace.Move(store, account, to, cancel);
+    public void OpenLinux(Account account) => Opener.OpenLinux(account);
+    public string ReadLoginFile(Account account) => LoginFile.Read(account);
+    public void SaveLoginFile(Account account, string text, string was, bool isBack = false) => LoginFile.Save(account, text, was, isBack);
+    public bool RepairSandbox(Account account) => CodexSandbox.Repair(store, account);
     public string? KimiRegion => KimiGrok.UsualRegion;
     /// A copy with accounts of its own, for a trial, keeps to the PATH it was given.
     private static string CommandPath => Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is null or "" ? Commands.SavedPath() : Environment.GetEnvironmentVariable("PATH") ?? "";
+    public AppLock ReadLock() => AppLock.Read(store.Root);
+    public void SaveLock(AppLock its) => its.Save(store.Root);
+    public string? ChosenProgram(Provider app, bool isApp) => new ChosenPrograms(store.Root) is var all && isApp ? all.App(app) : all.Command(app);
+    public (string Folder, bool IsChosen) UsualHome(Provider app) => (ChosenPrograms.FolderInUse(app), new ChosenPrograms(store.Root).Home(app) is not null);
+    public void ChooseUsualHome(Provider app, string? folder) => new ChosenPrograms(store.Root).ChooseHome(app, folder, store.Saved());
+    public void ChooseProgram(Provider app, bool isApp, string? file)
+    {
+        var all = new ChosenPrograms(store.Root);
+        if (isApp) all.ChooseApp(app, file); else all.ChooseCommand(app, file);
+    }
+    public string? AppPlace(Provider app) => Apps.FindDesktop(app)?.Exe;
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => Commands.Find(app, CommandPath);
     /// Always in the Command Prompt: OmniGraft has to wait for its end, and Windows Terminal doesn't say when that is.
     public async Task UpdateCommandAsync(CommandCopy copy)
@@ -602,7 +695,7 @@ internal sealed partial class LiveBackend : IBackend
         return tool;
     }
 
-    public ChatResume ResumeOf(Chat chat, string? folder = null) => ChatResume.Of(chat, folder);
+    public ChatResume ResumeOf(Chat chat, string? folder = null) => ChatResume.WithCache(chat, folder);
     public string? ResumeCaution(Chat chat) => ChatResume.Caution(chat, DateTimeOffset.Now, store.All());
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => ChatResume.WhoLists(accounts);
     public ChatOwners OwnersOf(IReadOnlyList<Account> claudes) => ChatOwners.Of(claudes);
@@ -681,6 +774,10 @@ internal sealed partial class LiveBackend : IBackend
     private LastFigures Last { get; } = new(AccountStore.DefaultRoot);
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Last.Load();
     public void SaveFigures(IReadOnlyDictionary<string, Figures> all) => Last.Save(all);
+    public Dictionary<string, KnownPeople> LoadPeople() => new SignedAs(store.Root).Load();
+    public void SavePeople(IReadOnlyDictionary<string, KnownPeople> people) => new SignedAs(store.Root).Save(people);
+    public IReadOnlyList<AccountLink> LoadLastOpen() => new LastOpen(store.Root).Load();
+    public void SaveLastOpen(IReadOnlyList<AccountLink> open) => new LastOpen(store.Root).Save(open);
     private LimitHistory History { get; } = new(AccountStore.DefaultRoot);
     public IReadOnlyList<LimitReading> LoadHistory(Account account) => History.Load(account);
     public void AddHistory(Account account, IReadOnlyList<LimitReading> readings) => store.WhileListed(account, () => History.Add(account, readings));
@@ -751,6 +848,8 @@ internal static class CommandTool
         InPowerShell(tool, Run(account, more, conversation), folder);
 
     internal static string InPowerShell(string tool, string run, string folder) => $"Set-Location -LiteralPath {Quoted(folder)} -ErrorAction Stop; & {Quoted(tool)} {run}";
+
+    internal static string InLinux(Account account) => Plain("linux", Providers.Key(account.Provider), account.Name);
 
     internal static string Login(Account account, string? region = null) =>
         Plain(["login", Providers.Key(account.Provider), account.Name, .. region is null ? Array.Empty<string>() : ["--region", region]]);

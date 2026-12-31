@@ -16,7 +16,7 @@ internal sealed record HeldTime(HeldKind Kind, DateTimeOffset At)
             HeldKind.RunsOut => over ? Phrase.Of($"At that pace, it was to run out about {Wording.At(At, now)}.") : Phrase.Of($"At this pace, it runs out about {Wording.When(At, now)}."),
             HeldKind.Expires => over ? Phrase.Of("It has expired since.") : Phrase.Of($"It expires {Wording.When(At, now)}."),
             HeldKind.FirstExpires => over ? Phrase.Of("The first has expired since.") : Phrase.Of($"The first expires {Wording.When(At, now)}."),
-            HeldKind.SignInEnds => over ? Phrase.Of("It has ended since, if you didn’t use it.") : Phrase.Of($"It ends {Wording.When(At, now)}, unless you use it before."),
+            HeldKind.SignInEnds => over ? Phrase.Of("It has ended since, unless you signed in again.") : Phrase.Of($"It ends {Wording.When(At, now)}. Using it doesn’t extend it, so sign in again before."),
             HeldKind.WasDue => Phrase.Of($"The reset was due {Wording.Due(At, now)}."),
             _ => over ? Phrase.Of("It has reset since.") : Wording.Resets(At, now) + ".",
         };

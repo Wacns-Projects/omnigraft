@@ -23,6 +23,9 @@ internal sealed partial class MainModel
     public bool CanNameOnScreen => ShowConversations && (ShowsTrayIcon || UsageKey.Works);
     public string OnScreenNote => ShowsTrayIcon ? "" : UsageKey.Works ? Phrase.Of($"The icon is hidden now. {UsageKey.Text} shows the name, above your limits.")
         : Phrase.Of("Not while the icon by the clock is hidden. You can show it again under Windows and updates.");
+    public bool NameWindows { get => Settings.NameWindows; set => Choose(() => Settings.NameWindows = value); }
+    /// The end of OmniGraft.
+    public void UnnameWindows() => backend.NameWindows(false);
     public string CloseNote => Settings.QuitOnClose ? "" : ShowsTrayIcon ? Phrase.Of("It then stays at its icon by the clock") : Phrase.Of("It then stays in the taskbar");
     public string StartNote => ShowsTrayIcon ? Phrase.Of("Without the window, only its icon by the clock shows") : Phrase.Of("Without the window, only its button in the taskbar shows");
     public string InstallNote => Phrase.Of("When OmniGraft has been closed or minimized for 5 minutes, or left out of sight behind other windows for an hour, and nothing is running that it would cut off. OmniGraft restarts for it and comes back the same way, without coming to the front. It needs the two choices above.");

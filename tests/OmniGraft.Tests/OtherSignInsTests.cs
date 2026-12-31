@@ -92,9 +92,38 @@ public sealed class OtherSignInsTests : IDisposable
         Assert.StartsWith("Only folders on this PC", Refused(() => Watch(@"\\wsl.localhost\Ubuntu\home\me\.claude")));
         Directory.CreateDirectory(Path.Combine(root, ".codex-work"));
         File.WriteAllText(Path.Combine(root, ".codex-work", "auth.json"), "{}");
-        Assert.Contains("folder of Codex", Refused(() => Watch(Path.Combine(root, ".codex-work"))));
-        Assert.StartsWith("No Claude sign-in", Refused(() => Watch(Path.Combine(root, "nowhere"))));
+        Assert.StartsWith("No sign-in", Refused(() => Watch(Path.Combine(root, ".codex-work"))));
+        Assert.StartsWith("No sign-in", Refused(() => Watch(Path.Combine(root, "nowhere"))));
         Assert.Single(store.Saved());
+    }
+
+    [Fact]
+    public async Task A_folder_of_Codex_tells_what_was_noted_there()
+    {
+        var folder = Path.Combine(root, ".codex-work");
+        Directory.CreateDirectory(Path.Combine(folder, "sessions", "2026", "12", "20"));
+        File.WriteAllText(Path.Combine(folder, "auth.json"), """{"tokens":{"refresh_token":"made up"}}""");
+        Assert.Equal([folder], OtherSignIns.Find(root, []));
+        var account = Watch(folder);
+        Assert.Equal((Provider.ChatGpt, true), (account.Provider, account.LimitsOnly));
+        await Assert.ThrowsAsync<GraftException>(() => Task.Run(() => Usage.ReadCodexNotes(folder, DateTimeOffset.UtcNow, default)));
+        var (now, week) = (DateTimeOffset.Parse("2026-12-20T12:00:00Z"), DateTimeOffset.Parse("2026-12-24T12:00:00Z"));
+        File.WriteAllText(Path.Combine(folder, "sessions", "2026", "12", "20", "rollout-1.jsonl"), $$$$"""
+            {"timestamp":"2026-12-20T10:00:00Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":40,"window_minutes":300,"resets_at":{{{{now.AddHours(-1).ToUnixTimeSeconds()}}}} },"secondary":{"used_percent":70,"window_minutes":10080,"resets_at":{{{{week.ToUnixTimeSeconds()}}}} },"plan_type":"plus"}}}
+            {"timestamp":"2026-12-20T10:01:00Z","type":"event_msg","payload":{"type":"token_count","rate_limits":null}}
+
+            """);
+        var report = Usage.ReadCodexNotes(folder, now, default);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-20T10:00:00Z"), report.AsOf);
+        Assert.Equal([100d, 30d], report.Limits.Select(l => l.Remaining));
+        Assert.Equal(week, report.Limits[1].Resets);
+        // Somebody else signed in there since, so these are not theirs.
+        ReadGate gate = new(store.Root, () => now);
+        Assert.Null(gate.SignedInSince(account, "one"));
+        Assert.Null(gate.SignedInSince(account, "one"));
+        Assert.Equal(now, gate.SignedInSince(account, "two"));
+        Assert.Throws<GraftException>(() => Usage.ReadCodexNotes(folder, now, default, gate.SignedInSince(account, "two")));
+        Assert.DoesNotContain(Directory.GetFiles(Path.Combine(store.Root, "checks")).Select(File.ReadAllText), t => t.Contains("two"));
     }
 
     [Fact]
@@ -169,14 +198,14 @@ public sealed class OtherSignInsTests : IDisposable
         Made(".claude-work");
         Assert.StartsWith("Claude didn't accept the sign-in in this folder.", await Problem());
         File.Delete(Path.Combine(folder, ".credentials.json"));
-        Assert.StartsWith("There is no Claude sign-in in this folder now.", await Problem());
+        Assert.StartsWith("There is no sign-in in this folder now.", await Problem());
         // On a drive that isn't connected, nobody has signed out.
         Directory.Move(folder, Path.Combine(root, "away"));
         Assert.Null(SignIn.Read(account).SignedIn);
         Assert.EndsWith("can't be found now.", await Problem());
         // A list changed by hand must not start another app's command there.
-        account = account with { Provider = Provider.ChatGpt };
-        Assert.StartsWith("Only Claude sign-ins", await Problem());
+        account = account with { Provider = Provider.Antigravity };
+        Assert.StartsWith("Only sign-ins of Claude and Codex", await Problem());
         Assert.Equal(1, web.Requests);
     }
 

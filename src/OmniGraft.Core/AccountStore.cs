@@ -73,7 +73,7 @@ public sealed partial class AccountStore(string root)
         void Write(bool isNewer, IReadOnlyList<Account> all) => Files.WriteAtomic(ListFor(isNewer), JsonSerializer.Serialize(Of(all, isNewer), Json));
     }
 
-    private static bool IsUsable(Account? a) =>
+    internal static bool IsUsable(Account? a) =>
         a is not null && Enum.IsDefined(a.Provider) && a.Name is not null && IsWord(a.Name) && !IsReserved(a.Name)
         && IsFullPath(a.DataDir) && IsFullPath(a.HomeDir);
 
@@ -132,26 +132,38 @@ public sealed partial class AccountStore(string root)
             var before = defaults.GetValueOrDefault(provider) ?? Account.Default(provider);
             var described = defaults[provider] = change(before);
             SaveWithTags([before], [described], () =>
-                Files.WriteAtomic(file, JsonSerializer.Serialize(defaults.Values.Where(a => NewerApps.Has(a.Provider) == NewerApps.Has(provider) && a with { MoreTags = null, Initials = null, Colour = null } != Account.Default(a.Provider)).ToList(), Json)));
+                Files.WriteAtomic(file, JsonSerializer.Serialize(defaults.Values.Where(a => NewerApps.Has(a.Provider) == NewerApps.Has(provider) && a with { MoreTags = null, Initials = null, Colour = null, Picture = null } != Account.Default(a.Provider)).ToList(), Json)));
             return described;
         }
         var index = IndexOf(list, provider, name);
         return list[index] = change(list[index]);
     });
 
-    /// Changes what is on the square of an account. Works for the default ones too. Null is what it has without a choice.
-    public Account Mark(Provider provider, string name, string? initials, string? colour) => Mark(provider, name, initials, colour, null);
+    /// Changes what is on the square of an account. Works for the default ones too. Null leaves it, and "" is what it has without a choice. The picture is any file, of which a copy is made.
+    public Account Mark(Provider provider, string name, string? initials, string? colour, string? picture = null) => Mark(provider, name, initials, colour, picture, null);
 
-    private Account Mark(Provider provider, string name, string? initials, string? colour, Account? meant) => Locked(list =>
+    private Account Mark(Provider provider, string name, string? initials, string? colour, string? picture, Account? meant)
     {
-        var isDefault = name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase);
-        var before = isDefault ? Defaults().GetValueOrDefault(provider) ?? Account.Default(provider) : list[IndexOf(list, provider, name, meant)];
-        var marked = before with { Initials = initials is null ? before.Initials : AccountMarks.Initials(initials), Colour = colour is null ? before.Colour : AccountMarks.Colour(colour) };
-        if (isDefault) AccountMarks.Save([before], [marked], Root);
-        // Saved with the list.
-        else list[IndexOf(list, provider, name)] = marked;
-        return marked;
-    });
+        if (picture is { Length: > 0 }) picture = AccountPictures.Take(Root, picture);
+        string? had = null;
+        var its = Locked(list =>
+        {
+            var isDefault = name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase);
+            var before = isDefault ? Defaults().GetValueOrDefault(provider) ?? Account.Default(provider) : list[IndexOf(list, provider, name, meant)];
+            had = before.Picture;
+            var marked = before with
+            {
+                Initials = initials is null ? before.Initials : AccountMarks.Initials(initials), Colour = colour is null ? before.Colour : AccountMarks.Colour(colour),
+                Picture = picture switch { null => before.Picture, "" => null, _ => picture },
+            };
+            if (isDefault) AccountMarks.Save([before], [marked], Root);
+            // Saved with the list.
+            else list[IndexOf(list, provider, name)] = marked;
+            return marked;
+        });
+        if (had != its.Picture) AccountPictures.Tidy(Root, had, All());
+        return its;
+    }
 
     internal static string? Tidy(string? text, int longest) => ChatNote.Tidy(text ?? "", longest) is { Length: > 0 } tidy ? tidy : null;
 
@@ -257,7 +269,7 @@ public sealed partial class AccountStore(string root)
             {
                 foreach (var offer in offers)
                 {
-                    var paused = offer.Login is not null && !onlyHere;
+                    var paused = (offer.Login ?? (object?)offer.Other) is not null && !onlyHere;
                     Account account;
                     if (offer.Kind == OfferKind.Login)
                     {
@@ -278,6 +290,15 @@ public sealed partial class AccountStore(string root)
                 WriteList(before, list);
                 foreach (var (account, offer) in added)
                 {
+                    if (offer.Other is { } its)
+                    {
+                        var place = SavedLogins.PathIn(account.Provider, account.HomeDir!)!;
+                        // The app was signed in since the file was looked at.
+                        if (File.Exists(place)) throw new GraftException(Phrase.Of($"“{account.Name}” was signed in meanwhile. Choose the file again."));
+                        Directory.CreateDirectory(Path.GetDirectoryName(place)!);
+                        logins.Add((place, null));
+                        Files.WriteAtomic(place, SavedLogins.Bytes(its));
+                    }
                     if (offer.Login is not { } login) continue;
                     // Another OmniGraft can have brought it since the file was looked at.
                     if (login.UserOf(list.Where(a => a != account).Prepend(Account.Default(Provider.ChatGpt)), usualHomes) is { } user)
@@ -357,7 +378,7 @@ public sealed partial class AccountStore(string root)
         return account;
     });
 
-    /// Lists a folder of another tool only to show the limits of the Claude sign-in in it. Nothing is written there.
+    /// Lists a folder of another tool only to show the limits of the sign-in in it. Nothing is written there.
     public Account Watch(string folder) => Watch(folder, Usage.ClaudeLogins);
 
     internal Account Watch(string folder, Func<Account, IReadOnlySet<string>> logins)
@@ -372,13 +393,14 @@ public sealed partial class AccountStore(string root)
                 throw new GraftException(user.IsDefault
                     ? $"{Phrase.Of($"This folder is the same as, inside or around one of {Providers.Label(user.Provider)} ({user.Name}), which needs no adding.")} {AlwaysThere(user)}"
                     : Phrase.Of($"This folder is the same as, inside or around one of {Providers.Label(user.Provider)} ({user.Name}), which is in the list already."));
+            var app = OtherSignIns.AppOf(folder);
             var account = new Account
             {
-                Provider = Provider.Claude, Name = TokenPlaces.NameFor(folder, Provider.Claude, list), Created = DateTimeOffset.UtcNow,
+                Provider = app, Name = TokenPlaces.NameFor(folder, app, list), Created = DateTimeOffset.UtcNow,
                 Imported = true, LimitsOnly = true, DataDir = folder, HomeDir = folder,
             };
             // Read as two accounts, one sign-in would be asked about more than once a minute.
-            var found = logins(account);
+            var found = app == Provider.Claude ? logins(account) : new HashSet<string>();
             if (list.Append(Account.Default(Provider.Claude)).FirstOrDefault(a => a.Provider == Provider.Claude && logins(a).Overlaps(found)) is { } same)
                 throw new GraftException(same.IsDefault
                     ? $"{Phrase.Of($"This folder has the same sign-in as Claude ({same.Name}), which needs no adding.")} {AlwaysThere(same)}"
@@ -403,6 +425,7 @@ public sealed partial class AccountStore(string root)
         var renamed = old with { Name = NameFor(list, provider, to), NameFromEmail = false };
         list.Insert(index, renamed);
         new ProjectFolders(this).Renamed(renamed);
+        new PreferredAccounts(this).Renamed(renamed);
         return renamed;
     });
 
@@ -414,14 +437,16 @@ public sealed partial class AccountStore(string root)
     {
         var index = IndexOf(list, provider, name, meant);
         var account = list[index];
-        var whose = account.Provider == Provider.ChatGpt ? SignIn.Read(account).Allowance : null;
+        var whose = WhoseLimits(account);
         if (account.LimitsOnly && deleteData) throw new GraftException(Account.OnlyRead);
         if (account.IsPersonsFolder && deleteData) throw new GraftException(Account.FolderStays);
         // Not even looked at in another tool's folder, where it could get in the way.
         if (!account.LimitsOnly && IsOpen(account))
             throw new GraftException(Phrase.Of($"{Providers.Label(provider)} is open as '{account.Name}'. Close it, then try again."));
+        if (!account.LimitsOnly && AccountPlace.WhyMoving(Root, account) is { } moving) throw new GraftException(moving);
         if (deleteData)
         {
+            if (AccountPlace.Of(this, account) is not null) throw new GraftException(MovedAway);
             // Nothing else of these apps is ever open.
             if (!AppParts.HasDesktop(provider) && RunningCommands.Why(account.HomeDir!, CommandsNow()) is { } busy) throw new GraftException($"{busy} {Phrase.Of("Nothing was deleted.")}");
             // Windows doesn't notice that one, because its command runs from the folder of the other account.
@@ -446,18 +471,34 @@ public sealed partial class AccountStore(string root)
             }
             var parent = Path.GetDirectoryName(account.HomeDir!)!;
             if (Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any()) Directory.Delete(parent);
+            LoginBackup.Drop(Root, [account]);
         }
         // Claude Code would go on calling us for an account that isn't here any more.
         HookFile.Leave(this, account);
+        Forget(account, whose);
+        list.RemoveAt(index);
+        return account;
+    });
+
+    internal static string MovedAway => Phrase.Of("Its files were moved to another folder. Move them back first, under … beside the account.");
+
+    /// Has to be asked while the sign-in is still there.
+    internal static string? WhoseLimits(Account account) => account.Provider == Provider.ChatGpt ? SignIn.Read(account).Allowance : null;
+
+    /// What OmniGraft keeps about an account that left the list, once its files went.
+    internal void ForgetRecords(Account account, string? whose) => Alone(() => { Forget(account, whose); return true; });
+
+    private void Forget(Account account, string? whose)
+    {
         new ShortCommands(this).Forget(account);
         // Nothing would show them again, not even a new account of this name.
         if (!IsCountedAnyway(account)) new TokenLog(Root).Forget(account);
         new LimitHistory(Root).Forget(account);
         new AccountStarts(Root).Forget(account);
+        new SetupShare(Root).Forget(account);
+        new ChatShares(Root).Forget(account);
         new ReadGate(Root).ForgetAnswer(account, whose);
-        list.RemoveAt(index);
-        return account;
-    });
+    }
 
     /// The person added the same folder to count its chats, and those that are gone from it can't be counted again.
     private bool IsCountedAnyway(Account account)

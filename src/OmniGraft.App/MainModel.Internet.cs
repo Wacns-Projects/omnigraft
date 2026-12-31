@@ -161,6 +161,33 @@ internal sealed partial class MainModel
         return true;
     }
 
+    public string AddressNote => Settings.Offline ? Phrase.Of("Not while OmniGraft stays offline") : Phrase.Of($"Asks {PublicAddress.Host} of Cloudflare, which sees your address, and downloads {PublicAddressSize} MB. Nothing is kept.");
+    private const int PublicAddressSize = 10;
+    private PublicAddress? address;
+    private string addressNow = "";
+    private bool isLookingUp;
+    /// Made anew when names are hidden meanwhile.
+    public string AddressState => address is not { } its ? addressNow : string.Join("\n", new[]
+    {
+        HiddenNames.Hides ? Phrase.Of("Your address is hidden, as names are.") : its.Country.Length > 0 ? Phrase.Of($"{its.Address}, seen in {its.Country}") : its.Address,
+        its.Speed is { } speed ? Phrase.Of($"Downloads about {Numbers.Count((int)Math.Max(1, Math.Round(speed)))} megabits a second") : Phrase.Of("The speed couldn’t be measured."),
+    });
+
+    public async Task LookUpAddressAsync()
+    {
+        if (isLookingUp || !CanTest) return;
+        isLookingUp = true;
+        Say(null, Phrase.Of("Looking it up…"));
+        try { Say(await Task.Run(() => backend.LookUpAddressAsync(quitting.Token)), ""); }
+        catch (Exception e) when (e is not OutOfMemoryException) { Say(null, Problem.Describe(e, Phrase.Of("The address couldn’t be looked up."))); }
+        finally { isLookingUp = false; }
+        void Say(PublicAddress? its, string text)
+        {
+            (address, addressNow) = (its, text);
+            Changed(nameof(AddressState));
+        }
+    }
+
     private void SayConnection(string sign, string text)
     {
         (ConnectionSign, ConnectionState) = (sign, text);
@@ -174,15 +201,19 @@ internal partial interface IBackend
 {
     /// Asks the pages in HealthCheck.Addresses, without a sign-in.
     Task<HealthFinding> TestConnectionAsync(CancellationToken cancel);
+    Task<PublicAddress> LookUpAddressAsync(CancellationToken cancel);
 }
 
 internal sealed partial class LiveBackend
 {
+    public Task<PublicAddress> LookUpAddressAsync(CancellationToken cancel) => PublicAddress.AskAsync(cancel);
     public Task<HealthFinding> TestConnectionAsync(CancellationToken cancel) => HealthCheck.ConnectionAsync(HealthSources.OfThisPc(() => store), cancel);
 }
 
 internal partial class DemoBackend
 {
+    // An address that is set aside for examples.
+    public Task<PublicAddress> LookUpAddressAsync(CancellationToken cancel) => Task.FromResult(new PublicAddress("203.0.113.7", "Germany", 94));
     /// Whether the made-up proxy lets nothing through, for pictures.
     public bool ProxyRefuses { get; init; }
     public Task<HealthFinding> TestConnectionAsync(CancellationToken cancel) => HealthCheck.ConnectionAsync(HealthSources.OfThisPc(() => throw new InvalidOperationException()) with

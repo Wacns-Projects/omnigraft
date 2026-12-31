@@ -422,7 +422,7 @@ public sealed partial class TokensWindowTests
         var dialog = Placed(new ExportAccountsDialog(model));
         ((CheckBox)dialog.FindName("WithLogins")).IsChecked = true;
         await Idle(dialog);
-        Assert.StartsWith("Only logins of ChatGPT can be moved. Sign in once to the other accounts on the other PC.", ((TextBlock)dialog.FindName("Note")).Text);
+        Assert.StartsWith("Logins of ChatGPT and of the commands claude, kimi and grok move to the other PC.", ((TextBlock)dialog.FindName("Note")).Text);
         dialog.Close();
         var (_, window) = await OpenFrame(backend);
         window.GoTo(Place.Agents);

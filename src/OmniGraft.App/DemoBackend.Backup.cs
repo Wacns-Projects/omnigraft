@@ -24,6 +24,10 @@ internal partial class DemoBackend
         public Damage? Found() => demo.HasLostFiles ? new(Day(2), ["accounts.json", "tags.json"], "3") { Kept = ["8"] } : null;
         public void Save(string file) => throw new GraftException(Refused);
         public void SaveDaily() { }
+        public BackupChoices Choices { get; private set; } = new(@"C:\Users\you\OneDrive", true);
+        public void Choose(BackupChoices choices) => Choices = choices;
+        public IReadOnlyList<Account> LostLogins() => [];
+        public IReadOnlyList<Account> PutLoginsBack() => [];
         public void Prepare(NextKind kind, Backup? backup, bool settings, bool accounts) => throw new GraftException(Refused);
         public void EraseAccounts(EraseLook look, Action<int> begins, CancellationToken stop) => throw new GraftException(Refused);
         public IReadOnlyList<SettingChange> LookAtReset() => SettingsBackup.Changes(new() { Theme = Theme.Dark, Font = "Verdana", LineSpace = LineSpace.Wide, NumberForm = NumberForm.PointComma, Rings = true, RefreshEvery = 5, RedBelow = 20, QuietAtNight = true, UsageKey = "Ctrl+Shift+U" }, new());

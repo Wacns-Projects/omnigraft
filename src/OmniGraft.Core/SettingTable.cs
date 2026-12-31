@@ -143,6 +143,8 @@ public static class SettingTable
             with { Warning = ("on", "OmniGraft then looks for a newer Claude every 6 hours and installs it without asking, when nobody has used the PC for 10 minutes and no session of Claude Code or Cowork was at work in any account for about an hour. It closes the open accounts for that and opens them again. This needs Claude's own updates to be stopped, under Settings > Accounts and files in the window.") },
         One("daily-backup", "BackUpDaily", Backup, "Back up by itself", Switch, "on"),
 
+        One("reopen-after-restart", "ReopenAfterRestart", Windows, "Open my accounts again when Windows starts OmniGraft", Switch, "off"),
+        One("name-windows", "NameWindows", Windows, "Name the account in the windows of its app", Switch, "on"),
         One("quit-on-close", "QuitOnClose", Windows, "Quit when I close the window", Switch, "off"),
         One("window-above", "WindowOnTop", Windows, "Keep the window above others", Switch, "off"),
         One("out-of-taskbar", "OutOfTaskbar", Windows, "Leave the window out of the taskbar", Switch, "off", NeedsIcon),

@@ -162,8 +162,8 @@ public sealed partial class SyncTests : IDisposable
         string[] never =
         [
             "RunsCommand", "CommandProgram", "CommandArguments", "LimitSoundFile", "SendsMessages", "MessageService", "MessageServer", "MessageChat", "MessageSecret", "ProxyUse", "ProxyAddress", "ProxyExcept", "ProxyUser", "ProxyPassword", "OpenOn", "MiniScreen", "MiniPlace", "WindowPlace", "PagePlaces",
-            "HideNames", "HideEmails", "HideDetails", "Offline", "ShowFaults", "CheckForUpdates", "UpdatesEvery", "DownloadUpdates", "InstallUpdates", "TestVersions", "ReopenAfterUpdate", "UpdateClaudeQuietly",
-            "TrayShows", "TrayAccounts", "TrayLimit", "MiniLimits", "OwnLevels", "ShowConversations", "KeepOldChats", "KeepHistory", "KeepNotices", "LogDetail", "BackUpDaily", "Dictation",
+            "HideNames", "HideEmails", "HideDetails", "Offline", "ShowFaults", "CheckForUpdates", "UpdatesEvery", "DownloadUpdates", "InstallUpdates", "TestVersions", "ReopenAfterUpdate", "ReopenAfterRestart", "NameWindows", "UpdateClaudeQuietly",
+            "TrayShows", "TrayAccounts", "TrayLimit", "MiniLimits", "OwnLevels", "OwnPaces", "ShowConversations", "KeepOldChats", "KeepHistory", "KeepNotices", "LogDetail", "BackUpDaily", "Dictation",
             "WarnOfSecrets", "WarnOfRunaways", "WarnOfCost", "WarnOfWords", "AlertWhenAgentWaits", "AlertWhenAgentIsDone", "AgentSound", "MarkAgents", "NameOnScreen", "NameInFront", "AwakeForAgents", "OpenKey", "UsageKey", "LowResources", "NoGraphicsCard",
             // Nobody can choose one yet. It is decided with the first language, and SettingTable has to have it for that.
             "Language",

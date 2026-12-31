@@ -27,7 +27,7 @@ public sealed partial class AccountStore
     internal bool IsListed(Account account) => account.IsDefault || Saved().Any(a => IsSame(a, account));
 
     // By an account as it was shown. A name can belong to another one by now.
-    public Account Mark(Account shown, string? initials, string? colour) => Mark(shown.Provider, shown.Name, initials, colour, shown);
+    public Account Mark(Account shown, string? initials, string? colour, string? picture = null) => Mark(shown.Provider, shown.Name, initials, colour, picture, shown);
     public void Move(Account shown, Account beside, bool after) => Move(shown.Provider, shown.Name, beside.Name, after, shown, beside);
     public Account Rename(Account shown, string name) => Rename(shown.Provider, shown.Name, name, shown);
     public Account Remove(Account shown, bool deleteData) => Remove(shown.Provider, shown.Name, deleteData, shown);

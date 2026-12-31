@@ -39,7 +39,12 @@ public sealed class WindowsPath : IUserPath
         using (var key = Registry.CurrentUser.CreateSubKey(Place))
             if (value is { } its) key.SetValue(Name, its.Text, its.Expands ? RegistryValueKind.ExpandString : RegistryValueKind.String);
             else key.DeleteValue(Name, throwOnMissingValue: false);
-        // Or programs that are open, such as Explorer, would start terminals with the old one.
+        TellPrograms();
+    }
+
+    /// Or programs that are open, such as Explorer, would start terminals with the old ones.
+    internal static void TellPrograms()
+    {
         const uint settingChange = 0x1A, abortIfHung = 2;
         SendMessageTimeout(0xFFFF, settingChange, 0, Place, abortIfHung, 1000, out _);
     }

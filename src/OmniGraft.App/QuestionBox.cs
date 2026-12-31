@@ -33,12 +33,13 @@ internal static partial class QuestionBox
     /// Cancel also when the names were hidden meanwhile.
     public static MessageBoxResult Ask(Window? owner, string text, string title, MessageBoxButton buttons, MessageBoxImage image)
     {
+        if (Locking.Silences(owner)) return MessageBoxResult.Cancel;
         var before = hidden;
         var answer = Show(owner, text, title, buttons, image);
         return before == hidden ? answer : MessageBoxResult.Cancel;
     }
 
-    public static void Tell(Window? owner, string text) => Show(owner, text, "OmniGraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+    public static void Tell(Window? owner, string text) { if (!Locking.Silences(owner)) Show(owner, text, "OmniGraft", MessageBoxButton.OK, MessageBoxImage.Warning); }
 
     /// Those of Windows that are open on this thread, also one to choose a file in, as it shows the names of files.
     public static void CloseAll()

@@ -37,7 +37,7 @@ internal static partial class OwnFiles
         return names[0].ToLowerInvariant() switch
         {
             "kept" => OwnKind.Kept, "deleted" => OwnKind.Deleted, "exports" => OwnKind.Exports, "tokens" or "history" => OwnKind.Counts,
-            "hooks" => OwnKind.Backups, "backups" => OwnKind.Lists, "speech" => OwnKind.Speech, "profiles" => OwnKind.Unmatched, _ => OwnKind.Other,
+            "hooks" => OwnKind.Backups, "backups" or AccountPictures.FolderName => OwnKind.Lists, "speech" => OwnKind.Speech, "profiles" => OwnKind.Unmatched, _ => OwnKind.Other,
         };
     }
 

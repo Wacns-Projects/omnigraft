@@ -22,6 +22,10 @@ public sealed record HealthFinding(HealthLevel Level, string Title, string Meani
 {
     public IReadOnlyList<Account> Accounts { get; init; } = [];
     public string? File { get; init; }
+    /// Variables of the person that OmniGraft can take away, and put back.
+    public IReadOnlyList<string> Removable { get; init; } = [];
+    /// The folders of its accounts can be closed to other Windows users.
+    public bool CanClose { get; init; }
 }
 
 /// <summary>Findings are sorted, the most important first. Done is less than Total only when it was stopped.</summary>
@@ -53,6 +57,8 @@ public sealed record HealthSources
     public required Func<bool> StartIsBlocked { get; init; }
     /// The settings of Claude Code that an organisation can put on this PC: the files, which needn't be there, and the texts out of the registry.
     public required Func<(IReadOnlyList<string> Files, IReadOnlyList<string> Texts)> OfOrganisation { get; init; }
+    /// Accounts whose saved login other Windows users can read.
+    public Func<IReadOnlyList<Account>> OpenLogins { get; init; } = () => [];
     /// How long a check may take. After that the others don't wait for it any more.
     public TimeSpan AtMost { get; init; } = TimeSpan.FromSeconds(15);
 
@@ -62,7 +68,7 @@ public sealed record HealthSources
     public static HealthSources OfThisPc(Func<AccountStore> store, Func<Provider, AppCheck>? app = null) => new()
     {
         App = app ?? Checkup.AppNow, Root = () => store().Root, Added = () => store().Saved(), All = () => store().All(), Variables = SavedKeys.Now, HasRoom = Files.HasRoom, Now = () => DateTimeOffset.UtcNow, StartIsBlocked = StartupApproval.BlocksNow, OfOrganisation = ManagedSettings.Now,
-        Choice = () => Internet.Choice(), UsesProxy = to => HttpClient.DefaultProxy.GetProxy(to) is { } by && by != to,
+        Choice = () => Internet.Choice(), OpenLogins = () => LoginGuard.Open(store().All()), UsesProxy = to => HttpClient.DefaultProxy.GetProxy(to) is { } by && by != to,
         Ask = async (address, cancel) =>
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, address);
@@ -160,7 +166,7 @@ public static class HealthCheck
     [
         .. Enum.GetValues<Provider>().Select(p => (Phrase.Of($"{Providers.Label(p)} couldn't be checked"), At(from => [App(from, p)]))),
         (Phrase.Of("OmniGraft's files couldn't be checked"), At(OwnFiles)), (Phrase.Of("The space on the disk couldn't be checked"), At(Space)), (Phrase.Of("Saved keys couldn't be checked"), At(Keys)),
-        (Phrase.Of("The start with Windows couldn't be checked"), At(Start)), (Phrase.Of("The internet connection couldn't be checked"), InternetAsync),
+        (Phrase.Of("The rights to the saved logins couldn't be checked"), At(Logins)), (Phrase.Of("The start with Windows couldn't be checked"), At(Start)), (Phrase.Of("The internet connection couldn't be checked"), InternetAsync),
     ];
 
     public static int Count => Checks.Count;
@@ -323,6 +329,15 @@ public static class HealthCheck
         if (isFine) yield return new(HealthLevel.Fine, Phrase.Of("OmniGraft's own files are fine"), Phrase.Of("The list of accounts and the settings can be read."));
     }
 
+    internal static IEnumerable<HealthFinding> Logins(HealthSources from)
+    {
+        if (from.OpenLogins() is not { Count: > 0 } open) yield break;
+        yield return new(HealthLevel.WorthKnowing, Phrase.Of("Other Windows users of this PC can read saved logins"),
+            Phrase.Count(open.Count, $"The folder of 1 account is open to everybody who can sign in to this PC. Whoever copies the login can use the account.",
+                $"The folders of {MessageNumbers.Count(open.Count):count} accounts are open to everybody who can sign in to this PC. Whoever copies a login can use that account."),
+            new(HealthPlace.ByHand, "", Phrase.Of("Open OmniGraft, choose Settings > Help and about > Check now, and then Protect."))) { Accounts = open, CanClose = true };
+    }
+
     internal static IEnumerable<HealthFinding> Space(HealthSources from)
     {
         var root = from.Root();
@@ -435,7 +450,7 @@ public static class HealthCheck
                 : "Windows hasn't saved them. Either you deleted them after OmniGraft started, or the program that started OmniGraft has them, such as a terminal. Commands of the default account get them until then."), step);
         does += " " + Phrase.Of(isOne ? "Commands of the default account and those you type yourself get it. If that is on purpose, leave it." : "Commands of the default account and those you type yourself get them. If that is on purpose, leave it.");
         if (!isSetUp) does += " " + Phrase.Of(isOne ? "Keep a copy if another program needs it." : "Keep a copy if another program needs them.");
-        return new(HealthLevel.WorthKnowing, scope == KeyScope.User ? Phrase.Of($"Windows has {all} saved for you") : Phrase.Of($"Windows has {all} saved for everybody on this PC"), does, step);
+        return new(HealthLevel.WorthKnowing, scope == KeyScope.User ? Phrase.Of($"Windows has {all} saved for you") : Phrase.Of($"Windows has {all} saved for everybody on this PC"), does, step) { Removable = scope == KeyScope.User && !isSetUp ? names : [] };
     }
 
     /// The settings of each account, and what an organisation sends to it. Claude Code keeps that beside them.

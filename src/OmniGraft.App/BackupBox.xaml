@@ -30,6 +30,21 @@
           <local:StartOfferBox DataContext="{Binding StartForBackup}" />
         </local:SettingLine.Below>
       </local:SettingLine>
+      <local:SettingLine Text="Keep a copy in a second folder" Note="{Binding Backup.SecondFolder}" Words="cloud onedrive google drive dropbox usb online storage">
+        <Button x:Name="SecondButton" Content="{Binding Backup.SecondButton}" Click="ChooseSecond" MinWidth="110" AutomationProperties.Name="{Binding Backup.SecondButton, StringFormat={}{0} (second folder for backups)}" />
+        <local:SettingLine.Below>
+          <TextBlock x:Name="SecondText" Text="{Binding Backup.SecondState}" Style="{StaticResource Answer}" Visibility="{Binding Backup.SecondState, Converter={StaticResource HasText}}" />
+        </local:SettingLine.Below>
+      </local:SettingLine>
+      <local:SettingLine Text="Back up sign-_ins too" Note="Encrypted for your Windows user, and only on this PC. Put back only for an account that has lost its own." Words="logins tokens credentials restore lost">
+        <CheckBox x:Name="LoginsSwitch" Style="{StaticResource Switch}" IsChecked="{Binding Backup.BacksUpLogins}" />
+        <local:SettingLine.Below>
+          <StackPanel>
+            <Button x:Name="PutBackButton" Content="Put back lost sign-ins" Click="PutLoginsBack" HorizontalAlignment="Left" Margin="0,8,0,0" Visibility="{Binding Backup.BacksUpLogins, Converter={StaticResource Shown}}" />
+            <TextBlock x:Name="LoginsText" Text="{Binding Backup.LoginsState}" Style="{StaticResource Answer}" Visibility="{Binding Backup.LoginsState, Converter={StaticResource HasText}}" />
+          </StackPanel>
+        </local:SettingLine.Below>
+      </local:SettingLine>
     </local:SettingCard>
     <local:SettingCard Heading="Restore" local:Languages.About="a heading">
       <local:SettingLine Text="Restore a backup" Note="You see what would change before anything does. No account, folder or sign-in is removed." Words="import settings recover bring back transfer">

@@ -47,6 +47,22 @@
             </local:SettingLine.Below>
           </local:SettingLine>
         </local:SettingCard>
+        <local:SettingCard x:Name="KeyCard" Heading="Key instead of a sign-in" Note="For the command only, not the app. An API key is paid for apart from any plan, and there are no limits to show for it.">
+          <local:SettingLine Text="_Kind" local:Languages.About="of a key">
+            <ComboBox x:Name="KeyChoice" Width="280" Style="{StaticResource Choice}" SelectedValuePath="Key" DisplayMemberPath="Value" />
+          </local:SettingLine>
+          <local:SettingLine Text="_Key or token" Note="It is kept as a variable, encrypted for your Windows account" Control="{Binding ElementName=KeyBox}">
+            <local:SettingLine.Below>
+              <StackPanel Margin="0,8,0,4">
+                <DockPanel>
+                  <Button x:Name="KeyButton" DockPanel.Dock="Right" Content="Add" local:Languages.About="a button" Click="AddKey" MinWidth="80" Margin="8,0,0,0" AutomationProperties.Name="Add the key" />
+                  <PasswordBox x:Name="KeyBox" AutomationProperties.Name="Key or token" />
+                </DockPanel>
+                <TextBlock x:Name="KeyProblem" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+              </StackPanel>
+            </local:SettingLine.Below>
+          </local:SettingLine>
+        </local:SettingCard>
         <local:SettingCard Heading="Variables" Margin="0,0,0,8" Note="A value is encrypted for your Windows account, and OmniGraft doesn’t show it again. The command and everything it starts can read it. Keys and tokens that change whose account is used aren’t accepted.">
           <local:SettingLine Text="Environment variables" Note="Only the command of this account gets them">
             <local:SettingLine.Below>

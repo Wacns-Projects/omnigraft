@@ -1,7 +1,11 @@
 namespace OmniGraft.Core;
 
 /// <summary>What is in a data folder that the person made for a second account of Kimi Code or Grok Build. Told by the names in it, as no file of it is opened for this.</summary>
-public sealed record PersonsFolder(Provider App, string Folder, int Conversations, bool HasSettings, bool HasSignIn);
+public sealed record PersonsFolder(Provider App, string Folder, int Conversations, bool HasSettings, bool HasSignIn)
+{
+    /// One of the Claude app's window and not of its command. It is used as a profile of another tool is.
+    public bool IsProfile { get; init; }
+}
 
 /// <summary>Folders that the person made. They are used where they are, and nothing here ever writes, moves or deletes one.</summary>
 public sealed partial class AccountStore
@@ -21,7 +25,15 @@ public sealed partial class AccountStore
     {
         // It can be another one since the person saw what is in it.
         var its = LookAtFolder(app, folder, list);
-        var account = new Account
+        Account account;
+        if (AppParts.HasDesktop(app))
+        {
+            // The one of the two folders that the person doesn't have is made, as for any account.
+            var made = Make(list, app, name, null);
+            account = made with { Imported = true, NameFromEmail = false, InPersonsHome = !its.IsProfile, DataDir = its.IsProfile ? its.Folder : made.DataDir, HomeDir = its.IsProfile ? made.HomeDir : its.Folder };
+            Directory.Delete(its.IsProfile ? made.DataDir! : made.HomeDir!);
+        }
+        else account = new Account
         {
             Provider = app, Name = NameFor(list, app, name), Created = DateTimeOffset.UtcNow, Imported = true, NameFromEmail = false,
             DataDir = its.Folder, HomeDir = its.Folder,
@@ -31,10 +43,14 @@ public sealed partial class AccountStore
         return account;
     });
 
+    /// Ours, for the window of an app whose command uses a folder that the person made. Null for every other account.
+    internal string? WindowFolderOf(Account account) => account.InPersonsHome && Path.GetDirectoryName(Files.Full(account.DataDir!)) is { } folder
+        && Files.Same(Path.GetDirectoryName(folder) ?? "", Path.Combine(Profiles, Providers.Key(account.Provider))) ? folder : null;
+
     private PersonsFolder LookAtFolder(Provider app, string folder, IReadOnlyList<Account> list)
     {
         var label = Providers.Label(app);
-        if (!AppParts.CanUseFolder(app)) throw new GraftException(Phrase.Of($"A folder that you already have can be used only for Kimi and Grok, not for {label}."));
+        if (!AppParts.CanUseFolder(app)) throw new GraftException(Phrase.Of($"A folder that you already have can’t be used for {label}."));
         folder = Files.Plain(folder.Trim());
         // By the text first, as looking for one elsewhere could start Linux or wait for another computer.
         RefuseDrive(folder);
@@ -91,7 +107,7 @@ public sealed partial class AccountStore
     private string NameFor(List<Account> list, Provider app, string name) => UsedByItself(list, app, name) is { } why ? throw why : CheckName(list, app, name);
 }
 
-/// <summary>Tells the data folder of one app from that of another by the names in it. From the makers' source and documentation: github.com/MoonshotAI/kimi-code and github.com/xai-org/grok-build, seen on 28 December 2026.</summary>
+/// <summary>Tells the data folder of one app from that of another by the names in it. From the makers' source and documentation: github.com/MoonshotAI/kimi-code and github.com/xai-org/grok-build, seen on 28 December 2026. Claude Code and Codex by what they write on this PC.</summary>
 internal static class AppFolders
 {
     public static PersonsFolder Look(Provider app, string folder)
@@ -100,24 +116,41 @@ internal static class AppFolders
         var conversations = new Dictionary<Provider, int> { [Provider.Kimi] = Sessions(folder, "state.json"), [Provider.Grok] = Sessions(folder, "summary.json") };
         var hasKimi = conversations[Provider.Kimi] > 0 || Has("session_index.jsonl") || Has("tui.toml") || Has("logs", "kimi-code.log");
         var hasGrok = conversations[Provider.Grok] > 0 || Has("pager.toml") || Has("agent_id") || Has("logs", "unified.jsonl");
+        var isProfile = Has("Local State") && !Has("Default") && (Has("claude_desktop_config.json") || Has("config.json"));
+        conversations[Provider.Claude] = Chats(folder, "projects", "*.jsonl", 1);
+        conversations[Provider.ChatGpt] = Chats(folder, "sessions", "rollout-*.jsonl", 3);
+        var hasClaude = conversations[Provider.Claude] > 0 || Has(".credentials.json") || Has(".claude.json") || Has("settings.json") && Has("projects");
+        var hasCodex = conversations[Provider.ChatGpt] > 0 || Has("installation_id") || Has("models_cache.json") || Has("version.json") && Has("config.toml") || !hasKimi && !hasGrok && !hasClaude && Has("auth.json") && !Has("Local State");
+        if (app == Provider.Claude && hasClaude) return new(app, folder, conversations[app], Has("settings.json"), Has(".credentials.json"));
+        if (app == Provider.Claude && isProfile) return new(app, folder, 0, true, Has("config.json")) { IsProfile = true };
+        if (app == Provider.ChatGpt && hasCodex) return new(app, folder, conversations[app], Has("config.toml"), Has("auth.json"));
         // The older command has a sign-in of the same name.
         var isOlder = !hasKimi && Has("kimi.json");
         var hasSignIn = app == Provider.Grok ? Has("auth.json")
             : Directory.Exists(Path.Combine(folder, "credentials")) && Directory.EnumerateFiles(Path.Combine(folder, "credentials"), "kimi-code*.json").Any();
         hasKimi |= !isOlder && app == Provider.Kimi && hasSignIn;
-        if (app == Provider.Kimi ? hasKimi : hasGrok) return new(app, folder, conversations[app], Has("config.toml"), hasSignIn);
+        if (app == Provider.Kimi && hasKimi || app == Provider.Grok && hasGrok) return new(app, folder, conversations[app], Has("config.toml"), hasSignIn);
 
         var label = Providers.Label(app);
-        if (isOlder) throw new GraftException(Phrase.Of("This is a folder of the older Kimi CLI, which OmniGraft doesn’t know. Only one of Kimi Code can be used."));
-        if (hasKimi || hasGrok)
+        if (isOlder && app == Provider.Kimi) throw new GraftException(Phrase.Of("This is a folder of the older Kimi CLI, which OmniGraft doesn’t know. Only one of Kimi Code can be used."));
+        if (hasKimi || hasGrok || hasClaude || hasCodex)
         {
-            var other = Providers.Label(hasKimi ? Provider.Kimi : Provider.Grok);
+            var other = Providers.Label(hasKimi ? Provider.Kimi : hasGrok ? Provider.Grok : hasClaude ? Provider.Claude : Provider.ChatGpt);
             throw new GraftException(Phrase.Of($"This is a folder of {other}, not of {label}. Choose {other} as the app first."));
         }
         if (Has("user-settings.json") && app == Provider.Grok) throw new GraftException(Phrase.Of("This is a folder of another program called grok. Only one of Grok Build, from xAI, can be used."));
-        if (Has("auth.json") || Has(".credentials.json")) throw new GraftException(Phrase.Of($"This looks like a folder of Codex or Claude Code, not of {label}."));
-        var variable = AppParts.HomeVariable(app)!;
-        throw new GraftException(Phrase.Of($"Nothing of {label} was found there. Choose the folder itself that {variable} led to, with “sessions” in it."));
+        var (variable, inside) = (AppParts.HomeVariable(app)!, app == Provider.Claude ? "projects" : "sessions");
+        throw new GraftException(Phrase.Of($"Nothing of {label} was found there. Choose the folder itself that {variable} led to, with “{inside}” in it."));
+    }
+
+    /// Files of conversations, so many folders below.
+    private static int Chats(string folder, string name, string files, int depth)
+    {
+        var root = Path.Combine(folder, name);
+        if (!Directory.Exists(root) || Files.IsLink(root)) return 0;
+        IEnumerable<DirectoryInfo> folders = [new(root)];
+        for (var n = 0; n < depth; n++) folders = folders.SelectMany(ChatSessions.Below).ToList();
+        return folders.Sum(f => f.EnumerateFiles(files).Count());
     }
 
     private static int Sessions(string folder, string about)

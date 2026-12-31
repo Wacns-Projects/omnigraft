@@ -4,5 +4,5 @@ internal partial interface IBackend { ISettingsSync Sync { get; } }
 
 internal sealed partial class LiveBackend
 {
-    public ISettingsSync Sync => field ??= new SyncFiles(store);
+    public ISettingsSync Sync => field ??= new WebSync(new(store), new(store.Root), new(store.Root, isNew: true));
 }

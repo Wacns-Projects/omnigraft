@@ -33,6 +33,17 @@ public static class StartVariables
         return null;
     }
 
+    /// The keys and tokens that an account can use instead of a sign-in, as its command reads them. Only for accounts that were added, as the usual one belongs to every program.
+    public static IReadOnlyList<(string Name, string Label)> KeysOf(Account account) => account is { IsDefault: true } or { LimitsOnly: true } ? [] : account.Provider switch
+    {
+        Provider.Claude => [("CLAUDE_CODE_OAUTH_TOKEN", Phrase.Of("Token from “claude setup-token”")), ("ANTHROPIC_API_KEY", Phrase.Of("API key of the Claude Console"))],
+        Provider.ChatGpt => [("CODEX_ACCESS_TOKEN", Phrase.Of("Access token for Codex"))],
+        Provider.Grok => [("XAI_API_KEY", Phrase.Of("API key of xAI"))],
+        _ => [],
+    };
+    public static bool IsKey(string name, Account account) => KeysOf(account).Any(k => k.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+    public static string? Problem(string name, Account account) => IsKey(name, account) ? null : Problem(name, account.Provider);
+
     public static string? ProblemOfValue(string value) => value.Length == 0 ? Phrase.Of("Type a value.")
         : value.Length > LongestValue ? Phrase.Count(LongestValue, $"This value is too long. At most 1 letter fits.", $"This value is too long. At most {LongestValue:count} letters fit.") : value.Contains('\0') ? Phrase.Of("This value has a sign that can’t be used.")
         : HasLineBreak(value) ? Phrase.Of("A value with line breaks can’t be used here, so nothing was added. Give it on one line.") : null;

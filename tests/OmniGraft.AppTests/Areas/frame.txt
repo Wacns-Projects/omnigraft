@@ -7,6 +7,7 @@ KeyList
 Space
 Options
 Internet
+PublicAddress
 Commands
 Backend
 StartOptions

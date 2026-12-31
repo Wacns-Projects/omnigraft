@@ -135,7 +135,7 @@ internal sealed partial class Settings
     private static JsonArray Merge(JsonArray file, JsonArray was, JsonArray now, string name)
     {
         // What a line is about, as another choice for the same takes its place.
-        string Id(JsonNode? line) => (name switch { nameof(Limits) => new[] { "App", "Name" }, nameof(OwnLevels) => ["Account", "Long"], _ => null }) is { } parts && line is JsonObject its
+        string Id(JsonNode? line) => (name switch { nameof(Limits) => new[] { "App", "Name" }, nameof(OwnLevels) => ["Account", "Long"], nameof(OwnPaces) => ["Account"], _ => null }) is { } parts && line is JsonObject its
             ? string.Join('\n', parts.Select(p => its[p]?.ToJsonString())) : line?.ToJsonString() ?? "";
         var (kept, known) = (now.Select(Id).ToHashSet(), was.Select(l => l?.ToJsonString()).ToHashSet());
         var removed = was.Select(Id).Where(i => !kept.Contains(i)).ToHashSet();

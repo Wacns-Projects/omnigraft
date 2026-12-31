@@ -1,0 +1,33 @@
+<UserControl x:Class="OmniGraft.App.LockBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <local:SettingCard Heading="Lock" Note="Keeps others from looking at your accounts on your open PC. It protects no files, and the omnigraft command, widgets and limits by the clock stay usable.">
+    <local:SettingLine x:Name="HelloLine" Text="Unlock with Windows _Hello" Words="lock fingerprint face pin biometric security privacy" Note="Your fingerprint, your face or the PIN of Windows">
+      <CheckBox x:Name="HelloSwitch" Style="{StaticResource Switch}" Click="HelloClick" />
+    </local:SettingLine>
+    <local:SettingLine Text="Unlock with a _password" Words="lock security privacy pin" Note="Of its own, only for OmniGraft" Control="{Binding ElementName=PasswordText}">
+      <local:SettingLine.Below>
+        <StackPanel Margin="0,8,0,4">
+          <DockPanel>
+            <WrapPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+              <Button x:Name="SetButton" Content="Set" local:Languages.About="a password" Click="SetClick" MinWidth="80" AutomationProperties.Name="Set the password" />
+              <Button x:Name="RemoveButton" Content="Remove" local:Languages.About="a button" Click="RemoveClick" Margin="8,0,0,0" Visibility="Collapsed" AutomationProperties.Name="Remove the password" />
+            </WrapPanel>
+            <PasswordBox x:Name="PasswordText" MaxLength="200" AutomationProperties.Name="New password" />
+          </DockPanel>
+          <TextBlock x:Name="Said" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+      </local:SettingLine.Below>
+    </local:SettingLine>
+    <local:SettingLine x:Name="TimeLine" Text="Lock _again" Words="minutes idle time automatic" Note="It is always locked when it starts" Control="{Binding ElementName=TimeChoice}">
+      <WrapPanel>
+        <ComboBox x:Name="TimeChoice" Style="{StaticResource Choice}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectionChanged="TimeChosen" />
+        <Button x:Name="NowButton" Content="Lock now" Click="NowClick" Margin="8,2,0,2" />
+      </WrapPanel>
+    </local:SettingLine>
+  </local:SettingCard>
+</UserControl>

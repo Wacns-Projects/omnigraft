@@ -49,6 +49,8 @@ public sealed class AccountOffer
     internal Account? Here { get; init; }
     internal string? Source { get; init; }
     internal CodexLogin? Login { get; init; }
+    /// The same for another app: what goes into its file.
+    internal JsonObject? Other { get; init; }
     /// The copy it takes the place of, as it was when the file was looked at.
     internal CodexLogin? Older { get; init; }
     /// It would replace a login that may be another one. Only for somebody who chooses it.
@@ -70,7 +72,7 @@ public sealed class PasswordNeeded() : GraftException(Phrase.Of("This file has a
 public static partial class AccountFile
 {
     private const string Format = "omnigraft-accounts", Kdf = "PBKDF2-SHA256", Cipher = "AES-256-GCM", FromFile = "omnigraft-file:";
-    private const int Version = 1, NewerVersion = 2, Rounds = 600_000, LongestFile = 4 << 20, MostAccounts = 50, SaltSize = 16, NonceSize = 12, TagSize = 16;
+    private const int Version = 1, NewerVersion = 2, LoginVersion = 3, Rounds = 600_000, LongestFile = 4 << 20, MostAccounts = 50, SaltSize = 16, NonceSize = 12, TagSize = 16;
     public const int ShortestPassword = 12;
     public const string Ending = ".omnigraft-accounts";
 
@@ -158,13 +160,21 @@ public static partial class AccountFile
                         without.Add((account, e.Message));
                     }
                 }
+                else if (password is not null && account.Provider != Provider.ChatGpt && SavedLogins.Read(account.Provider, account.HomeDir!) is { } its)
+                {
+                    if (isInUse(account)) throw new GraftException(Phrase.Of($"“{account.Name}” is open. Quit it first, so that its login isn’t renewed after it was saved."));
+                    if (store.Pause(account, true)) paused.Add(account);
+                    // Again, as a check could renew it until just now.
+                    entry["signIn"] = SavedLogins.Read(account.Provider, account.HomeDir!) ?? its;
+                    logins.Add(account);
+                }
                 list.Add((JsonNode)entry);
             }
             // One can have been opened while another was waited for.
             if (logins.FirstOrDefault(isInUse) is { } opened)
                 throw new GraftException(Phrase.Of($"“{opened.Name}” was opened meanwhile. Quit it, then try again."));
             // OmniGraft before 0.7.32 would call a file with an app it doesn't know damaged. From this number it says what to do.
-            var version = accounts.Any(a => NewerApps.Has(a.Provider)) ? NewerVersion : Version;
+            var version = logins.Any(a => a.Provider != Provider.ChatGpt) ? LoginVersion : accounts.Any(a => NewerApps.Has(a.Provider)) ? NewerVersion : Version;
             var bytes = Encoding.UTF8.GetBytes(Document(new() { ["accounts"] = list }, version));
             if (password is not null) bytes = Seal(bytes, password, version);
             Files.WriteAtomic(Files.Full(file), bytes, replace);
@@ -180,7 +190,9 @@ public static partial class AccountFile
         finally { foreach (var one in held) one?.Dispose(); }
     }
 
-    private static bool IsInUse(Account account) => AccountStore.IsOpen(account) || Running.Find(account) is not null;
+    private static bool IsInUse(Account account) => AccountStore.IsOpen(account) || Running.Find(account) is not null
+        // A command of the others doesn't hold the login as Codex does with LoginUse.
+        || account.Provider != Provider.ChatGpt && new RunningCommands.OneLook().Why(account.HomeDir!) is not null;
 
     private static string Document(JsonObject rest, int version)
     {
@@ -247,8 +259,8 @@ public static partial class AccountFile
             if (!isOwn) return [LoginOnly(root, file, all, usualHomes)];
             // 0 when it is no number.
             var version = Number(root, "version");
-            if (version > NewerVersion) throw new GraftException(Phrase.Of("This file was made by a newer OmniGraft. Update OmniGraft on this PC first."));
-            if (version is not (Version or NewerVersion)) throw new FormatException();
+            if (version > LoginVersion) throw new GraftException(Phrase.Of("This file was made by a newer OmniGraft. Update OmniGraft on this PC first."));
+            if (version is not (Version or NewerVersion or LoginVersion)) throw new FormatException();
             var isSealed = root.Field("data") is not null;
             if (isSealed)
             {
@@ -276,6 +288,12 @@ public static partial class AccountFile
             if (!isSealed || app != Provider.ChatGpt) throw new FormatException();
             login = CodexLogin.Parse(saved);
         }
+        JsonObject? other = null;
+        if (entry.Field("signIn") is { } its)
+        {
+            if (!isSealed || login is not null) throw new FormatException();
+            other = SavedLogins.Part(app, its) ?? throw new FormatException();
+        }
         var here = all.FirstOrDefault(a => a.Provider == app && CanSave(a) && IdOf(a) == id);
         var there = login is not null && here is not null ? CodexLogin.Saved(here.HomeDir!) : null;
         // It was moved away and comes back: what stayed here stopped working when it was renewed there.
@@ -283,13 +301,15 @@ public static partial class AccountFile
         var isGuess = older is not null && !login!.SurelyFollows(older);
         var user = login?.UserOf(older is null ? all : all.Where(a => a != here), usualHomes);
         var canTake = login is not null && user is null && here is not null && (older is not null || !File.Exists(CodexLogin.FileIn(here.HomeDir!)));
+        // One that is there is never replaced, as nobody can tell which of the two still works.
+        if (other is not null && here is not null) { if (File.Exists(SavedLogins.PathIn(app, here.HomeDir!))) other = null; else canTake = true; }
         var twice = login is not null && before.Any(o => o.Login?.IsSame(login) == true);
         var kind = twice ? OfferKind.Known : canTake ? OfferKind.Login : here is not null || user is not null ? OfferKind.Known : OfferKind.New;
         var shares = kind == OfferKind.Known ? null : Sharing(login, all.Where(a => a != here), usualHomes);
         var group = kind == OfferKind.New ? AccountStore.Tidy(Plain(entry.Field("group").Text() ?? ""), 40) : null;
         return new()
         {
-            App = app, Kind = kind, Here = here, Older = kind == OfferKind.Login ? older : null, IsGuess = kind == OfferKind.Login && isGuess, Source = FromFile + id, Login = kind == OfferKind.Known ? null : login, HasLogin = login is not null && kind != OfferKind.Known, Email = login?.Email,
+            App = app, Kind = kind, Here = here, Older = kind == OfferKind.Login ? older : null, IsGuess = kind == OfferKind.Login && isGuess, Source = FromFile + id, Login = kind == OfferKind.Known ? null : login, Other = kind == OfferKind.Known ? null : other, HasLogin = kind != OfferKind.Known && other is not null || login is not null && kind != OfferKind.Known, Email = login?.Email,
             Name = kind == OfferKind.New ? Free(name, app, all, before) : here?.Name ?? name,
             // An account that is here keeps its own.
             Group = group, MoreTags = kind == OfferKind.New ? AccountTags.Join(group, entry.Field("tags").Items().Select(t => Plain(((JsonElement?)t).Text() ?? ""))) : null, Note = kind == OfferKind.New ? AccountStore.Tidy(Plain(entry.Field("note").Text() ?? ""), 200) : null,

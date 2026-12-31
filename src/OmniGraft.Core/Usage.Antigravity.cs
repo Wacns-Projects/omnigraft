@@ -72,7 +72,7 @@ public static partial class Usage
     internal static UsageReport ParseAntigravity(string output)
     {
         if (JsonFields.Parse(output) is not { } answer || answer.Field("status").Text() != "SUCCESS")
-            throw new GraftException(Phrase.Of("Antigravity couldn't report usage. Check that this account is signed in."));
+            throw BlockedAccounts.Find(Provider.Antigravity, output) ?? new GraftException(Phrase.Of("Antigravity couldn't report usage. Check that this account is signed in."));
         if (AnsweredAsQuestion(output)) throw CannotReport();
 
         var (limits, unread) = (new List<Limit>(), new List<string>());

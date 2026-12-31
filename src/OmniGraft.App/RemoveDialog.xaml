@@ -17,7 +17,10 @@
             <TextBlock x:Name="KeepText" TextWrapping="Wrap" Text="Keep its files, including the sign-in" />
           </RadioButton>
           <RadioButton x:Name="Delete" GroupName="Files" Margin="0,8,0,0" Checked="ChoiceChanged">
-            <TextBlock x:Name="DeleteText" TextWrapping="Wrap" Text="Delete its files for good, including the sign-in, local history and kept copies of conversations. Those under Deleted go to the Recycle Bin" />
+            <TextBlock x:Name="DeleteText" TextWrapping="Wrap" Text="Put its files into the Recycle Bin, including the sign-in, local history and kept copies of conversations. You can bring the account back until the bin is emptied" />
+          </RadioButton>
+          <RadioButton x:Name="ForGood" GroupName="Files" Margin="0,8,0,0" Checked="ChoiceChanged" Visibility="Collapsed">
+            <TextBlock TextWrapping="Wrap" Text="Delete its files for good. This can’t be undone" />
           </RadioButton>
         </StackPanel>
       </StackPanel>

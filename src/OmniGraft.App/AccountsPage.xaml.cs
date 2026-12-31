@@ -38,6 +38,8 @@ internal partial class AccountsPage : AppPage
         Unloaded += (_, _) => Drag.Cancel();
         SizeChanged += (_, _) => Fit();
         Pane.Leave += () => Choose(null);
+        Pane.Keeps += model.KeepPeople;
+        Pane.OpensPage += async (row, page) => { if (await model.OpenPageAsync(page) is { Length: > 0 } problem) row.SayAsked(() => $"{problem} {Phrase.Of($"It is at {page}")}"); };
         Pane.Restarts += r => End([r], restarts: true, [], gently: true);
         FilterButton.Checked += (_, _) => FilterPart.Visibility = Visibility.Visible;
         FilterButton.Unchecked += (_, _) => { FilterPart.Visibility = Visibility.Collapsed; ShowFilters(); };
@@ -80,8 +82,9 @@ internal partial class AccountsPage : AppPage
     [
         new(SeveralWork.Open, "\uE756", _ => Phrase.Of("Open _terminal as this account"), r => r.OpensApart && !r.IsInTerminal, async r => await model.OpenTerminalAsync(r)),
         new(SeveralWork.Open, "\uE838", _ => Phrase.Of("Open terminal in _another folder…"), r => r.OpensApart && !r.PageIsOn, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Open, "\uE756", _ => Phrase.Of("Open terminal in Linux"), r => r.OpensApart && Linux.CanUse(r.Account) && model.HasLinux, async r => await model.OpenLinuxAsync(r)),
         new(SeveralWork.Open, "\uE774", r => r.BrowserAction, r => r.OpensApart && AppParts.HasPage(r.Provider), r => OpenBrowser(r)),
-        new(SeveralWork.Open, "\uE753", _ => Phrase.Of("Chats, pro_jects and artifacts online…"), r => OnlinePages.CanHave(r.Account), OpenOnline),
+        new(SeveralWork.Open, "\uE753", r => r.Provider == Provider.Claude ? Phrase.Of("Chats, pro_jects and artifacts online…") : Phrase.Of("Usage and chats online…"), r => OnlinePages.CanHave(r.Account), OpenOnline),
         new(SeveralWork.Open, "\uE774", r => r.PageAction, r => r.HasOwnPage, async r => await model.OpenPageAsync(r)),
         new(SeveralWork.Open, "\uE71A", _ => Phrase.Of("Stop we_b page…"), r => r.PageIsOn, async r => { if (QuestionBox.Asks(Host, MainModel.StopPageQuestion(r), image: MessageBoxImage.Question)) await model.StopPageAsync(r); }),
         new(SeveralWork.Open, "\uE8B7", _ => Phrase.Of("Show _folder"), _ => true, async r => await model.DoAsync(b => b.ShowFolder(r.Account), null, Phrase.Of("The folder couldn’t be opened."))),
@@ -93,9 +96,16 @@ internal partial class AccountsPage : AppPage
         new(SeveralWork.Limits, "\uE9D2", _ => Phrase.Of("L_imits in detail…"), r => r.HasLimits, r => new LimitWindow(Host, model, r).ShowDialog()),
         new(SeveralWork.Limits, "\uE90E", _ => Phrase.Of("Status _line in the terminal…"), r => !r.Account.LimitsOnly && AppParts.HasStatusLine(r.Provider), r => { if (HiddenNames.MayShowReal(Host)) new StatusLineDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE77B", r => r.SignInAction, r => r.SignsIn, r => new BrowserSignInDialog(Host, new(model, r)).ShowDialog()),
+        new(SeveralWork.Account, "\uE8FA", _ => Phrase.Of("Keep this sign-in as an account…"), r => LoginMove.CanMove(r.Account) && r.SignIn is { SignedIn: true }, r => { if (HiddenNames.MayShowReal(Host)) NameDialog.Keep(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE8EC", _ => Phrase.Of("Colour, ta_gs and note…"), _ => true, r => { if (HiddenNames.MayShowReal(Host)) new DetailsDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE713", _ => Phrase.Of("Terminal _options…"), r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new StartDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE943", _ => Phrase.Of("S_hort command and project folders…"), r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new ShortDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Account, "\uE8F2", _ => Phrase.Of("Share con_versations…"), r => ChatShares.CanShare(r.Account) && model.CanShareWith(r).Count > 0, r => { if (HiddenNames.MayShowReal(Host)) new ShareDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Account, "\uE8B8", _ => Phrase.Of("Share setup…"), r => model.SetupSources(r).Count > 0 || model.HasSetupOfAnother(r), r => { if (HiddenNames.MayShowReal(Host)) new SetupDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Account, "\uE8DE", r => model.PlaceOf(r) is null ? Phrase.Of("Move its files…") : Phrase.Of("Move its files back"), model.CanMoveFiles, MoveFiles),
+        new(SeveralWork.Account, "\uE753", _ => Phrase.Of("Google Cloud project…"), r => GoogleProject.CanSet(r.Account), r => { if (HiddenNames.MayShowReal(Host)) new ProjectDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Account, "\uE8D7", _ => Phrase.Of("Login file…"), r => LoginFile.Has(r.Account) && r.SignIn is { SignedIn: true }, r => { if (HiddenNames.MayShowReal(Host)) new LoginFileDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Account, "\uE90F", _ => Phrase.Of("Repair command sandbox…"), r => LoginFile.Has(r.Account), async r => { if (QuestionBox.Asks(Host, MainModel.RepairQuestion, image: MessageBoxImage.Question)) await model.RepairSandboxAsync(r); }),
         new(SeveralWork.Account, "\uE8AC", _ => Phrase.Of("Re_name…"), r => r.IsExtra, r => { if (HiddenNames.MayShowReal(Host)) NameDialog.Rename(Host, model, r).ShowDialog(); }),
         new(ActionGroup.Arrange, "\uE74A", _ => Phrase.Of("Move _up"), r => r.ShowsMove, async r => await MoveAsync(r, up: true)) { Keys = KeyCombination.InWords("Alt+Up") },
         new(ActionGroup.Arrange, "\uE74B", _ => Phrase.Of("Move do_wn"), r => r.ShowsMove, async r => await MoveAsync(r, up: false)) { Keys = KeyCombination.InWords("Alt+Down") },
@@ -439,7 +449,7 @@ internal partial class AccountsPage : AppPage
             var answer = QuestionBox.Ask(Host,
                 (HiddenNames.Hides ? Phrase.Count(names.Count, $"Bring the saved logins for 1 account too, so you don’t have to sign in again?", $"Bring the saved logins for {Numbers.Count(names.Count):count} accounts too, so you don’t have to sign in again?")
                     : Phrase.Of($"Bring the saved logins for {string.Join(Phrase.Comma, names)} too, so you don’t have to sign in again?")) + "\n\n"
-                + Phrase.Of("Quit Codex Account Switcher first, and stop using it for these accounts afterwards: a login used by both apps can stop working.") + "\n\n"
+                + Phrase.Of("Quit the other tool first, and stop using it for these accounts afterwards: a login used by both can stop working.") + "\n\n"
                 + Phrase.Of("Choose No to add only the names and sign in to each once."),
                 Phrase.Of("Import accounts"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (answer == MessageBoxResult.Cancel) return;
@@ -469,6 +479,20 @@ internal partial class AccountsPage : AppPage
     {
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
+    }
+
+    internal Func<string?> AskPlace { get; set; } = () => new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose a folder for the files of this account") } is var dialog && dialog.ShowDialog() == true ? dialog.FolderName : null;
+
+    private async void MoveFiles(AccountRow row)
+    {
+        string? to = null;
+        if (model.PlaceOf(row) is null)
+        {
+            if (AskPlace() is not { } folder) return;
+            to = folder;
+        }
+        if (QuestionBox.Asks(Host, to is null ? Phrase.Of($"Move the files of {row.FullName} back into OmniGraft’s folder?") : Phrase.Of($"Move the files of {row.FullName} there, with its sign-in and conversations? The drive has to be there whenever you open the account."), image: MessageBoxImage.Question))
+            await model.MoveFilesAsync(row, to);
     }
 }
 

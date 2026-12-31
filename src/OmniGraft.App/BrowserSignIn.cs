@@ -48,6 +48,8 @@ internal sealed partial class MainModel
             return new(false, problem);
         }
         if (after is { SignedIn: false }) return new(false, () => account.Provider != Provider.ChatGpt ? Phrase.Of("The command finished the sign-in, but there is none in this account’s folder. Try again in a terminal.") : Phrase.Of("Codex finished the sign-in, but there is none in this account’s folder. Open the account and sign in inside the ChatGPT window."));
+        // Signed in here by the person, so nobody has to be told of it.
+        KeepPeople(account, after);
         _ = RefreshOneAsync(row);
         return new(true, () => isAnother ? Phrase.Of("Signed in, but as another account than before. Its earlier figures are no longer shown.")
             : after?.Email is { Length: > 0 } email && !HidesEmails ? Phrase.Of($"Signed in as {email}.") : Phrase.Of("Signed in."), isAnother);

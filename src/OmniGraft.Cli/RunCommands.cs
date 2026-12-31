@@ -70,7 +70,8 @@ internal static class RunCommands
 
     public static int Open(Input input)
     {
-        var account = Chosen(input);
+        var account = input.Words.Length > 1 ? Chosen(input) : new PreferredAccounts(Store()).Of(App(input.Words[0]))
+            ?? throw new GraftException($"Name an account, or choose one for good: omnigraft prefer {Providers.Key(App(input.Words[0]))} <name>");
         account.RefuseIfOnlyRead();
         if (!AppParts.HasDesktop(account.Provider))
         {
@@ -146,6 +147,8 @@ internal static class RunCommands
         }
         return Launcher.Run(signer, arguments, new(Store().Root));
     }
+
+    public static int InLinux(Input input) => Linux.Run(Chosen(input), new(Store().Root), Console.Error.WriteLine);
 
     public static int Login(Input input, string? region)
     {
