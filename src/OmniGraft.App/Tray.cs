@@ -254,7 +254,8 @@ internal sealed class Tray : IDisposable
         void Line() { if (items.Count > 0 && items[^1] is not Forms.ToolStripSeparator) items.Add(new Forms.ToolStripSeparator()); }
         foreach (var item in TrayMenu.Order(model.Settings))
         {
-            var has = TrayMenu.Has(model.Settings, item);
+            // Locked, it only leads to where one unlocks.
+            var has = TrayMenu.Has(model.Settings, item) && !(model.Lock.IsLocked && item is TrayItem.Accounts or TrayItem.Names or TrayItem.Refresh);
             var label = TrayMenu.Label(item);
             switch (item)
             {
@@ -273,7 +274,7 @@ internal sealed class Tray : IDisposable
                 case TrayItem.Accounts:
                     Line();
                     // Also while the accounts are hidden, as it was chosen by itself.
-                    if (model.InFrontText is { Length: > 0 } front) items.Add(new Forms.ToolStripMenuItem(front) { Enabled = false });
+                    if (!model.Lock.IsLocked && model.InFrontText is { Length: > 0 } front) items.Add(new Forms.ToolStripMenuItem(front) { Enabled = false });
                     if (model.LoadError.Length > 0) items.Add(new Forms.ToolStripMenuItem(Phrase.Of("The account list can’t be read")) { Enabled = false });
                     if (has) AddAccounts(items, model);
                     Line();

@@ -17,6 +17,29 @@ public sealed record PromptCache(DateTimeOffset At, TimeSpan Lasts)
 /// <summary>Follows the lines of one record of Claude Code, oldest first.</summary>
 internal sealed class PromptCacheReader
 {
+    private const int Tail = 2 << 20;
+
+    /// What the end of the record says. Null for the other apps, and when it isn't known.
+    public static PromptCache? Of(Chat chat)
+    {
+        if (chat.Home.Provider != Provider.Claude) return null;
+        try
+        {
+            var cache = new PromptCacheReader();
+            using var stream = ChatFiles.Open(chat.File, out _);
+            var cut = stream.Length > Tail;
+            if (cut) stream.Seek(-Tail, SeekOrigin.End);
+            TokenRecords.EachLine(stream, (line, _) =>
+            {
+                if (cut) cut = false;
+                else if (!line.IsEmpty && TokenRecords.Parse(line) is { } parsed) using (parsed) cache.Add(parsed.RootElement);
+                return true;
+            }, default);
+            return cache.Result;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
+    }
+
     private DateTimeOffset? at, before;
     private string? reply;
     private TimeSpan? lasts;

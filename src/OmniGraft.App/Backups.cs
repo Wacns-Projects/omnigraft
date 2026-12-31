@@ -53,6 +53,9 @@ internal sealed record StartResult(NextKind Kind, bool Failed, Func<string> Says
     public bool IsOfReset { get; init; } = Kind == NextKind.Reset;
 }
 
+/// <summary>What the daily backup does beside the list and the settings. In a file of its own beside them, as neither is for another PC.</summary>
+internal sealed record BackupChoices(string? Folder = null, bool Logins = false);
+
 internal interface IBackups
 {
     /// The newest first, and after them those from a time that is still to come.
@@ -62,6 +65,12 @@ internal interface IBackups
     void Save(string file);
     /// One for today, if anything changed since the last one. Throws when the settings or the list can't be read.
     void SaveDaily();
+    /// Another folder that gets a copy of each daily backup, or null, and whether sign-ins are backed up too.
+    BackupChoices Choices => new();
+    void Choose(BackupChoices choices) { }
+    /// Accounts whose sign-in is gone here and in the backup of them. Empty when there is no such backup.
+    IReadOnlyList<Account> LostLogins() => [];
+    IReadOnlyList<Account> PutLoginsBack() => [];
     RestoreOffer Read(string file);
     IReadOnlyList<SettingChange> LookAtReset();
     /// What there is now against what was before the restore or the reset.
@@ -164,7 +173,52 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         return its;
     }
 
+    private string ChoicesFile => Path.Combine(Folder, "choices.json");
+    private string LoginsFile => Path.Combine(Folder, LoginBackup.FileName);
+    public BackupChoices Choices => Quietly<BackupChoices>(ChoicesFile) ?? new();
+
+    public void Choose(BackupChoices choices)
+    {
+        if (choices.Folder is { } folder)
+        {
+            if (!Path.IsPathFullyQualified(folder) || !Directory.Exists(folder)) throw new GraftException(Phrase.Of("This folder isn’t there."));
+            if (new SyncFiles(store).Refuses(folder) is { } why) throw new GraftException(why);
+        }
+        var was = Choices;
+        // Nobody would expect them to stay.
+        if (was.Logins && !choices.Logins) { File.Delete(LoginsFile); File.Delete(Path.Combine(Folder, LoginBackup.DamagedName)); }
+        WriteOwn(ChoicesFile, choices);
+        if (choices.Logins && !was.Logins) LoginBackup.Save(store, LoginsFile);
+        if (choices.Folder is not null && choices.Folder != was.Folder) CopyElsewhere(choices.Folder);
+    }
+
+    public IReadOnlyList<Account> LostLogins() => LoginBackup.Lost(store, LoginsFile);
+    public IReadOnlyList<Account> PutLoginsBack() => LoginBackup.PutBack(store, LoginsFile);
+
+    /// Several PCs can use one folder in the cloud. The sign-ins stay here, as nobody else could open them.
+    private void CopyElsewhere(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) throw new GraftException(Phrase.Of("The second folder for backups isn’t there. The backup in OmniGraft’s own folder is made as always."));
+            var place = Directory.CreateDirectory(Path.Combine(folder, "OmniGraft backups", Environment.MachineName)).FullName;
+            foreach (var made in Made().Where(m => !m.IsAhead).Take(1).Where(m => !File.Exists(Path.Combine(place, Path.GetFileName(m.File))) && Good(m.File) is not null))
+                Core.Files.WriteAtomic(Path.Combine(place, Path.GetFileName(made.File)), File.ReadAllBytes(made.File));
+            foreach (var old in Directory.EnumerateFiles(place).Where(f => OwnName().IsMatch(Path.GetFileName(f))).OrderDescending(StringComparer.Ordinal).Skip(Most).ToList()) File.Delete(old);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The copy in the second folder couldn’t be made. {e.Message}")); }
+    }
+
     public void SaveDaily()
+    {
+        SaveToday();
+        var its = Choices;
+        // After the list, which matters more. One that fails doesn't keep the other from it.
+        try { if (its.Logins) LoginBackup.Save(store, LoginsFile); }
+        finally { if (its.Folder is { } folder) CopyElsewhere(folder); }
+    }
+
+    private void SaveToday()
     {
         var (made, today) = (Made(), now());
         if (Found() is { } found && found.At.LocalDateTime.Date == today.LocalDateTime.Date) throw new GraftException(Phrase.Count(found.Files.Count, $"{Names(found.Files)} was found damaged or missing today, so none is made until tomorrow.", $"{Names(found.Files)} were found damaged or missing today, so none is made until tomorrow."));

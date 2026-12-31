@@ -138,10 +138,28 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
+    private sealed record SignedIn(string Who, DateTimeOffset? Since);
+    private string WhoOf(Account account) => Path.ChangeExtension(PathOf(account), ".since.json");
+
+    /// When the person of now was first seen in a folder that somebody else was signed in to before, or null. Only a hash of who it is is kept.
+    internal DateTimeOffset? SignedInSince(Account account, string? whose)
+    {
+        if (whose is null) return null;
+        var (file, who) = (WhoOf(account), CodeOf(whose));
+        SignedIn? was = null;
+        try { was = Files.ReadIfThere(file) is { } text ? System.Text.Json.JsonSerializer.Deserialize<SignedIn>(text) : null; }
+        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or UnauthorizedAccessException) { }
+        if (was?.Who == who) return was.Since;
+        var its = new SignedIn(who, was is null ? null : now());
+        try { Directory.CreateDirectory(Path.GetDirectoryName(file)!); Files.WriteAtomic(file, System.Text.Json.JsonSerializer.Serialize(its)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return its.Since;
+    }
+
     /// For a new account in a folder that a removed one had.
     internal void Forget(Account account)
     {
-        try { Files.Retry(() => { File.Delete(PathOf(account)); File.Delete(Second.PathOf(account)); return true; }); }
+        try { Files.Retry(() => { File.Delete(PathOf(account)); File.Delete(Second.PathOf(account)); File.Delete(WhoOf(account)); return true; }); }
         catch (DirectoryNotFoundException) { }
         ForgetAnswer(account, null);
     }

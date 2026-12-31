@@ -24,12 +24,13 @@ internal sealed record ResetRow(string Key, string Name, IReadOnlyList<ResetMark
     public bool HasApp => App is not null;
     public string Letter { get; init; } = "";
     public string? Colour { get; init; }
+    public string? Picture { get; init; }
     /// Those in the time that is shown.
     public IReadOnlyList<ResetMark> Marks { get; init; } = [];
     public string Next => All.Count == 0 ? "" : All[0].Brief;
     /// Whether nobody could see or hear a difference. A list in a record is only equal to itself.
     public bool LooksLike(ResetRow other) => Shown.SequenceEqual(other.Shown);
-    private IEnumerable<object?> Shown => [Key, Name, App, Letter, Colour, Marks.Count, .. All.SelectMany(m => new object[] { m.What.Kind, m.IsOld, m.Words, m.Brief })];
+    private IEnumerable<object?> Shown => [Key, Name, App, Letter, Colour, Picture, Marks.Count, .. All.SelectMany(m => new object[] { m.What.Kind, m.IsOld, m.Words, m.Brief })];
     /// What a screen reader calls the item in the list.
     public override string ToString() => $"{Name}: {string.Join(" ", All.Select(m => m.Words))}";
 }

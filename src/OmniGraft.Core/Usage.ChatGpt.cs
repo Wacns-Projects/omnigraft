@@ -109,6 +109,7 @@ public static partial class Usage
     {
         if (JsonFields.Parse(line) is not { } message || message.Field("method") is not null
             || message.Field("id").Number() != id) return null;
+        if (BlockedAccounts.Find(Provider.ChatGpt, message.Field("error").Field("message").Text()) is { } blocked) throw blocked;
         return message.Field("result")
             // The server's own words may name the account.
             ?? throw new GraftException(refused ?? Phrase.Of("ChatGPT couldn't report usage. Check that this account is signed in with a ChatGPT plan, not an API key."));
@@ -127,6 +128,53 @@ public static partial class Usage
         Spent => Phrase.Of("The spending limit has been reached."),
         _ => stopped,
     };
+
+    /// What Codex wrote down in its newest conversations each time it got an answer.
+    /// <param name="since">Another account was signed in there until then, so what was noted before isn't about this one.</param>
+    internal static UsageReport ReadCodexNotes(string home, DateTimeOffset now, CancellationToken cancel, DateTimeOffset? since = null)
+    {
+        const int tail = 4 << 20;
+        var folder = new DirectoryInfo(Path.Combine(home, "sessions"));
+        var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in folder.Exists ? folder.EnumerateFiles("rollout-*.jsonl", options).OrderByDescending(f => f.LastWriteTimeUtc).Take(20) : [])
+        {
+            cancel.ThrowIfCancellationRequested();
+            (JsonElement Limits, DateTimeOffset At)? last = null;
+            try
+            {
+                using var stream = ChatFiles.Open(file.FullName, out _);
+                var cut = stream.Length > tail;
+                if (cut) stream.Seek(-tail, SeekOrigin.End);
+                TokenRecords.EachLine(stream, (line, _) =>
+                {
+                    if (cut) cut = false;
+                    else if (line.Span.IndexOf("\"rate_limits\""u8) >= 0 && TokenRecords.Parse(line) is { } parsed)
+                        using (parsed)
+                        {
+                            JsonElement? entry = parsed.RootElement;
+                            // Models with limits of their own have an entry each.
+                            if (entry.Field("payload").Field("type").Text() == "token_count" && entry.Field("payload").Field("rate_limits") is { ValueKind: JsonValueKind.Object } its
+                                && its.Field("limit_id").Text() is null or "codex" && its.Field("primary") is not null && entry.Field("timestamp").Date() is { } at && !(at < since)) last = (its.Clone(), at);
+                        }
+                    return true;
+                }, cancel);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { continue; }
+            if (last is not { } found) continue;
+            var limits = new List<Limit>();
+            foreach (var name in new[] { "primary", "secondary" })
+            {
+                var window = found.Limits.Field(name);
+                if (window.Field("used_percent").Number() is not { } used) continue;
+                var minutes = window.Field("window_minutes").Number();
+                var resets = window.Field("resets_at").Date() ?? (window.Field("resets_in_seconds").Number() is >= 0 and < 1e8 and var left ? found.At.AddSeconds(left) : null);
+                // It has begun anew since, so nothing of it is used as far as is known here.
+                limits.Add(LimitFromUsed(DurationName(minutes), resets <= now ? 0 : used, resets <= now ? null : resets, minutes is > 0 and < 1_000_000 ? TimeSpan.FromMinutes(minutes.Value) : null));
+            }
+            if (limits.Count > 0) return new(limits, ChatGptPlan(found.Limits.Field("plan_type").Text())) { AsOf = found.At };
+        }
+        throw new GraftException(Phrase.Of("Codex has noted no limits in this folder yet. It does so each time it is used there."));
+    }
 
     internal static UsageReport ParseCodex(JsonElement result)
     {

@@ -151,6 +151,7 @@ public sealed partial class TokensWindowTests
                 var shown = Inside<Button>(list).Where(b => b.IsVisible).ToList();
                 // The two statements above the accounts are the same in every layout.
                 Assert.Equal(2, shown.RemoveAll(b => b.DataContext is StripLine));
+                Assert.Equal(1, shown.RemoveAll(b => b.Name == "BestOpen"));
                 // Without the two of the offer to import, which is below the accounts.
                 var count = shown.Count(b => b.DataContext is not MainModel);
                 Assert.True(count >= 16, $"{layout}: {count} buttons");

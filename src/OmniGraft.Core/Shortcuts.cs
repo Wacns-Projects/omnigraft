@@ -16,6 +16,50 @@ public static class Shortcuts
     internal static string ArgumentsFor(Account account) => $"--open {Providers.Key(account.Provider)} {account.Name}";
     internal static string TitleFor(Account account) => $"{Providers.Label(account.Provider)} ({account.Name})";
 
+    private static string Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    private static string Pinned => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+
+    /// Has the shortcuts on the desktop and the pinned buttons open the account under its new name. Never throws: one that can't be changed says when it is opened that the name is gone.
+    public static void Renamed(Account was, Account now, string launcherExe)
+    {
+        // A copy with accounts of its own must not touch the person's.
+        if (now.LimitsOnly || Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is not (null or "")) return;
+        var icon = AccountIcon.For(now, AccountStore.DefaultRoot);
+        Renamed(was, now, launcherExe, Desktop, icon, movesFile: true);
+        // Windows finds a pinned one by the name of its file.
+        Renamed(was, now, launcherExe, Pinned, icon, movesFile: false);
+    }
+
+    internal static void Renamed(Account was, Account now, string launcherExe, string folder, string? icon, bool movesFile)
+    {
+        if (!Path.IsPathRooted(folder) || !Directory.Exists(folder)) return;
+        string[] files;
+        try { files = Directory.GetFiles(folder, "*.lnk"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return; }
+        foreach (var file in files)
+            try
+            {
+                if (!Opens(file, launcherExe, ArgumentsFor(was))) continue;
+                var link = (IShellLink)new ShellLink();
+                ((IPersistFile)link).Load(file, 2); // 2: for reading and writing.
+                link.SetArguments(ArgumentsFor(now));
+                link.SetDescription(AboutOf(now));
+                if (icon is not null) link.SetIconLocation(icon, 0);
+                Taskbar.Identify(link, now);
+                ((IPersistFile)link).Save(file, true);
+                SHChangeNotify(0x2000, 0x1005, file, 0); // As in Repair.
+                // One that the person called something else keeps that name.
+                var (old, name) = (TitleFor(was), Path.GetFileNameWithoutExtension(file));
+                if (!movesFile || !name.StartsWith(old, StringComparison.OrdinalIgnoreCase) || name.Length > old.Length && !(name[old.Length] == ' ' && int.TryParse(name[(old.Length + 1)..], out _))) continue;
+                var place = Path.Combine(folder, TitleFor(now) + ".lnk");
+                for (var n = 2; Path.Exists(place) && !Files.Same(place, file); n++) place = Path.Combine(folder, $"{TitleFor(now)} {n}.lnk");
+                File.Move(file, place);
+            }
+            catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException) { }
+    }
+
+    private static string AboutOf(Account account) => Phrase.Bare(Phrase.Of($"Opens {Providers.Label(account.Provider)} as {account.Name}"));
+
     private static string StartMenu =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "OmniGraft accounts");
 
@@ -25,9 +69,8 @@ public static class Shortcuts
     {
         string? Icon(Account account) => AccountIcon.For(account, AccountStore.DefaultRoot);
         return Sync(accounts, launcherExe, StartMenu, Icon)
-            | Repair(accounts, launcherExe, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Icon)
-            | Repair(accounts, launcherExe, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), Icon);
+            | Repair(accounts, launcherExe, Desktop, Icon)
+            | Repair(accounts, launcherExe, Pinned, Icon);
     }
 
     /// Installing an update gives every shortcut to OmniGraft its own icon and app ID, the accounts' too.
@@ -134,7 +177,6 @@ public static class Shortcuts
         if (folder.Length == 0)
             throw new GraftException(Phrase.Of("Windows didn't say where your desktop is. Create the shortcut from the OmniGraft window or an ordinary terminal."));
         launcherExe = Path.GetFullPath(launcherExe);
-        var label = Providers.Label(account.Provider);
         var arguments = ArgumentsFor(account);
         var title = TitleFor(account);
         var path = Path.Combine(folder, title + ".lnk");
@@ -146,7 +188,7 @@ public static class Shortcuts
             link.SetPath(launcherExe);
             link.SetArguments(arguments);
             link.SetWorkingDirectory(Path.GetDirectoryName(launcherExe)!);
-            link.SetDescription(Phrase.Bare(Phrase.Of($"Opens {label} as {account.Name}")));
+            link.SetDescription(AboutOf(account));
             link.SetIconLocation(icon ?? IconFor(Apps.FindDesktop(account.Provider), launcherExe), 0);
             if (!account.IsDefault) Taskbar.Identify(link, account);
             ((IPersistFile)link).Save(path, true);

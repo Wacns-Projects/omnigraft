@@ -24,7 +24,8 @@ internal partial class FolderDialog : Window
         Languages.Dress(this);
         var (label, variable) = (Providers.Label(app), AppParts.HomeVariable(app)!);
         Title = Phrase.Of($"Use a folder you have for {label}");
-        Intro.Text = Phrase.Of($"If you made a data folder for a second {label} account yourself, with the variable {variable}, OmniGraft can use it as an account.");
+        Intro.Text = Phrase.Of($"If you made a data folder for a second {label} account yourself, with the variable {variable}, OmniGraft can use it as an account.")
+            + (AppParts.HasDesktop(app) ? " " + Phrase.Of($"The window of {label} gets a folder of its own, where you sign in once more.") : "");
         NameBox.Text = name;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         OpenDialogs.Fit(this, 460);
@@ -70,9 +71,9 @@ internal partial class FolderDialog : Window
         FolderText.Text = Phrase.Apart(its.Folder);
         Facts.Text = string.Join("\n", new[]
         {
-            its.Conversations == 0 ? Phrase.Of("No conversations yet") : Phrase.Count(its.Conversations, $"1 conversation", $"{Numbers.Count(its.Conversations):count} conversations"),
+            its.IsProfile ? Phrase.Of("A folder of the Claude app’s window. Claude Code gets one of its own.") : its.Conversations == 0 ? Phrase.Of("No conversations yet") : Phrase.Count(its.Conversations, $"1 conversation", $"{Numbers.Count(its.Conversations):count} conversations"),
             its.HasSettings ? Phrase.Of("Its settings") : "",
-            its.HasSignIn ? Phrase.Of("A sign-in, which wasn’t opened for this") : Phrase.Of("No sign-in yet. Afterwards, choose “Sign in” in the menu of the account."),
+            its.IsProfile ? "" : its.HasSignIn ? Phrase.Of("A sign-in, which wasn’t opened for this") : Phrase.Of("No sign-in yet. Afterwards, choose “Sign in” in the menu of the account."),
         }.Where(t => t.Length > 0));
         Found.Visibility = Visibility.Visible;
         await Dispatcher.InvokeAsync(() =>

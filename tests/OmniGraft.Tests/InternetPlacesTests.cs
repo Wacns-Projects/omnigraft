@@ -15,7 +15,7 @@ public sealed class InternetPlacesTests
         // OnThisPc and OneTimeAddress know no address but that of this PC itself, for Kimi's own web page.
         Assert.All(Connections.OfItself(Core), c => Assert.Matches(@"^(Internet|OnThisPc|OneTimeAddress)\.", c));
         var (all, stoppable) = Connections.Clients(Core);
-        Assert.Equal(["ClaudeInstall.Client", "CommandNews.cctor", "HealthSources.cctor", "MessageSender.cctor", "Releases.cctor", "ServiceStatus.cctor", "Usage.cctor"], all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")));
+        Assert.Equal(["ClaudeInstall.Client", "CommandNews.cctor", "HealthSources.cctor", "MessageSender.cctor", "PublicAddress.cctor", "Releases.cctor", "ServiceStatus.cctor", "Usage.cctor", "WebFolder.cctor"], all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")));
         Assert.Equal(all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")), stoppable);
         Assert.Empty(Connections.OfItself(typeof(WatchView).Assembly));
         Assert.Empty(Connections.Clients(typeof(WatchView).Assembly).All);

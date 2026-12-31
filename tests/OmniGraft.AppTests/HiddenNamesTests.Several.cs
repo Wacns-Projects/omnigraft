@@ -406,7 +406,7 @@ public sealed partial class HiddenNamesTests
         Assert.Equal("it was closed. It couldn’t be opened.", Reason());
         backend.MarkProblem = new UnauthorizedAccessException();
         await model.Several.LabelAsync([work], [], [], "Teal");
-        Assert.Equal("The initials and the colour couldn’t be saved. Windows denied access to a file it needs.", Reason());
+        Assert.Equal("The initials, the colour and the picture couldn’t be saved. Windows denied access to a file it needs.", Reason());
         backend.TagsProblem = new UnauthorizedAccessException();
         await model.Several.LabelAsync([work], ["x"], [], null);
         Assert.StartsWith("its tags couldn’t be read, so nothing was changed.", Reason());

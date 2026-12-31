@@ -51,6 +51,16 @@ internal static class Wsl
         if (Split(path) is var (name, _) && !Runs(name)) throw new IOException(Phrase.Of($"Linux ({name}) isn't running. Start it, then try again."));
     }
 
+    internal static bool AnyInstalled()
+    {
+        try
+        {
+            using var all = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss");
+            return all?.GetSubKeyNames().Any(id => { using var one = all.OpenSubKey(id); return one?.GetValue("DistributionName") is string { Length: > 0 }; }) == true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return false; }
+    }
+
     private static bool IsInstalled(string name)
     {
         try

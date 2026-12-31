@@ -7,6 +7,39 @@ namespace OmniGraft.AppTests;
 /// Whose the sign-ins of Claude are, and the limits of the second one. Three entries: the default one, "work" and "new".
 public sealed class ClaudeSignInsTests
 {
+    [Fact]
+    public void Only_a_Claude_that_nobody_signed_in_to_is_asked_about()
+    {
+        var account = new Account { Provider = Provider.Claude, Name = "work", DataDir = @"C:\none", HomeDir = @"C:\none" };
+        Assert.Contains("code Claude emails you", SignIn.Question(account, new(false, null)));
+        Assert.NotNull(SignIn.Question(account, new(true, null) { OutOfApp = true }));
+        Assert.Null(SignIn.Question(account, new(true, null)));
+        Assert.Null(SignIn.Question(account, null));
+        Assert.Null(SignIn.Question(Account.Default(Provider.Claude), new(false, null)));
+        Assert.Null(SignIn.Question(account with { Provider = Provider.ChatGpt }, new(false, null)));
+    }
+
+    [Fact]
+    public async Task Every_app_says_whether_it_is_signed_in()
+    {
+        var backend = new FakeBackend { Antigravity = true, HasChatGpt = true, OnlyThese = [Account.Default(Provider.Claude), Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity)] };
+        var model = new MainModel(backend, () => AppTests.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync(true);
+        string Of(Provider app, bool? isIn, string? email = null)
+        {
+            var row = model.AllRows.First(r => r.Provider == app && !r.Account.LimitsOnly);
+            row.SignIn = new(isIn, email) { Accounts = app == Provider.Claude ? new(SavedLogin.None, SavedLogin.None) : null };
+            return ClaudeSignIns.States(row, [.. model.AllRows]);
+        }
+        Assert.Equal("Claude app: not signed in\nClaude Code: not signed in", Of(Provider.Claude, false));
+        Assert.Equal("", Of(Provider.Claude, null));
+        Assert.Equal("ChatGPT app and Codex: signed in, me@example.com", Of(Provider.ChatGpt, true, "me@example.com"));
+        Assert.Equal("ChatGPT app and Codex: not signed in", Of(Provider.ChatGpt, false));
+        Assert.StartsWith("Antigravity: signed in\n", Of(Provider.Antigravity, true));
+        Assert.Equal("", Of(Provider.Antigravity, null));
+    }
+
     public ClaudeSignInsTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
 
     private static readonly ClaudeOwner Me = new("me@example.com", "me@example.com's Organization") { Who = "me", OrganisationMark = "mine" }, Boss = new("boss@work.example", "Studio") { Who = "boss", OrganisationMark = "studio" };
@@ -48,7 +81,7 @@ public sealed class ClaudeSignInsTests
         Assert.Empty(backend.OtherReads);
         Assert.Equal(("", "", 0), (work.FirstTitle, work.SecondTitle, work.SecondLimits.Count));
         Assert.Equal("Claude app: signed in, me@example.com\nClaude Code: signed in, me@example.com", work.SignInStates);
-        Assert.StartsWith("Also signed in: Claude Code.", work.UsesText);
+        Assert.StartsWith("Also signed in: Claude Code, with the same account.", work.UsesText);
     }
 
     [Fact]

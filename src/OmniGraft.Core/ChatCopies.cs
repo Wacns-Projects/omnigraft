@@ -1,8 +1,9 @@
 namespace OmniGraft.Core;
 
 /// <summary>Copies conversations into another account of the same app, and shows those of ChatGPT again that its list lacks. The original is only read.</summary>
-public sealed class ChatCopies(ICodexThreads? codex = null, Func<Provider, string, IReadOnlyList<string>, string?>? whyNotClosed = null)
+public sealed class ChatCopies(ICodexThreads? codex = null, Func<Provider, string, IReadOnlyList<string>, string?>? whyNotClosed = null, Func<Account, bool>? isOpen = null)
 {
+    private readonly Func<Account, bool> isOpen = isOpen ?? (a => { try { return Running.Find(a) is not null; } catch (GraftException) { return true; } });
     private readonly Func<Provider, string, IReadOnlyList<string>, string?> whyNotClosed = whyNotClosed ?? new OpenSessions().WhyNotClosed;
     private readonly ICodexThreads codex = codex ?? new CodexThreads();
     private const long LeaveFree = 1L << 30;
@@ -11,8 +12,7 @@ public sealed class ChatCopies(ICodexThreads? codex = null, Func<Provider, strin
     public static bool CanCopy(Chat chat) => AppParts.CanCopyChats(chat.Home.Provider) && DeletedChats.CanDelete(chat);
     public static bool CanTake(Account target, Chat chat) => target.Provider == chat.Home.Provider && target is { IsPlace: false, LimitsOnly: false, IsExport: false, IsPersonsFolder: false }
         && !Files.Same(Files.Real(TokenRecords.Home(target)), Files.Real(TokenRecords.Home(chat.Home)));
-    /// The Claude app's list has too little in it to add one.
-    public static bool CanShow(Chat chat) => chat.Home.Provider == Provider.ChatGpt && (chat.Archived || chat.IsUnlisted) && DeletedChats.CanDelete(chat);
+    public static bool CanShow(Chat chat) => ClaudeList.CanShow(chat) || chat.Home.Provider == Provider.ChatGpt && (chat.Archived || chat.IsUnlisted) && DeletedChats.CanDelete(chat);
 
     public int CopyAll(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel, IReadOnlyList<Account>? accounts = null) => Copied(chats, target, chat => Copy(chat, target, cancel, accounts));
 
@@ -32,8 +32,9 @@ public sealed class ChatCopies(ICodexThreads? codex = null, Func<Provider, strin
 
     public int ShowAll(IReadOnlyList<Chat> chats) => DeletedChats.Each(chats, chat =>
     {
-        if (!CanShow(chat)) throw new GraftException(Phrase.Of("OmniGraft can't show this conversation in ChatGPT."));
-        codex.Show(chat.Home, chat.Id, chat.Archived);
+        if (!CanShow(chat)) throw new GraftException(Phrase.Of("OmniGraft can’t show this conversation in its app."));
+        if (chat.Home.Provider == Provider.Claude) ClaudeList.Show(chat, isOpen);
+        else codex.Show(chat.Home, chat.Id, chat.Archived);
     }, count => Phrase.Count(count, $"1 other was shown.", $"{MessageNumbers.Count(count):count} others were shown."));
 
     /// With the accounts, it is noticed when another one has the conversation open.

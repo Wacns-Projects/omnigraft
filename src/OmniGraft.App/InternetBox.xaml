@@ -26,5 +26,11 @@
         </DockPanel>
       </local:SettingLine.Below>
     </local:SettingLine>
+    <local:SettingLine x:Name="AddressLine" Text="Your public address and speed" Note="{Binding AddressNote, Mode=OneWay}" IsEnabled="{Binding CanTest, Mode=OneWay}" Words="ip country location vpn bandwidth fast slow download">
+      <Button x:Name="AddressButton" Content="Look up" Click="LookUp" MinWidth="96" AutomationProperties.Name="Look up your public address and speed" />
+      <local:SettingLine.Below>
+        <TextBlock x:Name="AddressText" Text="{Binding AddressState, Mode=OneWay}" TextWrapping="Wrap" Margin="0,8,0,4" AutomationProperties.LiveSetting="Polite" Visibility="{Binding AddressState, Mode=OneWay, Converter={StaticResource HasText}}" />
+      </local:SettingLine.Below>
+    </local:SettingLine>
   </local:SettingCard>
 </UserControl>

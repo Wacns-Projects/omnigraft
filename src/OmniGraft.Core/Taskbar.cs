@@ -29,7 +29,7 @@ public static class Taskbar
         var windows = WindowsOf(process);
         foreach (var window in windows)
         {
-            try { Dress(window, account, launcherExe, root, again); }
+            try { Dress(window, account, launcherExe, root, again); WindowNames.Look(window, account, AccountIcon.For(account, root)); }
             // It closed in between, or runs as administrator.
             catch (Exception e) when (e is COMException or InvalidCastException or UnauthorizedAccessException) { }
         }
@@ -45,8 +45,13 @@ public static class Taskbar
         if (id is not null && !id.StartsWith(Ours, StringComparison.Ordinal)
             && !(id.StartsWith(ClaudeGraft.WindowId, StringComparison.Ordinal) && !(claudeGraftRuns ?? ClaudeGraft.IsRunning)())) return;
         var command = $"\"{launcherExe}\" {Shortcuts.ArgumentsFor(account)}";
-        if (!again && id == IdOf(account) && Read(window, RelaunchCommand) == command) return;
         var icon = AccountIcon.For(account, root) ?? launcherExe;
+        if (!again && id == IdOf(account) && Read(window, RelaunchCommand) == command)
+        {
+            // The person chose another mark for the account. Only then is one of ours another file.
+            if (Read(window, RelaunchIcon) is not { } had || had == icon + ",0" || !had.StartsWith(Path.Combine(root, "icons") + @"\", StringComparison.OrdinalIgnoreCase)) return;
+            again = true;
+        }
         if (again && id is not null)
         {
             Write(window, (AppId, IdOf(account) + ".Moment"));

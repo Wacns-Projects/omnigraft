@@ -81,7 +81,7 @@ internal sealed partial class MainModel
 
     /// Goes after an old figure. Whatever isn't IsCurrent is never told as if it were of now: no warning, no pace, no advice, no icon.
     private string AsOf(AccountRow row) => OldSince(row) is { } read ? " " + Phrase.Of($"as of {Wording.At(read, now())}", "after a figure") : "";
-    private DateTimeOffset? OldSince(AccountRow row) => row.ReadAt is { } read && (!row.IsCurrent || IsOld(now() - read)) ? read : null;
+    private DateTimeOffset? OldSince(AccountRow row) => row.ReadAt is { } read && (!row.IsCurrent || DailyShare.IsOld(now() - read, PaceOf(row))) ? read : null;
 
     private bool IsOld(TimeSpan age) => DailyShare.IsOld(age, Settings.RefreshEvery);
 

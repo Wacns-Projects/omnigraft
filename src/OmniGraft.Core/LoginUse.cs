@@ -8,7 +8,8 @@ internal static class LoginUse
     /// A check has 30 seconds to answer and then 60 to end, and a little more.
     private static readonly TimeSpan Longest = TimeSpan.FromSeconds(95);
 
-    private static string? FileOf(Account account) => account is { Provider: Provider.ChatGpt, IsDefault: false, HomeDir: { } home } && Directory.Exists(home) ? Path.Combine(home, "omnigraft.lock") : null;
+    internal const string FileName = "omnigraft.lock";
+    private static string? FileOf(Account account) => account is { Provider: Provider.ChatGpt, IsDefault: false, HomeDir: { } home } && Directory.Exists(home) ? Path.Combine(home, FileName) : null;
 
     /// Null when the account needs none.
     public static IDisposable? Share(Account account)

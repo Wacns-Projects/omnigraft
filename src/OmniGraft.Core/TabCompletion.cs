@@ -243,7 +243,7 @@ public static class TabCompletion
         var saved = NewerApps.Both("accounts.json").SelectMany(f => Items(root, f)).Select(a => (App: App(a), Name: Text(a, "Name"), Its: a)).Where(a => a.App is not null && AccountStore.IsName(a.Name)).ToList();
         static bool Is(JsonElement account, string name) => account.Field(name) is { ValueKind: JsonValueKind.True };
         // As Account.IsPersonsFolder has it.
-        static bool IsPersons(JsonElement account) => Is(account, "Imported") && Text(account, "DataDir") is { Length: > 0 } data && data.Equals(Text(account, "HomeDir"), StringComparison.OrdinalIgnoreCase);
+        static bool IsPersons(JsonElement account) => Is(account, "InPersonsHome") || Is(account, "Imported") && Text(account, "DataDir") is { Length: > 0 } data && data.Equals(Text(account, "HomeDir"), StringComparison.OrdinalIgnoreCase);
         var known = saved.Select(a => (a.Its, Known: new Known(a.App!.Value, a.Name, Is(a.Its, "LimitsOnly"), []) { KeepsFolder = Is(a.Its, "LimitsOnly") || IsPersons(a.Its) })).ToList();
         if (!withTags) return [.. usual, .. known.Select(k => k.Known)];
         var (defaults, more) = (NewerApps.Both("defaults.json").SelectMany(f => Items(root, f)).ToList(), Items(root, "tags.json"));

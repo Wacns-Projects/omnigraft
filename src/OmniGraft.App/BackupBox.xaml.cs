@@ -57,6 +57,22 @@ internal partial class BackupBox : UserControl
         Answer(SaveText, SaveButton);
     }
 
+    internal Func<string?> AskFolder { get; set; } = () => new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose a second folder for backups") } is var dialog && dialog.ShowDialog() == true ? dialog.FolderName : null;
+
+    private async void ChooseSecond(object sender, RoutedEventArgs e)
+    {
+        var folder = Model!.HasSecond ? null : AskFolder();
+        if (folder is null && !Model.HasSecond) return;
+        await Model.ChooseAsync(new(folder, Model.BacksUpLogins));
+        Answer(SecondText, SecondButton);
+    }
+
+    private async void PutLoginsBack(object sender, RoutedEventArgs e)
+    {
+        await Model!.PutLoginsBackAsync();
+        Answer(LoginsText, PutBackButton);
+    }
+
     private async void Restore(object sender, RoutedEventArgs e)
     {
         // It names the accounts, and hiding the names again closes it.

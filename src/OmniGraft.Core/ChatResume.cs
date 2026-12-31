@@ -10,11 +10,16 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
 {
     /// Whose limits it uses, when that may surprise. Otherwise "". Always shown and never asked, because it can be so for most chats.
     public string Note { get; init; } = "";
+    /// How long its cached text is still kept, if that is known.
+    public PromptCache? Cache { get; init; }
     /// Only its folder is the trouble, so it can go on in another one.
     public bool NeedsFolder { get; init; }
 
     /// After a change this recent, a tool that says nothing about its open chats may still be writing.
     private static readonly TimeSpan Recent = TimeSpan.FromMinutes(5);
+
+    /// The same, and how long its cached text is kept, for which the end of its record is read.
+    public static ChatResume WithCache(Chat chat, string? chosen = null) => Of(chat, chosen) is var its && its.Refusal is null ? its with { Cache = PromptCacheReader.Of(chat) } : its;
 
     /// With a chosen folder, that one takes the place of its own.
     public static ChatResume Of(Chat chat, string? chosen = null)

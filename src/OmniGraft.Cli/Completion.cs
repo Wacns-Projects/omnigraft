@@ -153,7 +153,7 @@ internal static class Completion
                     var apps = Fitting(TabCompletion.Apps.Where(p => Works(command, p)).Select(p => new Offer(Providers.Key(p), Providers.Label(p))));
                     // The other words for them are only for who begins to type one.
                     return new(apps.Count > 0 ? apps : Fitting([new("codex", "ChatGPT"), new("agy", "Antigravity")]));
-                case "name" or "old" when command != "add" && App() is { } app && Works(command, app):
+                case "name" or "old" or "other" when command != "add" && App() is { } app && Works(command, app):
                     return new(Fitting(accounts(false).Where(a => a.App == app && (isValue ? !a.Name.Equals(words.ElementAtOrDefault(1), StringComparison.OrdinalIgnoreCase) && !(command == "resume" && a.IsOnlyRead) : Has(command, a))).Select(a => new Offer(a.Name, $"{Providers.Label(a.App)} account"))));
                 case "tags" when App() is { } its:
                     var all = accounts(true);
@@ -174,7 +174,7 @@ internal static class Completion
             ("login", "--region") => App() != Provider.Kimi,
             // Its value stands right behind the ID.
             ("resume", "--as") => words.Count < 3 || App() is not { } holder || !AppParts.CanResumeAsAnother(holder),
-            ("remove", "--delete-data") => words.Count == 2 && accounts(false).Any(a => a.App == App() && a.KeepsFolder && a.Name.Equals(words[1], StringComparison.OrdinalIgnoreCase)),
+            ("remove", "--delete-data" or "--for-good") => words.Count == 2 && accounts(false).Any(a => a.App == App() && a.KeepsFolder && a.Name.Equals(words[1], StringComparison.OrdinalIgnoreCase)),
             _ => false,
         };
         Provider? App() => forms.SelectMany(f => f.Slots.Zip(words)).FirstOrDefault(p => p.First.Kind == "app").Second is { } word ? AppOf(word) : null;
@@ -208,7 +208,7 @@ internal static class Completion
     private static bool Works(string command, Provider app) => command switch
     {
         "close" => AppParts.HasDesktop(app), "web" => AppParts.HasPage(app), "usage" or "limits" or "check" => AppParts.HasLimits(app),
-        "tokens" => AppParts.HasTokens(app), "resume" or "chat" or "secrets" => AppParts.HasConversations(app), _ => true,
+        "tokens" => AppParts.HasTokens(app), "resume" or "chat" or "secrets" => AppParts.HasConversations(app), "share" or "unshare" => AppParts.CanCopyChats(app), "linux" => AppParts.HomeVariable(app) is not null, _ => true,
     };
 
     /// Whether a command does something with this account. The others would only be refused.

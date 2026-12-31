@@ -36,6 +36,9 @@ internal partial class StartDialog : Window
         LevelChoice.SelectedIndex = 0;
         if (LevelChoice.Items.Count == 1) LevelLine.Visibility = Visibility.Collapsed;
         DataObject.AddPastingHandler(ValueBox, Pasted);
+        KeyChoice.ItemsSource = StartVariables.KeysOf(row.Account).Select(k => new Choice<string>(k.Name, k.Label)).ToList();
+        KeyChoice.SelectedIndex = 0;
+        if (KeyChoice.Items.Count == 0) KeyCard.Visibility = Visibility.Collapsed;
         // What was typed stays under a cover.
         Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && HasChanges;
         Loaded += async (_, _) => await ReadAsync();
@@ -53,7 +56,7 @@ internal partial class StartDialog : Window
     /// As it was saved.
     private string folder = "";
     private AccountStart begun = new();
-    private bool HasChanges => Parts.IsEnabled && (!Accept.IsEnabled || NameBox.Text.Length + ValueBox.Password.Length > 0 || !variables.SequenceEqual(begun.Variables) || Chosen with { Variables = begun.Variables } != begun);
+    private bool HasChanges => Parts.IsEnabled && (!Accept.IsEnabled || NameBox.Text.Length + ValueBox.Password.Length + KeyBox.Password.Length > 0 || !variables.SequenceEqual(begun.Variables) || Chosen with { Variables = begun.Variables } != begun);
 
     private void Fill(AccountStart start)
     {
@@ -129,12 +132,26 @@ internal partial class StartDialog : Window
     private void NameRemove(object sender, RoutedEventArgs e) =>
         AutomationProperties.SetName((DependencyObject)sender, Phrase.Of($"Remove the variable {((StartVariable)((FrameworkElement)sender).DataContext).Name}"));
 
+    private void AddKey(object sender, RoutedEventArgs e) => TryAddKey();
+
+    /// Takes the place of another key, as only one can count.
+    internal bool TryAddKey()
+    {
+        if (StartVariables.ProblemOfValue(KeyBox.Password.Trim()) is { } problem) { Fail(KeyProblem, problem); KeyBox.Focus(); return false; }
+        foreach (var other in variables.Where(v => StartVariables.IsKey(v.Name, row.Account)).ToList()) variables.Remove(other);
+        variables.Add(new((string)KeyChoice.SelectedValue, KeyBox.Password.Trim()));
+        KeyBox.Clear();
+        ShowCommand();
+        Fail(KeyProblem, Phrase.Of("Added to the variables below. It counts once you save."));
+        return true;
+    }
+
     private void AddVariable(object sender, RoutedEventArgs e) => TryAdd();
 
     internal bool TryAdd()
     {
         var name = NameBox.Text.Trim();
-        var problem = StartVariables.Problem(name) ?? StartVariables.ProblemOfValue(ValueBox.Password)
+        var problem = StartVariables.Problem(name, row.Account) ?? StartVariables.ProblemOfValue(ValueBox.Password)
             ?? (variables.Any(v => v.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? Phrase.Of($"{name} is in the list already. Remove it first to give it another value.")
                 : variables.Count >= StartVariables.Most ? Phrase.Count(StartVariables.Most, $"At most 1 variable fits.", $"At most {Numbers.Count(StartVariables.Most):count} variables fit.") : null);
         if (problem is not null) { Fail(VariableProblem, problem); return false; }
@@ -162,6 +179,7 @@ internal partial class StartDialog : Window
         SaveProblem.Visibility = Visibility.Collapsed;
         // Typed and not added yet, which would be lost.
         if (NameBox.Text.Length + ValueBox.Password.Length > 0 && !TryAdd()) return;
+        if (KeyBox.Password.Length > 0 && !TryAddKey()) return;
         var chosen = Chosen;
         if (chosen.Folder.Length > 0 && chosen.Folder != folder && await model.FolderProblemAsync(chosen.Folder) is { } wrong) { Fail(FolderProblem, $"{wrong} {Phrase.Of("Nothing was saved.")}"); FolderBox.Focus(); return; }
         if (StartOptions.Of(App, chosen.Options, StartOptions.IsKnown(App, chosen.Level) ? chosen.Level : "").Problem is not null) { OptionsBox.Focus(); OptionsText.BringIntoView(); MainWindow.Announce(OptionsText); return; }

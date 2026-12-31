@@ -8,17 +8,19 @@ internal static class MoveCommands
     public static int Import(Input input)
     {
         var isSwitcher = input.Words[0].Equals("codex-switcher", StringComparison.OrdinalIgnoreCase);
-        if (!isSwitcher && !input.Words[0].Equals("claude-graft", StringComparison.OrdinalIgnoreCase))
+        var isTools = input.Words[0].Equals("other-tools", StringComparison.OrdinalIgnoreCase);
+        if (!isSwitcher && !isTools && !input.Words[0].Equals("claude-graft", StringComparison.OrdinalIgnoreCase))
         {
             // 'export' adds the ending by itself, so it can be left out here too.
             var file = File.Exists(input.Words[0]) ? input.Words[0] : input.Words[0] + AccountFile.Ending;
             if (Directory.Exists(input.Words[0]) && !File.Exists(file)) throw new UsageError($"'{input.Words[0]}' is a folder. Name the file in it.");
-            if (!File.Exists(file)) throw new UsageError($"There is no file '{input.Words[0]}'. Usage: omnigraft import claude-graft|codex-switcher|<file>");
+            if (!File.Exists(file)) throw new UsageError($"There is no file '{input.Words[0]}'. Usage: omnigraft import claude-graft|codex-switcher|other-tools|<file>");
             if (input.Has("--with-logins")) throw new UsageError("A file brings the logins that are in it. Usage: omnigraft import <file> [--yes]");
             return ImportFile(file, input.Has("--yes"));
         }
-        if (input.Has("--yes")) throw new UsageError("--yes is only for a file. Usage: omnigraft import claude-graft|codex-switcher");
+        if (input.Has("--yes")) throw new UsageError("--yes is only for a file. Usage: omnigraft import claude-graft|codex-switcher|other-tools");
         if (isSwitcher) return ImportSwitcher(input.Has("--with-logins"));
+        if (isTools) return ImportTools(input.Has("--with-logins"));
         if (input.Has("--with-logins"))
             throw new UsageError("Claude Graft profiles always keep their logins. Usage: omnigraft import claude-graft");
         var profiles = ClaudeGraft.Find();
@@ -65,8 +67,8 @@ internal static class MoveCommands
         }
         Console.WriteLine($"Password: {password}");
         Console.WriteLine("Write it down: OmniGraft doesn't keep it, and without it the file can't be opened.");
-        if (saved.Logins.Count > 0 || saved.Without.Count == 0) Console.WriteLine(saved.Logins.Count == 0 ? "None of these accounts has a login of ChatGPT to take along."
-            : $"Holds the ChatGPT login of {string.Join(", ", saved.Logins.Select(a => a.Name))}. A login works in one place only: import it on the other PC, and don't use or sign out of "
+        if (saved.Logins.Count > 0 || saved.Without.Count == 0) Console.WriteLine(saved.Logins.Count == 0 ? "None of these accounts has a login that can go along."
+            : $"Holds the login of {string.Join(", ", saved.Logins.Select(a => a.Name))}. A login works in one place only: import it on the other PC, and don't use or sign out of "
                 + $"{(saved.Logins.Count == 1 ? "that account" : "those accounts")} here any more. Their limits aren't checked here from now on.");
         return 0;
     }
@@ -123,6 +125,19 @@ internal static class MoveCommands
         }
         if (withLogins && CodexSwitcher.IsRunning())
             throw new GraftException("Codex Account Switcher is running. Quit it from its icon near the clock, then try again.");
+        return Bring(logins, withLogins, "Codex Account Switcher");
+    }
+
+    private static int ImportTools(bool withLogins)
+    {
+        var found = AccountTools.Find(Store().All());
+        if (found.Count > 0) return Bring([.. found.Select(f => f.Login)], withLogins, string.Join(" or ", found.Select(f => f.Tool).Distinct()));
+        Console.WriteLine("Neither codex-auth, caam, claude-swap nor codex-switcher has accounts here that OmniGraft lacks. The one a tool uses now is the default account here.");
+        return 0;
+    }
+
+    private static int Bring(IReadOnlyList<CodexSwitcher.Login> logins, bool withLogins, string tool)
+    {
         var store = Store();
         var failed = false;
         foreach (var login in logins)
@@ -137,6 +152,7 @@ internal static class MoveCommands
                 Console.WriteLine($"Added '{login.Name}' as {Title(account)}.");
             }
             if (!withLogins) continue;
+            if (login.File is null) { Console.WriteLine("  Its login can't be brought. Open the account and sign in once."); continue; }
             try
             {
                 CodexSwitcher.BringLogin(login, account, store);
@@ -145,7 +161,7 @@ internal static class MoveCommands
             catch (GraftException e) { failed = true; Console.Error.WriteLine("  " + e.Message); }
         }
         Console.WriteLine(withLogins
-            ? "Don't use Codex Account Switcher for these accounts any more: a login used by both tools can stop working."
+            ? $"Don't use {tool} for these accounts any more: a login used by both tools can stop working."
             : "Open each one and sign in once, or run this again with --with-logins to bring the saved logins.");
         return failed ? 1 : 0;
     }

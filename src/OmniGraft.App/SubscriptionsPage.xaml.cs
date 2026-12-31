@@ -88,7 +88,7 @@ internal partial class SubscriptionsPage : AppPage
         }
         ShowFigures(list, today);
         ShowMonths(list, today);
-        var lines = SubscriptionText.Grouped(list, today, model.Settings.AppOrder, model.AccountOf, AppOf, s => s.Id == answer.Id ? answer.Text : "", ColourOf).ToList();
+        var lines = SubscriptionText.Grouped(list, today, model.Settings.AppOrder, model.AccountOf, AppOf, s => s.Id == answer.Id ? answer.Text : "", s => RowOf(s)?.Colour, s => RowOf(s)?.Picture).ToList();
         // A screen reader would lose its place in lines that are made again.
         if (!renamed && List.ItemsSource is List<SubscriptionLine> old && old.SequenceEqual(lines)) return;
         renamed = false;
@@ -175,7 +175,7 @@ internal partial class SubscriptionsPage : AppPage
         return (Enum.GetValues<Provider>().First(p => MainModel.Key(Account.Default(p)) == one.Account!.Key), "D");
     }
 
-    private string? ColourOf(Subscription one) => model.AllRows.FirstOrDefault(r => MainModel.LinkTo(r) == one.Account)?.Colour;
+    private AccountRow? RowOf(Subscription one) => model.AllRows.FirstOrDefault(r => MainModel.LinkTo(r) == one.Account);
 
     private async void TryAgain(object sender, RoutedEventArgs e)
     {

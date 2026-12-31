@@ -250,7 +250,7 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         Said(model.Rows.SelectMany(r => r.Limits).Select(l => l.Name));
         Said(model.Groups.Select(g => Listing.Together(g.Rows, model.Settings)).Where(t => t.Length > 0));
-        Said([model.MostLeft!.Name, model.RunsOutFirst!.Figure]);
+        Said([model.Best!.Name, model.RunsOutFirst!.Figure]);
         Said(MiniLimits.Choices(model).SelectMany(c => new[] { c.Account, c.Name }));
         model.TrayLimit = "Opus weekly";
         Said(model.TrayLimitChoices.Select(c => c.Value));

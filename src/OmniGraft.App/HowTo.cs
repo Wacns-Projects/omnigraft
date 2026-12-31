@@ -3,7 +3,7 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>For the code, whatever the language is.</summary>
-internal enum HelpPage { SecondAccount, WhichAccount, NewPc, BeforeLimit, SeeLeft, Cost, FindChat, FindKeys, GoOn, AnswerHere }
+internal enum HelpPage { SecondAccount, WhichAccount, NewPc, BeforeLimit, SeeLeft, Cost, FindChat, FindKeys, GoOn, AnswerHere, GoOnElsewhere, LockIt }
 
 /// <summary>A short page of help: what to do, step by step, and where to begin.</summary>
 internal sealed record HowTo(HelpPage Page, string Group, string Title, string Note, string Words, IReadOnlyList<string> Steps)
@@ -34,15 +34,21 @@ internal static class HowTos
             Caution = Phrase.Of("For Claude, sign in with your email address and the code Claude emails you, not with Google, your company or an emailed link: those finish in the browser, which can sign in your usual Claude instead.") },
         new(HelpPage.WhichAccount, Accounts, Phrase.Of("See which account to use next"), Phrase.Of("The one with the most left, or whose limit resets soon"), Phrase.Of("best free compare sort"),
         [
-            Phrase.Of("On the page Accounts, look above the list. With the limits of two accounts or more, it can say which one has the most left, and which one runs out first."),
+            Phrase.Of("On the page Accounts, look above the list. With the limits of two accounts or more, it can say which one to use next, and which one runs out first. That is one whose limit still has something and resets within a day, or else the one with the most left. Open beside it opens it."),
             Phrase.Of("With three accounts or more, you can also sort the list. Choose the filter button at the top, then Most left under Sort by."),
         ]) { Place = Place.Accounts },
         new(HelpPage.NewPc, Accounts, Phrase.Of("Take your accounts to a new PC"), Phrase.Of("With their names, tags and notes, but without conversations"), Phrase.Of("transfer move computer export"),
         [
             Phrase.Of("In Settings, choose Export, tick the accounts and save the file. Your usual account of each app isn’t in it."),
             Phrase.Of("Take the file to the other PC, and choose Import at the same place there."),
-            Phrase.Of("Sign in to each account there. Only logins of ChatGPT can go along, behind a password, if you tick that."),
-        ]) { Setting = "Move accounts to another PC in a file", Caution = Phrase.Of("A login of ChatGPT that goes along is moved, not copied. Don’t use that account on this PC any more.") },
+            Phrase.Of("Sign in to each account there. If you tick it, the logins of the commands of Claude, ChatGPT, Kimi and Grok go along, behind a password. Those of Antigravity and of the Claude app can’t."),
+        ]) { Setting = "Move accounts to another PC in a file", Caution = Phrase.Of("A login that goes along is moved, not copied. Don’t use that account on this PC any more.") },
+        new(HelpPage.LockIt, Accounts, Phrase.Of("Lock OmniGraft"), Phrase.Of("With a password of its own or Windows Hello"), Phrase.Of("password fingerprint face pin privacy security"),
+        [
+            Phrase.Of("In Settings, turn on a password, Windows Hello or both."),
+            Phrase.Of("Choose after how long without use it locks by itself. Lock now does it at once."),
+            Phrase.Of("Notifications, widgets, shortcuts and the omnigraft command go on as before while it is locked."),
+        ]) { Setting = "Unlock with a password", Caution = Phrase.Of("It keeps others from looking. The files on this PC stay as readable for your Windows account as before.") },
         new(HelpPage.BeforeLimit, Limits, Phrase.Of("Know before a limit runs out"), Phrase.Of("A notification while you work in another program"), Phrase.Of("alert warn told low"),
         [
             Phrase.Of("In Settings, choose how much may be left when OmniGraft tells you."),
@@ -80,6 +86,12 @@ internal static class HowTos
             Phrase.Of("Choose Resume in a terminal. It uses the limits of the account that it goes on as."),
             Phrase.Of("To leave the old one as it is, choose Resume as a copy instead. Kimi does that only when the conversation is closed everywhere, and conversations of Antigravity can’t be copied like this."),
         ]) { Place = Place.Conversations },
+        new(HelpPage.GoOnElsewhere, Work, Phrase.Of("Go on with another account"), Phrase.Of("When one account has reached its limit"), Phrase.Of("share conversations setup skills switch"),
+        [
+            Phrase.Of("On the page Accounts, open the menu beside the account and choose Share conversations. Tick the accounts that should show the same ones."),
+            Phrase.Of("Close both accounts first. From then on, OmniGraft brings them up to date each time one of them opens."),
+            Phrase.Of("For the same skills, instructions and settings, choose Share setup in the same menu."),
+        ]) { Place = Place.Accounts, Caution = Phrase.Of("The other account sends the whole conversation to its own service, so only share between accounts that may see it.") },
         new(HelpPage.AnswerHere, Work, Phrase.Of("Answer an agent without its window"), Phrase.Of("Allow or deny what it asks for, in a small window of OmniGraft"), Phrase.Of("permission approve hook"),
         [
             Phrase.Of("In Settings, choose the accounts and tick Let me answer here. For Codex, also trust the new entry in Codex itself."),

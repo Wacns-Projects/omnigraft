@@ -1,0 +1,22 @@
+<UserControl x:Class="OmniGraft.App.ProgramsBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <local:SettingCard Heading="Programs" Note="Choose one yourself if you have several copies, or if OmniGraft doesn’t find it. Commands such as claude and codex are chosen under Windows and updates, Commands…">
+    <local:SettingLine x:Name="ClaudeLine" Text="Claude app" Words="program exe path location folder installed copy choose" Note="Looking…">
+      <WrapPanel>
+        <Button x:Name="ClaudeButton" Tag="Claude" Content="Choose…" Click="Choose" Margin="0,2,0,2" AutomationProperties.Name="Choose the program of the Claude app" />
+        <Button x:Name="ClaudeUsual" Tag="Claude" Content="Use the usual one" Click="UseUsual" Margin="8,2,0,2" Visibility="Collapsed" AutomationProperties.Name="Use the usual program of the Claude app" />
+      </WrapPanel>
+    </local:SettingLine>
+    <local:SettingLine x:Name="AntigravityLine" Text="Antigravity app" Words="program exe path location folder installed copy choose" Note="Looking…">
+      <WrapPanel>
+        <Button x:Name="AntigravityButton" Tag="Antigravity" Content="Choose…" Click="Choose" Margin="0,2,0,2" AutomationProperties.Name="Choose the program of the Antigravity app" />
+        <Button x:Name="AntigravityUsual" Tag="Antigravity" Content="Use the usual one" Click="UseUsual" Margin="8,2,0,2" Visibility="Collapsed" AutomationProperties.Name="Use the usual program of the Antigravity app" />
+      </WrapPanel>
+    </local:SettingLine>
+  </local:SettingCard>
+</UserControl>

@@ -21,6 +21,8 @@ internal sealed partial class Settings
     public int AlertBelow { get; set; } = 10;
     /// Minutes between two readings of an account's usage, or one of the two choices above.
     public int RefreshEvery { get; set; } = 10;
+    /// Accounts that are read more or less often than that.
+    public List<OwnPace> OwnPaces { get; set; } = [];
     /// Reads open accounts every few minutes, however long the others wait.
     public bool OpenOnesMoreOften { get; set; } = true;
     /// How much is written into the log for problems.
@@ -131,6 +133,10 @@ internal sealed partial class Settings
     public bool ClickOpensWindow { get; set; }
     /// Shows the window when Windows starts OmniGraft.
     public bool ShowAtSignIn { get; set; }
+    /// Opens the accounts that were open when Windows ended, once it starts OmniGraft.
+    public bool ReopenAfterRestart { get; set; }
+    /// The name and the icon of an account on the window of its app.
+    public bool NameWindows { get; set; } = true;
     /// Where the window was, the page that was open in it, and which accounts it listed, as MainModel.Shown has it.
     public WindowPlace? WindowPlace { get; set; }
     public string LastPage { get; set; } = "";
@@ -312,6 +318,7 @@ internal sealed partial class Settings
         if (!UpdateChoices.Contains(settings.UpdatesEvery)) settings.UpdatesEvery = 0;
         settings.AgentSound ??= "";
         settings.WarnOfWords ??= "";
+        settings.OwnPaces = (settings.OwnPaces ?? []).Where(p => p is { Account: not null } && RefreshChoices.Contains(p.Every)).ToList();
         settings.OwnLevels = (settings.OwnLevels ?? []).Where(l => l is { Account: not null } && Levels.Choices.Contains(l.Below)).ToList();
         if (settings.LimitSound is null || !WindowsSounds.IsKnown(settings.LimitSound)) settings.LimitSound = "";
         settings.LimitSoundFile ??= "";

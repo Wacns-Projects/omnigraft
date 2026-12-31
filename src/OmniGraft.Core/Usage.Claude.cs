@@ -75,6 +75,9 @@ public static partial class Usage
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
                 throw new BusyException(Phrase.Of("Claude is getting too many usage checks. Wait a few minutes, then try again."), WaitAsked(response.Headers.RetryAfter, now));
             if (response.StatusCode == HttpStatusCode.Unauthorized) refused[token.Hash] = now;
+            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                && await response.Content.ReadAsStringAsync(cancel) is var said && JsonFields.Parse(said).Field("error") is { } its
+                && BlockedAccounts.Find(Provider.Claude, $"{its.Field("message").Text()} {its.Field("details").Field("error_code").Text()}") is { } blocked) throw blocked;
             if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.PaymentRequired)
             {
                 var (code, unpaid, notAllowed) = WhyRefused(await response.Content.ReadAsStringAsync(cancel));

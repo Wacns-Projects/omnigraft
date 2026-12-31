@@ -290,7 +290,7 @@
             <local:SettingLine Text="Tell me 2 days before a saved reset of ChatGPT expires">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertBeforeExpiry}" />
             </local:SettingLine>
-            <local:SettingLine Text="Tell me 3 days before a sign-in to Claude Code ends" Note="Claude Code renews one that you use. The other commands don’t say when theirs ends." Words="expire login expiry">
+            <local:SettingLine Text="Tell me 3 days before a sign-in to Claude Code ends" Note="Using it doesn’t extend it. The other commands don’t say when theirs ends." Words="expire login expiry">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertBeforeSignInEnds}" />
             </local:SettingLine>
             <local:SettingLine Text="Tell me when a limit resets before its time" Note="Once two readings in a row show it. Not for Antigravity, which doesn’t name the plan, or with Claude Code’s own sign-in." Words="early reset given back">
@@ -493,6 +493,9 @@
           <local:DictationBox x:Name="DictationPart" DataContext="{Binding Dictation}" />
         </local:SettingCategory>
         <local:SettingCategory x:Name="AccountsAndFiles" Title="Accounts and files" Icon="&#xE8B7;">
+          <local:LockBox x:Name="LockPart" />
+          <local:ProgramsBox x:Name="ProgramsPart" />
+          <local:UsualFoldersBox x:Name="UsualFoldersPart" />
           <local:SettingCard Heading="Updates of the apps">
             <local:SettingLine Text="Open my accounts again when an update closed them"
                          Note="For Claude, ChatGPT and Antigravity, while OmniGraft is running. Work and terminals inside them don’t come back.">
@@ -516,9 +519,11 @@
                 <TextBlock x:Name="ClaudeQuietText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
               </local:SettingLine.Below>
             </local:SettingLine>
-            <local:SettingLine Text="Claude sign-ins in other folders" Info="Some tools keep a Claude sign-in in a folder of their own, such as .claude-work. OmniGraft can show its limits in your list. It only reads there, and never opens or signs in to such an account."
+          </local:SettingCard>
+          <local:SettingCard Heading="Other folders">
+            <local:SettingLine Text="Sign-ins in other folders" Info="Some tools keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work. OmniGraft can show its limits in your list. It only reads there, and never opens or signs in to such an account."
                          Note="Show their limits too">
-              <Button Content="Other folders…" Click="ShowSignIns" AutomationProperties.Name="Show limits of Claude sign-ins in other folders" />
+              <Button Content="Other folders…" Click="ShowSignIns" AutomationProperties.Name="Show limits of sign-ins in other folders" />
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Links from your browser">
@@ -597,6 +602,15 @@
                 <ComboBoxItem Content="Don’t open the window"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="Open the window"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
               </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="Open my accounts again after a restart" Words="restore reopen reboot shut down session startup sign in" IsEnabled="{Binding StartsWithWindows}"
+                         Note="Those of Claude, ChatGPT and Antigravity that were open when Windows restarted, shut down or signed you out. OmniGraft has to be running then.">
+              <CheckBox x:Name="ReopenChoice" Style="{StaticResource Switch}" IsChecked="{Binding ReopenAfterRestart}" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Windows of your accounts">
+            <local:SettingLine Text="Name the account in the title" Words="alt tab switch window title icon taskbar badge copies" Note="So you can tell the windows apart when you switch with Alt+Tab. They get the account’s icon too.">
+              <CheckBox x:Name="NameWindowsChoice" Style="{StaticResource Switch}" IsChecked="{Binding NameWindows}" />
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Window and icon">

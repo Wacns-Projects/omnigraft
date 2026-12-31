@@ -97,6 +97,8 @@ internal static partial class HiddenNames
         : Hides ? Phrase.Of($"{Providers.Label(account.Provider)} account {NumberOf(account)}") : Phrase.Of($"{Providers.Label(account.Provider)} account {account.Name}");
     /// What goes on its square. Initials can be those of a person.
     public static string Letter(Account account) => !Hides ? AccountMark.LetterOf(account) : IsOwn(account) ? "D" : $"{NumberOf(account)}";
+    /// Whether it shows a person is not known, so none is shown while names are hidden.
+    public static string? Picture(Account account) => Hides ? null : account.Picture;
     /// For what was kept with the real name, such as a notification from the night. The key is that of its account, as another one can have had the name before.
     /// What an older version kept has none.
     public static string Name(Provider app, string real, string? key)
@@ -112,7 +114,7 @@ internal static partial class HiddenNames
         }
     }
     /// For an icon that is made from the name.
-    public static Account ForPicture(Account account) => Hides && !IsOwn(account) ? account with { Name = $"{NumberOf(account)}" } : account;
+    public static Account ForPicture(Account account) => Hides && !IsOwn(account) ? account with { Name = $"{NumberOf(account)}", Initials = null, Picture = null } : account;
 
     /// What a person wrote, such as the title of a conversation or a tag: without the names in it, also as a part of “client-acme”, and without email addresses.
     /// A name of one letter that is a word as well stays.

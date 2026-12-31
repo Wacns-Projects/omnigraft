@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Text;
 using Microsoft.Win32;
 
 namespace OmniGraft.Core;
@@ -43,10 +44,55 @@ internal static partial class RecycleBin
     /// By the names they have in there, each of which is given only once. One that was put back or deleted has lost its other half.
     private static HashSet<string> ItemsOn(string drive)
     {
-        using var me = WindowsIdentity.GetCurrent();
-        var folder = Path.Combine(drive, "$Recycle.Bin", me.User!.Value);
+        var folder = FolderOn(drive);
         return !Directory.Exists(folder) ? [] : Directory.EnumerateFiles(folder, "$I*", new EnumerationOptions { AttributesToSkip = 0 }).Select(f => Path.GetFileName(f)[2..])
             .Where(n => Path.Exists(Path.Combine(folder, "$R" + n))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string FolderOn(string drive)
+    {
+        using var me = WindowsIdentity.GetCurrent();
+        return Path.Combine(drive, "$Recycle.Bin", me.User!.Value);
+    }
+
+    /// Where the bin keeps what was put there from this path, the newest when there are several. Null when it isn't in there any more.
+    internal static string? Find(string path)
+    {
+        path = Files.Full(path);
+        var parent = Path.GetDirectoryName(path)!;
+        // The bin can know it by its real path.
+        string[] names = [path, Path.Combine(Files.Real(parent), Path.GetFileName(path))];
+        var place = new char[32768];
+        if (!GetVolumePathName(names[1], place, place.Length)) throw new IOException(Phrase.Of("Windows doesn’t say on which drive it is."));
+        var folder = FolderOn(Text(place));
+        if (!Directory.Exists(folder)) return null;
+        return Directory.EnumerateFiles(folder, "$I*", new EnumerationOptions { AttributesToSkip = 0 }).Select(f => (Content: Path.Combine(folder, "$R" + Path.GetFileName(f)[2..]), Was: ReadNote(f)))
+            .Where(f => f.Was is { } was && names.Any(n => Files.Same(n, was.Path)) && Path.Exists(f.Content)).OrderByDescending(f => f.Was!.Value.At).Select(f => f.Content).FirstOrDefault();
+    }
+
+    private static (string Path, DateTime At)? ReadNote(string file)
+    {
+        try { return WasAt(File.ReadAllBytes(file)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// Windows notes beside each thing its size, when it came and where it was: in Windows 10 and 11 with the length of the path before it, and before that in a field of 260 letters.
+    internal static (string Path, DateTime At)? WasAt(byte[] note)
+    {
+        if (note.Length < 28 || BitConverter.ToInt64(note, 0) is var version && version is not (1 or 2)) return null;
+        var text = Encoding.Unicode.GetString(note.AsSpan(version == 2 ? 28 : 24));
+        var path = text.IndexOf('\0') is >= 0 and var end ? text[..end] : text;
+        try { return Path.IsPathFullyQualified(path) ? (path, DateTime.FromFileTimeUtc(BitConverter.ToInt64(note, 16))) : null; }
+        catch (ArgumentOutOfRangeException) { return null; }
+    }
+
+    /// As Explorer does with Restore, but to a place of our choice on the same drive.
+    internal static void TakeOut(string content, string to)
+    {
+        Files.Move(content, to);
+        // Without what it belongs to, Windows passes over it.
+        try { File.Delete(Path.Combine(Path.GetDirectoryName(content)!, "$I" + Path.GetFileName(content)[2..])); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     private static string Text(char[] text) => new(text, 0, Math.Max(0, Array.IndexOf(text, '\0')));

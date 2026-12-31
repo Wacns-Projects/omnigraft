@@ -59,6 +59,14 @@ internal partial class NameDialog : Window
         return dialog;
     }
 
+    public static NameDialog Keep(Window owner, MainModel model, AccountRow row)
+    {
+        var dialog = new NameDialog(owner, Phrase.Of("Keep this sign-in as an account"), Phrase.Of("Move"), name => model.KeepLoginAsync(row, name));
+        dialog.AppPart.Visibility = Visibility.Collapsed;
+        dialog.Hint.Text = Phrase.Of($"The sign-in moves to a new account, and your usual {Providers.Label(row.Provider)} and its command are then signed out, so that somebody else can sign in there. Close both first. Conversations stay where they are.");
+        return dialog;
+    }
+
     /// Save hands back what went wrong, or null.
     public static NameDialog RenameChat(Window owner, ChatRow row, Func<string, string?> save)
     {

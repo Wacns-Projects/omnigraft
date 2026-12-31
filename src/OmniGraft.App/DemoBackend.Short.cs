@@ -34,6 +34,9 @@ internal partial class DemoBackend
         lock (gate) return projects ??= ShortView == "short-none" ? [] : [.. accounts.Where(a => !a.IsDefault).Take(1).SelectMany(a => (ShortView == "short-problem" ? new[] { @"D:\Client A\src", @"D:\Client B\src" } : [@"C:\Projects\website", @"C:\Work\A client with a long name\Applications and services\billing"]).Select(f => new ProjectFolder(a.Provider, f, a, a.Name)))];
     }
 
+    private readonly HashSet<Account> preferred = [];
+    public bool IsPreferred(Account account) => preferred.Contains(account);
+    public void Prefer(Account account, bool on) { preferred.RemoveWhere(a => a.Provider == account.Provider); if (on) preferred.Add(account); }
     public ProjectFolder? ProjectAt(Provider app, string folder) => Projects().FirstOrDefault(p => p.App == app && Files.Same(p.Folder, folder));
     public IReadOnlyList<string> TieProject(Account account, string folder)
     {

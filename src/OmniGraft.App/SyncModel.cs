@@ -100,7 +100,15 @@ internal sealed class SyncModel(ISettingsSync files, Func<Settings> settings, Fu
     public bool HasUnsaved => state is not { On: false } && made.Count > 0;
     public string SetUpText => Phrase.Of(IsOn ? "Change…" : "Set up…");
     public string SetUpSpoken => Phrase.Of(IsOn ? "Change which settings are kept the same" : "Set up the same settings on several PCs");
-    public string Note => IsOn ? Phrase.Of($"Through the folder {HiddenNames.Folder(Folder)}") : Phrase.Of("Through a folder that OneDrive, Dropbox, Google Drive or another program of yours keeps the same on your PCs. You see first what goes along. OmniGraft itself sends nothing.");
+    /// How a folder is called on screen.
+    public string Named(string folder) => files.Named(folder) ?? HiddenNames.Folder(folder);
+    /// Hands back the folder that stands for the one at the storage service, or why it can't be used.
+    public async Task<(string Folder, string Problem)> ConnectAsync(string address, string user, string password)
+    {
+        try { return (await Task.Run(() => files.Connect(address, user, password), quit), ""); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return ("", Problem.Describe(e, Phrase.Of("The storage service couldn’t be set up."))); }
+    }
+    public string Note => IsOn ? files.Named(Folder) is { } host ? Phrase.Of($"Through a folder at {host}") : Phrase.Of($"Through the folder {HiddenNames.Folder(Folder)}") : Phrase.Of("Through a folder that OneDrive, Dropbox, Google Drive or another program of yours keeps the same on your PCs, or through a storage service such as Nextcloud. You see first what goes along.");
     public string State => IsOn ? status() : "";
     /// Not when all is well, as that has a new time every minute.
     public bool StateIsNews { get; private set; }
@@ -114,8 +122,8 @@ internal sealed class SyncModel(ISettingsSync files, Func<Settings> settings, Fu
     /// This PC's file may still be in the folder.
     public bool CanRemove => !IsOn && Folder.Length > 0;
     /// This PC's file, which can still be in the folder, or null.
-    public string? OwnFile => Folder.Length > 0 ? SyncFiles.FileIn(Folder, Its.Id) : null;
-    public string RemoveNote => CanRemove ? Phrase.Of($"The one in {HiddenNames.Folder(SyncFiles.PlaceIn(Folder))}. Other PCs keep the settings they have.") : "";
+    public string? OwnFile => files.Named(Folder) is { } host ? host : Folder.Length > 0 ? SyncFiles.FileIn(Folder, Its.Id) : null;
+    public string RemoveNote => CanRemove ? Phrase.Of($"The one in {files.Named(Folder) ?? HiddenNames.Folder(SyncFiles.PlaceIn(Folder))}. Other PCs keep the settings they have.") : "";
 
     /// Also while it is off, or a group doesn't go along any more.
     public bool HasBack => Back().Count > 0;
@@ -219,6 +227,8 @@ internal sealed class SyncModel(ISettingsSync files, Func<Settings> settings, Fu
     public async Task TurnOnAsync(string folder, IReadOnlyList<string> groups, IReadOnlyList<string>? without = null)
     {
         await KnowAsync();
+        try { folder = await Task.Run(() => files.Keep(folder), quit); }
+        catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { End(() => Problem.Describe(e, Phrase.Of("The storage service couldn’t be saved."))); return; }
         turn++;
         if (IsOn) Made();
         else { made.Clear(); seen = SyncGroups.Values(settings()); }
@@ -226,6 +236,13 @@ internal sealed class SyncModel(ISettingsSync files, Func<Settings> settings, Fu
         ended = () => "";
         Say(() => Phrase.Of("Looking at the folder…"));
         await LookAsync();
+    }
+
+    /// The window was closed without agreeing.
+    public async Task DropAsync()
+    {
+        try { await Task.Run(() => files.Keep(""), quit); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { }
     }
 
     public void TurnOff()

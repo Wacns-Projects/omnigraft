@@ -47,6 +47,8 @@ public static class CodexSandbox
         if (Latest(home, defaultHome) is not { } source) return;
         var from = Path.Combine(source, Users);
         var to = Path.Combine(home, Users);
+        // Also when it has the passwords already, as a copy of a folder doesn't bring this along.
+        if (group is not null) DenySecrets(home, group);
         if (!Files.Same(source, home) && !(File.Exists(to) && File.Exists(Path.Combine(home, Marker)) && File.ReadAllText(to) == File.ReadAllText(from)))
         {
             var secrets = Directory.CreateDirectory(Path.GetDirectoryName(to)!);
@@ -63,6 +65,48 @@ public static class CodexSandbox
             Files.WriteAtomic(config, (text.Length == 0 ? "" : text.TrimEnd() + "\n\n") + "[windows]\nsandbox = \"elevated\"\n");
     }
 
+    /// <summary>For commands that Codex can't run any more. Gives the account the setup that works for another one, or when it has that already, lets ChatGPT make a new one.
+    /// Says whether the next start asks for administrator permission.</summary>
+    public static bool Repair(AccountStore store, Account account)
+    {
+        account.RefuseIfOnlyRead();
+        var all = store.All().Where(a => a is { Provider: Provider.ChatGpt, LimitsOnly: false, IsPlace: false }).ToList();
+        if (all.Any(a => Running.Find(a) is not null)) throw new GraftException(Phrase.Of("ChatGPT is open. Quit it as every account first, then try again."));
+        var look = new RunningCommands.OneLook();
+        var homes = all.Select(a => a.HomeDir ?? TokenRecords.Home(a)).ToList();
+        if (homes.Select(look.Why).FirstOrDefault(w => w is not null) is { } busy) throw new GraftException(busy);
+        return Repair(account.HomeDir ?? TokenRecords.Home(account), homes, FindGroup());
+    }
+
+    internal static bool Repair(string home, IReadOnlyList<string> homes, SecurityIdentifier? group)
+    {
+        // Also those of removed accounts, as the next opening looks there too.
+        homes = [.. homes.Concat(homes.Append(home).SelectMany(Beside)).Distinct(StringComparer.OrdinalIgnoreCase)];
+        var newest = homes.Append(home).Where(IsWhole).MaxBy(h => File.GetLastWriteTimeUtc(Path.Combine(h, Users)));
+        if (newest is not null && !(IsWhole(home) && File.ReadAllText(Path.Combine(home, Users)) == File.ReadAllText(Path.Combine(newest, Users))))
+        {
+            // What is broken would count as the newest again.
+            SetAside(home);
+            Share(home, newest, group);
+            return false;
+        }
+        // Two setups can't both be right, as each gives the two users new passwords.
+        foreach (var one in homes.Append(home).Distinct(StringComparer.OrdinalIgnoreCase)) SetAside(one);
+        return true;
+    }
+
+    private static bool IsWhole(string home)
+    {
+        try { return new[] { Users, Marker }.All(f => JsonFields.ReadFile(Path.Combine(home, f)) is { ValueKind: System.Text.Json.JsonValueKind.Object }); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// Under another name, in the same protected folder.
+    private static void SetAside(string home)
+    {
+        foreach (var file in new[] { Users, Marker }.Select(f => Path.Combine(home, f)).Where(File.Exists)) File.Move(file, file + ".before-repair", overwrite: true);
+    }
+
     private static bool IsElevated(string home)
     {
         var file = Path.Combine(home, "config.toml");
@@ -70,14 +114,15 @@ public static class CodexSandbox
             && Regex.IsMatch(File.ReadAllText(file), @"^\s*\[windows\][^\[]*?^\s*sandbox\s*=\s*""elevated""", RegexOptions.Multiline);
     }
 
+    private static IEnumerable<string> Beside(string home) => Path.GetDirectoryName(Path.GetDirectoryName(home)) is { } beside && Path.GetFileName(home) == "home" && Directory.Exists(beside)
+        ? Directory.GetDirectories(beside).Select(d => Path.Combine(d, "home")) : [];
+
     /// The profile whose setup is the newest: the usual one, or an extra one beside this one.
     private static string? Latest(string home, string defaultHome)
     {
         try
         {
-            var beside = Path.GetDirectoryName(Path.GetDirectoryName(home));
-            var homes = Directory.Exists(beside) ? Directory.GetDirectories(beside).Select(d => Path.Combine(d, "home")) : [];
-            return homes.Append(home).Prepend(defaultHome)
+            return Beside(home).Append(home).Prepend(defaultHome)
                 .Where(h => File.Exists(Path.Combine(h, Users)) && File.Exists(Path.Combine(h, Marker)))
                 .MaxBy(h => File.GetLastWriteTimeUtc(Path.Combine(h, Users)));
         }
@@ -90,12 +135,17 @@ public static class CodexSandbox
         catch (Exception e) when (e is IdentityNotMappedException or SystemException) { return null; }
     }
 
+    /// Its commands still need the rest of the profile once nobody else may read it, but not the login.
+    internal static void LetIn(string home) { if (FindGroup() is { } group) { Quietly(() => DenySecrets(home, group)); Quietly(() => Allow(home, group)); LockLogin(home, group); } }
+
     /// Before the first login is written there. Opening an account does the same, but that can be later.
     internal static void Protect(string root) { if (FindGroup() is { } group) Quietly(() => Protect(root, group)); }
 
     // ChatGPT lets these users read every folder in the home folder, again each time it starts.
     // Taking that away would not last, but Windows puts a refusal before it.
     internal static void Protect(string root, SecurityIdentifier group) => Deny(Directory.CreateDirectory(root), group);
+
+    private static void DenySecrets(string home, SecurityIdentifier group) { if (new DirectoryInfo(Path.GetDirectoryName(Path.Combine(home, Users))!) is { Exists: true } secrets) Deny(secrets, group); }
 
     private static void Deny(DirectoryInfo folder, SecurityIdentifier group) =>
         Add(folder, group, FileSystemRights.Modify, AccessControlType.Deny);

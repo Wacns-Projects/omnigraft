@@ -23,6 +23,7 @@ public sealed class EraseWork
     /// Account is null for the folder of a removed one, and Folder for an account without a folder of ours. The list doesn't save the last three with the account.
     private sealed record Hand(Account? Account, string? MoreTags, string? Initials, string? Colour, int At, string? Folder, string? Aside, IReadOnlyList<Link> Links)
     {
+        public string? Picture { get; init; }
         /// Where the data of the account was before its folder got a free name. What is tied to the account names that.
         public string? Was { get; init; }
     }
@@ -91,10 +92,10 @@ public sealed class EraseWork
         string? Why() => Erase.InUse(store, account, all, asks());
         // It can have been opened since the question.
         if (Why() is { } why) throw new GraftException(why);
-        var folder = store.OwnFolderOf(account) is { } own && Directory.Exists(own) ? own : null;
+        var folder = (store.OwnFolderOf(account) ?? store.WindowFolderOf(account)) is { } own && Directory.Exists(own) ? own : null;
         if (folder is not null) watch.Before(folder, SizeOf(folder));
         var its = all.FirstOrDefault(a => a.Provider == account.Provider && a.Created == account.Created && a.DataDir == account.DataDir) ?? account;
-        InHand(new(its, its.MoreTags, its.Initials, its.Colour, all.ToList().IndexOf(its), folder, null, []), () =>
+        InHand(new(its, its.MoreTags, its.Initials, its.Colour, all.ToList().IndexOf(its), folder, null, []) { Picture = its.Picture }, () =>
         {
             store.Unlist(account);
             // Measuring took a while, and it can have been opened meanwhile.
@@ -217,7 +218,7 @@ public sealed class EraseWork
                     foreach (var link in hand.Links)
                         if (Path.Combine(place, Path.GetRelativePath(hand.Aside!, link.From)) is var from && !Path.Exists(from) && !Files.IsLink(from)) Files.CreateJunction(from, link.To);
                 }
-                var account = hand.Account is { } was ? was with { MoreTags = hand.MoreTags, Initials = hand.Initials, Colour = hand.Colour } : null;
+                var account = hand.Account is { } was ? was with { MoreTags = hand.MoreTags, Initials = hand.Initials, Colour = hand.Colour, Picture = hand.Picture } : null;
                 var isListed = account is not null && store.IsListed(account);
                 if (isBack && account is not null && !isListed && hand.Folder is not null) renamed = store.PutBack(account, hand.At, hand.Was) is var back && back.Name != account.Name ? back : null;
                 else if (account is not null && !isListed) its = its with { GoneAccounts = its.GoneAccounts + 1 };

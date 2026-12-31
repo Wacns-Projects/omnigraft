@@ -8,7 +8,7 @@ using System.Text;
 
 namespace OmniGraft.Core;
 
-/// <summary>The app's own icon with the account's first letter on it, so that several copies can be told apart.</summary>
+/// <summary>The app's own icon with the account's picture, initials or first letter on it, so that several copies can be told apart.</summary>
 public static class AccountIcon
 {
     private static readonly int[] Sizes = [16, 20, 24, 32, 40, 48, 64, 256];
@@ -23,8 +23,10 @@ public static class AccountIcon
 
     internal static string? Make(Account account, string exe, string folder)
     {
-        // Another name after a rename, because Windows remembers an icon by its file.
-        var file = Path.Combine(folder, $"{Providers.Key(account.Provider)}-{account.Name.ToLowerInvariant()}.ico");
+        // Another name after a rename or another mark, because Windows remembers an icon by its file.
+        var chosen = $"{account.Initials}|{account.Colour}|{Path.GetFileName(account.Picture)}";
+        var mark = chosen == "||" ? "" : "-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(chosen)))[..8];
+        var file = Path.Combine(folder, $"{Providers.Key(account.Provider)}-{account.Name.ToLowerInvariant()}{mark}.ico");
         if (File.Exists(file)) return file;
         try
         {
@@ -64,16 +66,48 @@ public static class AccountIcon
             var badge = new RectangleF(size - side, size - side, side - 0.5f, side - 0.5f);
             using var ground = new SolidBrush(ColourOf(account));
             pen.FillEllipse(ground, badge);
-            using var font = new Font("Segoe UI", side * 0.68f, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var centred = new StringFormat(StringFormat.GenericTypographic)
-                { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            pen.DrawString(account.Name[..1].ToUpperInvariant(), font, Brushes.White, badge, centred);
+            if (PictureOf(account) is { } chosen)
+                using (chosen)
+                {
+                    // A ring of its colour stays around it.
+                    var edge = account.Colour is null ? 0 : Math.Max(1, side * 0.09f);
+                    var inner = RectangleF.Inflate(badge, -edge, -edge);
+                    using var cut = new TextureBrush(chosen, WrapMode.Clamp);
+                    cut.TranslateTransform(inner.X, inner.Y);
+                    cut.ScaleTransform(inner.Width / chosen.Width, inner.Height / chosen.Height);
+                    pen.FillEllipse(cut, inner);
+                }
+            else
+            {
+                // Two signs have to be smaller to be inside the circle.
+                var sign = account.Initials ?? account.Name[..1].ToUpperInvariant();
+                using var font = new Font("Segoe UI", side * (new System.Globalization.StringInfo(sign).LengthInTextElements > 1 ? 0.46f : 0.68f), FontStyle.Bold, GraphicsUnit.Pixel);
+                using var centred = new StringFormat(StringFormat.GenericTypographic)
+                    { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.NoClip };
+                pen.DrawString(sign, font, Brushes.White, badge, centred);
+            }
         }
         using var png = new MemoryStream();
         picture.Save(png, ImageFormat.Png);
         return png.ToArray();
     }
 
-    private static Color ColourOf(Account account) =>
+    /// Null when there is none, or it can't be read.
+    private static Bitmap? PictureOf(Account account)
+    {
+        if (account.Picture is not { } file) return null;
+        // A copy, as the bitmap would need the stream for as long as it lives, and one from a file would lock it.
+        try { using var read = new MemoryStream(File.ReadAllBytes(file)); using var its = new Bitmap(read); return new(its); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+    }
+
+    private static Color ColourOf(Account account) => account.Colour switch
+    {
+        // Darker than the stripes in OmniGraft's window, as white signs stand on them.
+        AccountMarks.Ochre => Color.FromArgb(146, 92, 0), AccountMarks.Green => Color.FromArgb(16, 124, 65), AccountMarks.Teal => Color.FromArgb(0, 118, 128),
+        AccountMarks.Blue => Color.FromArgb(0, 95, 184), AccountMarks.Violet => Color.FromArgb(118, 72, 196), AccountMarks.Pink => Color.FromArgb(190, 40, 120), _ => ByName(account),
+    };
+
+    private static Color ByName(Account account) =>
         Colours[SHA256.HashData(Encoding.UTF8.GetBytes(account.Name.ToLowerInvariant()))[0] % Colours.Length];
 }

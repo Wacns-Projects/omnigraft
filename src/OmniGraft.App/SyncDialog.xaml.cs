@@ -44,9 +44,15 @@ internal partial class SyncDialog : Window
     }
 
     private void ChooseFolder(object sender, RoutedEventArgs e) { if (AskForFolder() is { } folder) Take(folder); }
+    private void ChooseService(object sender, RoutedEventArgs e)
+    {
+        var dialog = new StorageServiceDialog(model) { Owner = this };
+        dialog.ShowDialog();
+        if (dialog.Folder.Length > 0) Take(dialog.Folder);
+    }
     internal void Take(string folder)
     {
-        (Folder, FolderText.Text) = (folder, Phrase.Apart(HiddenNames.Folder(folder)));
+        (Folder, FolderText.Text) = (folder, Phrase.Apart(model.Named(folder)));
         Forget();
         Read = LookAsync();
     }
@@ -69,7 +75,7 @@ internal partial class SyncDialog : Window
         else if (look.Problem.Length > 0 || Without.Count == 0) Forget();
         if (look.Problem.Length > 0) { Say(look.Problem); return; }
         ChangesList.ItemsSource = look.Changes;
-        var before = HiddenNames.Folder(model.Folder);
+        var before = model.Named(model.Folder);
         var moves = model.Folder.Length == 0 || Files.Same(model.Folder, Folder) ? "" : model.IsOn ? Phrase.Of($"This PC’s file in {before} stays there. To remove it, cancel and turn this off first.")
             : Phrase.Of($"This PC’s file in {before} stays there. To remove it, cancel and choose Remove first.");
         FewerNote.Text = look.Fewer.Count == 0 ? "" : SyncModel.Joined(Phrase.Of($"You will be told less on this PC: {string.Join(Phrase.Comma, look.Fewer)}."), Groups.Contains("quiet") ? Phrase.Of("Muted apps and quiet hours hold back warnings about agents too.") : "");

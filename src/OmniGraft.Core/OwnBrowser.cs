@@ -23,7 +23,8 @@ public static class OwnBrowser
 
     /// Pages of the site that list what an account has online. The person looks and searches there, on Anthropic's own pages.
     public static IReadOnlyList<(string Key, string Address)> Pages(Provider provider) => provider == Provider.Claude
-        ? [("chats", "https://claude.ai/recents"), ("projects", "https://claude.ai/projects"), ("artifacts", "https://claude.ai/artifacts"), ("usage", "https://claude.ai/settings/usage")] : [];
+        ? [("chats", "https://claude.ai/recents"), ("projects", "https://claude.ai/projects"), ("artifacts", "https://claude.ai/artifacts"), ("usage", "https://claude.ai/settings/usage")]
+        : provider == Provider.ChatGpt ? [("usage", "https://chatgpt.com/codex/settings/usage"), ("chats", "https://chatgpt.com/")] : [];
 
     private static string AddressOf(Account account, string? page) => page is null ? Site(account.Provider).Url
         : Pages(account.Provider).Where(p => p.Key == page).Select(p => p.Address).FirstOrDefault() ?? throw new ArgumentException("No such page.", nameof(page));

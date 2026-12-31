@@ -64,13 +64,13 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal(lines.Sum(l => Regex.Match(l, @"^ {2,6}\S.*?(?= {2,}\S|$)") is { Success: true } m ? Regex.Matches(m.Value, @"--[a-z][a-z-]*").Count : 0),
             Forms.Sum(f => f.Options.Count) + Forms.Count(f => f.Command.StartsWith("--")));
         // A new kind of place needs a thought in Completion.After: whether something can be offered there.
-        string[] known = ["", "app", "name", "old", "new", "file", "folder", "tags", "text", "word", "id", "link", "percent", "limit", "minutes", "date", "model", "setting", "value", "region", "number"];
+        string[] known = ["", "app", "name", "other", "removed", "old", "new", "file", "folder", "tags", "text", "word", "id", "link", "percent", "limit", "minutes", "date", "model", "setting", "value", "region", "number"];
         Assert.Empty(Forms.SelectMany(f => f.Slots.Select(s => s.Kind).Concat(f.Options.Select(o => o.Kind ?? ""))).Except(known));
     }
 
     [Theory]
     [InlineData("omnigraft op", "open")]
-    [InlineData("omnigraft RE", "rename remove resume resets")]
+    [InlineData("omnigraft RE", "rename remove restore resume resets")]
     [InlineData("omnigraft -", "--version")]
     [InlineData("omnigraft compl", "completion")]
     [InlineData("omnigraft nothing ", "")]
@@ -104,7 +104,7 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft run claude -", " FILES")]
     [InlineData("omnigraft run claude work ", " FILES")]
     [InlineData("omnigraft run claude -- w", " FILES")]
-    [InlineData("omnigraft import ", "claude-graft codex-switcher FILES")]
+    [InlineData("omnigraft import ", "claude-graft codex-switcher other-tools FILES")]
     [InlineData("omnigraft import claude-graft ", "")]
     [InlineData("omnigraft import codex-switcher ", "--with-logins")]
     [InlineData("omnigraft import a.omnigraft ", "--yes")]
@@ -148,7 +148,7 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft login kimi x --region ", "global mainland-cn")]
     [InlineData("omnigraft add kimi x --", "--folder")]
     [InlineData("omnigraft add kimi x --folder ", " FILES")]
-    [InlineData("omnigraft add claude x --", "")]
+    [InlineData("omnigraft add claude x --", "--folder")]
     [InlineData("omnigraft completion ", "powershell bash")]
     [InlineData("dir; omnigraft open claude w", "work Web-shop")]
     [InlineData("omnigraft tags claude work client,berlin ", "--add --remove")]
@@ -197,7 +197,7 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal("default", Offered("omnigraft resume claude work 1 --as "));
         Assert.Equal("default tool", Offered("omnigraft move claude work --before "));
         Assert.Equal("--yes", Offered("omnigraft remove claude TOOL "));
-        Assert.Equal("--delete-data --yes", Offered("omnigraft remove claude work "));
+        Assert.Equal("--delete-data --for-good --yes", Offered("omnigraft remove claude work "));
     }
 
     /// The command never deletes a folder that the person made.
@@ -209,7 +209,7 @@ public sealed class TabCompletionTests : IDisposable
         temp.File("", "mine", "tui.toml");
         store.UseFolder(Provider.Kimi, "side", temp.At("mine"));
         Assert.Equal("--yes", Offered("omnigraft remove kimi SIDE "));
-        Assert.Equal("--delete-data --yes", Offered("omnigraft remove kimi ours "));
+        Assert.Equal("--delete-data --for-good --yes", Offered("omnigraft remove kimi ours "));
         // All else is, as with any other.
         foreach (var command in new[] { "open", "run", "login", "remove" }) Assert.Contains("side", Offered($"omnigraft {command} kimi "));
     }
@@ -239,7 +239,7 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal("default", Offered("omnigraft open claude "));
         Assert.Equal("", Offered("omnigraft open claude w"));
         Assert.Equal("--add --remove --clear", Offered("omnigraft tags claude work "));
-        Assert.Equal("list login limits", Offered("omnigraft l"));
+        Assert.Equal("list linux login limits", Offered("omnigraft l"));
         Hide("false");
         Assert.Equal("default work Web-shop 1st", Offered("omnigraft open claude "));
     }
@@ -648,7 +648,7 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Contains("omnigraft tags claude work /| => ", lines);
         Assert.Contains("omnigraft open claude \"work\"| => ", lines);
         Assert.Contains("omnigraft import c| => claude-graft codex-switcher client.omnigraft", lines);
-        Assert.Contains("omnigraft import | => claude-graft codex-switcher client.omnigraft some\\ files/", lines);
+        Assert.Contains("omnigraft import | => claude-graft codex-switcher other-tools client.omnigraft some\\ files/", lines);
     }
 
     /// Programs called omnigraft that do something else than expected: older and newer ones, broken ones, and others of that name.

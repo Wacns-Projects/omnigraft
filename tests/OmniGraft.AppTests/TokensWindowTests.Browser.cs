@@ -117,7 +117,7 @@ public sealed partial class TokensWindowTests
         backend.LeftBrowsers.Add("work");
         Assert.False(model.HasBrowser(row));
         Assert.Equal(Visibility.Visible, Shown().Choices);
-        Assert.StartsWith(imported ? "Delete what OmniGraft made for it" : "Delete its files", Shown().Delete);
+        Assert.StartsWith(imported ? "Put what OmniGraft made for it into the Recycle Bin" : "Put its files into the Recycle Bin", Shown().Delete);
         Assert.Contains("the web sign-in in its own browser", Shown().Delete);
     });
 

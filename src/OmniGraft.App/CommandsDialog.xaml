@@ -35,6 +35,8 @@
             <StackPanel VerticalAlignment="Center">
               <TextBlock Text="{Binding File}" TextWrapping="Wrap" />
               <TextBlock x:Name="About" Text="{Binding About}" Style="{StaticResource Quiet}" />
+              <Button x:Name="UseButton" Content="{local:Said 'Use this one'}" Click="UseCopy" IsEnabled="{Binding IsFree}" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="{Binding UseSpoken}"
+                      Visibility="{Binding CanBeChosen, Converter={StaticResource Shown}}" />
               <TextBlock x:Name="Newer" Text="{Binding Newer}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Newer, Converter={StaticResource HasText}}" />
             </StackPanel>
           </DockPanel>
@@ -74,6 +76,14 @@
                 <TextBlock x:Name="State" Text="{Binding State}" local:Messages.IsMessage="True" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding State, Converter={StaticResource HasText}}" />
                 <TextBlock x:Name="Note" Text="{Binding Note, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
                 <ItemsControl x:Name="Copies" ItemsSource="{Binding Copies}" ItemTemplate="{StaticResource Copy}" Focusable="False" AutomationProperties.Name="{Binding Title}" />
+                <StackPanel Margin="0,0,0,8" Visibility="{Binding HasLooked, Converter={StaticResource Shown}}">
+                  <WrapPanel>
+                    <Button x:Name="FileButton" Content="{local:Said 'Choose a file…'}" Click="ChooseFile" IsEnabled="{Binding IsFree}" Margin="0,2,8,2" AutomationProperties.Name="{Binding FileSpoken}" />
+                    <Button x:Name="UsualButton" Content="{local:Said 'Let OmniGraft choose'}" Click="UseUsual" IsEnabled="{Binding IsFree}" Margin="0,2,8,2" AutomationProperties.Name="{Binding UsualSpoken}"
+                            Visibility="{Binding Chosen, Converter={StaticResource HasText}}" />
+                  </WrapPanel>
+                  <TextBlock x:Name="ChoiceText" Text="{Binding ChoiceText, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" Margin="0,2,0,0" Visibility="{Binding ChoiceText, Converter={StaticResource HasText}}" />
+                </StackPanel>
                 <Border Style="{StaticResource Card}" Visibility="{Binding IsMissing, Converter={StaticResource Shown}}">
                 <StackPanel>
                   <TextBlock Text="{Binding InstallText}" TextWrapping="Wrap" />

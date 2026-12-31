@@ -30,8 +30,8 @@ public static class AppParts
     public static bool CanResumeAsAnother(Provider app) => app == Provider.Claude;
     /// Its sign-in can be done from our window, with the person's browser.
     public static bool SignsInHere(Provider app) => !IsOnlyCommand(app);
-    /// A data folder that the person made for a second account can be used where it is. The others keep an account in two folders, one of the app and one of the command, and in an extra account those are OmniGraft's.
-    public static bool CanUseFolder(Provider app) => IsOnlyCommand(app);
+    /// A data folder that the person made for a second account can be used where it is. Antigravity has no variable that leads to one.
+    public static bool CanUseFolder(Provider app) => HomeVariable(app) is not null;
     /// Each conversation is in files of its own that OmniGraft knows enough of to keep a copy, delete and restore it, and take it to another PC. Antigravity has all in databases it goes on writing to.
     public static bool HasChatFiles(Provider app) => app is Provider.Claude or Provider.ChatGpt;
     public static bool CanDeleteChats(Provider app) => app != Provider.Antigravity;

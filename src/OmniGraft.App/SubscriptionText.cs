@@ -16,6 +16,7 @@ internal sealed record SubscriptionLine(Subscription Subscription, string About,
     /// On its square: the account's, or the plan's own.
     public string Letter { get; init; } = "";
     public string? Colour { get; init; }
+    public string? Picture { get; init; }
     /// Over the first one of each app.
     public string Heading { get; init; } = "";
     public bool IsFirst => Heading.Length > 0;
@@ -63,7 +64,7 @@ internal static class SubscriptionText
             .Select(s => new SubscriptionLine(s, About(s, today, Wording.Dates), account(s), answer(s)));
 
     /// By app, in the person's own order. Those of no account come last.
-    public static IReadOnlyList<SubscriptionLine> Grouped(IEnumerable<Subscription> list, DateOnly today, IReadOnlyList<Provider> order, Func<Subscription, string> account, Func<Subscription, (Provider? App, string Letter)> app, Func<Subscription, string> answer, Func<Subscription, string?>? colour = null)
+    public static IReadOnlyList<SubscriptionLine> Grouped(IEnumerable<Subscription> list, DateOnly today, IReadOnlyList<Provider> order, Func<Subscription, string> account, Func<Subscription, (Provider? App, string Letter)> app, Func<Subscription, string> answer, Func<Subscription, string?>? colour = null, Func<Subscription, string?>? picture = null)
     {
         var lines = new List<SubscriptionLine>();
         foreach (var group in Lines(list, today, account, answer).GroupBy(l => app(l.Subscription).App).OrderBy(g => g.Key is { } its ? order.TakeWhile(p => p != its).Count() : int.MaxValue))
@@ -71,7 +72,7 @@ internal static class SubscriptionText
             var its = group.ToList();
             lines.AddRange(its.Select((line, i) => line with
             {
-                App = group.Key, Letter = app(line.Subscription).Letter, Colour = colour?.Invoke(line.Subscription), IsLast = i == its.Count - 1, When = When(line.Subscription, today, Wording.Dates), Soon = Away(line.Subscription.NextFrom(today), today),
+                App = group.Key, Letter = app(line.Subscription).Letter, Colour = colour?.Invoke(line.Subscription), Picture = picture?.Invoke(line.Subscription), IsLast = i == its.Count - 1, When = When(line.Subscription, today, Wording.Dates), Soon = Away(line.Subscription.NextFrom(today), today),
                 Heading = i > 0 ? "" : group.Key is { } known ? Providers.Label(known) : Phrase.Of("No account"),
             }));
         }
