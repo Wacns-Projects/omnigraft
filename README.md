@@ -105,14 +105,14 @@ The installer is not code-signed, so Windows SmartScreen warns about it. Before 
 the same release:
 
 ```powershell
-Get-FileHash .\OmniGraft-*-Setup.exe -Algorithm SHA256
+Get-FileHash .\OmniGraft-*Setup.exe -Algorithm SHA256
 ```
 
 From 0.3.1, the [GitHub CLI](https://cli.github.com) can also prove that a file was built by this
 project on GitHub:
 
 ```powershell
-gh attestation verify (Get-Item .\OmniGraft-*-Setup.exe) --repo Wacns-Projects/omnigraft
+gh attestation verify (Get-Item .\OmniGraft-*Setup.exe) --repo Wacns-Projects/omnigraft
 ```
 
 For 0.3.1, which was built before the project moved here, write `--owner wacns` instead of
@@ -202,7 +202,7 @@ letters, digits, `-` and `_`.
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |
 | `omnigraft import claude-graft` | Adds the profiles you made in Claude Graft |
 | `omnigraft import codex-switcher` | Adds the accounts in Codex Account Switcher by name. `--with-logins` brings their logins too; stop using the Switcher for those accounts afterwards |
-| `omnigraft import other-tools` | The same for codex-auth, caam, claude-swap and codex-switcher. `--with-logins` brings the ChatGPT logins that codex-auth and caam keep |
+| `omnigraft import other-tools` | The same for codex-auth, caam, claude-swap, codex-switcher, CC Switch and Cockpit Tools. `--with-logins` brings the ChatGPT logins that codex-auth and caam keep |
 | `omnigraft export my-accounts` | Saves your accounts in a file for another PC. `--with-logins` takes ChatGPT logins along behind a password; stop using those accounts here afterwards |
 | `omnigraft import my-accounts.omnigraft-accounts` | Shows what is in such a file, or in the `auth.json` of Codex, and adds it after asking |
 | `omnigraft commands` | Lists every copy of `claude`, `codex`, `agy`, `kimi` and `grok`, and how to update or remove it. Changes nothing. Add `--json` for other programs |

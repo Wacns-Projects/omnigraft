@@ -309,7 +309,7 @@ public sealed partial class QuietUpdateTests
     public async Task A_command_that_begins_at_the_last_moment_is_no_failure_and_it_is_tried_later()
     {
         var model = await Start();
-        backend.InstallProblem = new StillRunsException("omnigraft");
+        backend.InstallProblem = new StillRunsException();
         await Pass(model, 10);
         Assert.Equal((0, "", ""), (ends, model.Settings.Installing, model.Settings.QuietTried));
         Assert.Empty(told);
@@ -615,7 +615,7 @@ public sealed partial class QuietUpdateTests
         }
         IReadOnlyList<string>? noted = null;
         backend.Preparing = () => noted = model.Settings.Finished;
-        backend.InstallProblem = new StillRunsException("omnigraft");
+        backend.InstallProblem = new StillRunsException();
         await Pass(model, 10);
         Assert.Single(noted!);
         Assert.Empty(model.Settings.Finished);

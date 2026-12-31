@@ -24,6 +24,10 @@ class Downloads(unittest.TestCase):
         both = files(8, 3, 2) | {'OmniGraft-1.0.0-win-arm64-Setup.exe': 6, 'OmniGraft-1.0.0-win-arm64-portable.zip': 1}
         self.assertEqual(people(both, 2), 5 + 4 + 0)
 
+    def test_the_installer_under_its_fixed_name_counts_too(self):
+        # Our workflow never downloads that one, so only those who fetch every file are taken out.
+        self.assertEqual(people(files(8, 3, 2) | {'OmniGraft-Setup.exe': 7}, 2), 5 + 5)
+
     def test_the_workflow_never_downloads_a_test_version(self):
         self.assertEqual(tag_at([*RELEASES, {'tag_name': 'v4', 'published_at': '2026-12-24T10:00:00Z', 'prerelease': True}], '2026-12-29T10:00:00Z'), 'v3')
 

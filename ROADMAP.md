@@ -6,7 +6,7 @@ the [changelog](CHANGELOG.md) has the details of each version.
 The items come from comparing OmniGraft with Claude Graft, Codex Account Switcher and 31 similar apps in December 2026, and from what 627 tools with some support for Kimi or Grok say about themselves.
 [The full comparison](docs/features.md) shows which app each feature comes from. Features that are nearly the same share one line here.
 
-Each version to come is one release that brings all of its section. Smaller ones in between only fix what is broken.
+Each version to come is one release that brings all of its section. Smaller ones in between fix what is broken, or bring finished parts early.
 The order can change, and there are no dates. To ask for something or vote for it, open an
 [issue](https://github.com/Wacns-Projects/omnigraft/issues).
 
@@ -108,7 +108,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.51 | Links that open the right Antigravity | Done |
 | 0.7.52 | Links that open the right ChatGPT and Claude Code | Done |
 | 0.8 | The app itself, your accounts and closer looks | Done |
-| 0.9 | Tools, providers and remote access | 53 |
+| 0.8.1 | Early parts of 0.9, and one lasting download link | Done |
+| 0.9 | Tools, providers and remote access | 48 |
 | 0.10 | Usage windows and resets | 5 |
 | 0.11 | Switching the usual login | 11 |
 | 0.12 | Sharing usage between accounts | 19 |
@@ -859,6 +860,15 @@ Ideas from tools for Kimi and Grok. They are planned for every app that allows t
 - [x] **Bring back conversations in the Claude app**: Shows a conversation of Claude Code in the Claude app's list, when it is missing there.
 - [x] **Open the same accounts again after a restart**: Remembers which accounts were open and, if you turn it on, opens them again after Windows restarts.
 
+## 0.8.1: Early parts of 0.9, and one lasting download link
+
+- [x] **A download link that stays the same**: Each release also has the installer under a name without the version, so a link or the button on the website always gives the newest one.
+- [x] **Update while the command is in use**: Installs an update while a session that OmniGraft opened, or that you started with `omnigraft run`, `resume`, `login` or `linux`, goes on in a terminal. It still waits for `omnigraft screen` and `omnigraft mcp`.
+- [x] **Starting permissions for Antigravity**: Chooses what an account of Antigravity may do in the terminal without asking: ask before changes, ask before every step, or only read and plan.
+- [x] **Limit and conversations of Grok Bot**: Shows what the Grok Bot app keeps on this PC, with its age: the weekly limit, and only the newest part of each conversation. The rest is with xAI.
+- [x] **Sync settings through S3**: The same as with WebDAV, for storage that speaks S3.
+- [x] **Accounts from CC Switch and Cockpit Tools**: Adds the accounts saved in these two by name. You sign in once more for each.
+
 ## 0.9: Tools, providers and remote access
 
 - [ ] **Let other programs control accounts** *(partly there)*: Other programs on the PC can ask for the account list and change accounts through a local connection, not only by running the command.
@@ -907,18 +917,13 @@ Most of these wait for something outside OmniGraft, such as a certificate, a rev
 
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
-- [ ] **Update while the command is in use** *(partly there)*: Installs an update while an `omnigraft` command runs in a terminal, without cutting off its session.
 - [ ] **Signed installer**: Windows then knows who made OmniGraft and warns less. So far the installer isn’t signed.
 - [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts. The code of the Kimi app shows that a data folder of its own also gives a copy its own sign-in, but that all copies share helper programs, two fixed ports, some folders and the links that open Kimi, and that one copy can stop the helper of another. A trial with two accounts has to show that both stay signed in through a restart and an update, that a sign-in by link reaches the right copy, and whose account the shared helpers use.
 - [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
 - [ ] **More for conversations of Kimi and Grok** *(partly there)*: Takes them to another PC, and copies those of Grok to another account. Grok writes the ID of a conversation into many files and can have it at xAI too, and in those of Kimi it isn’t certain which lines give rights that must not go along.
 - [ ] **Answer Kimi and Grok from here**: Answers a question or a permission and sends a message, once the apps have an official way into a session that is open. So far a second program is refused or would write to the same conversation, and a hook can only watch or would need a change in the app’s settings.
 - [ ] **Kimi’s own web page for the sign-in you already have**: The same for the account `default`. Kimi’s desktop app and editors use that sign-in too, and OmniGraft can’t tell yet whether one of them is open.
-- [ ] **Limit and conversations of Grok Bot**: Shows what the Grok Bot app keeps on this PC, with its age. By what other public tools describe, that is the weekly limit and only the newest part of each conversation; the rest is with xAI.
-- [ ] **Sync settings through S3**: The same as with WebDAV, for storage that speaks S3.
 - [ ] **Trust score of your address**: Shows beside your public address how services rate it, once there is a source that can be trusted with it.
-- [ ] **Starting permissions for Antigravity**: Chooses what an account of Antigravity may do without asking when it starts, beside the language, layout and keys it can take already.
-- [ ] **Accounts from CC Switch and Cockpit Tools**: Adds the accounts saved in these two as well.
 
 ## About versions 0.10 to 0.13
 

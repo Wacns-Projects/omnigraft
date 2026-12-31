@@ -18,8 +18,9 @@ internal static class Help
           import claude-graft                Add the profiles you made in Claude Graft
           import codex-switcher              Add the accounts in Codex Account Switcher, by name
               --with-logins                  Bring their logins too. Stop using the Switcher for them
-          import other-tools                 The same for codex-auth, caam, claude-swap and codex-switcher. --with-logins
-                                             brings those of ChatGPT that codex-auth and caam keep
+          import other-tools                 The same for codex-auth, caam, claude-swap, codex-switcher, CC Switch
+                                             and Cockpit Tools. --with-logins brings those of ChatGPT that
+                                             codex-auth and caam keep
           import <file>                      Add accounts from a file that 'export' made, or a ChatGPT login from
                                              the auth.json of Codex, after showing what is in it
               --yes                          Don't ask

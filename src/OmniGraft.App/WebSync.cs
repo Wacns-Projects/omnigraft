@@ -12,9 +12,9 @@ internal sealed class WebSync(SyncFiles files, WebFolder web, WebFolder typed) :
     public SyncState Load() => files.Load();
     public void Save(SyncState state) => files.Save(state);
     public string? Named(string folder) => Of(folder) is not { } its ? null : HiddenNames.Hides || its.Host is not { } host ? Phrase.Of("your storage service") : host;
-    public string Connect(string address, string user, string password)
+    public string Connect(string address, string user, string password, string? region)
     {
-        typed.ConnectAsync(address, user, password).GetAwaiter().GetResult();
+        typed.ConnectAsync(address, user, password, region).GetAwaiter().GetResult();
         return typed.Mirror;
     }
 

@@ -11,9 +11,9 @@
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="24,16,24,0">
         <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="Other tools can keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work. OmniGraft can show its limits in the list of accounts." />
+                   Text="Other tools can keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work. OmniGraft can show its limits in the list of accounts, and those of the Grok Bot app too." />
         <TextBlock Style="{StaticResource Quiet}" Margin="0,0,0,12"
-                   Text="For Claude it checks the usage with that sign-in. For Codex it reads only what was noted there when it was last used. The chats there count for Usage and cost. It never signs in there or changes the folder." />
+                   Text="For Claude it checks the usage with that sign-in. For Codex it reads only what was noted there when it was last used. The chats there count for Usage and cost. Of Grok Bot it shows the weekly limit and the newest part of each conversation, as the app last wrote them down. It never signs in there or changes the folder." />
         <WrapPanel>
           <Button x:Name="ChooseButton" Content="_Choose a folder…" Click="ChooseFolder" Margin="0,2,12,2" AutomationProperties.Name="Choose a folder" />
           <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />

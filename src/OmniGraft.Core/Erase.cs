@@ -34,7 +34,7 @@ public static partial class Erase
     {
         "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", "subscriptions.json",
         "conversations.json", HarmlessSecrets.FileName, ChosenPrograms.FileName, AppLock.FileName, WebFolder.FileName, WebFolder.MirrorName, WebFolder.PendingName, "limits.json", "tokens.json", "sync.json", "notices.jsonl", PastDictations.FileName, LeftWatch.FileName, StoppedWatch.FileName, CommandNews.FileName, ClaudeStop.FileName, LastOpen.FileName, SignedAs.FileName, AccountBin.FileName, PreferredAccounts.FileName, RemovedKeys.FileName, ChatShares.FileName, SetupShare.FileName, SetupShare.FolderName, "usage-log.txt", "usage-log.old.txt", ProblemLog.FileName, ProblemLog.OldName, "hooks left behind.txt", "wallpaper.jpg",
-        NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", AccountPictures.FolderName, "kept", "deleted", "exports", OnlinePages.FolderName, "short-commands", "short-commands-old",
+        NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", AccountPictures.FolderName, "kept", "deleted", "exports", OnlinePages.FolderName, "short-commands", "short-commands-old", SessionProgram.FolderName,
     };
     internal const string Aside = "erased OmniGraft files", Backups = "backups";
 
@@ -63,6 +63,7 @@ public static partial class Erase
         Backups => Directory.Exists(e) && !Directory.EnumerateFileSystemEntries(e).Any(),
         ShortCommands.ListName => ShortCommands.IsOnlyOfInstaller(e),
         ShortCommands.FolderName => Directory.Exists(e) && Directory.EnumerateFileSystemEntries(e).All(f => Path.GetFileName(f).Equals(ShortCommands.Itself + ".exe", StringComparison.OrdinalIgnoreCase)),
+        SessionProgram.FolderName => Directory.Exists(e) && Directory.EnumerateFileSystemEntries(e).All(f => SessionProgram.Named().IsMatch(Path.GetFileName(f))),
         _ => false,
     });
 

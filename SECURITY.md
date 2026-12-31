@@ -41,7 +41,7 @@ Only the latest version gets security fixes.
 - A messaging service, only after you set one up under **Settings > Notifications**: `ntfy.sh` or your own ntfy server, `api.telegram.org`, `discord.com` or `hooks.slack.com`.
   It gets the title and text of each notification about a limit, with the name you gave the account, and nothing else. Only `https` is accepted and no redirect is followed.
 
-- A storage service of yours, only after you set one up for the same settings on several PCs. It gets this PC's file with the choices listed in [How it works](docs/how-it-works.md#the-same-settings-on-several-pcs), and your name and password for it. Only `https` is accepted and no redirect is followed.
+- A storage service of yours, only after you set one up for the same settings on several PCs. It gets this PC's file with the choices listed in [How it works](docs/how-it-works.md#the-same-settings-on-several-pcs), and your name and password for it, or with S3 a signature in place of the secret. Only `https` is accepted and no redirect is followed.
 - `speed.cloudflare.com`, only when you choose **Look up** beside **Your public address and speed**. It sees your address, as every site does, and nothing else about you is sent.
 
 For ChatGPT and Antigravity it runs their own commands, `codex` and `agy`, which contact their services themselves.

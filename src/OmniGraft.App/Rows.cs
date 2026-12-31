@@ -313,7 +313,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public string RealName => account.IsDefault ? nameof(Account.Default) : account.Name;
     public string RealNameShown => account.IsDefault ? Phrase.Of("Default", "an account") : account.Name;
     public string RealFullName => account.IsDefault ? FullName : Phrase.Of($"{App} account {account.Name}");
-    public string Origin => account.IsDefault ? Phrase.Of($"{App}’s own account") : account.LimitsOnly ? Phrase.Of("Limits only, from another folder") : account.IsPersonsFolder ? Phrase.Of("In a folder of yours") : account.Imported ? Phrase.Of("From Claude Graft") : "";
+    public string Origin => account.IsDefault ? Phrase.Of($"{App}’s own account") : GrokBot.Is(account) ? Phrase.Of("Limit and conversations of the Grok Bot app") : account.LimitsOnly ? Phrase.Of("Limits only, from another folder") : account.IsPersonsFolder ? Phrase.Of("In a folder of yours") : account.Imported ? Phrase.Of("From Claude Graft") : "";
     /// Its command has a key or a token of its own instead of a sign-in.
     public bool UsesKey { get; set { if (field == value) return; field = value; Changed(""); } }
     public string Identity => signIn switch

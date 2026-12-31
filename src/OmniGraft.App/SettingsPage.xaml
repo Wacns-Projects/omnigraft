@@ -521,7 +521,7 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Other folders">
-            <local:SettingLine Text="Sign-ins in other folders" Info="Some tools keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work. OmniGraft can show its limits in your list. It only reads there, and never opens or signs in to such an account."
+            <local:SettingLine Text="Sign-ins in other folders" Info="Some tools keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work, and the Grok Bot app has its own. OmniGraft can show their limits in your list. It only reads there, and never opens or signs in to such an account."
                          Note="Show their limits too">
               <Button Content="Other folders…" Click="ShowSignIns" AutomationProperties.Name="Show limits of sign-ins in other folders" />
             </local:SettingLine>

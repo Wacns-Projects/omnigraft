@@ -11,7 +11,7 @@ public static partial class Erase
     {
         ["history"] = $@"{App}-[0-9a-f]{{16}}\.jsonl", ["tokens"] = $@"{App}-[0-9a-f]{{16}}\.bin(\.damaged)?", ["checks"] = $@"({App}|sign-in)-[0-9a-f]{{16}}(-second)?\.(txt|last\.json|since\.json)",
         ["hooks"] = @"[0-9a-f]{16}(\.codex|\.say)?\.(json|backup)", ["speech"] = @"ggml-[\w.-]+\.bin(\.part)?", ["icons"] = $@"{App}-[a-z0-9_-]{{1,60}}\.ico", [AccountPictures.FolderName] = @"[0-9a-f]{32}\.png", ["kept"] = $"{App}-[0-9a-f]{{16}}",
-        ["deleted"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["exports"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["short-commands-old"] = @"[0-9a-f]{32}\.exe", [OnlinePages.FolderName] = App, [SetupShare.FolderName] = @"[0-9a-f]{16}", [WebFolder.MirrorName] = @"pc-[0-9a-f]{32}\.json", [WebFolder.PendingName] = @"pc-[0-9a-f]{32}\.json",
+        ["deleted"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["exports"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["short-commands-old"] = @"[0-9a-f]{32}\.exe", [SessionProgram.FolderName] = "[0-9a-f]+-[0-9a-f]+", [OnlinePages.FolderName] = App, [SetupShare.FolderName] = @"[0-9a-f]{16}", [WebFolder.MirrorName] = @"pc-[0-9a-f]{32}\.json", [WebFolder.PendingName] = @"pc-[0-9a-f]{32}\.json",
         [Backups] = @"\d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.omnigraft-backup|undo\.json|choices\.json|sign-ins( found damaged)?\.bin|found damaged\.json|taken back\.json|erasing\.json|(more-)?list was missing\.txt|((more-)?(accounts|defaults)|tags|marks) before erasing \d{8}-\d{6}\.json",
     }.ToDictionary(p => p.Key, p => new Regex($"^({p.Value})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), StringComparer.OrdinalIgnoreCase);
 
@@ -49,7 +49,7 @@ public static partial class Erase
         {
             if (item.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
             var name = Unfinished().Replace(item.Name, "");
-            if (Inside.TryGetValue(folder, out var names)) return names.IsMatch(name) && (item is DirectoryInfo) == (folder.ToLowerInvariant() is "kept" or OnlinePages.FolderName || folder.ToLowerInvariant() is "deleted" or "exports" && !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
+            if (Inside.TryGetValue(folder, out var names)) return names.IsMatch(name) && (item is DirectoryInfo) == (folder.ToLowerInvariant() is "kept" or OnlinePages.FolderName or SessionProgram.FolderName || folder.ToLowerInvariant() is "deleted" or "exports" && !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
             return item is FileInfo && (words ??= new ShortCommands(store).OwnFiles()).Contains(name);
         }
     }

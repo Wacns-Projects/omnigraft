@@ -620,15 +620,15 @@ internal sealed partial class LiveBackend : IBackend
     public string? OpenQuestion(Account account, IReadOnlyList<Account>? together = null) => SameChats.Question(account, store.All(), together);
     public void Open(Account account) { if (AppParts.HasDesktop(account.Provider)) Launcher.Open(account); else OpenTerminal(account); }
     /// What a shortcut of such an account opens, without the rest of OmniGraft.
-    internal static void OpenInTerminal(AccountStore store, Account account) => new TerminalOpener(store, Tool).Open(account);
+    internal static void OpenInTerminal(AccountStore store, Account account) => new TerminalOpener(store, a => ToolIn(store, a)).Open(account);
     /// What a link opens as an extra account of Claude.
-    internal static void OpenInTerminal(AccountStore store, Account account, TerminalLink link) => new TerminalOpener(store, Tool).Open(account, link);
+    internal static void OpenInTerminal(AccountStore store, Account account, TerminalLink link) => new TerminalOpener(store, a => ToolIn(store, a)).Open(account, link);
     public CloseResult Close(Account account) { account.RefuseIfOnlyRead(); return Running.Close(account, TimeSpan.FromSeconds(10)); }
     public void Quit(Account account) { account.RefuseIfOnlyRead(); Running.Quit(account); }
     public bool AskToEnd(Account account) { account.RefuseIfOnlyRead(); return Running.AskToEnd(account, TimeSpan.FromSeconds(20)); }
     public void CreateShortcut(Account account) => Shortcuts.Create(account, Environment.ProcessPath!);
 
-    private TerminalOpener Opener => field ??= new(store, Tool) { Refuse = account => Pages.RefuseIfOn(account) };
+    private TerminalOpener Opener => field ??= new(store, a => ToolIn(store, a)) { Refuse = account => Pages.RefuseIfOn(account) };
     public void OpenTerminal(Account account, string? folder = null) => Opener.Open(account, folder);
     public IReadOnlyList<TerminalApp> FindTerminals() => Terminals.Find();
     public string Terminal { get => Opener.Key; set => Opener.Key = value; }
@@ -684,6 +684,9 @@ internal sealed partial class LiveBackend : IBackend
         await terminal.WaitForExitAsync();
     }
     public Task<(IReadOnlyDictionary<string, string> Newer, bool Complete)> NewerCommandsAsync(IReadOnlyList<CommandCopy> copies) => CommandNews.NewerAsync(copies, store.Root);
+
+    /// For a terminal that OmniGraft opens, whose session goes on while OmniGraft is updated.
+    private static string ToolIn(AccountStore store, Account account) => SessionProgram.For(store.Root, Tool(account));
 
     private static string Tool(Account account)
     {
@@ -744,7 +747,7 @@ internal sealed partial class LiveBackend : IBackend
     public string OpenBrowser(Account account, string? page = null) => OwnBrowser.Open(store, account, page);
     public (string Folder, bool IsNew) OnlineFolder(Account account) => OnlinePages.Prepare(store, account);
 
-    private readonly Updates updates = new(shorts: () => new ShortCommands(new(AccountStore.DefaultRoot)).Running());
+    private readonly Updates updates = new();
     public Task<string?> FindUpdate(bool withTests) => updates.FindAsync(withTests);
     public Task<string?> NewestVersion() => Releases.NewestAsync();
     public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) => ServiceStatus.ReadAsync(app, cancel, throwsOffline: true);

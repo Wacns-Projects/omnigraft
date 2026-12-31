@@ -41,7 +41,7 @@ public static partial class Usage
         if (account.LimitsOnly)
         {
             // The other apps' commands could write in the folder.
-            if (account.Provider is not (Provider.Claude or Provider.ChatGpt)) throw new GraftException(Phrase.Of("Only sign-ins of Claude and Codex can be shown from other folders."));
+            if (account.Provider is not (Provider.Claude or Provider.ChatGpt or Provider.Grok)) throw new GraftException(Phrase.Of("Only sign-ins of Claude, Codex and Grok Bot can be shown from other folders."));
             if (TokenPlaces.IsGone(account)) throw new GraftException(Phrase.Of($"{account.HomeDir} can't be found now."));
         }
         var saved = SignIn.Read(account);
@@ -49,6 +49,8 @@ public static partial class Usage
             throw account.LimitsOnly ? new GraftException(Phrase.Of("There is no sign-in in this folder now. Sign in with the tool it belongs to.")) : new GraftException(Phrase.Of("Not signed in yet. Open this account and sign in once."));
         // Asking Codex there could renew the sign-in, and sign out whoever else has a copy of it. Nobody is asked, so no minute has to be kept.
         if (account is { LimitsOnly: true, Provider: Provider.ChatGpt }) return await Task.Run(() => ReadCodexNotes(account.HomeDir!, DateTimeOffset.UtcNow, cancel, gate.SignedInSince(account, saved.Allowance)), cancel);
+        // The app has written these down itself.
+        if (GrokBot.Is(account)) return await Task.Run(() => GrokBot.Limits(account.HomeDir!, gate.Now), cancel);
         var whose = saved.Allowance;
         List<Account> same = [];
         if (whose is not null && all is not null)

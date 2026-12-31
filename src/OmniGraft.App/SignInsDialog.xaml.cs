@@ -7,7 +7,7 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>A folder with a Claude sign-in that isn't in the list yet.</summary>
+/// <summary>A folder with a sign-in that isn't in the list yet.</summary>
 internal sealed class SignInLine(string folder) : Observable
 {
     private string answer = "";
@@ -41,7 +41,7 @@ internal partial class SignInsDialog : Window
         Choose = () =>
         {
             // Such folders are often hidden in Explorer.
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose a folder with a Claude sign-in"), ShowHiddenItems = true };
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose a folder with a sign-in"), ShowHiddenItems = true };
             return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
         };
         // What goes wrong would be said to nobody.

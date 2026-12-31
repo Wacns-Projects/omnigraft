@@ -205,7 +205,7 @@ public sealed class OtherSignInsTests : IDisposable
         Assert.EndsWith("can't be found now.", await Problem());
         // A list changed by hand must not start another app's command there.
         account = account with { Provider = Provider.Antigravity };
-        Assert.StartsWith("Only sign-ins of Claude and Codex", await Problem());
+        Assert.StartsWith("Only sign-ins of Claude, Codex and Grok Bot", await Problem());
         Assert.Equal(1, web.Requests);
     }
 

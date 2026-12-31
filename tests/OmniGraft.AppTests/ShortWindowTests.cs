@@ -333,16 +333,25 @@ public sealed partial class TokensWindowTests
         dialog.Close();
     });
 
+    /// It runs from a folder of its own, so replacing the program does nothing to it.
     [Fact]
-    public void An_update_waits_for_a_short_command_that_runs()
+    public void An_update_does_not_wait_for_a_session_that_OmniGraft_opened()
     {
-        const string nothing = @"C:\made up\cli";
-        Assert.Null(new Updates(shorts: () => []).WordInUse(nothing));
-        Assert.Equal("claude-work", new Updates(shorts: () => [("claude-work", 1)]).WordInUse(nothing));
-        // Its “mcp” is the maker's own, so it never ends when asked. That of omnigraft does.
-        Assert.Equal("claude-work", new Updates(shorts: () => [("omnigraft", 2), ("claude-work", 1)]).WordInUse(nothing, _ => false));
-        Assert.Null(new Updates(shorts: () => [("omnigraft", 2)]).WordInUse(nothing, _ => false));
-        Assert.Equal("omnigraft", new Updates(shorts: () => [("omnigraft", 2)]).WordInUse(nothing));
+        var folder = Directory.CreateTempSubdirectory("omnigraft session ");
+        var program = Path.Combine(folder.CreateSubdirectory("cli").FullName, "omnigraft.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), program);
+        var its = SessionProgram.For(folder.CreateSubdirectory("own").FullName, program);
+        Assert.NotEqual(program, its);
+        using var session = Process.Start(new ProcessStartInfo(its, "/d /q") { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+        try
+        {
+            Assert.False(Updates.InUse(Path.GetDirectoryName(program)!));
+            Directory.Delete(Path.GetDirectoryName(program)!, recursive: true);
+            Assert.False(session.HasExited);
+        }
+        finally { session.Kill(); session.WaitForExit(); }
+        for (var tries = 0; tries < 50 && folder.Exists; tries++, folder.Refresh())
+            try { folder.Delete(recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Thread.Sleep(100); }
     }
 
     [Fact]
