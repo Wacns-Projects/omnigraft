@@ -111,7 +111,7 @@ public sealed class AppLinkTests
     }
 
     [Fact]
-    public void The_links_of_two_apps_are_offered_and_taken_back_apart()
+    public void The_links_of_the_apps_are_offered_and_taken_back_apart()
     {
         var root = @"Software\OmniGraftTests\" + Guid.NewGuid().ToString("N");
         const string Mine = @"C:\made up\OmniGraft.exe";
@@ -120,6 +120,10 @@ public sealed class AppLinkTests
         {
             AppLinkType.Claude.Offer(Mine, root);
             AppLinkType.Antigravity.Offer(Mine, root);
+            AppLinkType.ChatGpt.Offer(Mine, root);
+            Assert.Equal(["antigravity", "claude", "codex"], Offered());
+            using (var command = Registry.CurrentUser.OpenSubKey(root + @"\Classes\OmniGraft.ChatGPTLink\shell\open\command")) Assert.Equal($"\"{Mine}\" --codex-link \"%1\"", command!.GetValue(""));
+            AppLinkType.ChatGpt.Remove(Mine, root);
             Assert.Equal(["antigravity", "claude"], Offered());
             using (var command = Registry.CurrentUser.OpenSubKey(root + @"\Classes\OmniGraft.AntigravityLink\shell\open\command")) Assert.Equal($"\"{Mine}\" --antigravity-link \"%1\"", command!.GetValue(""));
             AppLinkType.Claude.Remove(Mine, root);
@@ -134,26 +138,27 @@ public sealed class AppLinkTests
         finally { Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false); }
     }
 
-    [Fact]
-    public void Every_link_of_Antigravity_is_asked_about_while_another_account_is_open()
+    [Theory]
+    [InlineData(Provider.Antigravity, "antigravity://open?prompt=made%20up", "antigravity://oauth-success")]
+    [InlineData(Provider.ChatGpt, "codex://threads/new?prompt=made%20up", "codex://settings/connections")]
+    public void Every_link_of_the_others_is_asked_about_while_another_account_is_open(Provider app, string prompt, string done)
     {
-        const string Prompt = "antigravity://open?prompt=made%20up", Done = "antigravity://oauth-success";
-        var option = AppLinkStart.OptionOf(Provider.Antigravity);
-        Assert.Equal(Prompt, AppLinkStart.LinkIn([option, Prompt]));
+        var option = AppLinkStart.OptionOf(app);
+        Assert.Equal(prompt, AppLinkStart.LinkIn([option, prompt]));
         // The option and the link belong together.
         Assert.Null(AppLinkStart.LinkIn([option, Answer]));
-        Assert.Null(AppLinkStart.LinkIn([AppLinkStart.OptionOf(Provider.Claude), Prompt]));
+        Assert.Null(AppLinkStart.LinkIn([AppLinkStart.OptionOf(Provider.Claude), prompt]));
         Assert.True(AppLinkStart.IsAsked([option]));
-        var (usual, other) = (Account.Default(Provider.Antigravity), Work with { Provider = Provider.Antigravity });
+        var (usual, other) = (Account.Default(app), Work with { Provider = app });
         List<(Account, string?)> opened = [];
-        foreach (var link in new[] { Prompt, Done })
+        foreach (var link in new[] { prompt, done })
         {
-            Assert.True(AppLinkStart.PassOn(Provider.Antigravity, link, () => [new(other, 7)], _ => other, (a, l) => opened.Add((a, l))));
-            Assert.True(AppLinkStart.PassOn(Provider.Antigravity, link, () => [], _ => throw new InvalidOperationException("Not needed."), (a, l) => opened.Add((a, l))));
+            Assert.True(AppLinkStart.PassOn(app, link, () => [new(other, 7)], _ => other, (a, l) => opened.Add((a, l))));
+            Assert.True(AppLinkStart.PassOn(app, link, () => [], _ => throw new InvalidOperationException("Not needed."), (a, l) => opened.Add((a, l))));
         }
-        Assert.Equal([(other, Prompt), (usual, Prompt), (other, Done), (usual, Done)], opened);
+        Assert.Equal([(other, prompt), (usual, prompt), (other, done), (usual, done)], opened);
         var looks = 0;
-        Assert.Contains("Antigravity was closed", Assert.Throws<GraftException>(() => AppLinkStart.PassOn(Provider.Antigravity, Prompt, () => ++looks == 1 ? [new(other, 7)] : [], _ => other, (_, _) => Assert.Fail("It was passed on."))).Message);
+        Assert.Contains($"{Providers.Label(app)} was closed", Assert.Throws<GraftException>(() => AppLinkStart.PassOn(app, prompt, () => ++looks == 1 ? [new(other, 7)] : [], _ => other, (_, _) => Assert.Fail("It was passed on."))).Message);
     }
 
     [Fact]
@@ -251,18 +256,32 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
-    public void Links_of_Antigravity_are_offered_after_those_of_Claude_and_have_a_switch_of_their_own() => OnWindowThread(async () =>
+    public void Links_of_the_apps_are_offered_one_after_another_and_have_a_switch_each() => OnWindowThread(async () =>
     {
         // Nobody without a second Antigravity is asked.
         var alone = new MainModel(new FakeBackend { MayOffer = { Provider.Claude, Provider.Antigravity } });
         await alone.LoadAsync();
         alone.ClaudeLinks.Refuse();
         Assert.Equal("", alone.AntigravityLinks.Card);
-        var backend = new FakeBackend { Antigravity = true, MayOffer = { Provider.Claude, Provider.Antigravity } };
+        var backend = new FakeBackend { Antigravity = true, HasChatGpt = true, MayOffer = { Provider.Claude, Provider.ChatGpt, Provider.Antigravity } };
+        backend.ChatGpts["codex"] = "a|YOU";
         var (window, page, model) = await SettingsOf(backend, p => p.AccountsAndFiles);
-        Assert.True(model.ClaudeLinks.Card.Length > 0 && model.AntigravityLinks.Card.Length == 0);
+        // One at a time.
+        Assert.Equal([true, false, false], model.AllLinks.Select(l => l.Card.Length > 0));
         model.ClaudeLinks.Refuse();
+        Assert.Contains("your usual ChatGPT", model.ChatGptLinks.Card);
+        Assert.Equal("", model.AntigravityLinks.Card);
+        page.ChatGptLinkSwitch.IsChecked = true;
+        await Idle(window);
+        Assert.Equal([Provider.ChatGpt], backend.LinksTaken);
+        Assert.Contains("go to ChatGPT as before", page.ChatGptLinkPart.LinkState.Text);
+        page.ChatGptLinkSwitch.IsChecked = false;
+        await Idle(window);
+        Assert.True(backend.LoadSettings().ChatGptLinksAnswered);
         Assert.Contains("your usual Antigravity", model.AntigravityLinks.Card);
+        for (var i = 0; backend.Shown.Count == 0; i++) { Assert.True(i < 500); await Task.Delay(10); }
+        Assert.Equal(["question about ChatGpt"], backend.Shown);
+        backend.Shown.Clear();
         page.AntigravityLinkSwitch.IsChecked = true;
         await Idle(window);
         Assert.Equal([Provider.Antigravity], backend.LinksTaken);

@@ -174,7 +174,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 | | `CautionText` | A warning with its sign, where something risky is done |
 | `OrderBox.xaml` | `OrderBox` | What a menu has: each thing with two arrows and a switch, or the reason why it has none, and **Put back** for the original order. The pages (`PagesBox`) and the menu by the clock (`TrayMenuBox`) are made of it, and `OwnOrder` keeps the order of both |
 | `StartOfferBox.xaml` | `StartOfferBox` | The offer to start with Windows, with its two buttons and then the answer in their place |
-| `LinkOfferBox.xaml` | `LinkOfferBox` | The card below the accounts that offers to sort the links of Claude or Antigravity, one app at a time, and then says which step is left |
+| `LinkOfferBox.xaml` | `LinkOfferBox` | The card below the accounts that offers to sort the links of an app, one app at a time, and then says which step is left |
 | `LinkStepsBox.xaml` | `LinkStepsBox` | What stands below each switch in **Links from your browser**: how far it is, the step that is left and its buttons |
 | | `Switch` (a check box) | A choice that is on or off and counts at once. It also says On or Off |
 | | `Choice` | One of a few values, on a settings line. `TokensPage.xaml` has one of its own for its filters |

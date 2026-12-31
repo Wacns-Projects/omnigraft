@@ -31,10 +31,16 @@ public sealed class AppLinksTests
     [InlineData("Antigravity://open?prompt=made%20up")]
     public void Any_link_of_Antigravity_can_be_for_another_account(string link) => Assert.Equal((Provider.Antigravity, AppLinkKind.Unsure), (AppLinks.AppOf(link), AppLinks.KindOf(link)));
 
+    [Theory]
+    [InlineData("codex://threads/new?prompt=made%20up")]
+    [InlineData("codex://settings/connections")]
+    [InlineData("Codex://launch")]
+    public void Any_link_of_ChatGPT_can_be_for_another_account(string link) => Assert.Equal((Provider.ChatGpt, AppLinkKind.Unsure), (AppLinks.AppOf(link), AppLinks.KindOf(link)));
+
     [Fact]
     public void Nothing_that_could_begin_an_option_is_a_link()
     {
-        foreach (var bad in new[] { "", "claude:", "antigravity:", "antigravity-insiders://open", "antigravity://open?prompt=a b", "antigravity://a\"--b", "codex://x", "https://claude.ai/login", "--user-data-dir=x", "claude://a b", "claude://a\"--b", "claude://a\\b", "claude://a\nb", "claude://a\u00A0b", "claude://" + new string('a', 20_000) })
+        foreach (var bad in new[] { "", "claude:", "antigravity:", "antigravity-insiders://open", "antigravity://open?prompt=a b", "antigravity://a\"--b", "codex:", "codex://threads/new?prompt=a b", "chatgpt://x", "https://claude.ai/login", "--user-data-dir=x", "claude://a b", "claude://a\"--b", "claude://a\\b", "claude://a\nb", "claude://a\u00A0b", "claude://" + new string('a', 20_000) })
             Assert.Equal(AppLinkKind.Invalid, AppLinks.KindOf(bad));
     }
 
@@ -46,6 +52,12 @@ public sealed class AppLinksTests
         Assert.Equal([@"--user-data-dir=C:\made up\work\data", "--", link], plan.Arguments);
         Assert.Equal($@"""--user-data-dir=C:\made up\work\data"" -- {link}", Launcher.ActivationArguments(plan));
         Assert.Equal(["--", link], Launcher.WithLink(Launcher.DesktopPlan(Account.Default(Provider.Claude), App), link).Arguments);
+        // ChatGPT takes one only after a word of its own, as its package tells Windows.
+        const string codex = "codex://threads/new?prompt=made%20up";
+        var chatGpt = Launcher.WithLink(Launcher.DesktopPlan(Extra("work") with { Provider = Provider.ChatGpt }, new(App.Exe, "OpenAI.Codex_x!App")), codex);
+        Assert.Equal(["--single-argument", codex], chatGpt.Arguments.TakeLast(2));
+        Assert.Null(chatGpt.AppUserModelId);
+        Assert.Equal($"--single-argument {codex}", Launcher.ActivationArguments(Launcher.WithLink(Launcher.DesktopPlan(Account.Default(Provider.ChatGpt), new(App.Exe, "OpenAI.Codex_x!App")), codex)));
         Assert.Empty(Launcher.WithLink(Launcher.DesktopPlan(Account.Default(Provider.Claude), App), null).Arguments);
         var refused = Assert.Throws<GraftException>(() => Launcher.WithLink(Launcher.DesktopPlan(Extra("work"), App), "claude://secret code"));
         Assert.DoesNotContain("secret", refused.Message);

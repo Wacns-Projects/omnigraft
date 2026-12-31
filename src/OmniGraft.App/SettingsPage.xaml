@@ -532,6 +532,16 @@
                 </StackPanel>
               </local:SettingLine.Below>
             </local:SettingLine>
+            <local:SettingLine Text="Ask which ChatGPT a link is for" Info="With buttons on some websites, and after connecting a service or paying, the browser hands a codex link to Windows. Windows gives it to your usual ChatGPT, whichever account you meant. With this on, OmniGraft gets these links, asks which open account is meant, and passes the link on. It never saves, logs or shows one. While only your usual ChatGPT is open, nothing is asked."
+                         Note="For websites that open ChatGPT, and the way back after connecting a service, while several accounts are open" Words="login codex prompt plugin protocol handler default apps wrong window">
+              <CheckBox x:Name="ChatGptLinkSwitch" Style="{StaticResource Switch}" IsChecked="{Binding ChatGptLinks.IsTaken}" IsEnabled="{Binding ChatGptLinks.CanTake}" />
+              <local:SettingLine.Below>
+                <StackPanel Margin="0,8,0,0">
+                  <local:CautionText Text="All links of ChatGPT then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose ChatGPT in Windows again." />
+                  <local:LinkStepsBox x:Name="ChatGptLinkPart" DataContext="{Binding ChatGptLinks}" />
+                </StackPanel>
+              </local:SettingLine.Below>
+            </local:SettingLine>
             <local:SettingLine Text="Ask which Antigravity a link is for" Info="After a sign-in, and with buttons on some websites, the browser hands an antigravity link to Windows. Windows gives it to your usual Antigravity, whichever account you meant. With this on, OmniGraft gets these links, asks which open account is meant, and passes the link on. It never saves, logs or shows one. While only your usual Antigravity is open, nothing is asked."
                          Note="For sign-ins, and for websites that open Antigravity, while several accounts are open" Words="login prompt protocol handler default apps wrong window">
               <CheckBox x:Name="AntigravityLinkSwitch" Style="{StaticResource Switch}" IsChecked="{Binding AntigravityLinks.IsTaken}" IsEnabled="{Binding AntigravityLinks.CanTake}" />

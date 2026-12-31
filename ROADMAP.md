@@ -106,6 +106,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.49 | Links of Claude set up in two clicks | Done |
 | 0.7.50 | Updates of ChatGPT and Antigravity that respect your work | Done |
 | 0.7.51 | Links that open the right Antigravity | Done |
+| 0.7.52 | Links that open the right ChatGPT | Done |
 | 0.8 | The app itself, your accounts and closer looks | 54 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
@@ -790,6 +791,10 @@ Tried with made-up accounts only so far, not with real ones.
 ## 0.7.51: Links that open the right Antigravity
 
 - [x] **Ask which Antigravity a link is for**: The end of a sign-in, and websites that open Antigravity, reach the account you mean and not always the main one. Off at first, and offered with a second Antigravity account.
+
+## 0.7.52: Links that open the right ChatGPT
+
+- [x] **Ask which ChatGPT a link is for**: Websites that open ChatGPT, and the way back after connecting a service or paying, reach the account you mean and not always the main one. Off at first, and offered with a second ChatGPT account. With this, every app that OmniGraft opens has it.
 
 ## 0.8: The app itself, your accounts and closer looks
 

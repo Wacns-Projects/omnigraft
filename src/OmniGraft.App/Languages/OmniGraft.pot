@@ -1747,20 +1747,24 @@ msgstr ""
 msgid "If you cancel, nothing is passed on, and you can start again in Claude."
 msgstr ""
 
+#. {0}: name
 #: AppLinkDialog.xaml.cs
-msgid "Antigravity link"
+msgid "{0} link"
 msgstr ""
 
+#. {0}: name
 #: AppLinkDialog.xaml.cs
-msgid "Which Antigravity is this link for?"
+msgid "Which {0} is this link for?"
 msgstr ""
 
+#. {0}: name
 #: AppLinkDialog.xaml.cs
-msgid "Your browser opens Antigravity, such as after a sign-in or with a prompt from a website. More than one account is open, and the link doesn’t say which is meant."
+msgid "Your browser opens {0}, such as after a sign-in or with a prompt from a website. More than one account is open, and the link doesn’t say which is meant."
 msgstr ""
 
+#. {0}: name
 #: AppLinkDialog.xaml.cs
-msgid "After a sign-in, choose the window you came from. If you clicked nothing that should open Antigravity, cancel."
+msgid "After a sign-in, choose the window you came from. If you clicked nothing that should open {0}, cancel."
 msgstr ""
 
 #: AppLinkDialog.xaml.cs
@@ -18613,6 +18617,28 @@ msgstr ""
 
 #: SettingsPage.xaml
 msgid "All links of Claude then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Claude in Windows again."
+msgstr ""
+
+#. It is a name.
+#: SettingsPage.xaml
+msgid "Ask which ChatGPT a link is for"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "With buttons on some websites, and after connecting a service or paying, the browser hands a codex link to Windows. Windows gives it to your usual ChatGPT, whichever account you meant. With this on, OmniGraft gets these links, asks which open account is meant, and passes the link on. It never saves, logs or shows one. While only your usual ChatGPT is open, nothing is asked."
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "For websites that open ChatGPT, and the way back after connecting a service, while several accounts are open"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "login codex prompt plugin protocol handler default apps wrong window"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "All links of ChatGPT then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose ChatGPT in Windows again."
 msgstr ""
 
 #. It is a name.

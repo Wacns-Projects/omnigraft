@@ -206,9 +206,9 @@ public static class Launcher
         using var process = Start(start);
     }
 
-    /// As Claude tells Windows to start it with one, and Antigravity takes it so too: nothing after the two lines counts as an option.
+    /// As Claude tells Windows to start it with one, and Antigravity takes it so too: nothing after the two lines counts as an option. ChatGPT has a word of its own for that, and takes the link only when it is last.
     internal static LaunchPlan WithLink(LaunchPlan plan, string? link) => link is null ? plan
-        : AppLinks.KindOf(link) == AppLinkKind.Invalid ? throw new GraftException(Phrase.Of("This link can’t be opened.")) : plan with { Arguments = [.. plan.Arguments, "--", link] };
+        : AppLinks.KindOf(link) == AppLinkKind.Invalid ? throw new GraftException(Phrase.Of("This link can’t be opened.")) : plan with { Arguments = [.. plan.Arguments, AppLinks.AppOf(link) == Provider.ChatGpt ? "--single-argument" : "--", link] };
 
     /// Windows hands the folder we are in to the programs we open, and nobody can move or delete it while they run.
     /// In our own folder that kept an open Claude from letting an update of OmniGraft in.

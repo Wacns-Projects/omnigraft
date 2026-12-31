@@ -46,12 +46,15 @@ internal sealed partial class LiveBackend
 internal sealed partial class MainModel
 {
     public LinksModel ClaudeLinks { get; }
+    public LinksModel ChatGptLinks { get; }
     public LinksModel AntigravityLinks { get; }
+    /// In the order in which they are offered.
+    public IReadOnlyList<LinksModel> AllLinks => [ClaudeLinks, ChatGptLinks, AntigravityLinks];
 
     /// For whenever the window comes to the front: nobody hears of it unless something is new.
-    public void LookAgainAtLinks() { if (ClaudeLinks.IsNew || AntigravityLinks.IsNew) LookAtLinks(); }
-    /// Together, as the card of one waits for that of the other.
-    public void LookAtLinks() { ClaudeLinks.Look(); AntigravityLinks.Look(); }
+    public void LookAgainAtLinks() { if (AllLinks.Any(l => l.IsNew)) LookAtLinks(); }
+    /// Together, as the card of one waits for those before it.
+    public void LookAtLinks() { foreach (var links in AllLinks) links.Look(); }
 }
 
 /// <summary>The links of one app: whether OmniGraft gets them, which step is left, and the card on the Accounts page that offers it.</summary>
@@ -115,7 +118,7 @@ internal sealed class LinksModel(MainModel model, IBackend backend, Provider app
     }
 
     /// The offer on the Accounts page, for whoever has several accounts of the app. "" for none. Never two at a time.
-    public string Card => !model.ShowsList || !model.AllRows.Any(r => r is { IsExtra: true, OpensApart: true } && r.Account.Provider == app) || app != Provider.Claude && model.ClaudeLinks.Card.Length > 0 ? ""
+    public string Card => !model.ShowsList || !model.AllRows.Any(r => r is { IsExtra: true, OpensApart: true } && r.Account.Provider == app) || model.AllLinks.TakeWhile(l => l != this).Any(l => l.Card.Length > 0) ? ""
         : IsDone ? app == Provider.Claude ? Phrase.Of("Done. After a sign-in to Claude in the browser, OmniGraft now asks which open account it is for.")
             : Phrase.Of($"Done. When a link opens {name}, OmniGraft now asks which open account it is for.")
         : IsAnswered || !CanTake || AreOurs != false || !MayOffer ? ""
@@ -141,11 +144,13 @@ internal sealed class LinksModel(MainModel model, IBackend backend, Provider app
 
     private bool IsAnswered
     {
-        get => app == Provider.Claude ? model.Settings.LinksAnswered : model.Settings.AntigravityLinksAnswered;
+        get => app switch { Provider.Claude => model.Settings.LinksAnswered, Provider.ChatGpt => model.Settings.ChatGptLinksAnswered, _ => model.Settings.AntigravityLinksAnswered };
         set
         {
             if (IsAnswered == value) return;
-            if (app == Provider.Claude) model.Settings.LinksAnswered = value; else model.Settings.AntigravityLinksAnswered = value;
+            if (app == Provider.Claude) model.Settings.LinksAnswered = value;
+            else if (app == Provider.ChatGpt) model.Settings.ChatGptLinksAnswered = value;
+            else model.Settings.AntigravityLinksAnswered = value;
             model.SaveSettings();
         }
     }

@@ -9,8 +9,8 @@ namespace OmniGraft.App;
 // Where a program is offered follows LinkRegistration.cs in Claude Graft, (c) 2026 Aaditya Vitthal More, MIT.
 internal sealed class AppLinkType
 {
-    public static readonly AppLinkType Claude = new(Provider.Claude), Antigravity = new(Provider.Antigravity);
-    public static readonly IReadOnlyList<AppLinkType> All = [Claude, Antigravity];
+    public static readonly AppLinkType Claude = new(Provider.Claude), ChatGpt = new(Provider.ChatGpt), Antigravity = new(Provider.Antigravity);
+    public static readonly IReadOnlyList<AppLinkType> All = [Claude, ChatGpt, Antigravity];
     public static AppLinkType Of(Provider app) => All.First(t => t.app == app);
 
     private readonly Provider app;
@@ -61,7 +61,7 @@ internal sealed class AppLinkType
         Tell(root);
     }
 
-    /// Takes out all that Offer wrote, if it is this program's. Windows then goes back to the app, or asks once. The links of the other app stay.
+    /// Takes out all that Offer wrote, if it is this program's. Windows then goes back to the app, or asks once. The links of the other apps stay.
     public void Remove(string exe, string root = Usual)
     {
         if (Said(root) is not { } said || ExeOf(said) is not { } its || !Files.Same(its, exe)) return;

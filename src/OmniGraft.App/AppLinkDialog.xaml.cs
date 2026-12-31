@@ -16,6 +16,7 @@ internal partial class AppLinkDialog : Window
     public AppLinkDialog(MainModel model, Provider app, IReadOnlyList<Account> waiting)
     {
         (this.model, this.app, this.waiting) = (model, app, waiting);
+        var name = Providers.Label(app);
         InitializeComponent();
         Languages.Dress(this);
         (Title, Question.Text, Intro.Text, Caution.Text, CancelText.Text) = app == Provider.Claude
@@ -23,9 +24,9 @@ internal partial class AppLinkDialog : Window
                 Phrase.Of("Your browser has an answer for Claude, such as a sign-in. More than one Claude can have asked for it, and the link doesn’t say which."),
                 Phrase.Of("Choose only the window you came from. Another one could be signed in to the wrong account."),
                 Phrase.Of("If you cancel, nothing is passed on, and you can start again in Claude."))
-            : (Phrase.Of("Antigravity link"), Phrase.Of("Which Antigravity is this link for?"),
-                Phrase.Of("Your browser opens Antigravity, such as after a sign-in or with a prompt from a website. More than one account is open, and the link doesn’t say which is meant."),
-                Phrase.Of("After a sign-in, choose the window you came from. If you clicked nothing that should open Antigravity, cancel."),
+            : (Phrase.Of($"{name} link"), Phrase.Of($"Which {name} is this link for?"),
+                Phrase.Of($"Your browser opens {name}, such as after a sign-in or with a prompt from a website. More than one account is open, and the link doesn’t say which is meant."),
+                Phrase.Of($"After a sign-in, choose the window you came from. If you clicked nothing that should open {name}, cancel."),
                 Phrase.Of("If you cancel, nothing is passed on, and you can use the link again."));
         AutomationProperties.SetName(Choices, Question.Text);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
