@@ -145,7 +145,7 @@ internal abstract partial class ChatReader
 {
     protected static string OnlyWithItsChat => Phrase.Of("A helper agent did this work, so it can’t be continued by itself. Continue the conversation that started it.");
 
-    public static ChatReader For(Account home) => home.IsExport ? new ExportedChats() : For(home.Provider);
+    public static ChatReader For(Account home) => home.IsExport ? new ExportedChats() : GrokBot.Is(home) ? new GrokBotChats() : For(home.Provider);
 
     public static ChatReader For(Provider provider) => provider switch
     {

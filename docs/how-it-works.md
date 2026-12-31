@@ -1071,6 +1071,11 @@ Its chats count under **Usage and cost**, like those of any account.
 Folders of Codex, such as `.codex-work` with an `auth.json` in it, can be added too. OmniGraft asks nobody about those: Codex could renew the sign-in then, which signs out whoever else has a copy of it.
 It reads the limits that Codex wrote into the newest conversations there each time it was used, and says from when they are.
 
+**The Grok Bot app** is found too, by its folder `%APPDATA%\Grok Bot`, and shows as an account of its own beside Grok Build. It keeps its state in files whose names are keys in Base32.
+OmniGraft goes by the names and opens only four kinds: who is signed in (an ID, no name), the weekly limit, the list of bots, and the conversations with them. It never opens the ones with secrets, drafts or cookies, and asks nobody.
+The limit is the one the app saw when it last looked, and shows with its age. After a reset, or while a team is chosen there, none is shown. Of each conversation the app keeps about the last 200 entries on this PC, so older parts are missing,
+and it can only be read here. Where the app asked for a secret, only the label shows. No tokens are counted, as the app writes none down. All of this is from what other public tools describe, and was tried with made-up files only.
+
 OmniGraft only reads there. It has no Open button, terminal, shortcut or Start menu entry for such an account, doesn't look
 whether it is open, and never signs in there. The `open`, `close`, `run`, `login` and `shortcut` commands refuse
 it, and so do `remove --delete-data` and `remove --for-good`. Removing it takes it off the list, with its past limits and token counts, and leaves the folder as it is.
