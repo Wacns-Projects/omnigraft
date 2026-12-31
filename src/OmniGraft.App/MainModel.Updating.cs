@@ -289,7 +289,7 @@ internal sealed partial class MainModel
             {
                 if (await StillBusyAsync() is { } busy) throw new GraftException(SaidBusy(busy));
                 // Only after that wait, as a session can begin during it.
-                if (await Task.Run(() => backend.IsCommandInUse)) throw new StillRunsException("OmniGraft");
+                if (await Task.Run(() => backend.IsCommandInUse)) throw new StillRunsException();
                 if (WhyBusy() is { } why) throw new GraftException(SaidBusy(why));
             }
             // From here on it can't be cancelled any more.
@@ -309,8 +309,7 @@ internal sealed partial class MainModel
         {
             ForgetInstalling();
             UpdateOffer = Offered(version);
-            var runs = e as StillRunsException;
-            SayUpdate(runs?.Shown ?? Problem.Describe(e, Phrase.Of("The update couldn’t be installed.")), true, runs is null ? null : () => runs.Shown);
+            SayUpdate(Problem.Describe(e, Phrase.Of("The update couldn’t be installed.")), true);
             _ = Asks.StartAgainAsync();
         }
         finally

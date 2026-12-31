@@ -151,6 +151,7 @@ internal partial class DemoBackend : IBackend
             "ChatGpt/default" or "ChatGpt/laptop" => Both(35, 3.3, 64, 2.2, "Plus", new(2, now.AddDays(12))),
             "ChatGpt/work" => throw new GraftException(Phrase.Of("ChatGPT didn't answer. Check your connection; OmniGraft tries again by itself.")),
             "Grok/work" => new([new("Weekly", 62, now.AddDays(2.6), TimeSpan.FromDays(7))], "SuperGrok") { AsOf = now.AddHours(-3) },
+            "Grok/grok-bot" => new([new("Weekly", 52, now.AddDays(3), TimeSpan.FromDays(7))], "Grok Bot") { AsOf = now.AddHours(-5) },
             "Grok/default" => throw new NotNotedException(Usage.GrokUnused),
             _ when HasMany && a.Provider != Provider.Antigravity => Both(20 + Id(a).Length * 3 % 80, 2 + Id(a).Length % 3, 15 + Id(a).Length * 7 % 80, 1 + Id(a).Length % 6, "Pro"),
             _ => Both(88, 4.1, 91, 6),
@@ -268,9 +269,11 @@ internal partial class DemoBackend : IBackend
 
     public void BringLogin(Account account, Offer offer) { }
 
-    private readonly List<string> signIns = [@"C:\Users\you\.claude-client", @"C:\Users\you\.claude-night-shift"];
+    internal const string GrokBotFolder = @"C:\Users\you\AppData\Roaming\Grok Bot";
+    private readonly List<string> signIns = [@"C:\Users\you\.claude-client", @"C:\Users\you\.claude-night-shift", GrokBotFolder];
     public IReadOnlyList<string> FindSignIns() { lock (gate) return signIns.Where(f => accounts.All(a => a.DataDir != f)).ToList(); }
     public Account Watch(string folder) =>
+        folder == GrokBotFolder ? Insert(Made(Provider.Grok, Check(Provider.Grok, "grok-bot")) with { Imported = true, LimitsOnly = true, DataDir = folder, HomeDir = folder }) :
         Insert(Made(Provider.Claude, Check(Provider.Claude, System.IO.Path.GetFileName(folder).Trim('.'))) with { Imported = true, LimitsOnly = true, DataDir = folder, HomeDir = folder });
 
     public PersonsFolder LookAtFolder(Provider app, string folder) => new(app, folder, 14, true, true);

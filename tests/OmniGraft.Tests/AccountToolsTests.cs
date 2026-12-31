@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using OmniGraft.Core;
 using Xunit;
@@ -42,6 +43,50 @@ public sealed class AccountToolsTests : IDisposable
         // The address stays in the other tool.
         Assert.All(Find(), f => Assert.DoesNotContain("@", f.Login.Name + f.Login.Source));
         Assert.True(Find().Single(f => f.Login.Name == "zoe").Login.FromEmail);
+    }
+
+    private void Data(string[] rows, params string[] parts)
+    {
+        var file = Path.Combine([home, .. parts]);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        Assert.Equal(0, sqlite3_open_v2(Encoding.UTF8.GetBytes(file + '\0'), out var connection, 6, 0));
+        try { foreach (var sql in rows) Assert.Equal(0, sqlite3_exec(connection, Encoding.UTF8.GetBytes(sql + '\0'), 0, 0, 0)); }
+        finally { sqlite3_close_v2(connection); }
+    }
+
+    [DllImport("winsqlite3.dll")] private static extern int sqlite3_open_v2(byte[] file, out nint connection, int flags, nint system);
+    [DllImport("winsqlite3.dll")] private static extern int sqlite3_exec(nint connection, byte[] sql, nint use, nint data, nint error);
+    [DllImport("winsqlite3.dll")] private static extern int sqlite3_close_v2(nint connection);
+
+    [Fact]
+    public void Cards_of_CC_Switch_come_by_name_and_services_with_a_key_do_not()
+    {
+        static string Card(string id, string app, string name, int current = 0) => $"INSERT INTO providers VALUES ('{id}', '{app}', '{name}', '{{\"key\":\"never\"}}', 1, 1, {current})";
+        Data(["CREATE TABLE providers (id TEXT, app_type TEXT, name TEXT, settings_config TEXT, sort_index INTEGER, created_at INTEGER, is_current BOOLEAN)",
+            Card("claude-official-acct-0123456789abcdef", "claude", "Claude Official (jo@example.com)"), Card("codex-official-acct-0123456789abcdef", "codex", "OpenAI Official (al@example.com)", 1),
+            Card("codex-official-acct-1123456789abcdef", "codex", "Studio (EU)"), Card("grokbuild-official-acct-0123456789abcdef", "grokbuild", "Grok Official (kim@example.com)"),
+            Card("copilot-official-acct-0123456789abcdef", "copilot", "Other (no@example.com)"), Card("claude-official", "claude", "Claude Official"), Card("my-service", "claude", "A service")], ".cc-switch", "cc-switch.db");
+        Assert.Equal([("CC Switch", Provider.Claude, "jo"), ("CC Switch", Provider.ChatGpt, "Studio (EU)"), ("CC Switch", Provider.Grok, "kim")], Find().Select(f => (f.Tool, f.Login.Provider, f.Login.Name)));
+        Assert.All(Find(), f => Assert.True(f.Login.File is null && !(f.Login.Name + f.Login.Source).Contains('@')));
+        Assert.Equal([true, false, true], Find().Select(f => f.Login.FromEmail));
+    }
+
+    [Fact]
+    public void Lists_of_Cockpit_Tools_are_read_in_both_forms_and_where_the_person_put_them()
+    {
+        const string Old = """{"version":"1","current_account_id":"a","accounts":[{"id":"a","email":"now@example.com"},{"id":"b","email":"old@example.com","name":"Jo"}]}""";
+        Put(Old, ".cockpit_tools", "accounts.json");
+        Put(Old, ".cockpit_tools", "codex_accounts.json");
+        Put("""{"accounts":[{"id":"c","email":"cla@example.com"},{"id":"k","email":"api-key-1"}]}""", ".cockpit_tools", "claude_accounts.json");
+        Data(["CREATE TABLE summaries (source INTEGER, position INTEGER, account_id TEXT, email TEXT)", "CREATE TABLE account_index_state (singleton INTEGER, state TEXT)",
+            """INSERT INTO account_index_state VALUES (1, '{"source":1,"current_id":"x"}')""", "INSERT INTO summaries VALUES (1, 0, 'x', 'used@example.com'), (1, 1, 'y', 'new@example.com'), (0, 0, 'z', 'before@example.com')"], ".cockpit_tools", "codex_accounts.sqlite");
+        Assert.Equal([(Provider.Antigravity, "old"), (Provider.ChatGpt, "new"), (Provider.Claude, "cla")], Find().Select(f => (f.Login.Provider, f.Login.Name)));
+        Assert.All(Find(), f => Assert.Equal(("Cockpit Tools", true), (f.Tool, f.Login.File is null)));
+        // One ID in two lists is two accounts.
+        Assert.Equal(3, Find().Select(f => f.Login.Source).Distinct().Count());
+        Put("""{"accounts":[{"id":"m","email":"moved@example.com"}]}""", "elsewhere", "accounts.json");
+        Put(System.Text.Json.JsonSerializer.Serialize(Path.Combine(home, "elsewhere")), ".cockpit_tools-data-root.json");
+        Assert.Equal("moved", Assert.Single(Find()).Login.Name);
     }
 
     [Fact]

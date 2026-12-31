@@ -106,6 +106,20 @@ try {
 
     # Then the word omnigraft itself.
     $null = Invoke-Graft alias omnigraft
+    # Its sessions run from a folder of their own, so the program can be replaced meanwhile, as an update does.
+    $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $words 'omnigraft.exe'), 'run codex work wait')
+    $start.RedirectStandardInput = $start.RedirectStandardOutput = $start.CreateNoWindow = $true
+    $running = [Diagnostics.Process]::Start($start)
+    Assert-That ($running.StandardOutput.ReadLine() -like '*wait') "omnigraft run didn't start its command."
+    $session = @(Get-ChildItem "$data\session-programs" -Recurse -File)
+    Assert-That ($session.Count -eq 1 -and $session[0].Name -eq 'omnigraft.exe') "a session should have its own program, but there is [$($session.FullName)]."
+    Copy-Item $Program "$Folder\app\new.exe"
+    foreach ($attempt in 1..20) { try { Remove-Item $Program; break } catch [IO.IOException] { if ($attempt -eq 20) { throw }; Start-Sleep -Milliseconds 250 } }
+    Rename-Item "$Folder\app\new.exe" 'omnigraft.exe'
+    # What the window does after an update: the file of the word that still waits is taken away.
+    $null = Invoke-Graft alias omnigraft --remove
+    $null = Invoke-Graft alias omnigraft
+    Stop-Word $running
     $said = cmd /d /c 'omnigraft mcp --setup' | Out-String
     Assert-That ($LASTEXITCODE -eq 0 -and $said.Contains('omnigraft.exe') -and -not $said.Contains('short-commands')) "omnigraft by its word ended with $LASTEXITCODE and said: $said"
     $said = cmd /d /c 'omnigraft alias omnigraft --remove' | Out-String

@@ -12,12 +12,8 @@ using Velopack.Sources;
 
 namespace OmniGraft.App;
 
-/// <summary>An update waits for a command. The word of an account's own command says whose it is, also when it hasn't the name in it.</summary>
-internal sealed class StillRunsException(string word) : GraftException(Text(Phrase.Of($"The {word} command is still running in a terminal.")))
-{
-    private static string Text(string what) => $"{what} {Phrase.Of("Finish there and close it, then install the update.")}";
-    public string Shown => HiddenNames.Hides && word != ShortCommands.Itself ? Text(Phrase.Of("A short command is still running in a terminal.")) : Message;
-}
+/// <summary>An update waits for a command that runs from the folder it replaces.</summary>
+internal sealed class StillRunsException() : GraftException(Phrase.Of("The omnigraft command is still running in a terminal.") + " " + Phrase.Of("Finish there and close it, then install the update."));
 
 /// <summary>GitHub gave no answer, so nothing is known about what is out now.</summary>
 internal sealed class NoConnectionException(string message) : GraftException(message);
@@ -29,9 +25,8 @@ internal sealed class ReleaseSource(Func<bool> withTests, IFileDownloader downlo
 }
 
 /// <summary>New versions, from the releases of the project on GitHub. Nothing about the person or their accounts is sent.</summary>
-/// <param name="shorts">The short commands that run now, with their processes.</param>
 /// <param name="source">Only for tests.</param>
-internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyList<(string Word, int Process)>>? shorts = null, IUpdateSource? source = null)
+internal sealed class Updates(IVelopackLocator? locator = null, IUpdateSource? source = null)
 {
     public const string Project = Releases.Project;
     /// What the last check was asked for. A download belongs to that.
@@ -122,7 +117,7 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
         var command = Path.Combine(Folder, "cli");
         if (!byItself) StopIfInUse(command, ConsoleHelper.Shared);
         // Begun since the first look. Those that end when asked aren't asked, as their session doesn't start them again.
-        else if (IsInUse(command, ConsoleHelper.Shared) || OthersRun(Folder)) throw new StillRunsException("OmniGraft");
+        else if (IsInUse(command, ConsoleHelper.Shared) || OthersRun(Folder)) throw new StillRunsException();
         manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException(Phrase.Of("Check for updates first.")), silent: true, restart: true, Options.AfterUpdate(withWindow, minimized, behind));
     }
 
@@ -159,8 +154,8 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
     {
         using var rests = helper?.Rest();
         // Our own helper needs a moment to be gone.
-        for (var wait = 0; wait < 10 && WordInUse(folder, which) is not null; wait++) Thread.Sleep(100);
-        return WordInUse(folder, which) is not null;
+        for (var wait = 0; wait < 10 && InUse(folder, which); wait++) Thread.Sleep(100);
+        return InUse(folder, which);
     }
 
     /// Installing ends everything that runs from the program's folder, which would cut off a session in a terminal.
@@ -169,23 +164,19 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
         using var rests = helper?.Rest();
         // First those of a person, because nothing starts the ones that stay with sessions again if there is no update then.
         // Those that asked something were handed back just now, and need a moment to end.
-        if (StillInUse(process => !CommandLine.EndsWhenAsked(process), 10) is { } word) throw InTerminal(word);
+        if (StillInUse(process => !CommandLine.EndsWhenAsked(process), 10)) throw new StillRunsException();
         // New ones end at once for as long as this is held.
         using var ends = HookListen.EndAll(Path.Combine(folder, "omnigraft.exe"));
-        if (StillInUse(null, 20) is { } other) throw InTerminal(other);
+        if (StillInUse(null, 20)) throw new StillRunsException();
 
-        string? StillInUse(Func<int, bool>? which, int waits)
+        bool StillInUse(Func<int, bool>? which, int waits)
         {
-            for (var wait = 0; wait < waits && WordInUse(folder, which) is not null; wait++) Thread.Sleep(100);
-            return WordInUse(folder, which);
+            for (var wait = 0; wait < waits && InUse(folder, which); wait++) Thread.Sleep(100);
+            return InUse(folder, which);
         }
-        static StillRunsException InTerminal(string word) => new(word);
     }
 
-    /// What the person typed for the command that still runs, or null. What stands behind a short command is for the maker's command, so that one never ends when asked.
-    internal string? WordInUse(string folder, Func<int, bool>? which = null) => InUse(folder, which) ? ShortCommands.Itself
-        : shorts?.Invoke().Where(s => !s.Word.Equals(ShortCommands.Itself, StringComparison.OrdinalIgnoreCase) || which?.Invoke(s.Process) != false).Select(s => s.Word).FirstOrDefault();
-
+    /// Whether an omnigraft command runs from this folder. Short commands and sessions run from others, which no update touches. See SessionProgram.
     internal static bool InUse(string folder, Func<int, bool>? which = null, string name = ShortCommands.Itself)
     {
         var start = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;

@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.8.1
+
+- **Updates install while you work in a terminal.** An `omnigraft` session that was open held every update back. Now the update goes ahead, the session goes on with the version it began with, and the next one gets the new version. An update still waits for `omnigraft screen` and `omnigraft mcp`.
+- **Choose what Antigravity may do without asking.** Under **Terminal options**, an added account can be set to ask before changes, ask before every step, or only read and plan. Until now this was there for the other apps only.
+- **Grok Bot’s limit and conversations.** If you use the Grok Bot app, OmniGraft can show its weekly limit and the newest part of each conversation, as the app last saved them on this PC. Add it under **Settings > Accounts and files > Other folders**. It can only be read there.
+- **Settings on several PCs can go through S3**, such as Amazon S3, Cloudflare R2, Backblaze B2 or MinIO, besides WebDAV.
+- **Accounts from CC Switch and Cockpit Tools** can be brought in by name, also with `omnigraft import other-tools`. You sign in once more for each.
+- **One link for the newest installer.** Each release now also has it as `OmniGraft-Setup.exe`, so that a link to it never gets old.
+
 ## 0.8.0
 
 **Going on with another account**

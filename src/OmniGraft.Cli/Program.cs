@@ -27,7 +27,9 @@ if (args is [TabCompletion.Command, ..])
 
 // Started by the word omnigraft in the same folder. The installed program does the work: what it writes down for others must lead there, it needs
 // the files beside it, and a file that is taken away while its program runs can't be read from any more.
-if (ShortCommands.InstalledFor(Environment.ProcessPath) is { } installed) return Launcher.HandOn(installed, args);
+// A session needs none of that. It runs where no update replaces it, and this one only waits for its end.
+if (ShortCommands.InstalledFor(Environment.ProcessPath) is { } installed)
+    return Launcher.HandOn(SessionProgram.Starts(args) ? SessionProgram.For(Path.GetDirectoryName(Path.GetDirectoryName(Environment.ProcessPath))!, installed) : installed, args);
 
 // Claude Code calls this, not a person. It ends well whatever happens, because any other end could count as an answer.
 if (args is ["hook", ..])

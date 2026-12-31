@@ -72,6 +72,8 @@ AccountStore.Found
 CodexConfig
 CodexThreads
 OtherSignIns
+GrokBot
+GrokBotChats
 SameChats
 WindowsApp
 LeftBehind

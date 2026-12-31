@@ -47,6 +47,7 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         {
             // On a drive that isn't connected, nobody has signed out.
             if (TokenPlaces.IsGone(account)) return Unknown;
+            if (GrokBot.Is(account)) return GrokBot.SignInOf(account.HomeDir!);
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             return account.Provider switch
             {

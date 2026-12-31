@@ -103,9 +103,9 @@ internal sealed class SyncModel(ISettingsSync files, Func<Settings> settings, Fu
     /// How a folder is called on screen.
     public string Named(string folder) => files.Named(folder) ?? HiddenNames.Folder(folder);
     /// Hands back the folder that stands for the one at the storage service, or why it can't be used.
-    public async Task<(string Folder, string Problem)> ConnectAsync(string address, string user, string password)
+    public async Task<(string Folder, string Problem)> ConnectAsync(string address, string user, string password, string? region = null)
     {
-        try { return (await Task.Run(() => files.Connect(address, user, password), quit), ""); }
+        try { return (await Task.Run(() => files.Connect(address, user, password, region), quit), ""); }
         catch (Exception e) when (e is not OutOfMemoryException) { return ("", Problem.Describe(e, Phrase.Of("The storage service couldn’t be set up."))); }
     }
     public string Note => IsOn ? files.Named(Folder) is { } host ? Phrase.Of($"Through a folder at {host}") : Phrase.Of($"Through the folder {HiddenNames.Folder(Folder)}") : Phrase.Of("Through a folder that OneDrive, Dropbox, Google Drive or another program of yours keeps the same on your PCs, or through a storage service such as Nextcloud. You see first what goes along.");

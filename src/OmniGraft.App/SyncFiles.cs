@@ -33,7 +33,7 @@ internal interface ISettingsSync
     /// The storage service that this folder is a copy of, or null for a folder of this PC.
     string? Named(string folder) => null;
     /// Sets up a folder at a storage service and hands back the one here that stands for it.
-    string Connect(string address, string user, string password) => throw new GraftException(Phrase.Of("The demo changes nothing on this PC."));
+    string Connect(string address, string user, string password, string? region) => throw new GraftException(Phrase.Of("The demo changes nothing on this PC."));
     /// The person agreed to this folder. Hands back the one to use from now on, and forgets another service that was only typed. "" when nothing was agreed to.
     string Keep(string folder) => folder;
 }

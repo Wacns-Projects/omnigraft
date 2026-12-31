@@ -8325,6 +8325,7 @@ msgstr ""
 #: ProxyDialog.xaml
 #: SecretRules.cs
 #: StorageServiceDialog.xaml
+#: StorageServiceDialog.xaml.cs
 msgid "Password"
 msgstr ""
 
@@ -8447,6 +8448,7 @@ msgstr ""
 #: ProxyDialog.xaml
 #: StartDialog.xaml
 #: StorageServiceDialog.xaml
+#: StorageServiceDialog.xaml.cs
 #: SubscriptionDialog.xaml
 msgid "Name"
 msgstr ""
@@ -17063,6 +17065,10 @@ msgid "{0}’s own account"
 msgstr ""
 
 #: Rows.cs
+msgid "Limit and conversations of the Grok Bot app"
+msgstr ""
+
+#: Rows.cs
 msgid "Limits only, from another folder"
 msgstr ""
 
@@ -19579,7 +19585,7 @@ msgid "Sign-ins in other folders"
 msgstr ""
 
 #: SettingsPage.xaml
-msgid "Some tools keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work. OmniGraft can show its limits in your list. It only reads there, and never opens or signs in to such an account."
+msgid "Some tools keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work, and the Grok Bot app has its own. OmniGraft can show their limits in your list. It only reads there, and never opens or signs in to such an account."
 msgstr ""
 
 #: SettingsPage.xaml
@@ -20785,12 +20791,12 @@ msgstr ""
 
 #. It is a name.
 #: SignInsDialog.xaml
-msgid "Other tools can keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work. OmniGraft can show its limits in the list of accounts."
+msgid "Other tools can keep a sign-in of Claude or Codex in a folder of their own, such as .claude-work. OmniGraft can show its limits in the list of accounts, and those of the Grok Bot app too."
 msgstr ""
 
 #. It is a name.
 #: SignInsDialog.xaml
-msgid "For Claude it checks the usage with that sign-in. For Codex it reads only what was noted there when it was last used. The chats there count for Usage and cost. It never signs in there or changes the folder."
+msgid "For Claude it checks the usage with that sign-in. For Codex it reads only what was noted there when it was last used. The chats there count for Usage and cost. Of Grok Bot it shows the weekly limit and the newest part of each conversation, as the app last wrote them down. It never signs in there or changes the folder."
 msgstr ""
 
 #. It is a name.
@@ -20813,7 +20819,7 @@ msgid "Show limits of {0}"
 msgstr ""
 
 #: SignInsDialog.xaml.cs
-msgid "Choose a folder with a Claude sign-in"
+msgid "Choose a folder with a sign-in"
 msgstr ""
 
 #: SignInsDialog.xaml.cs
@@ -22133,11 +22139,26 @@ msgstr ""
 
 #. It is a heading.
 #: StorageServiceDialog.xaml
-msgid "WebDAV"
+msgid "Your storage service"
+msgstr ""
+
+#. It is a name.
+#: StorageServiceDialog.xaml
+msgid "It speaks"
 msgstr ""
 
 #: StorageServiceDialog.xaml
-msgid "Nextcloud, ownCloud and many others have such an address in their settings. OmniGraft sends only its small files there. The password is encrypted for your Windows account and goes only to this address."
+msgid "Its settings say which"
+msgstr ""
+
+#. It is a choice.
+#: StorageServiceDialog.xaml
+msgid "WebDAV"
+msgstr ""
+
+#. It is a choice.
+#: StorageServiceDialog.xaml
+msgid "S3"
 msgstr ""
 
 #. It is a name.
@@ -22145,17 +22166,50 @@ msgstr ""
 msgid "Address of the folder"
 msgstr ""
 
+#. It is a name.
 #: StorageServiceDialog.xaml
-msgid "Such as https://cloud.example.com/remote.php/dav/files/me/OmniGraft"
+msgid "Region"
 msgstr ""
 
 #: StorageServiceDialog.xaml
-msgid "Best an app password, which you can take back at the service"
+msgid "Such as eu-central-1, or auto. Left empty, it is the one in the address, or us-east-1, which most other services take."
 msgstr ""
 
 #. It is a button.
 #: StorageServiceDialog.xaml
 msgid "Connect"
+msgstr ""
+
+#: StorageServiceDialog.xaml.cs
+msgid "Access key ID"
+msgstr ""
+
+#: StorageServiceDialog.xaml.cs
+msgid "Secret access key"
+msgstr ""
+
+#: StorageServiceDialog.xaml.cs
+msgid "The server, the bucket and a folder, such as https://s3.eu-central-1.amazonaws.com/my-bucket/OmniGraft"
+msgstr ""
+
+#: StorageServiceDialog.xaml.cs
+msgid "Such as https://cloud.example.com/remote.php/dav/files/me/OmniGraft"
+msgstr ""
+
+#: StorageServiceDialog.xaml.cs
+msgid "Best use a key that may only read, write, delete and list in this bucket"
+msgstr ""
+
+#: StorageServiceDialog.xaml.cs
+msgid "Best an app password, which you can take back at the service"
+msgstr ""
+
+#: StorageServiceDialog.xaml.cs
+msgid "Amazon S3, Cloudflare R2, Backblaze B2, MinIO and many others. OmniGraft sends only its small files there. The secret is encrypted for your Windows account and never sent: each request is signed with it."
+msgstr ""
+
+#: StorageServiceDialog.xaml.cs
+msgid "Nextcloud, ownCloud and many others have such an address in their settings. OmniGraft sends only its small files there. The password is encrypted for your Windows account and goes only to this address."
 msgstr ""
 
 #: StorageServiceDialog.xaml.cs
@@ -22672,7 +22726,7 @@ msgid "Use a storage service…"
 msgstr ""
 
 #: SyncDialog.xaml
-msgid "Use a storage service with WebDAV"
+msgid "Use a storage service with WebDAV or S3"
 msgstr ""
 
 #. It is a name.
@@ -24206,13 +24260,12 @@ msgstr ""
 msgid "Downloading"
 msgstr ""
 
-#. {0}: word
 #: Updates.cs
-msgid "The {0} command is still running in a terminal."
+msgid "The omnigraft command is still running in a terminal."
 msgstr ""
 
 #: Updates.cs
-msgid "A short command is still running in a terminal."
+msgid "Finish there and close it, then install the update."
 msgstr ""
 
 #. {0}: page
@@ -24248,10 +24301,6 @@ msgstr ""
 
 #: Updates.cs
 msgid "The update couldn't be downloaded. Check your connection, then try again."
-msgstr ""
-
-#: Updates.cs
-msgid "Finish there and close it, then install the update."
 msgstr ""
 
 #: UsageKey.cs
@@ -27049,6 +27098,54 @@ msgstr ""
 msgid "{0} can’t be read, so nothing was changed."
 msgstr ""
 
+#: GrokBot.cs
+msgid "What Grok Bot keeps on this PC couldn't be read. Try again in a moment."
+msgstr ""
+
+#: GrokBot.cs
+msgid "Grok Bot hasn't written its weekly limit down yet. Open its page about usage and billing once, then look again."
+msgstr ""
+
+#: GrokBot.cs
+msgid "Grok Bot is set to a team, and what it writes down then may not be your own limit. So nothing is shown."
+msgstr ""
+
+#: GrokBot.cs
+msgid "This sign-in of Grok Bot has no weekly limit that is included in a plan."
+msgstr ""
+
+#: GrokBot.cs
+msgid "What Grok Bot last wrote down doesn't say how much of its limit is used, so nothing is shown."
+msgstr ""
+
+#: GrokBot.cs
+msgid "The limit has reset since Grok Bot last looked. Open Grok Bot, then look again."
+msgstr ""
+
+#: GrokBot.cs
+msgid "Only the newest part of this conversation is on this PC, and the rest is with xAI. Go on with it in Grok Bot."
+msgstr ""
+
+#: GrokBot.cs
+msgid "From another bot"
+msgstr ""
+
+#: GrokBot.cs
+msgid "Attached file"
+msgstr ""
+
+#: GrokBot.cs
+msgid "Routine changed"
+msgstr ""
+
+#: GrokBot.cs
+msgid "Note from the app"
+msgstr ""
+
+#: GrokBot.cs
+msgid "Asked for a secret"
+msgstr ""
+
 #. {0}: Path.Combine(project, Folder)
 #: HandOver.cs
 msgid "{0} isn’t from OmniGraft, so nothing was written there. Rename it, or choose another folder."
@@ -28760,7 +28857,7 @@ msgid "Grok noted that it is open. Close it there first."
 msgstr ""
 
 #: OtherSignIns.cs
-msgid "No sign-in of Claude or Codex was found there. Choose the .claude or .codex folder itself, or the folder with the Claude app’s data."
+msgid "No sign-in of Claude, Codex or Grok Bot was found there. Choose the .claude or .codex folder itself, or the folder with the data of the Claude app or of Grok Bot."
 msgstr ""
 
 #: OwnBrowser.cs
@@ -28976,6 +29073,26 @@ msgstr ""
 #. {0}: name
 #: RunningCommands.cs
 msgid "The program {0}"
+msgstr ""
+
+#: S3.cs
+msgid "Your storage service doesn’t accept this key. Look at the access key ID and the secret access key again."
+msgstr ""
+
+#: S3.cs
+msgid "Your storage service says that the clock of this PC is wrong. Set it right, then try again."
+msgstr ""
+
+#: S3.cs
+msgid "The bucket is in another region. Look at your storage service for its region."
+msgstr ""
+
+#: S3.cs
+msgid "There is no bucket with this name. OmniGraft doesn’t make one, so make it at your storage service first."
+msgstr ""
+
+#: S3.cs
+msgid "There is no S3 storage at this address. Look in the settings of your storage service for its S3 address, also called endpoint."
 msgstr ""
 
 #. {0}: names
@@ -29423,6 +29540,14 @@ msgid "Only read, and ask for more"
 msgstr ""
 
 #: StartOptions.cs
+msgid "Ask before changes, not before reading"
+msgstr ""
+
+#: StartOptions.cs
+msgid "Ask before every step, also before reading"
+msgstr ""
+
+#: StartOptions.cs
 msgid "The permission level was set by a newer version of OmniGraft. Choose another one, or update OmniGraft."
 msgstr ""
 
@@ -29813,7 +29938,7 @@ msgid "OmniGraft can't read the limits of {0} yet."
 msgstr ""
 
 #: Usage.cs
-msgid "Only sign-ins of Claude and Codex can be shown from other folders."
+msgid "Only sign-ins of Claude, Codex and Grok Bot can be shown from other folders."
 msgstr ""
 
 #. {0}: account.HomeDir
@@ -29896,6 +30021,10 @@ msgid "Your PATH in Windows isn’t saved as text, so it was left as it is."
 msgstr ""
 
 #: WebFolder.cs
+msgid "This is no address of a folder. It looks like https://s3.eu-central-1.amazonaws.com/my-bucket/OmniGraft."
+msgstr ""
+
+#: WebFolder.cs
 msgid "This is no address of a folder. It looks like https://cloud.example.com/remote.php/dav/files/me/OmniGraft."
 msgstr ""
 
@@ -29908,6 +30037,18 @@ msgid "Only an address with https can be used, as your password goes there."
 msgstr ""
 
 #: WebFolder.cs
+msgid "The name of the bucket is missing. It follows the server, such as in https://s3.eu-central-1.amazonaws.com/my-bucket/OmniGraft."
+msgstr ""
+
+#: WebFolder.cs
+msgid "This is no region. It looks like eu-central-1."
+msgstr ""
+
+#: WebFolder.cs
+msgid "S3 needs both parts of an access key."
+msgstr ""
+
+#: WebFolder.cs
 msgid "The folder at your storage service is gone."
 msgstr ""
 
@@ -29916,11 +30057,11 @@ msgid "The password of your storage service can’t be read on this PC. Set it u
 msgstr ""
 
 #: WebFolder.cs
-msgid "There is no WebDAV folder at this address. Look in the settings of your storage service for its WebDAV address."
+msgid "The storage service gave an answer that OmniGraft can’t read."
 msgstr ""
 
 #: WebFolder.cs
-msgid "The storage service gave an answer that OmniGraft can’t read."
+msgid "There is no WebDAV folder at this address. Look in the settings of your storage service for its WebDAV address."
 msgstr ""
 
 #: WebFolder.cs

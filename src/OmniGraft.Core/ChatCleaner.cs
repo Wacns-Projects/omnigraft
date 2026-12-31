@@ -62,7 +62,7 @@ internal abstract class ChatCleaner
 }
 
 /// <summary>Ends the last line of a record where the tool didn't, so that it is read like the others.</summary>
-internal sealed class Ended(Stream inner) : ChatPackages.Through(inner)
+internal sealed class Ended(Stream inner, bool closes = false) : ChatPackages.Through(inner)
 {
     private byte last = (byte)'\n';
     /// Only once the last line is handed over, because all before it were read by then.
@@ -77,6 +77,11 @@ internal sealed class Ended(Stream inner) : ChatPackages.Through(inner)
         return 1;
     }
     public override int Read(byte[] part, int start, int count) => Read(part.AsSpan(start, count));
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && closes) Inner.Dispose();
+        base.Dispose(disposing);
+    }
 }
 
 internal sealed class ClaudeCleaner : ChatCleaner

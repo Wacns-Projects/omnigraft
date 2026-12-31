@@ -132,7 +132,7 @@ internal static class MoveCommands
     {
         var found = AccountTools.Find(Store().All());
         if (found.Count > 0) return Bring([.. found.Select(f => f.Login)], withLogins, string.Join(" or ", found.Select(f => f.Tool).Distinct()));
-        Console.WriteLine("Neither codex-auth, caam, claude-swap nor codex-switcher has accounts here that OmniGraft lacks. The one a tool uses now is the default account here.");
+        Console.WriteLine("None of codex-auth, caam, claude-swap, codex-switcher, CC Switch and Cockpit Tools has accounts here that OmniGraft lacks. The one a tool uses now is the default account here.");
         return 0;
     }
 

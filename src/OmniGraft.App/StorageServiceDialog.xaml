@@ -10,20 +10,31 @@
     <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="24,16,24,0">
-        <local:SettingCard Heading="WebDAV" Margin="0,0,0,8" Note="Nextcloud, ownCloud and many others have such an address in their settings. OmniGraft sends only its small files there. The password is encrypted for your Windows account and goes only to this address.">
-          <local:SettingLine Text="_Address of the folder" Note="Such as https://cloud.example.com/remote.php/dav/files/me/OmniGraft" Control="{Binding ElementName=AddressBox}">
+        <local:SettingCard x:Name="Card" Margin="0,0,0,8" Heading="Your storage service">
+          <local:SettingLine Text="_It speaks" Note="Its settings say which">
+            <ComboBox x:Name="KindBox" MinWidth="120" SelectionChanged="ShowKind">
+              <ComboBoxItem Content="WebDAV" />
+              <ComboBoxItem Content="S3" />
+            </ComboBox>
+          </local:SettingLine>
+          <local:SettingLine x:Name="AddressLine" Text="_Address of the folder" Control="{Binding ElementName=AddressBox}">
             <local:SettingLine.Below>
               <TextBox x:Name="AddressBox" FlowDirection="LeftToRight" Margin="0,8,0,4" MaxLength="500" />
             </local:SettingLine.Below>
           </local:SettingLine>
-          <local:SettingLine Text="Na_me" Control="{Binding ElementName=UserBox}">
+          <local:SettingLine x:Name="UserLine" Text="Na_me" Control="{Binding ElementName=UserBox}">
             <local:SettingLine.Below>
               <TextBox x:Name="UserBox" Margin="0,8,0,4" MaxLength="200" />
             </local:SettingLine.Below>
           </local:SettingLine>
-          <local:SettingLine Text="Pass_word" Note="Best an app password, which you can take back at the service" Control="{Binding ElementName=PasswordBox}">
+          <local:SettingLine x:Name="PasswordLine" Text="Pass_word" Control="{Binding ElementName=PasswordBox}">
             <local:SettingLine.Below>
               <PasswordBox x:Name="PasswordBox" Margin="0,8,0,4" MaxLength="500" />
+            </local:SettingLine.Below>
+          </local:SettingLine>
+          <local:SettingLine x:Name="RegionLine" Text="_Region" Note="Such as eu-central-1, or auto. Left empty, it is the one in the address, or us-east-1, which most other services take." Control="{Binding ElementName=RegionBox}">
+            <local:SettingLine.Below>
+              <TextBox x:Name="RegionBox" FlowDirection="LeftToRight" Margin="0,8,0,4" MaxLength="40" />
             </local:SettingLine.Below>
           </local:SettingLine>
         </local:SettingCard>

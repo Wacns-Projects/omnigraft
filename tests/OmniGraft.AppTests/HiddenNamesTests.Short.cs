@@ -168,38 +168,4 @@ public sealed partial class HiddenNamesTests
         Assert.Empty(window.OwnedWindows);
         window.Close();
     });
-
-    [Theory]
-    [InlineData("claude-zebra", true)]
-    // The name can be in it in another way, or not at all.
-    [InlineData("claude-zbr", true)] [InlineData("omnigraft", false)]
-    public async Task An_update_that_waits_for_a_short_command_says_which_only_with_names_shown(string word, bool isHidden)
-    {
-        var backend = new FakeBackend { NewVersion = "9.0.0", InstallProblem = new StillRunsException(word) };
-        var model = new MainModel(backend, () => AppTests.Now);
-        HiddenNames.Follow(model);
-        HiddenNames.Learn(model, [Made(Provider.Claude, Name)]);
-        await model.CheckForUpdateAsync();
-        var real = $"The {word} command is still running in a terminal. Finish there and close it, then install the update.";
-        var hidden = isHidden ? "A short command is still running in a terminal. Finish there and close it, then install the update." : real;
-        // Told with names shown, and hidden after that.
-        await model.UpdateAsync();
-        Assert.Equal((real, true), (model.UpdateStatus, model.UpdateFailed));
-        var seen = new List<string>();
-        model.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(model.UpdateStatus)) seen.Add(model.UpdateStatus); };
-        model.HideNames = true;
-        Assert.Equal(hidden, model.UpdateStatus);
-        Assert.Contains(hidden, seen);
-        // Told while they are hidden, also by the icon by the clock.
-        var told = new List<string>();
-        model.UpdateAnswered += () => told.Add(model.UpdateStatus);
-        await model.UpdateAsync();
-        Assert.Equal([hidden], told);
-        model.HideNames = false;
-        Assert.Equal(real, model.UpdateStatus);
-        // Another answer isn't taken for it.
-        model.SayUpdate("Something else.");
-        model.HideNames = true;
-        Assert.Equal("Something else.", model.UpdateStatus);
-    }
 }

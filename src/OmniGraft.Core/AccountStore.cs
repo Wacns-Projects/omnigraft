@@ -393,6 +393,7 @@ public sealed partial class AccountStore(string root)
                 throw new GraftException(user.IsDefault
                     ? $"{Phrase.Of($"This folder is the same as, inside or around one of {Providers.Label(user.Provider)} ({user.Name}), which needs no adding.")} {AlwaysThere(user)}"
                     : Phrase.Of($"This folder is the same as, inside or around one of {Providers.Label(user.Provider)} ({user.Name}), which is in the list already."));
+            if (OtherSignIns.HasGrokBot(folder, list)) throw new GraftException(Phrase.Of($"{folder} is already in the list."));
             var app = OtherSignIns.AppOf(folder);
             var account = new Account
             {

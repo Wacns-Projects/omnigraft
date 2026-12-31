@@ -14,7 +14,7 @@
         <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Text="One that OneDrive, Dropbox, Google Drive or another program of yours keeps the same on them. Choose the same folder on each PC. That program sends what is in it, as with your other files there. OmniGraft sends nothing then." />
         <WrapPanel>
           <Button x:Name="FolderButton" Content="Choose a _folder…" Click="ChooseFolder" Margin="0,12,8,0" />
-          <Button x:Name="ServiceButton" Content="Use a storage _service…" Click="ChooseService" Margin="0,12,0,0" AutomationProperties.Name="Use a storage service with WebDAV" />
+          <Button x:Name="ServiceButton" Content="Use a storage _service…" Click="ChooseService" Margin="0,12,0,0" AutomationProperties.Name="Use a storage service with WebDAV or S3" />
         </WrapPanel>
         <TextBlock x:Name="FolderText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
         <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />

@@ -50,11 +50,8 @@ public sealed class ShortCommandsRunningTests : IDisposable
 
     private Process Start(string word)
     {
-        var process = Process.Start(new ProcessStartInfo(FileOf(word)) { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
-        started.Add(process);
         // Its file may be moved once it was loaded.
-        Assert.Equal("up", process.StandardOutput.ReadLine());
-        return process;
+        return Begin(FileOf(word));
     }
 
     private static void End(Process process) { process.StandardInput.WriteLine(); process.StandardInput.Close(); process.WaitForExit(); }
@@ -138,6 +135,58 @@ public sealed class ShortCommandsRunningTests : IDisposable
         shorts.Refresh(newer);
         Assert.Equal((0, 1), (Aside(), running.ExitCode));
     }
+
+    private Process Begin(string file)
+    {
+        var process = Process.Start(new ProcessStartInfo(file) { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+        started.Add(process);
+        Assert.Equal("up", process.StandardOutput.ReadLine());
+        return process;
+    }
+
+    [Fact]
+    public void ASessionKeepsItsFileThroughUpdatesUntilItEnds()
+    {
+        var first = SessionProgram.For(store.Root, program);
+        Assert.Equal((first, "omnigraft.exe"), (SessionProgram.For(store.Root, program), Path.GetFileName(first)));
+        Assert.StartsWith(Path.Combine(store.Root, "session-programs"), first);
+        var running = Begin(first);
+        File.Delete(program);
+        var newer = Compile("app2", "2");
+        var second = SessionProgram.For(store.Root, newer);
+        Assert.NotEqual(first, second);
+        SessionProgram.Sweep(store.Root, newer);
+        // Where it was, as it goes on reading from there.
+        Assert.Equal((true, true, false), (File.Exists(first), File.Exists(second), running.HasExited));
+        End(running);
+        Assert.Equal(1, running.ExitCode);
+        Assert.True(SpinWait.SpinUntil(() => { SessionProgram.Sweep(store.Root, newer); return !File.Exists(first); }, 10000));
+        Assert.True(File.Exists(second));
+        // When it is uninstalled.
+        SessionProgram.Sweep(store.Root, null);
+        Assert.False(Directory.Exists(Path.Combine(store.Root, "session-programs")));
+        Assert.True(File.Exists(newer));
+    }
+
+    [Fact]
+    public void WithoutASecondNameTheProgramItselfIsUsed()
+    {
+        // Built and not published, it needs the files beside it.
+        temp.File("part", "app", "omnigraft.dll");
+        Assert.Equal(program, SessionProgram.For(store.Root, program));
+        Assert.Equal(temp.At("gone.exe"), SessionProgram.For(store.Root, temp.At("gone.exe")));
+        Assert.False(Directory.Exists(Path.Combine(store.Root, "session-programs")));
+        // Somebody else's file in its place is never started.
+        File.Delete(temp.At("app", "omnigraft.dll"));
+        var its = SessionProgram.For(store.Root, program);
+        File.Delete(its);
+        File.WriteAllText(its, "another");
+        Assert.Equal(program, SessionProgram.For(store.Root, program));
+    }
+
+    [Theory]
+    [InlineData("run", true)] [InlineData("Resume", true)] [InlineData("login", true)] [InlineData("linux", true)] [InlineData("mcp", false)] [InlineData("screen", false)] [InlineData("", false)]
+    public void OnlySessionsRunFromTheirOwnFolder(string word, bool starts) => Assert.Equal(starts, SessionProgram.Starts(word.Length == 0 ? [] : [word, "claude"]));
 
     [Fact]
     public async Task WhatStillRanIsDeletedLaterWithoutAStartOfTheWindow()

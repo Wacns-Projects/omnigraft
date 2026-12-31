@@ -16,7 +16,7 @@ This page is made from OmniGraft's code, and a test compares the two. To change 
 | Sign in without a terminal, in your browser | Yes | Yes | Yes | No | No |
 | Use a folder you already have as an account | Yes | Yes | No | Yes | Yes |
 | Open the web page in a browser of the account's own | Yes | Yes | Yes | No | No |
-| Choose what a terminal may do without asking | Yes | Yes | No | Yes | Yes |
+| Choose what a terminal may do without asking | Yes | Yes | Yes | Yes | Yes |
 | Clear caches | Yes | Yes | Yes | No | No |
 
 Why not:
@@ -25,7 +25,6 @@ Why not:
 - **Sign in without a terminal, in your browser**, Kimi and Grok: The sign-in runs in a terminal that OmniGraft opens.
 - **Use a folder you already have as an account**, Antigravity: No setting of its maker leads it to another folder, so nobody has one.
 - **Open the web page in a browser of the account's own**, Kimi and Grok: OmniGraft can't open its maker's web page for its accounts yet.
-- **Choose what a terminal may do without asking**, Antigravity: Its maker doesn't describe such levels for the command. Options of your own can be typed.
 - **Clear caches**, Kimi and Grok: Only desktop apps keep caches that OmniGraft clears. OmniGraft knows only the command, not a desktop app.
 
 ## Limits and cost
