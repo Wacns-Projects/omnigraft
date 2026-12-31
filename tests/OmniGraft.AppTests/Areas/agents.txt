@@ -93,6 +93,7 @@ no: \] Responding to tool confirmation: .*\bstepIdx=(\d{1,9})\b
 no: \] Cancel requested for cascade ([0-9a-f-]{36})\b
 ToolShelf
 ToolShelf.Change
+ToolShelf.Hooks
 ToolsModel
 ToolsPage
 CopyToolsDialog
@@ -101,6 +102,11 @@ ToolShelf.Add
 ToolTest
 MainModel.Tools
 Backend.Tools
+CodeSettings
+SettingSets
+CodeSettingsDialog
+MainModel.CodeSettings
+Backend.CodeSettings
 ProjectBook
 Editors
 ProjectsModel

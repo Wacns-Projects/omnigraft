@@ -88,6 +88,18 @@ internal sealed partial class MainModel
         string Added(IReadOnlyList<string> names) => Phrase.Of($"{to.FullName} has it now: {string.Join(Phrase.Comma, names)}. It counts from the next session.");
     }
 
+    public async Task<(string Answer, bool Worked)> AddHookAsync(AccountRow to, string when, string tools, string command)
+    {
+        try
+        {
+            RefuseWhileErasing(to.Account);
+            await Task.Run(() => backend.AddHook(to.Account, when, tools, command));
+            // Codex passes over a new one until then.
+            return (to.Provider == Provider.ChatGpt ? Phrase.Of($"{to.FullName} has it now. Codex runs it only once you have trusted it: type /hooks in its next session.") : Phrase.Of($"{to.FullName} has it now. It counts from the next session."), true);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { return (Problem.Describe(e, Phrase.Of("It couldn’t be added.")), false); }
+    }
+
     /// Null when it worked, as the other window shows it then.
     public async Task<string?> OpenToolAsync(Tool tool, bool edits)
     {

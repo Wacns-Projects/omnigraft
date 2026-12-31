@@ -14,7 +14,7 @@ internal static class MenuPages
     };
     public static string Icon(Place page) => page switch
     {
-        Place.Accounts => "\uE716", Place.Usage => "\uE9D9", Place.Conversations => "\uE8BD", Place.Agents => "\uE99A", Place.Subscriptions => "\uE8C7", Place.Tools => "\uE90F", Place.Projects => "\uE8F4", _ => "\uE713",
+        Place.Accounts => "\uE716", Place.Usage => "\uE9D9", Place.Conversations => "\uE8BD", Place.Agents => "\uE99A", Place.Subscriptions => "\uE8C7", Place.Tools => "\uE90F", Place.Projects => "\uE8B7", _ => "\uE713",
     };
 
     public static KeyAction KeyOf(Place page) => Enum.Parse<KeyAction>(page.ToString());

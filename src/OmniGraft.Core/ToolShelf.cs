@@ -19,6 +19,8 @@ public sealed record Tool(ToolKind Kind, string Name, string What, string Path)
     public bool IsOfApp { get; init; }
     /// The names of what it hands over, such as a key. Never the values.
     public IReadOnlyList<string> Hands { get; init; } = [];
+    /// Tells hooks of one name apart, as they have none of their own. "" for all else.
+    public string Key { get; init; } = "";
     /// It can hold a key somewhere, so it isn't copied without a word.
     public bool MayHoldKeys { get; init; }
 }
@@ -223,47 +225,12 @@ public sealed partial class ToolShelf(string? sharedHome = null)
         static Tool Plugin(string name, string path, bool? isOn) => name.LastIndexOf('@') is > 0 and var at ? new(ToolKind.Plugin, name[..at], name[(at + 1)..], path) { IsOn = isOn } : new(ToolKind.Plugin, name, "", path) { IsOn = isOn };
     }
 
-    private static void Hooks(Account account, List<Tool> tools, List<string> unread)
-    {
-        var home = HomeOf(account);
-        switch (account.Provider)
-        {
-            case Provider.Claude: FromJson(Path.Combine(home, "settings.json")); break;
-            case Provider.ChatGpt: FromJson(Path.Combine(home, "hooks.json")); break;
-            case Provider.Antigravity:
-                var named = Path.Combine(Config(account), "hooks.json");
-                if (ReadJson(named) is not { } byName) { unread.Add(named); break; }
-                foreach (var (name, its) in byName) if (its is JsonObject one) Add(one, named, name, !IsFalse(one["enabled"]));
-                break;
-            case Provider.Grok:
-                if (Directory.Exists(Path.Combine(home, "hooks"))) foreach (var file in Directory.EnumerateFiles(Path.Combine(home, "hooks"), "*.json").Take(Most)) FromJson(file);
-                break;
-            default:
-                var toml = Path.Combine(home, "config.toml");
-                foreach (var its in (JsonOf(Toml.Read(toml)?.GetValueOrDefault("hooks")) as JsonArray ?? []).OfType<JsonObject>())
-                    tools.Add(new(ToolKind.Hook, Titled(Text(its["event"]) ?? "", Text(its["matcher"])), Program(Text(its["command"])), toml));
-                break;
-        }
-
-        void FromJson(string file)
-        {
-            if (ReadJson(file) is not { } all) unread.Add(file);
-            else if (all["hooks"] is JsonObject hooks) Add(hooks, file, null, IsTrue(all["disableAllHooks"]) ? false : null);
-        }
-        void Add(JsonObject events, string file, string? name, bool? isOn)
-        {
-            foreach (var (when, groups) in events)
-                foreach (var group in (groups as JsonArray ?? []).OfType<JsonObject>())
-                    foreach (var its in (group["hooks"] as JsonArray ?? []).OfType<JsonObject>())
-                        tools.Add(new(ToolKind.Hook, (name is null ? "" : name + ": ") + Titled(when, Text(group["matcher"])), Program(Text(its["command"]) ?? Bare(Text(its["url"]) ?? "")), file) { IsOn = isOn, MayHoldKeys = true });
-        }
-        static string Titled(string when, string? which) => which is { Length: > 0 and < 60 } and not "*" ? $"{when} ({which})" : when;
-    }
-
     /// Only the program of a command, as the rest can have a key in it.
     internal static string Program(string? command)
     {
         command = command?.Trim() ?? "";
+        // How PowerShell is told to start what stands between quotes.
+        if (command.StartsWith("& ", StringComparison.Ordinal)) command = command[2..].TrimStart();
         if (command.Length == 0) return "";
         var first = command[0] is '"' or '\'' && command.IndexOf(command[0], 1) is > 0 and var end ? command[1..end] : command.Split(' ', 2)[0];
         // KEY=value before the program.

@@ -25,6 +25,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       chosen-programs.json                the programs and settings folders you chose yourself, only if you choose one
       lock.json                           how OmniGraft is unlocked, only if you lock it. A password isn’t in it, only what it can be checked with
       projects.json                       which folders are tied to which accounts, only if you tie one
+      setting-sets.json                   sets of Claude Code or Codex settings that you kept, only if you did
       project-list.json                   the names, groups and colours you gave project folders, and the editor you chose, only if you did
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
@@ -1258,6 +1259,7 @@ names again.
 |---|---|
 | Claude, Antigravity, Kimi | Add, copy and remove connected tools. Switch them on and off for Antigravity and Kimi; Claude Code has no switch for it in a file |
 | ChatGPT, Grok | Their connected tools stand in `config.toml` with all other settings, which OmniGraft reads and doesn't write |
+| Claude, ChatGPT, Antigravity, Grok | Add, copy and remove hooks. Switch them on and off for Antigravity. Kimi has its own in `config.toml`, which is only read |
 | All five | Add, copy and remove skills, helper agents and, except for Kimi, commands. Switch skills on and off for Claude and Antigravity |
 
 - **Accounts of the apps themselves are only read**, and so are folders that all accounts share, such as `.agents\skills`. You can copy from them. **Edit** opens a text in Notepad, also one of theirs, as it is your own file.
@@ -1265,7 +1267,19 @@ names again.
 - **Copying never replaces anything.** A tool or skill with the same name stays as it is. What may have a key in it is ticked only by you. Between different apps, a connected tool is written in the words of the other app. If one of its settings has no word there, nothing is copied and OmniGraft names the setting.
 - **Add…** takes a connected tool as its maker gives it: a command, an address, or the lines in `{ }` for Claude. Keys are written into the app's own file as plain text, because the app looks for them there. A skill is copied from a folder with a `SKILL.md`.
 - **Removing:** files and folders go to the Recycle Bin. A connected tool can be put back while the page is open and no other change was made.
+- **A hook** is a command that the app runs by itself, for example when the assistant has answered. It runs with your rights and without a question, so add only a command you know. OmniGraft writes it and never runs it. There are examples to start from. Codex runs a new hook only once you have trusted it with `/hooks`, and OmniGraft doesn't do that for you. The hooks that OmniGraft made for itself are switched in **Settings**.
 - **Test** starts a connected tool with your rights, or calls its address with its keys, as the app does in each session. It asks what the tool offers and ends it again after a minute at most. OmniGraft uses none of what is offered.
+
+## Settings and permissions of Claude Code and Codex
+
+**…** > **Settings and permissions…** of an account shows what Claude Code or Codex reads from its own settings file, as fields with plain names.
+
+- **Claude Code:** in an account that you added, OmniGraft writes `settings.json`. It changes only the fields that you changed and keeps everything else in the file. The account has to be closed. The app's own account is only read.
+- **Codex:** only read, as `config.toml` also holds what Codex trusts. **Open the file** has it in Notepad.
+- **Which value counts:** **Choose…** takes the folder of a project. If its own files, or those of your organisation, set the same thing, this stands beside the field. OmniGraft doesn't write those files.
+- **Permission rules** say which tools Claude may use never, only after asking you, or without asking. There are ready-made ones, such as never reading files with keys. Such a rule is for Claude Code's own tools and those programs that it knows. It is no lock against a program that reads the file in another way.
+- **Saved sets** keep the fields and rules under a name in `.omnigraft\setting-sets.json`, for other accounts of the same app. Choosing one only fills in the fields.
+- **What looks wrong** in the file is named at the top, such as a value the app doesn't know or a rule that isn't one.
 
 ## Projects
 

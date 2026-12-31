@@ -28,7 +28,7 @@ public sealed class ProjectBookTests : IDisposable
     {
         var book = new ProjectBook().With(@"C:\added", n => n with { Added = true }).With(@"C:\only named", n => n with { Name = "x" });
         var its = ProjectList.Of([Talk(work, @"C:\Shop\", 3), Talk(work, "c:/shop", 1), Talk(home, @"C:\shop\.claude\worktrees\one"), Talk(work, ""), Talk(work, @"C:\other") with { CopyOf = "y" }], [new(Provider.Claude, @"C:\tied", home, home.Name)], book);
-        Assert.Equal([@"C:\added", @"C:\shop", @"C:\tied"], its.Select(p => p.Folder.ToLowerInvariant()).Order());
+        Assert.Equal([@"c:\added", @"c:\shop", @"c:\tied"], its.Select(p => p.Folder.ToLowerInvariant()).Order());
         var shop = its.Single(p => p.Count > 0);
         Assert.Equal([("home", 1), ("work", 2)], shop.Uses.Select(u => (u.Account.Name, u.Count)));
         Assert.Equal(Now, shop.Last);

@@ -231,7 +231,7 @@ public sealed partial class TokensWindowTests
             var root = (FrameworkElement)window.FindName("Root");
             var buttons = Inside<ListBoxItem>(window.Menu).Concat<FrameworkElement>(Inside<Button>(window.Updates).Where(b => b.IsVisible))
                 .Select(b => b.TransformToAncestor(root).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight))).ToList();
-            Assert.Equal(6 + 1, buttons.Count);
+            Assert.Equal(window.Menu.Items.Count + 1, buttons.Count);
             // Without enough room they keep their size and are cut off by the panel around them.
             Assert.All(Inside<ListBoxItem>(window.Menu), i => Assert.InRange(i.TransformToAncestor(window.Menu).Transform(new(i.ActualWidth, 0)).X, 1, window.Menu.ActualWidth + 0.5));
             var panel = window.UpdateButtons;

@@ -226,6 +226,13 @@ internal sealed class ToolsModel(MainModel main) : Observable
         return its;
     }
 
+    public async Task<(string Answer, bool Worked)> AddHookAsync(AccountRow to, string when, string tools, string command)
+    {
+        var its = await main.AddHookAsync(to, when, tools, command);
+        if (its.Worked) await ReadAsync();
+        return its;
+    }
+
     public async Task RemoveAsync(ToolPlace place)
     {
         if (IsBusy) return;

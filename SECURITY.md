@@ -63,6 +63,9 @@ times, models and sums. OmniGraft gives it no account ID, folder, project, conve
 can't get more than that. A name you typed is given as it is, so don't put anything in it that they shouldn't know. A name that OmniGraft made from an email address, or that may
 have been made from one before 0.6.1, is given as a number until you rename the account. The window lists the names as they are sent.
 
+**Settings and permissions…** of an account can let Claude Code do things without asking you, if you choose so there. OmniGraft writes this only into accounts you added, says so before you save, and never sets a mode that skips all questions.
+Saved sets of settings are in `.omnigraft\setting-sets.json`, which a program running as your Windows user could change. Choosing one only fills in the fields, so look through them before you save.
+
 The editor chosen on the **Projects** page is started with your rights when you press its button, with only the folder as its argument. It is kept in `.omnigraft\project-list.json`, which a program running as your Windows user could change.
 
 **Settings > Notifications > Program…** starts a program you chose, with your rights. It can be chosen only there, but it is kept in

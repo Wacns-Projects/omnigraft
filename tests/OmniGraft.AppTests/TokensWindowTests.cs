@@ -114,7 +114,7 @@ public sealed partial class TokensWindowTests
             Assert.InRange(needed.DesiredSize.Height, 1, text.ActualHeight + 1);
             var all = Inside<ListBoxItem>(window.Menu).Concat<FrameworkElement>(Inside<Button>(window.Updates).Where(b => b.IsVisible)).Append(text).Append(window.PagePart).Select(Box).ToList();
             // The places of the menu, the button, the answer and the page.
-            Assert.Equal(6 + 3, all.Count);
+            Assert.Equal(window.Menu.Items.Count + 3, all.Count);
             foreach (var one in all)
             {
                 Assert.True(one.Left >= 0 && one.Right <= root.ActualWidth + 0.5 && one.Bottom <= root.ActualHeight + 0.5, $"{one} is outside {root.ActualWidth}x{root.ActualHeight}");

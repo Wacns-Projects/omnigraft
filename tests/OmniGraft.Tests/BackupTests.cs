@@ -526,7 +526,7 @@ public sealed partial class BackupTests : IDisposable
     [Fact]
     public void Every_file_the_storage_page_knows_can_be_erased()
     {
-        foreach (var name in new[] { "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", "project-list.json", "subscriptions.json", "conversations.json", "harmless.json", "sync.json", "wallpaper.jpg" })
+        foreach (var name in new[] { "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", "project-list.json", "setting-sets.json", "subscriptions.json", "conversations.json", "harmless.json", "sync.json", "wallpaper.jpg" })
             Assert.Contains(name, Erase.Items);
         var source = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src"));
         var named = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains(@"\obj\") && !f.Contains(@"\bin\"))

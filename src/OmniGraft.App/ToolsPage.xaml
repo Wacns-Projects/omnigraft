@@ -88,7 +88,7 @@
         </DockPanel>
       </WrapPanel>
       <TextBlock x:Name="ProblemText" DockPanel.Dock="Top" local:Messages.SaysAgain="True" Text="{Binding Problem}" TextWrapping="Wrap" Margin="24,0,24,8" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
-      <TextBlock x:Name="StatusText" DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource Quiet}" Margin="26,0,24,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Status, Converter={StaticResource HasText}}" />
+      <TextBlock x:Name="StatusText" local:Messages.SaysAgain="True" DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource Quiet}" Margin="26,0,24,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Status, Converter={StaticResource HasText}}" />
       <Grid>
         <!-- Straight in this panel, because only a list with an end makes just the rows that are on screen. -->
         <ListBox x:Name="List" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" ItemTemplate="{StaticResource Tool}" ItemContainerStyle="{StaticResource TalkItem}"

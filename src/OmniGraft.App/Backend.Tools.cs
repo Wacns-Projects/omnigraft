@@ -15,6 +15,7 @@ internal partial interface IBackend
     IReadOnlyList<string> AddServers(Account to, string text, string name, string hands);
     string AddSkill(Account to, string folder);
     Tool MakeTool(Account to, ToolKind kind, string name, string what);
+    void AddHook(Account to, string when, string tools, string command);
     Task<ToolAnswer> TestToolAsync(Account account, Tool tool);
     /// In Explorer.
     void ShowTool(Tool tool);
@@ -32,6 +33,7 @@ internal sealed partial class LiveBackend
     public IReadOnlyList<string> AddServers(Account to, string text, string name, string hands) => Shelf.AddServers(to, text, name, hands);
     public string AddSkill(Account to, string folder) => Shelf.AddSkill(to, folder);
     public Tool MakeTool(Account to, ToolKind kind, string name, string what) => Shelf.Make(to, kind, name, what);
+    public void AddHook(Account to, string when, string tools, string command) => Shelf.AddHook(to, when, tools, command);
     public Task<ToolAnswer> TestToolAsync(Account account, Tool tool) => Shelf.TestAsync(account, tool);
 
     public void ShowTool(Tool tool)
@@ -85,6 +87,7 @@ internal partial class DemoBackend
     public IReadOnlyList<string> AddServers(Account to, string text, string name, string hands) { lock (gate) DemoTools(to).Add(new(ToolKind.Server, name, "", "") { MayHoldKeys = true }); return [name]; }
     public string AddSkill(Account to, string folder) { lock (gate) DemoTools(to).Add(new(ToolKind.Skill, Path.GetFileName(folder), "", folder) { IsOn = true }); return Path.GetFileName(folder); }
     public Tool MakeTool(Account to, ToolKind kind, string name, string what) { var its = new Tool(kind, name.Length == 0 ? "AGENTS.md" : name, what, ""); lock (gate) DemoTools(to).Add(its); return its; }
+    public void AddHook(Account to, string when, string tools, string command) { lock (gate) DemoTools(to).Add(new(ToolKind.Hook, when, command.Split(' ')[0], "") { Key = command }); }
     public Task<ToolAnswer> TestToolAsync(Account account, Tool tool) => Task.FromResult(new ToolAnswer(tool.Name, ["search", "read", "write"]));
     public void ShowTool(Tool tool) { }
     public void EditTool(Tool tool) { }

@@ -12,6 +12,7 @@ public sealed partial class TokensWindowTests
     private static async Task<(FakeBackend Backend, ProjectsModel Projects, AccountRow Added)> ReadProjects()
     {
         var backend = new FakeBackend();
+        backend.Chats.Add(Provider.Claude);
         var model = new MainModel(backend, () => AppTests.Now);
         await model.LoadAsync();
         var added = model.AllRows.First(r => r is { OpensApart: true, Provider: Provider.Claude });

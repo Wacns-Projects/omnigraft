@@ -22,9 +22,10 @@ public sealed partial class ToolShelf
     {
         ToolKind.Server => account.Provider is Provider.Antigravity or Provider.Kimi,
         ToolKind.Skill => account.Provider is Provider.Claude or Provider.Antigravity,
+        ToolKind.Hook => account.Provider == Provider.Antigravity && tool.Key.Length > 0,
         _ => false,
     };
-    public static bool CanRemove(Account account, Tool tool) => CanChange(account) && !tool.IsShared && tool.Kind switch { ToolKind.Server => WritesServers(account.Provider), ToolKind.Skill or ToolKind.Command or ToolKind.Agent => true, _ => false };
+    public static bool CanRemove(Account account, Tool tool) => CanChange(account) && !tool.IsShared && tool.Kind switch { ToolKind.Server => WritesServers(account.Provider), ToolKind.Skill or ToolKind.Command or ToolKind.Agent => true, ToolKind.Hook => tool.Key.Length > 0, _ => false };
     /// Skills are written the same way everywhere, and connected tools nearly so. The Claude app has only those that are a program.
     public static bool CanCopy(Tool tool, Account from, Account to) => CanChange(to) && !tool.IsShared && tool.Kind switch
     {
@@ -32,6 +33,7 @@ public sealed partial class ToolShelf
         ToolKind.Skill => true,
         // Each app writes these in its own way.
         ToolKind.Command or ToolKind.Agent => from.Provider == to.Provider,
+        ToolKind.Hook => from.Provider == to.Provider && tool.Key.Length > 0,
         _ => false,
     };
 
@@ -44,7 +46,7 @@ public sealed partial class ToolShelf
     private void RefuseBorrowed(Account account, ToolKind kind)
     {
         if (!CanChange(account)) throw new GraftException(Phrase.Of("OmniGraft changes this only in accounts that you added."));
-        if ((Borrows(account) & (kind switch { ToolKind.Server => SetupParts.Extensions, ToolKind.Instructions => SetupParts.Instructions, _ => SetupParts.Skills | SetupParts.Settings })) != SetupParts.None)
+        if ((Borrows(account) & (kind switch { ToolKind.Server => SetupParts.Extensions, ToolKind.Instructions => SetupParts.Instructions, ToolKind.Hook => SetupParts.None, _ => SetupParts.Skills | SetupParts.Settings })) != SetupParts.None)
             throw new GraftException(Phrase.Of("This account uses the setup of another one. Change it there, or give this account its own setup back first."));
     }
 
@@ -52,6 +54,7 @@ public sealed partial class ToolShelf
     {
         if (!CanSwitch(account, tool)) throw new GraftException(Phrase.Of("This can only be changed in the app itself."));
         RefuseUnlessFree(account, tool);
+        if (tool.Kind == ToolKind.Hook) { SwitchHook(account, tool, on); return; }
         if (tool.Kind == ToolKind.Server) { Edit(tool.Path, all => { var its = One(all, tool.Name); if (account.Provider == Provider.Antigravity) its["disabled"] = !on; else its["enabled"] = on; }); return; }
         if (account.Provider == Provider.Claude)
             Edit(Path.Combine(HomeOf(account), "settings.json"), all =>
@@ -89,6 +92,7 @@ public sealed partial class ToolShelf
             Recycle(tool.Path);
             return null;
         }
+        if (tool.Kind == ToolKind.Hook) return RemoveHook(account, tool);
         JsonNode? was = null;
         Edit(tool.Path, all => { was = One(all, tool.Name).DeepClone(); ((JsonObject)all["mcpServers"]!).Remove(tool.Name); });
         return () => { RefuseUnlessFree(account, tool); Edit(tool.Path, all => { if (!Inside(all, "mcpServers").TryAdd(tool.Name, was!.DeepClone())) throw new GraftException(Has(tool.Name)); }); };
@@ -99,6 +103,7 @@ public sealed partial class ToolShelf
     {
         if (!CanCopy(tool, from, to)) throw new GraftException(Phrase.Of("This can’t be copied there."));
         RefuseUnlessFree(to, tool);
+        if (tool.Kind == ToolKind.Hook) { CopyHook(tool, from, to); return; }
         if (tool.Kind == ToolKind.Skill)
         {
             var target = Path.Combine(SkillFolder(to), Path.GetFileName(tool.Path));

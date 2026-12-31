@@ -30,10 +30,13 @@ internal partial class AddToolDialog : Window
         KindBox.ItemsSource = new Choice[]
         {
             new(Phrase.Of("Connected tool (MCP server)"), ToolKind.Server), new(Phrase.Of("Skill from a folder"), ToolKind.Skill, IsFolder: true), new(Phrase.Of("New skill"), ToolKind.Skill),
-            new(Phrase.Of("New command or prompt"), ToolKind.Command), new(Phrase.Of("New helper agent"), ToolKind.Agent), new(Phrase.Of("Instructions for every task"), ToolKind.Instructions),
+            new(Phrase.Of("New command or prompt"), ToolKind.Command), new(Phrase.Of("New helper agent"), ToolKind.Agent), new(Phrase.Of("Hook: a command that runs by itself"), ToolKind.Hook), new(Phrase.Of("Instructions for every task"), ToolKind.Instructions),
         }.Where(c => model.Receivers(c.Kind).Count > 0).ToList();
         KindBox.SelectedIndex = 0;
     }
+
+    /// With an example, so that the picture shows one.
+    internal void Choose(ToolKind kind) { KindBox.SelectedItem = KindBox.Items.Cast<Choice>().First(c => c.Kind == kind); if (kind == ToolKind.Hook) ExampleBox.SelectedIndex = ExampleBox.Items.Count - 1; }
 
     private Choice? Chosen => KindBox.SelectedItem as Choice;
 
@@ -48,18 +51,41 @@ internal partial class AddToolDialog : Window
         var isNew = !its.IsFolder && its.Kind is (ToolKind.Skill or ToolKind.Command or ToolKind.Agent);
         (ServerPart.Visibility, KeysPart.Visibility) = (If(its.Kind == ToolKind.Server), If(its.Kind == ToolKind.Server));
         (FolderPart.Visibility, WhatPart.Visibility, GuideNote.Visibility) = (If(its.IsFolder), If(isNew), If(its.Kind == ToolKind.Instructions));
+        HookPart.Visibility = If(its.Kind == ToolKind.Hook);
         NamePart.Visibility = If(isNew || its.Kind == ToolKind.Server);
         Status.Text = "";
         Refresh();
     }
 
+    private Provider? hooksOf;
+    /// Each app has its own moments. What was chosen or typed stays where it can.
+    private void ShowHooks(Provider app)
+    {
+        if (hooksOf == app) return;
+        hooksOf = app;
+        var was = (WhenBox.SelectedItem as HookMoment)?.When;
+        WhenBox.ItemsSource = ToolShelf.Moments(app);
+        WhenBox.SelectedItem = ToolShelf.Moments(app).FirstOrDefault(m => m.When == was) ?? ToolShelf.Moments(app).FirstOrDefault();
+        ExampleBox.ItemsSource = ToolShelf.Examples(app);
+    }
+
+    private void WhenChanged(object sender, SelectionChangedEventArgs e) => ToolsPart.Visibility = WhenBox.SelectedItem is HookMoment { HasTools: true } ? Visibility.Visible : Visibility.Collapsed;
+    private void ExampleChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (ExampleBox.SelectedItem is not HookExample its) return;
+        WhenBox.SelectedItem = WhenBox.Items.Cast<HookMoment>().FirstOrDefault(m => m.When == its.When);
+        (ToolsBox.Text, HookBox.Text) = (its.Tools, its.Command);
+    }
+
     private void Changed(object sender, RoutedEventArgs e) => Refresh();
     private void Refresh()
     {
+        if (Chosen?.Kind == ToolKind.Hook && ToBox.SelectedItem is AccountRow row) ShowHooks(row.Provider);
         Accept.IsEnabled = !busy && ToBox.SelectedItem is not null && Chosen is { } its && (its.IsFolder ? folder is not null : its.Kind switch
         {
             ToolKind.Server => CommandBox.Text.Trim().Length > 0,
             ToolKind.Instructions => true,
+            ToolKind.Hook => WhenBox.SelectedItem is not null && HookBox.Text.Trim().Length > 0,
             _ => NameBox.Text.Trim().Length > 0 && WhatBox.Text.Trim().Length > 0,
         });
         KindBox.IsEnabled = ToBox.IsEnabled = !busy;
@@ -79,11 +105,12 @@ internal partial class AddToolDialog : Window
         if (busy || Chosen is not { } its || ToBox.SelectedItem is not AccountRow to) return;
         busy = true;
         Refresh();
-        var (answer, worked) = await model.AddAsync(to, its.Kind, NameBox.Text, its.Kind == ToolKind.Server ? CommandBox.Text : WhatBox.Text, KeysBox.Text, its.IsFolder ? folder : null);
+        var (answer, worked) = its.Kind == ToolKind.Hook ? await model.AddHookAsync(to, ((HookMoment)WhenBox.SelectedItem).When, ToolsBox.Text, HookBox.Text) : await model.AddAsync(to, its.Kind, NameBox.Text, its.Kind == ToolKind.Server ? CommandBox.Text : WhatBox.Text, KeysBox.Text, its.IsFolder ? folder : null);
         busy = false;
         if (worked)
         {
-            foreach (var box in new[] { CommandBox, NameBox, WhatBox, KeysBox }) box.Text = "";
+            foreach (var box in new[] { CommandBox, NameBox, WhatBox, KeysBox, ToolsBox, HookBox }) box.Text = "";
+            ExampleBox.SelectedItem = null;
             (folder, FolderText.Text) = (null, "");
         }
         Status.Text = answer;

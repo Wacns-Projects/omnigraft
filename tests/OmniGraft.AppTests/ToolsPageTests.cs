@@ -145,4 +145,25 @@ public sealed partial class TokensWindowTests
         Assert.False(dialog.Accept.IsEnabled);
         dialog.Close();
     });
+
+    [Fact]
+    public void A_hook_starts_from_an_example_of_its_app() => OnWindowThread(async () =>
+    {
+        var (backend, _, tools, _, _) = await ReadTools();
+        var dialog = new AddToolDialog(null, tools) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+        dialog.Show();
+        await Settle(dialog);
+        dialog.KindBox.SelectedItem = dialog.KindBox.Items.Cast<object>().First(c => c.ToString()!.StartsWith("Hook", StringComparison.Ordinal));
+        dialog.ToBox.SelectedItem = dialog.ToBox.Items.Cast<AccountRow>().First(r => r.Provider == Provider.Claude);
+        await Settle(dialog);
+        Assert.False(dialog.Accept.IsEnabled);
+        Assert.False(dialog.ToolsPart.IsVisible);
+        dialog.ExampleBox.SelectedIndex = dialog.ExampleBox.Items.Count - 1;
+        await Settle(dialog);
+        Assert.Equal((true, true, "Edit|Write"), (dialog.Accept.IsEnabled, dialog.ToolsPart.IsVisible, dialog.ToolsBox.Text));
+        await dialog.AddAsync();
+        Assert.Contains(backend.Tools[((AccountRow)dialog.ToBox.SelectedItem).Account.Name], t => t is { Kind: ToolKind.Hook, Name: "PostToolUse" });
+        Assert.Contains("has it now", dialog.Status.Text);
+        dialog.Close();
+    });
 }

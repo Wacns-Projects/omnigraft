@@ -10,7 +10,7 @@ public sealed partial class ToolShelf
 {
     public static bool CanAdd(Account to, ToolKind kind) => CanChange(to) && kind switch
     {
-        ToolKind.Server => WritesServers(to.Provider), ToolKind.Command => TextFolder(to, kind).Length > 0, ToolKind.Skill or ToolKind.Agent or ToolKind.Instructions => true, _ => false,
+        ToolKind.Server => WritesServers(to.Provider), ToolKind.Command => TextFolder(to, kind).Length > 0, ToolKind.Hook => HookFileOf(to) is not null, ToolKind.Skill or ToolKind.Agent or ToolKind.Instructions => true, _ => false,
     };
 
     /// <param name="text">A command, an address, or the lines in { } that makers of connected tools give for other apps.</param>

@@ -49,6 +49,20 @@
           <TextBox x:Name="KeysBox" AcceptsReturn="True" MinLines="2" MaxLines="5" VerticalScrollBarVisibility="Auto" MaxLength="20000" />
           <TextBlock Text="One on each line, such as API_KEY=value. They are written into the settings of the app as plain text, where it looks for them." Style="{StaticResource Quiet}" Margin="0,4,0,0" />
         </StackPanel>
+        <StackPanel x:Name="HookPart">
+          <Label Content="_Example to start from" Target="{Binding ElementName=ExampleBox}" Padding="0" Margin="0,12,0,4" />
+          <ComboBox x:Name="ExampleBox" DisplayMemberPath="Words" SelectionChanged="ExampleChosen" HorizontalAlignment="Stretch" />
+          <Label Content="When it r_uns" Target="{Binding ElementName=WhenBox}" Padding="0" Margin="0,12,0,4" />
+          <ComboBox x:Name="WhenBox" DisplayMemberPath="Words" SelectionChanged="WhenChanged" HorizontalAlignment="Stretch" />
+          <StackPanel x:Name="ToolsPart">
+            <Label Content="Only for these _tools, if not for all" Target="{Binding ElementName=ToolsBox}" Padding="0" Margin="0,12,0,4" />
+            <TextBox x:Name="ToolsBox" MaxLength="500" />
+            <TextBlock Text="By the names the app has for them, with | between two, such as Edit|Write." Style="{StaticResource Quiet}" Margin="0,4,0,0" />
+          </StackPanel>
+          <Label Content="Co_mmand to run" Target="{Binding ElementName=HookBox}" Padding="0" Margin="0,12,0,4" />
+          <TextBox x:Name="HookBox" TextChanged="Changed" TextWrapping="Wrap" MaxLength="8000" />
+          <TextBlock Text="It runs by itself with your rights each time, without asking you. So take only a command that you know." Style="{StaticResource Quiet}" Margin="0,4,0,0" />
+        </StackPanel>
         <TextBlock x:Name="GuideNote" Text="Opens the file that the assistant reads before every task, and makes it when there is none." Style="{StaticResource Quiet}" Margin="0,12,0,0" />
       </StackPanel>
     </ScrollViewer>

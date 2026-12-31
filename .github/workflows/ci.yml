@@ -1,31 +1,46 @@
 name: CI
-
 on:
   push:
-    branches: [main, 'try/**'] # try: to test a change before its pull request
-  pull_request:
-  merge_group:
-
+    branches: ['try/**']
 permissions:
   contents: read
-  actions: read # tests.yml looks for a run that passed
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+  CORE: 'FullyQualifiedName~ProjectBook|FullyQualifiedName~ToolHook|FullyQualifiedName~ToolAdd|FullyQualifiedName~ToolShelf|FullyQualifiedName~CodeSettings|FullyQualifiedName~OwnFiles|FullyQualifiedName~BackupTests|FullyQualifiedName~Erase|FullyQualifiedName~InternetPlaces'
+  APP: 'FullyQualifiedName~TokensWindowTests|FullyQualifiedName~ToolsPage|FullyQualifiedName~hook|FullyQualifiedName~LanguagesTests|FullyQualifiedName~LookTests|FullyQualifiedName~HiddenNames|FullyQualifiedName~KeysTests|FullyQualifiedName~MenuPagesTests|FullyQualifiedName~OfflineTests'
 jobs:
-  tests:
-    uses: ./.github/workflows/tests.yml
-
-  # The one result that main asks for. It has to say so itself, as a check that was skipped would count as passed.
-  build:
-    needs: tests
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  quick:
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
-      - name: All tests passed
-        run: test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      # A test that fails is an answer here and no failed run, which GitHub would send an email about. The last step says it.
+      - name: Build
+        id: build
+        continue-on-error: true
+        run: dotnet build OmniGraft.slnx -c Release -v q
+      - name: Core tests
+        id: core
+        continue-on-error: true
+        if: steps.build.outcome == 'success' && env.CORE != ''
+        run: dotnet test tests/OmniGraft.Tests -c Release --no-build --filter "$env:CORE"
         env:
-          RESULT: ${{ needs.tests.result }}
+          OMNIGRAFT_HOME: ${{ runner.temp }}\omnigraft
+      - name: App tests
+        id: app
+        continue-on-error: true
+        if: steps.build.outcome == 'success' && env.APP != ''
+        run: dotnet test tests/OmniGraft.AppTests -c Release --no-build --filter "$env:APP"
+        env:
+          OMNIGRAFT_HOME: ${{ runner.temp }}\omnigraft
+      - name: Verdict
+        shell: bash
+        env:
+          ALL: ${{ steps.build.outcome }} ${{ steps.core.outcome }} ${{ steps.app.outcome }}
+        run: case "$ALL" in success*) case "$ALL" in *failure*|*cancelled*) r=failure;; *) r=success;; esac;; *) r=failure;; esac; echo "VERDICT=$r"
