@@ -12,7 +12,7 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>The places of the menu, from top to bottom.</summary>
-internal enum Place { Accounts, Usage, Conversations, Agents, Subscriptions, Settings }
+internal enum Place { Accounts, Usage, Conversations, Agents, Subscriptions, Tools, Settings }
 
 /// <summary>One line of the menu.</summary>
 internal sealed class MenuPlace(Place place, string label, string icon) : Observable
@@ -328,6 +328,7 @@ internal partial class MainWindow : Window
             Place.Agents => new AgentsPage(model.Agents()) { OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage, OpenLeft = left => new LeftDialog(model, left) { Owner = GetWindow(pages[Place.Agents]) ?? this }.ShowDialog(),
                 OpenStopped = stopped => new StoppedDialog(model, stopped) { Owner = GetWindow(pages[Place.Agents]) ?? this }.ShowDialog() },
             Place.Subscriptions => new SubscriptionsPage(model),
+            Place.Tools => new ToolsPage(model),
             Place.Settings => new SettingsPage(model) { Quit = AskToQuit },
             _ => new AccountsPage(model),
         };

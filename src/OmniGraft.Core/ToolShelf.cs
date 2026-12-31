@@ -61,7 +61,7 @@ public sealed partial class ToolShelf(string? sharedHome = null)
         foreach (var part in new Action[] { () => Servers(account, tools, unread), () => Skills(account, tools, unread), () => Texts(account, tools), () => Plugins(account, tools, unread), () => Hooks(account, tools, unread), () => Instructions(account, tools) })
         {
             try { part(); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { unread.Add(e.Message); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { unread.Add(HomeOf(account)); }
         }
         return new([.. tools.OrderBy(t => t.Kind).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)], [.. unread.Distinct()]);
     }
@@ -274,8 +274,14 @@ public sealed partial class ToolShelf(string? sharedHome = null)
         [Provider.Claude] = ["CLAUDE.md"], [Provider.ChatGpt] = ["AGENTS.md", "AGENTS.override.md"], [Provider.Antigravity] = ["GEMINI.md", "AGENTS.md", @"config\GEMINI.md", @"config\AGENTS.md"],
         [Provider.Kimi] = ["AGENTS.md", "SYSTEM.md"], [Provider.Grok] = ["AGENTS.md", "CLAUDE.md"],
     };
-    /// The first one, which can be made when there is none.
-    public static string MainGuide(Account account) => Path.Combine(HomeOf(account), Guides[account.Provider][0]);
+    /// The text of it that a person can read and change, or null.
+    public static string? TextOf(Tool tool) => tool.Kind switch
+    {
+        ToolKind.Skill => Path.Combine(tool.Path, "SKILL.md"),
+        ToolKind.Command or ToolKind.Agent or ToolKind.Instructions => tool.Path,
+        ToolKind.Memory when tool.Path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) => tool.Path,
+        _ => null,
+    };
 
     private static void Instructions(Account account, List<Tool> tools)
     {

@@ -91,3 +91,10 @@ no: \] Starting language server process with pid (\d{1,9})\b
 no: \] Surfacing tool confirmation: .* at step (\d{1,9})\s*$
 no: \] Responding to tool confirmation: .*\bstepIdx=(\d{1,9})\b
 no: \] Cancel requested for cascade ([0-9a-f-]{36})\b
+ToolShelf
+ToolShelf.Change
+ToolsModel
+ToolsPage
+CopyToolsDialog
+MainModel.Tools
+Backend.Tools

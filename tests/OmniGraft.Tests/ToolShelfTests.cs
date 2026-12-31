@@ -108,6 +108,16 @@ public sealed class ToolShelfTests : IDisposable
     }
 
     [Fact]
+    public void What_an_account_takes_from_another_is_changed_only_there()
+    {
+        var its = store.Add(Provider.Kimi, "a");
+        Write(At(its, "mcp.json"), """{"mcpServers":{"k":{"command":"a"}}}""");
+        var shelf = new ToolShelf(Shared) { WhyInUse = _ => null, Borrows = _ => SetupParts.Extensions };
+        Assert.Throws<GraftException>(() => shelf.Remove(its, One(its, ToolKind.Server, "k")));
+        One(its, ToolKind.Server, "k");
+    }
+
+    [Fact]
     public void Another_app_gets_it_in_its_own_words_or_not_at_all()
     {
         var (codex, claude, agy) = (store.Add(Provider.ChatGpt, "c"), store.Add(Provider.Claude, "w"), store.Add(Provider.Antigravity, "a"));

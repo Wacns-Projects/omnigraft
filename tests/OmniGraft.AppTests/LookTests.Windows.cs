@@ -276,7 +276,7 @@ public sealed partial class LookTests
             Assert.Equal(pad, Listed());
             Assert.StartsWith($"{usual} On your keyboard, the minus beside the letters is Ctrl+6, which already does something else, so use that of the number pad.", model.ZoomNote);
             await TokensWindowTests.Type(window, Key.D6, ctrl: true);
-            Assert.True(window.Page is SettingsPage);
+            Assert.True(window.Page is ToolsPage);
             Assert.Equal(100, model.Zoom);
             await TokensWindowTests.Type(window, Key.Subtract, ctrl: true);
             Assert.Equal(90, model.Zoom);
@@ -284,7 +284,7 @@ public sealed partial class LookTests
             // A search has the key, also on a page without one.
             var told = 0;
             model.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(model.ZoomNote)) told++; };
-            Assert.Null(model.Keys.Choose(KeyAction.Settings, new(true, false, true, 'S')));
+            Assert.Null(model.Keys.Choose(KeyAction.Tools, new(true, false, true, 'S')));
             Assert.True(told > 0);
             Assert.Equal(free, Listed());
             Assert.Null(model.Keys.Choose(KeyAction.Find, new(true, false, false, '6')));
@@ -294,7 +294,7 @@ public sealed partial class LookTests
             await TokensWindowTests.Type(window, Key.D6, ctrl: true);
             Assert.Equal(100, model.Zoom);
             model.Keys.GoBackForAll();
-            // With four pages, the 6 is free.
+            // With five pages, the 6 is free.
             model.ShowConversations = false;
             await Idle(window);
             Assert.Equal(free, Listed());

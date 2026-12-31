@@ -148,7 +148,7 @@ public sealed partial class TokensWindowTests
     public void Ctrl_and_a_number_open_each_place_with_the_keyboard_in_it_and_it_stays_as_it_was() => OnWindowThread(async () =>
     {
         var (_, window) = await OpenFrame();
-        var wanted = new[] { typeof(AccountsPage), typeof(TokensPage), typeof(ChatsPage), typeof(AgentsPage), typeof(SubscriptionsPage), typeof(SettingsPage) };
+        var wanted = new[] { typeof(AccountsPage), typeof(TokensPage), typeof(ChatsPage), typeof(AgentsPage), typeof(SubscriptionsPage), typeof(ToolsPage), typeof(SettingsPage) };
         Assert.Equal(Enum.GetValues<Place>(), PlacesOf(window));
         var pages = new List<AppPage>();
         for (var i = 0; i < wanted.Length; i++)
@@ -169,8 +169,8 @@ public sealed partial class TokensWindowTests
             Assert.Same(pages[i], window.Page);
         }
         var lines = window.Menu.Items.Cast<MenuPlace>().Select(p => (ListBoxItem)window.Menu.ItemContainerGenerator.ContainerFromItem(p)).ToList();
-        Assert.Equal(["Accounts", "Usage and cost", "Conversations", "Agents, 1 waiting for you", "Subscriptions", "Settings"], lines.Select(AutomationProperties.GetName));
-        Assert.Equal(Enumerable.Range(1, 6).Select(i => $"Ctrl+{i}"), lines.Select(AutomationProperties.GetAcceleratorKey));
+        Assert.Equal(["Accounts", "Usage and cost", "Conversations", "Agents, 1 waiting for you", "Subscriptions", "Tools and skills", "Settings"], lines.Select(AutomationProperties.GetName));
+        Assert.Equal(Enumerable.Range(1, 7).Select(i => $"Ctrl+{i}"), lines.Select(AutomationProperties.GetAcceleratorKey));
         Assert.Equal("Agents (Ctrl+4)", lines[3].ToolTip);
         window.Close();
     });
@@ -183,12 +183,12 @@ public sealed partial class TokensWindowTests
         model.ShowConversations = false;
         await Settle(window);
         Assert.IsType<AccountsPage>(window.Page);
-        Assert.Equal([Place.Accounts, Place.Usage, Place.Subscriptions, Place.Settings], PlacesOf(window));
+        Assert.Equal([Place.Accounts, Place.Usage, Place.Subscriptions, Place.Tools, Place.Settings], PlacesOf(window));
         Assert.DoesNotContain(window.Pages.Children.Cast<AppPage>(), p => p is AgentsPage or ChatsPage);
         foreach (var gone in new[] { Place.Conversations, Place.Agents }) Assert.IsType<AccountsPage>(window.Go(gone));
         await Type(window, Key.D3, ctrl: true);
         Assert.IsType<SubscriptionsPage>(window.Page);
-        await Type(window, Key.D5, ctrl: true);
+        await Type(window, Key.D6, ctrl: true);
         Assert.IsType<SubscriptionsPage>(window.Page);
         model.ShowConversations = true;
         await Settle(window);

@@ -12,6 +12,8 @@ public sealed partial class ToolShelf
     /// Tests have their own answer for whether an account is in use, and their own Recycle Bin.
     internal Func<Account, string?> WhyInUse { get; init; } = SetupShare.WhyInUse;
     internal Action<string> Recycle { get; init; } = RecycleBin.Put;
+    /// What an account takes from another one, which is put there anew at every start, so a change would be gone.
+    public Func<Account, SetupParts> Borrows { get; init; } = _ => SetupParts.None;
 
     public static bool CanChange(Account account) => SetupShare.CanGet(account);
     private static bool WritesServers(Provider app) => app is Provider.Claude or Provider.Antigravity or Provider.Kimi;
@@ -31,12 +33,18 @@ public sealed partial class ToolShelf
         _ => false,
     };
 
-    private void RefuseUnlessFree(Account account) { if (!CanChange(account)) throw new GraftException(Phrase.Of("OmniGraft changes this only in accounts that you added.")); if (WhyInUse(account) is { } its) throw new GraftException(its); }
+    private void RefuseUnlessFree(Account account, Tool tool)
+    {
+        if (!CanChange(account)) throw new GraftException(Phrase.Of("OmniGraft changes this only in accounts that you added."));
+        if ((Borrows(account) & (tool.Kind == ToolKind.Server ? SetupParts.Extensions : SetupParts.Skills | SetupParts.Settings)) != SetupParts.None)
+            throw new GraftException(Phrase.Of("This account uses the setup of another one. Change it there, or give this account its own setup back first."));
+        if (WhyInUse(account) is { } its) throw new GraftException(its);
+    }
 
     public void Switch(Account account, Tool tool, bool on)
     {
         if (!CanSwitch(account, tool)) throw new GraftException(Phrase.Of("This can only be changed in the app itself."));
-        RefuseUnlessFree(account);
+        RefuseUnlessFree(account, tool);
         if (tool.Kind == ToolKind.Server) { Edit(tool.Path, all => { var its = One(all, tool.Name); if (account.Provider == Provider.Antigravity) its["disabled"] = !on; else its["enabled"] = on; }); return; }
         if (account.Provider == Provider.Claude)
             Edit(Path.Combine(HomeOf(account), "settings.json"), all =>
@@ -59,7 +67,7 @@ public sealed partial class ToolShelf
     public Action? Remove(Account account, Tool tool)
     {
         if (!CanRemove(account, tool)) throw new GraftException(Phrase.Of("This can only be changed in the app itself."));
-        RefuseUnlessFree(account);
+        RefuseUnlessFree(account, tool);
         if (tool.Kind == ToolKind.Skill)
         {
             if (!Directory.Exists(tool.Path)) throw new GraftException(Phrase.Of("It isn’t there any more."));
@@ -70,14 +78,14 @@ public sealed partial class ToolShelf
         }
         JsonNode? was = null;
         Edit(tool.Path, all => { was = One(all, tool.Name).DeepClone(); ((JsonObject)all["mcpServers"]!).Remove(tool.Name); });
-        return () => { RefuseUnlessFree(account); Edit(tool.Path, all => { if (!Inside(all, "mcpServers").TryAdd(tool.Name, was!.DeepClone())) throw new GraftException(Has(tool.Name)); }); };
+        return () => { RefuseUnlessFree(account, tool); Edit(tool.Path, all => { if (!Inside(all, "mcpServers").TryAdd(tool.Name, was!.DeepClone())) throw new GraftException(Has(tool.Name)); }); };
     }
 
     /// Never over one of the same name.
     public void Copy(Tool tool, Account from, Account to)
     {
         if (!CanCopy(tool, from, to)) throw new GraftException(Phrase.Of("This can’t be copied there."));
-        RefuseUnlessFree(to);
+        RefuseUnlessFree(to, tool);
         if (tool.Kind == ToolKind.Skill)
         {
             var target = Path.Combine(SkillFolder(to), Path.GetFileName(tool.Path));
@@ -144,15 +152,5 @@ public sealed partial class ToolShelf
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         // To where it leads, or a link would become a file.
         Files.WriteAtomic(File.Exists(file) ? Files.Real(file) : file, Encoding.UTF8.GetBytes(all.ToJsonString(Written)));
-    }
-
-    /// Makes the file for instructions when there is none, so that it can be opened.
-    public string MakeGuide(Account account)
-    {
-        if (!CanChange(account)) throw new GraftException(Phrase.Of("OmniGraft changes this only in accounts that you added."));
-        var file = MainGuide(account);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        if (!File.Exists(file)) Files.WriteAtomic(file, "");
-        return file;
     }
 }
