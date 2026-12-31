@@ -25,6 +25,9 @@ internal partial interface IBackend
     IReadOnlyList<string> TieProject(Account account, string folder);
     /// Only from this account. Says whether it was tied.
     bool UntieProject(Account account, string folder);
+    /// Whether it is used when nobody names an account.
+    bool IsPreferred(Account account);
+    void Prefer(Account account, bool on);
 }
 
 internal sealed partial class LiveBackend
@@ -54,4 +57,10 @@ internal sealed partial class LiveBackend
     public ProjectFolder? ProjectAt(Provider app, string folder) => Tied.At(app, folder);
     public IReadOnlyList<string> TieProject(Account account, string folder) => Tied.Tie(account, folder).From;
     public bool UntieProject(Account account, string folder) => Tied.Untie(account.Provider, folder, account);
+    public bool IsPreferred(Account account) => new PreferredAccounts(store).Is(account);
+    public void Prefer(Account account, bool on)
+    {
+        var all = new PreferredAccounts(store);
+        if (on) all.Choose(account); else if (all.Is(account)) all.Clear(account.Provider);
+    }
 }

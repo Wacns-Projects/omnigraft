@@ -99,6 +99,7 @@ internal static class SettingsBackup
         new(nameof(Settings.AmberBelow), OfLimits, () => Phrase.Of("Limits turn amber"), Percent),
         new(nameof(Settings.RedBelow), OfLimits, () => Phrase.Of("Limits turn red"), Percent),
         new(nameof(Settings.RefreshEvery), OfLimits, () => Phrase.Of("Refresh usage"), Every),
+        new(nameof(Settings.OwnPaces), OfLimits, () => Phrase.Of("Accounts refreshed more or less often")),
         new(nameof(Settings.OpenOnesMoreOften), OfLimits, () => Phrase.Of("Refresh open accounts every 3 minutes")),
         new(nameof(Settings.KeepHistory), OfLimits, () => Phrase.Of("Keep a history of limits")),
         new(nameof(Settings.ShowFaults), OfLimits, () => Phrase.Of("Show when a service reports a fault")),
@@ -148,6 +149,8 @@ internal static class SettingsBackup
         new(nameof(Settings.UpdateClaudeQuietly), OfFiles, () => Phrase.Of("Update Claude while nothing is at work"), Travels: false),
         new(nameof(Settings.BackUpDaily), OfBackup, () => Phrase.Of("Back up by itself")),
         new(nameof(Settings.ShowAtSignIn), OfWindows, () => Phrase.Of("Show the window when Windows starts OmniGraft")),
+        new(nameof(Settings.ReopenAfterRestart), OfWindows, () => Phrase.Of("Open my accounts again when Windows starts OmniGraft")),
+        new(nameof(Settings.NameWindows), OfWindows, () => Phrase.Of("Name the account in the windows of its app")),
         new(nameof(Settings.QuitOnClose), OfWindows, () => Phrase.Of("Quit when I close the window")),
         new(nameof(Settings.WindowOnTop), OfWindows, () => Phrase.Of("Keep the window above others")),
         new(nameof(Settings.OutOfTaskbar), OfWindows, () => Phrase.Of("Leave the window out of the taskbar")),
@@ -197,9 +200,10 @@ internal static class SettingsBackup
         var (source, result) = (Settings.From((JsonObject)from.DeepClone()), Settings.From(now.ToJson()));
         var named = Settings.From((JsonObject)from.DeepClone());
         WithAccounts(source, (key, created) => IsWord(key) ? (key, created) : key.StartsWith(Marked, StringComparison.Ordinal) && accounts.FirstOrDefault(a => !a.IsDefault && AccountFile.IdOf(a) == key[Marked.Length..]) is { } its ? (Figures.KeyOf(its), its.Created) : null);
-        ids ??= named.TrayAccounts.Concat(named.MiniLimits.Select(l => l.Account)).Concat(named.OwnLevels.Select(l => l.Account)).Append(named.TrayShows).Where(k => k.StartsWith(Marked, StringComparison.Ordinal)).Select(k => k[Marked.Length..]).ToHashSet();
+        ids ??= named.TrayAccounts.Concat(named.MiniLimits.Select(l => l.Account)).Concat(named.OwnLevels.Select(l => l.Account)).Concat(named.OwnPaces.Select(p => p.Account)).Append(named.TrayShows).Where(k => k.StartsWith(Marked, StringComparison.Ordinal)).Select(k => k[Marked.Length..]).ToHashSet();
         source.TrayAccounts = Joined(named.TrayAccounts, source.TrayAccounts, now.TrayAccounts, k => k);
         source.MiniLimits = Joined(named.MiniLimits, source.MiniLimits, now.MiniLimits, l => l.Account);
+        source.OwnPaces = Joined(named.OwnPaces, source.OwnPaces, now.OwnPaces, p => p.Account);
         source.OwnLevels = Joined(named.OwnLevels, source.OwnLevels, now.OwnLevels, l => l.Account);
         if (named.TrayShows.Length > 0 && source.TrayShows.Length == 0) source.TrayShows = now.TrayShows;
         // Older backups say that a sound file was chosen, but not which one.
@@ -306,6 +310,7 @@ internal static class SettingsBackup
     {
         nameof(Settings.TrayAccounts) => from.TrayAccounts.Except(to.TrayAccounts).Count(),
         nameof(Settings.MiniLimits) => from.MiniLimits.Except(to.MiniLimits).Count(),
+        nameof(Settings.OwnPaces) => from.OwnPaces.ExceptBy(to.OwnPaces.Select(p => p.Account), p => p.Account).Count(),
         nameof(Settings.OwnLevels) => from.OwnLevels.ExceptBy(to.OwnLevels.Select(l => (l.Account, l.Long)), l => (l.Account, l.Long)).Count(),
         _ => 0,
     } switch { 0 => Phrase.Of("Changed"), var n => Phrase.Count(n, $"Changed, and 1 of yours goes", $"Changed, and {Numbers.Count(n):count} of yours go") };
@@ -350,5 +355,6 @@ internal static class SettingsBackup
         settings.TrayAccounts = [.. settings.TrayAccounts.Select(a => map(a, default)?.Key).OfType<string>()];
         settings.MiniLimits = [.. settings.MiniLimits.Select(l => map(l.Account, default) is { } to ? l with { Account = to.Key } : null).OfType<MiniLimit>()];
         settings.OwnLevels = [.. settings.OwnLevels.Select(l => map(l.Account, l.Created) is { } to ? l with { Account = to.Key, Created = to.Created } : null).OfType<OwnLevel>()];
+        settings.OwnPaces = [.. settings.OwnPaces.Select(p => map(p.Account, p.Created) is { } to ? p with { Account = to.Key, Created = to.Created } : null).OfType<OwnPace>()];
     }
 }

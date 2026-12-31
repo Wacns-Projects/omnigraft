@@ -30,6 +30,12 @@ internal interface ISettingsSync
     void Write(string folder, SyncFile file);
     /// Only this PC's own file.
     void Remove(string folder, SyncState state);
+    /// The storage service that this folder is a copy of, or null for a folder of this PC.
+    string? Named(string folder) => null;
+    /// Sets up a folder at a storage service and hands back the one here that stands for it.
+    string Connect(string address, string user, string password) => throw new GraftException(Phrase.Of("The demo changes nothing on this PC."));
+    /// The person agreed to this folder. Hands back the one to use from now on, and forgets another service that was only typed. "" when nothing was agreed to.
+    string Keep(string folder) => folder;
 }
 
 /// <summary>The note about it in OmniGraft's folder, and the files in the folder that the person chose. Each PC writes only its own file, so no two ever write the same one, and copies that a cloud program makes

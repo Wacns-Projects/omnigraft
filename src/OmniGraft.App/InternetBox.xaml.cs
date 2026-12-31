@@ -22,6 +22,12 @@ internal partial class InternetBox : UserControl
         if (dialog.IsSaved && TestButton.IsEnabled) TestButton.Focus();
     }
 
+    private async void LookUp(object sender, RoutedEventArgs e)
+    {
+        await Model.LookUpAddressAsync();
+        if (IsVisible) MainWindow.Announce(AddressText);
+    }
+
     private async void Test(object sender, RoutedEventArgs e)
     {
         if (await Model.TestConnectionAsync() && IsVisible) MainWindow.Announce(TestText);

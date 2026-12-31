@@ -68,6 +68,19 @@
         </DataTemplate>
       </local:SettingCard.ItemTemplate>
     </local:SettingCard>
+    <local:SettingCard x:Name="BinCard" Heading="Removed accounts in the Recycle Bin" ItemsSource="{Binding Binned}" Visibility="{Binding HasBinned, Converter={StaticResource Shown}}"
+                       Note="They can come back with their files and sign-in until the bin is emptied.">
+      <local:SettingCard.ItemTemplate>
+        <DataTemplate>
+          <local:SettingLine Text="{Binding Name}" Note="{Binding Text}" Words="{x:Static local:StorageModel.BinWords}">
+            <Button Content="{local:Said Bring back}" Click="BringBack" Margin="0,2" IsEnabled="{Binding IsFree}" AutomationProperties.Name="{Binding BackSpoken}" />
+            <local:SettingLine.Below>
+              <TextBlock x:Name="LineAnswer" Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+            </local:SettingLine.Below>
+          </local:SettingLine>
+        </DataTemplate>
+      </local:SettingCard.ItemTemplate>
+    </local:SettingCard>
     <local:SettingCard x:Name="OwnCard" Heading="OmniGraft itself">
       <local:SettingLine Text="OmniGraft’s own files" Note="{Binding OwnNote}" Words="{x:Static local:StorageModel.OwnWords}">
         <Button x:Name="OwnButton" Content="Show…" Click="ShowOwn" MinWidth="104" IsEnabled="{Binding CanShowOwn}" AutomationProperties.Name="Show OmniGraft’s own files by kind" />

@@ -39,11 +39,39 @@ public sealed partial class TokensWindowTests
         Assert.Contains("Needs you: The clock isn’t right.", Assert.Single(told));
         Assert.Contains(Inside<TextBlock>(health.WorthCard), t => t.Text == "Windows has ANTHROPIC_API_KEY saved for you");
         // Two buttons can say the same, so each tells what it is about.
-        Assert.Equal("Open variables: Windows has ANTHROPIC_API_KEY saved for you", AutomationProperties.GetName(Inside<Button>(health.WorthCard).Single()));
+        Assert.Equal("Open variables: Windows has ANTHROPIC_API_KEY saved for you", AutomationProperties.GetName(Inside<Button>(health.WorthCard).Single(b => b.IsVisible)));
         Assert.Empty(backend.Shown);
-        Press(Inside<Button>(health.NeedsCard).Single());
+        Press(Inside<Button>(health.NeedsCard).Single(b => b.IsVisible));
         await Wait(() => backend.Shown.Count > 0);
         Assert.Equal(["Clock"], backend.Shown);
+        window.Close();
+    });
+
+    [Fact]
+    public void A_saved_key_is_removed_after_a_question_and_can_be_put_back() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { CheckingHealth = (_, _) => Task.FromResult(new HealthResult([SavedKey with { Removable = ["ANTHROPIC_API_KEY"] }], 8, 8)) };
+        var (window, page, model) = await SettingsOf(backend, p => p.Help);
+        var health = page.HelpPart.HealthPart;
+        await model.Health.CheckOrStopAsync();
+        await Idle(window);
+        Assert.False(health.RemovedCard.IsVisible);
+        var line = Assert.Single(model.Health.WorthKnowing);
+        Assert.Contains("ANTHROPIC_API_KEY", HealthModel.RemoveQuestion(line));
+        Assert.Contains(Inside<Button>(health.WorthCard), b => b.IsVisible && AutomationProperties.GetName(b).StartsWith("Remove: "));
+        backend.KeysProblem = new GraftException("It is locked.");
+        await model.Health.RemoveAsync(line);
+        Assert.Equal(("It is locked.", true), (line.Answer, line.CanRemove));
+        backend.KeysProblem = null;
+        await model.Health.RemoveAsync(line);
+        await Idle(window);
+        Assert.StartsWith("Removed.", line.Answer);
+        Assert.False(line.CanRemove);
+        Assert.True(health.RemovedCard.IsVisible);
+        Press(Inside<Button>(health.RemovedCard).Single(b => b.IsVisible));
+        await Wait(() => backend.KeysOut.Count == 0 && !model.Health.AnyRemoved);
+        await Idle(window);
+        Assert.False(health.RemovedCard.IsVisible);
         window.Close();
     });
 
@@ -83,7 +111,7 @@ public sealed partial class TokensWindowTests
         var (window, page, model) = await SettingsOf(backend, p => p.Help);
         await model.Health.CheckOrStopAsync();
         await Idle(window);
-        Press(Inside<Button>(page.HelpPart.HealthPart.NeedsCard).Single());
+        Press(Inside<Button>(page.HelpPart.HealthPart.NeedsCard).Single(b => b.IsVisible));
         Assert.Equal(page.Storage, page.Category);
         Assert.Empty(backend.Shown);
         window.Close();

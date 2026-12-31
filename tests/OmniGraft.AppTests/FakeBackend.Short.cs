@@ -44,6 +44,9 @@ internal sealed partial class FakeBackend
     public List<ProjectFolder> Tied { get; } = [];
     public Exception? ProjectsProblem { get; set; }
     public IReadOnlyList<ProjectFolder> Projects() => ProjectsProblem is { } e ? throw e : Tied;
+    public Account? Preferred { get; set; }
+    public bool IsPreferred(Account account) => Preferred == account;
+    public void Prefer(Account account, bool on) { if (ShortProblem is { } e) throw e; Preferred = on ? account : null; }
     public ProjectFolder? ProjectAt(Provider app, string folder) => Tied.Find(p => p.App == app && p.Folder == folder);
     /// Other ways into a folder.
     public Dictionary<string, string> Links { get; } = [];

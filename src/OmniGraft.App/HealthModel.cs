@@ -19,12 +19,28 @@ internal sealed class HealthLine(HealthFinding its) : Observable
     /// Several buttons can have the same words, also those of two accounts.
     public string Spoken => $"{Button.TrimEnd('…')}: {Title}{(About.Length > 0 ? Phrase.Comma + About : "")}";
     public string Help => $"{Meaning} {Beside}".Trim();
+    public bool CanRemove => its.Removable.Count > 0 && !IsRemoved;
+    public bool IsRemoved { get; set { field = value; Changed(nameof(CanRemove)); } }
+    public bool CanClose => its.CanClose && !IsClosed;
+    public bool IsClosed { get; set { field = value; Changed(nameof(CanClose)); } }
+    public string RemoveSpoken => Phrase.Of($"Remove: {Title}");
     public string Answer => answer();
     public void Say(Func<string> text) { answer = text; Changed(nameof(Answer)); }
     public void NamesChanged() => Changed("");
 }
 
-/// <summary>The health check of Help and about. It runs only when the person starts it, and repairs nothing.</summary>
+/// <summary>A key that was removed, on screen.</summary>
+internal sealed class RemovedKeyLine(RemovedKey its, Func<DateTimeOffset> now) : Observable
+{
+    private string answer = "";
+    public string Name => its.Name;
+    public DateTimeOffset When => its.At;
+    public string At => Phrase.Of($"Removed {Wording.At(its.At, now())}");
+    public string Spoken => Phrase.Of($"Put back {Name}");
+    public string Answer { get => answer; set => Set(ref answer, value); }
+}
+
+/// <summary>The health check of Help and about. It runs only when the person starts it. It repairs nothing by itself, and removes a saved key only when that is chosen.</summary>
 internal sealed class HealthModel(IBackend backend, Func<DateTimeOffset> now, Action<LogEntry> log, CancellationToken quitting) : Observable
 {
     private CancellationTokenSource? stop;
@@ -96,6 +112,56 @@ internal sealed class HealthModel(IBackend backend, Func<DateTimeOffset> now, Ac
         .Concat(NeedsYou.Take(3).Select(l => Phrase.Of($"Needs you: {l.Title}.")))
         .Concat(WorthKnowing.Take(NeedsYou.Count > 0 ? 0 : 1).Select(l => Phrase.Of($"Worth knowing: {l.Title}."))));
 
+    public IReadOnlyList<RemovedKeyLine> Removed { get; private set; } = [];
+    public bool AnyRemoved => Removed.Count > 0;
+
+    /// What was removed before, for the way back. Without it only that card is missing.
+    public async Task LookIntoRemovedAsync()
+    {
+        try { Removed = [.. (await Task.Run(backend.RemovedKeys)).Select(k => new RemovedKeyLine(k, now))]; }
+        catch (Exception e) when (e is not OutOfMemoryException) { Removed = []; }
+        Changed(nameof(Removed));
+        Changed(nameof(AnyRemoved));
+    }
+
+    public static string RemoveQuestion(HealthLine line) => Phrase.Count(line.Its.Removable.Count, $"Remove {string.Join(Phrase.Comma, line.Its.Removable)} from your Windows variables? OmniGraft keeps it encrypted on this PC, and you can put it back here. Programs that need it stop working with it.",
+        $"Remove {string.Join(Phrase.Comma, line.Its.Removable)} from your Windows variables? OmniGraft keeps them encrypted on this PC, and you can put them back here. Programs that need them stop working with them.");
+
+    public async Task RemoveAsync(HealthLine line)
+    {
+        try
+        {
+            await Task.Run(() => backend.RemoveKeys(line.Its.Removable));
+            line.IsRemoved = true;
+            line.Say(() => Phrase.Of("Removed. Programs that are open keep it until you open them again, OmniGraft too."));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => Problem.Describe(e, Phrase.Of("It couldn’t be removed."))); }
+        await LookIntoRemovedAsync();
+    }
+
+    public static string CloseQuestion(HealthLine line) => Phrase.Of($"Leave the folders of {line.About} to your Windows user only? Other users of this PC, and programs that run as them, can’t open them any more. Administrators still can. To undo it, change the rights in the folder’s properties in Windows.");
+
+    public async Task CloseAsync(HealthLine line)
+    {
+        line.Say(() => Phrase.Of("Changing the rights… With many files this takes a while."));
+        try
+        {
+            await Task.Run(() => backend.CloseLogins(line.Its.Accounts));
+            line.IsClosed = true;
+            line.Say(() => Phrase.Of("Done. Other Windows users can’t read them any more."));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => HiddenNames.Said(Problem.Describe(e, Phrase.Of("The rights couldn’t be changed.")), Phrase.Of("The rights couldn’t be changed."))); }
+    }
+
+    public async Task<bool> PutBackAsync(RemovedKeyLine line)
+    {
+        line.Answer = "";
+        try { await Task.Run(() => backend.PutKeyBack(line.Name, line.When)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { line.Answer = Problem.Describe(e, Phrase.Of("It couldn’t be put back.")); return false; }
+        await LookIntoRemovedAsync();
+        return true;
+    }
+
     /// Steps that lead to another place of the window are the page's.
     public async Task GoAsync(HealthLine line)
     {
@@ -121,6 +187,12 @@ internal partial interface IBackend
     Task<HealthResult> CheckHealthAsync(Action<int> done, Action<Exception> failed, CancellationToken cancel);
     /// Opens a page of Windows, or a folder. It changes nothing.
     void ShowHealthPlace(HealthPlace place, string? file);
+    /// Takes the rights to the accounts' folders from other Windows users.
+    void CloseLogins(IReadOnlyList<Account> accounts);
+    IReadOnlyList<RemovedKey> RemovedKeys();
+    /// Out of the person's Windows variables, with a way back.
+    void RemoveKeys(IReadOnlyList<string> names);
+    void PutKeyBack(string name, DateTimeOffset at);
     /// Never waits, and never fails.
     void Log(LogEntry entry);
     /// Another number than before means that a line logged since then may be gone, or was never written.
@@ -137,6 +209,12 @@ internal sealed partial class LiveBackend
     private static readonly TimeSpan LogMayTake = TimeSpan.FromSeconds(1);
 
     public Task<HealthResult> CheckHealthAsync(Action<int> done, Action<Exception> failed, CancellationToken cancel) => HealthCheck.RunAsync(HealthSources.OfThisPc(() => store), done, cancel, failed);
+
+    public void CloseLogins(IReadOnlyList<Account> accounts) { foreach (var account in accounts) LoginGuard.Close(account); }
+    private RemovedKeys KeysOut => new(store.Root, new WindowsVariables());
+    public IReadOnlyList<RemovedKey> RemovedKeys() => KeysOut.All();
+    public void RemoveKeys(IReadOnlyList<string> names) => KeysOut.Remove(names, DateTimeOffset.Now);
+    public void PutKeyBack(string name, DateTimeOffset at) => KeysOut.PutBack(name, at);
 
     public void ShowHealthPlace(HealthPlace place, string? file)
     {

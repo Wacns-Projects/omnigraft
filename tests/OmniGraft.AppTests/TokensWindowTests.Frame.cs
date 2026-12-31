@@ -338,8 +338,9 @@ public sealed partial class TokensWindowTests
             // As it was in the menu before there were details.
             var wanted = new (string, bool)[]
             {
-                ("Open _terminal as this account", row.OpensApart), ("Open terminal in _another folder…", row.OpensApart), (row.BrowserAction, row.OpensApart), ("Chats, pro_jects and artifacts online…", OnlinePages.CanHave(row.Account)), ("Show _folder", true), ("Restart…", row.CanQuit), ("_Close…", row.CanClose), ("_Quit…", row.CanQuit),
-                ("Refr_esh usage", row.ChecksUsage), ("L_imits in detail…", row.HasLimits), ("Status _line in the terminal…", !row.Account.LimitsOnly), (row.SignInAction, row.SignsIn), ("Colour, ta_gs and note…", true), ("Terminal _options…", row.OpensApart), ("S_hort command and project folders…", row.OpensApart), ("Re_name…", row.IsExtra),
+                ("Open _terminal as this account", row.OpensApart), ("Open terminal in _another folder…", row.OpensApart), ("Open terminal in Linux", row.OpensApart && Linux.CanUse(row.Account)), (row.BrowserAction, row.OpensApart), (row.Provider == Provider.Claude ? "Chats, pro_jects and artifacts online…" : "Usage and chats online…", OnlinePages.CanHave(row.Account)), ("Show _folder", true), ("Restart…", row.CanQuit), ("_Close…", row.CanClose), ("_Quit…", row.CanQuit),
+                ("Refr_esh usage", row.ChecksUsage), ("L_imits in detail…", row.HasLimits), ("Status _line in the terminal…", !row.Account.LimitsOnly), (row.SignInAction, row.SignsIn), ("Colour, ta_gs and note…", true), ("Terminal _options…", row.OpensApart), ("S_hort command and project folders…", row.OpensApart), ("Share con_versations…", ChatShares.CanShare(row.Account) && model.CanShareWith(row).Count > 0), ("Share setup…", model.SetupSources(row).Count > 0), ("Move its files…", model.CanMoveFiles(row)),
+                ("Google Cloud project…", GoogleProject.CanSet(row.Account)), ("Login file…", LoginFile.Has(row.Account) && row.SignIn is { SignedIn: true }), ("Repair command sandbox…", LoginFile.Has(row.Account)), ("Re_name…", row.IsExtra),
                 ("Move _up", row.ShowsMove), ("Move do_wn", row.ShowsMove), ("Create _desktop shortcut", row.OpensApart), ("_Remove…", row.IsExtra),
             }.Where(w => w.Item2).Select(w => w.Item1).ToList();
             var menu = page.MenuFor(row);

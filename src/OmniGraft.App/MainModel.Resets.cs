@@ -18,7 +18,7 @@ internal sealed partial class MainModel
             // The account that was added first keeps its mark when others join it later.
             var whose = same.Select(r => r.Account).OrderBy(a => a.Created).ThenBy(Key, StringComparer.Ordinal).First();
             var marks = LimitMarks(row, whose).Concat(its.Select(PlanMark)).OrderBy(m => m.Moment).ToList();
-            if (marks.Count > 0) rows.Add(new($"{Key(whose)}|{whose.Created:O}", NameOf(row), marks) { App = row.Provider, Letter = row.Letter, Colour = row.Colour });
+            if (marks.Count > 0) rows.Add(new($"{Key(whose)}|{whose.Created:O}", NameOf(row), marks) { App = row.Provider, Letter = row.Letter, Colour = row.Colour, Picture = row.Picture });
         }
         rows.AddRange(plans.Select(p => (Plan: p, Mark: Alone(PlanMark(p)))).OrderBy(p => p.Mark.Moment)
             .Select(p => new ResetRow(p.Plan.Id.ToString(), HiddenNames.Own(p.Plan.Name), [p.Mark]) { Letter = AccountMark.First(HiddenNames.Own(p.Plan.Name)) }));
@@ -49,7 +49,7 @@ internal sealed partial class MainModel
     {
         if (row.Account.Paused || row.ReadAt is not { } read) return [];
         var at = now();
-        var isOld = !row.IsCurrent || IsOld(at - read);
+        var isOld = !row.IsCurrent || DailyShare.IsOld(at - read, PaceOf(row));
         return [.. row.Chosen.SelectMany(l => ComingResets.Of([l.Limit], read, at).Select(r =>
         {
             var (resets, name, asOf) = (r.At!.Value, Wording.LimitName(l.Label), Wording.At(read, at));

@@ -84,6 +84,15 @@ internal partial class StorageBox : UserControl
         SayAnswer(line);
     }
 
+    private async void BringBack(object sender, RoutedEventArgs e)
+    {
+        var line = (BinnedLine)((FrameworkElement)sender).DataContext;
+        if (await Model!.BringBackAsync(line) is { } name) MainWindow.Tell(MeasureButton, Phrase.Of($"{name} is back in the list of accounts."));
+        else if (line.Answer.Length > 0 && AccountsPage.Parts(BinCard).OfType<TextBlock>().FirstOrDefault(t => t.Name == "LineAnswer" && t.DataContext == line) is { } answer) MainWindow.Announce(answer);
+        UpdateLayout();
+        KeepKeyboard(AccountsPage.Parts(BinCard).OfType<Button>().FirstOrDefault(b => b.DataContext == line) ?? AccountsPage.Parts(BinCard).OfType<Button>().FirstOrDefault());
+    }
+
     private async void DeleteLeft(object sender, RoutedEventArgs e)
     {
         var line = (LeftLine)((FrameworkElement)sender).DataContext;

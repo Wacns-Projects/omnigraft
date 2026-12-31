@@ -26,5 +26,5 @@ internal sealed partial class MainModel
     /// Stands in the details of the account while that is near or over.
     private string SignInEndText(AccountRow row) => row.SignIn is not { OutOfCommand: false, Ends: { } end } || end - now() > LowUsage.BeforeSignInEnds ? ""
         : end <= now() ? Phrase.Of($"The sign-in to {Apps.ProgramName(row.Account.Provider)} has ended. Sign in again to use it.")
-        : Phrase.Of($"The sign-in to {Apps.ProgramName(row.Account.Provider)} ends {Wording.When(end, now())}, unless it is used before.");
+        : Phrase.Of($"The sign-in to {Apps.ProgramName(row.Account.Provider)} ends {Wording.When(end, now())}. Using it doesn’t extend it, so sign in again before.");
 }

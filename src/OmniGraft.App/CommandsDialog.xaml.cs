@@ -39,6 +39,9 @@ internal sealed class CopyLine(CommandCopy copy, bool isOneOfSeveral) : Observab
     public string Newer { get => newer; set => Set(ref newer, value); }
 
     public bool CanBeUpdated => copy.UpdateLine is not null;
+    /// The app replaces its own copy with each version.
+    public bool CanBeChosen => IsOneOfSeveral && !copy.OmniGraftUses;
+    public string UseSpoken => Phrase.Of($"Use {copy.File} in OmniGraft");
     public bool IsFree { get => isFree; set => Set(ref isFree, value); }
     public string UpdateSpoken => Phrase.Of($"Update {Name} in {copy.File}");
     /// What came of the button, beside it.
@@ -71,6 +74,15 @@ internal sealed class CommandPart(Provider app, bool hasOther = false) : Observa
     public string? Problem { get; private set; }
     public IReadOnlyList<CopyLine> Copies => copies ?? [];
     public bool IsMissing => copies is { Count: 0 } && Problem is null;
+    public bool HasLooked => copies is not null && Problem is null;
+    /// The file that the person chose, or "".
+    public string Chosen { get; private set; } = "";
+    /// What came of a choice, or what is chosen.
+    public string ChoiceText => choiceProblem.Length > 0 ? choiceProblem : Chosen.Length > 0 ? Phrase.Of("You chose the copy that OmniGraft uses. Your own terminals still use the one that Windows finds.") : "";
+    private string choiceProblem = "";
+    public void Choose(string? file, string problem) { (Chosen, choiceProblem) = (file ?? "", problem); Changed(nameof(Chosen)); Changed(nameof(ChoiceText)); }
+    public string FileSpoken => Phrase.Of($"Choose a file for {Name}");
+    public string UsualSpoken => Phrase.Of($"Let OmniGraft choose the copy of {Name}");
     public string State => Problem ?? (copies is null ? Phrase.Of("Looking…") : copies.Count == 0 ? NotHere : copies.Count(c => c.IsOneOfSeveral) is > 1 and var count
         ? string.Join(" ", Phrase.Count(count, $"1 copy is installed.", $"{Numbers.Count(count):count} copies are installed."), Phrase.Of("Updating one leaves the others as they are."),
             Phrase.Of(copies.Any(c => c.Copy.WindowsUses) ? "Windows uses the first one, unless a terminal was set up otherwise." : "Windows finds none of them by its name."), Phrase.Of("It is simpler to keep only one."))
@@ -122,6 +134,7 @@ internal partial class CommandsDialog : Window
     internal Action<string> Copy { get; set; } = Clipboard.SetText;
     internal Action<string> OpenPage { get; set; } = News.OpenPage;
     internal Action<UIElement> Announce { get; set; } = MainWindow.Announce;
+    internal Func<Provider, string?> AskForFile { get; set; }
 
     /// <param name="first">The one that somebody came for.</param>
     public CommandsDialog(MainModel model, Provider? first = null)
@@ -135,6 +148,7 @@ internal partial class CommandsDialog : Window
         Width = Math.Min(580 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         Confirm = text => QuestionBox.Asks(this, text, Title, MessageBoxImage.Question);
+        AskForFile = app => new Microsoft.Win32.OpenFileDialog { Title = Apps.ProgramName(app), Filter = $"{Apps.CliName(app)}|{Apps.CliName(app)}.exe;{Apps.CliName(app)}.cmd" } is var file && file.ShowDialog(this) == true ? file.FileName : null;
         List.ItemsSource = parts;
         Closed += (_, _) => isClosed = true;
         Loaded += async (_, _) =>
@@ -185,7 +199,12 @@ internal partial class CommandsDialog : Window
 
     private async Task LookAsync(CommandPart part)
     {
-        try { part.Show(await model.FindCommandsAsync(part.App)); }
+        try
+        {
+            var (chosen, found) = ((await model.ProgramAsync(part.App, false)).Chosen, await model.FindCommandsAsync(part.App));
+            part.Show(found);
+            part.Choose(chosen, "");
+        }
         catch (Exception e) { part.Fail(Problem.Describe(e, Phrase.Of($"OmniGraft couldn’t look for {part.Name}."))); }
     }
 
@@ -206,6 +225,27 @@ internal partial class CommandsDialog : Window
     {
         var (name, maker) = (Apps.CliName(app), Commands.Maker(app));
         return $"{Phrase.Of($"Install {name}?")}\n\n{Phrase.Of("A terminal opens and runs this:")}\n\n{Commands.InstallRuns(app)}\n\n{Phrase.Of($"{maker}’s own installer then downloads {name} and installs it for your Windows account. It can add its folder to your PATH, the list of folders that terminals search.")}";
+    }
+
+    private async void UseCopy(object sender, RoutedEventArgs e) => await ChooseAsync(((CopyLine)((FrameworkElement)sender).DataContext).Copy is var copy ? parts.First(p => p.App == copy.App) : null!, copy.File);
+    private async void UseUsual(object sender, RoutedEventArgs e) => await ChooseAsync((CommandPart)((FrameworkElement)sender).DataContext, null);
+    private async void ChooseFile(object sender, RoutedEventArgs e)
+    {
+        var part = (CommandPart)((FrameworkElement)sender).DataContext;
+        if (AskForFile(part.App) is { } file) await ChooseAsync(part, file);
+    }
+
+    private async Task ChooseAsync(CommandPart part, string? file)
+    {
+        if (!part.IsFree || part.Copies.Any(c => !c.IsFree)) return;
+        var problem = await model.ChooseProgramAsync(part.App, false, file);
+        if (isClosed) return;
+        if (problem.Length > 0) { part.Choose(part.Chosen, problem); return; }
+        await LookAsync(part);
+        if (isClosed) return;
+        Summarize();
+        // The button that was pressed is gone.
+        FindPlace(part.Copies.FirstOrDefault(c => c.Copy.OmniGraftUses));
     }
 
     private void Install(object sender, RoutedEventArgs e)

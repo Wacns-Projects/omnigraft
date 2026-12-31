@@ -36,9 +36,13 @@ internal partial class DetailsDialog : Window
         ColourChoice.ItemsSource = AccountMark.Colours.Prepend(new("", Phrase.Of("None", "a colour"))).ToList();
         ColourChoice.SelectedValue = row.Account.Colour ?? "";
         InitialsBox.Text = row.Account.Initials ?? "";
+        picture = row.Account.Picture;
+        AskForPicture = () => new Microsoft.Win32.OpenFileDialog { Title = Phrase.Of("Choose a picture"), Filter = Phrase.Of("Pictures (*.png, *.jpg, *.jpeg, *.bmp)") + "|*.png;*.jpg;*.jpeg;*.bmp" } is var files && files.ShowDialog(this) == true ? files.FileName : null;
         ShowMark();
         ChecksUsage.IsChecked = !row.Account.Paused;
-        if (!row.HasReadableLimits) UsageHeading.Visibility = ChecksUsage.Visibility = Visibility.Collapsed;
+        PaceChoice.ItemsSource = Settings.RefreshChoices.Select(m => new Choice<string>($"{m}", Paces.Text(m))).Prepend(new("", Phrase.Of("Like the others"))).ToList();
+        PaceChoice.SelectedValue = $"{model.OwnPaceOf(row)}";
+        if (!row.HasReadableLimits) UsageHeading.Visibility = ChecksUsage.Visibility = Pace.Visibility = Visibility.Collapsed;
         Source.Visibility = row.Account is { Provider: Provider.Claude, LimitsOnly: false } ? Visibility.Visible : Visibility.Collapsed;
         SourceChoice.SelectedValue = LimitSource.Known(row.Account.ReadFrom) ?? "";
         // What was typed stays under a cover.
@@ -48,12 +52,35 @@ internal partial class DetailsDialog : Window
         Activated += async (_, _) => { if (TagsProblem.IsVisible) await ReadTagsAsync(); };
     }
 
-    private bool HasChanges => !Accept.IsEnabled || !Typed.SequenceEqual(saved) || NoteBox.Text != (shown.Note ?? "") || InitialsBox.Text != (shown.Initials ?? "") || Colour != shown.Colour
-        || ChecksUsage.IsChecked == shown.Paused || SourceChoice.SelectedValue as string != (LimitSource.Known(shown.ReadFrom) ?? "");
+    private bool HasChanges => !Accept.IsEnabled || !Typed.SequenceEqual(saved) || NoteBox.Text != (shown.Note ?? "") || InitialsBox.Text != (shown.Initials ?? "") || Colour != shown.Colour || picture != shown.Picture
+        || PaceChoice.SelectedValue as string != $"{model.OwnPaceOf(row)}" || ChecksUsage.IsChecked == shown.Paused || SourceChoice.SelectedValue as string != (LimitSource.Known(shown.ReadFrom) ?? "");
 
     private string? Colour => AccountMarks.Colour(ColourChoice.SelectedValue as string);
     private void ShowMark(object sender, RoutedEventArgs e) => ShowMark();
-    private void ShowMark() => Preview.DataContext = new { row.Provider, Letter = AccountMark.LetterOf(row.Account with { Initials = AccountMarks.Initials(InitialsBox.Text) }), Colour };
+    private void ShowMark()
+    {
+        Preview.DataContext = new { row.Provider, Letter = AccountMark.LetterOf(row.Account with { Initials = AccountMarks.Initials(InitialsBox.Text) }), Colour, Picture = picture };
+        RemovePicture.IsEnabled = picture is not null;
+    }
+
+    /// The file that was chosen, until Save makes a copy of it.
+    private string? picture;
+    /// Tests have their own.
+    internal Func<string?> AskForPicture { get; set; }
+
+    private void ChoosePictureClick(object sender, RoutedEventArgs e)
+    {
+        if (AskForPicture() is not { } file) return;
+        picture = file;
+        ShowMark();
+    }
+
+    private void RemovePictureClick(object sender, RoutedEventArgs e)
+    {
+        picture = null;
+        ShowMark();
+        ChoosePicture.Focus();
+    }
 
     private IReadOnlyList<string> Typed => AccountTags.In(TagsBox.Text, filled, model.TagNames);
 
@@ -123,11 +150,12 @@ internal partial class DetailsDialog : Window
             now => { shown = shown with { Note = now.Note }; isNote = true; });
         if (problem is null)
         {
+            model.ChoosePace(row, int.TryParse(PaceChoice.SelectedValue as string, out var every) ? every : null);
             // What is saved now is no change any more when the marks can't be.
             shown = shown with { Note = row.Account.Note, Paused = row.Account.Paused, ReadFrom = row.Account.ReadFrom };
             if (!same) Fill(saved = row.Account.Tags);
             // Last, as a changed note says that nothing was saved.
-            problem = await model.MarkAsync(row, AccountMarks.Initials(InitialsBox.Text) == shown.Initials ? null : InitialsBox.Text, Colour == shown.Colour ? null : Colour ?? "") is { } marks ? $"{Phrase.Of("Everything else here is saved.")} {marks}" : null;
+            problem = await model.MarkAsync(row, AccountMarks.Initials(InitialsBox.Text) == shown.Initials ? null : InitialsBox.Text, Colour == shown.Colour ? null : Colour ?? "", picture == shown.Picture ? null : picture ?? "") is { } marks ? $"{Phrase.Of("Everything else here is saved.")} {marks}" : null;
         }
         Accept.IsEnabled = true;
         if (problem is null) { Close(); return; }

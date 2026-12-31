@@ -79,12 +79,12 @@ public sealed class ProjectFolders(AccountStore store)
         return nearest.Entry is null ? null : Of(nearest.Entry, store.All()) with { Lost = nearest.IsLost ? nearest.Real : null };
     }
 
-    /// The account for work in a folder. Never another one instead of the one it is tied to.
-    public (Account Account, string Folder) For(Provider app, string folder)
+    /// The account for work in a folder: the one it is tied to, never another one instead, or else the one the person prefers. Then there is no folder.
+    public (Account Account, string? Folder) For(Provider app, string folder)
     {
         var (label, key) = (Providers.Label(app), Providers.Key(app));
-        var tied = At(app, folder) ?? throw new GraftException($"No {label} account is tied to this folder or to one above it. Name an account, as in 'omnigraft run {key} <name>'"
-            + (StartFolder.IsOnDrive(Files.Full(folder)) ? $", or tie one with 'omnigraft project {key} <name>'." : "."));
+        if (At(app, folder) is not { } tied) return new PreferredAccounts(store).Of(app) is { } preferred ? (preferred, null) : throw new GraftException($"No {label} account is tied to this folder or to one above it. Name an account, as in 'omnigraft run {key} <name>'"
+            + (StartFolder.IsOnDrive(Files.Full(folder)) ? $", or tie one with 'omnigraft project {key} <name>'." : ".") + $" For everywhere: 'omnigraft prefer {key} <name>'.");
         if (tied.Lost is { } lost)
             throw new GraftException($"{tied.Folder} is tied to the {label} account '{tied.Name}' and led to {lost}, but it can't be found now or leads elsewhere. Nothing was started. Name an account, as in 'omnigraft run {key} <name>', or go to {lost} and tie it again with 'omnigraft project {key} <name>'.");
         return tied.Account is { } account ? (account, tied.Folder)

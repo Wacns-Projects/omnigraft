@@ -11,6 +11,7 @@ LegalWindow
 Faults
 CodexSandbox
 MainModel.Internet
+RemovedKeys
 MainModel.Log
 MainModel.Help
 DemoScenes
@@ -23,3 +24,9 @@ no: Move accounts to another PC in a file
 no: Tell me when a limit is low
 no: Keep limits on screen
 no: Answer agents here
+no: Unlock with a password
+LoginGuard
+WindowNames
+# Made up, only for the demo and its pictures.
+no: Germany
+no: made up

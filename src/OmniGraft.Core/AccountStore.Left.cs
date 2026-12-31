@@ -13,6 +13,7 @@ public sealed partial class AccountStore
         if (account.IsDefault) return;
         if (EraseWork.IsUnderWay(Root)) throw new GraftException(Phrase.Of("OmniGraft is erasing its data, so this account can’t be opened now. If it isn’t, quit OmniGraft and open it again."));
         if (!IsListed(account)) throw new GraftException(Phrase.Of("This account isn’t in the list any more, so it wasn’t opened."));
+        if (AccountPlace.WhyMoving(Root, account) is { } moving) throw new GraftException(moving);
     }
 
     /// Makes its folder ready. Nobody moves that away meanwhile, as whoever does takes the same gate for it. The gate of the list can be held for minutes while another account is deleted,
@@ -113,7 +114,7 @@ public sealed partial class AccountStore
             if (!LeftNow().Any(f => Files.Same(f, folder))) throw new GraftException(Phrase.Of("This folder is gone, or an account uses it. Nothing was deleted."));
             using var opening = OpeningGate();
             if (last?.Invoke() is { } why) throw new GraftException(why);
-            for (var n = 1; Path.Exists(aside = $"{folder}.{n}"); n++) { }
+            for (var n = 1; Path.Exists(aside = $"{folder}.{n}") || AccountBin.HasName(this, aside); n++) { }
             notes?.Invoke(aside, []);
             // Windows refuses while a program has something open in it.
             try { Files.Move(folder, aside); }
@@ -151,6 +152,7 @@ public sealed partial class AccountStore
         try
         {
             folder = Files.Full(folder);
+            if (Files.IsLink(folder)) return MovedAway;
             // It is called by another name for a moment, which has two more letters.
             LinksToTakeOff(folder, Files.Real(folder), longer: 2);
             return LeftOf([.. SurelySaved().Where(a => without is null || !IsSame(a, without))]).Any(f => Files.Same(f, folder)) ? null : Phrase.Of("Another account, a variable of Windows or a folder whose tokens are counted leads into its folder.");

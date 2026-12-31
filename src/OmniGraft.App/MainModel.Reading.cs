@@ -5,25 +5,30 @@ namespace OmniGraft.App;
 /// When the limits of an account are read, and what comes of it.
 internal sealed partial class MainModel
 {
+    /// In minutes, or one of the two choices that aren't about time.
+    public int PaceOf(AccountRow row) => Paces.Chosen(Settings, LinkTo(row)) ?? Settings.RefreshEvery;
+    public int? OwnPaceOf(AccountRow row) => Paces.Chosen(Settings, LinkTo(row));
+    public void ChoosePace(AccountRow row, int? every) { if (OwnPaceOf(row) != every) Choose(() => Paces.Choose(Settings, LinkTo(row), every)); }
+
     /// Reads the accounts whose time has come. Called every minute.
     public Task RefreshDueAsync() => RefreshAsync(false, Due);
 
     /// The window has come up, so its figures should be fresh.
-    public Task WindowShownAsync() => Settings.RefreshEvery == Settings.OnlyByHand ? Task.CompletedTask
-        : RefreshAsync(false, r => r.LastRead is null || now() - r.LastRead >= StaysFresh && MayAskAgain(r), shown: true);
+    public Task WindowShownAsync() => RefreshAsync(false, r => PaceOf(r) != Settings.OnlyByHand && (r.LastRead is null || now() - r.LastRead >= StaysFresh && MayAskAgain(r)), shown: true);
 
     private bool Due(AccountRow row)
     {
         if (row.LastTried is not { } tried) return true;
-        var wait = Settings.RefreshEvery > 0 ? TimeSpan.FromMinutes(Settings.RefreshEvery) : LooksEvery;
-        if (Settings.RefreshEvery > 0)
+        var every = PaceOf(row);
+        var wait = every > 0 ? TimeSpan.FromMinutes(every) : LooksEvery;
+        if (every > 0)
         {
             if (row.Refused is not null) return MayAskAgain(row);
-            if (row.IsOpen == true && Settings.OpenOnesMoreOften) wait = Shorter(wait, OpenOnesEvery);
+            if (row.IsOpen == true && Settings.OpenOnesMoreOften && OwnPaceOf(row) is null) wait = Shorter(wait, OpenOnesEvery);
             // The network may only just be back, as after sleep.
             if (row.Failures > 0) wait = Shorter(wait, TimeSpan.FromMinutes(Math.Pow(2, Math.Min(row.Failures, 10))));
             // Only asks the files on this PC until the work is done.
-            if (row.AtWork && !AppParts.LimitsAreHere(row.Provider)) wait = Shorter(wait, ReadAtMostEvery);
+            if (row.AtWork && !AppParts.LimitsAreHere(row.Provider) && OwnPaceOf(row) is null) wait = Shorter(wait, ReadAtMostEvery);
         }
         // The timer isn't exact, and a second too early must not cost a whole minute.
         return now() - tried >= wait - TimeSpan.FromSeconds(5);
@@ -76,7 +81,6 @@ internal sealed partial class MainModel
         }
         // Without any accounts, it still looks whether one of the apps has been installed.
         if (!asked && loaded && Rows.Any() && !Rows.Any(which)) return;
-        var service = asked || shown || Settings.RefreshEvery > 0;
         Refreshing = true;
         (askedAgain, shownAgain) = (false, false);
         bool?[] read = [];
@@ -86,7 +90,7 @@ internal sealed partial class MainModel
             await LoadAsync();
             if (!ShowsList) return;
             memory.Trim();
-            read = await Task.WhenAll(Rows.Where(which).ToList().Select(r => ReadUsageAsync(r, asked, service)));
+            read = await Task.WhenAll(Rows.Where(which).ToList().Select(r => ReadUsageAsync(r, asked, asked || shown || PaceOf(r) > 0)));
             SaveFigures();
             // Before the answer, which is shown and read out at once.
             Refreshing = false;
@@ -143,7 +147,8 @@ internal sealed partial class MainModel
             held = true;
             account = row.Account;
             var wasOut = row.SignIn is { SignedIn: false };
-            var signIn = await Task.Run(() => backend.ReadSignIn(account), cancel);
+            var (signIn, usesKey) = await Task.Run(() => (backend.ReadSignIn(account), HasKey(account)), cancel);
+            row.UsesKey = usesKey;
             var isNew = signIn != row.SignIn;
             row.SignIn = signIn;
             row.SignInEndText = SignInEndText(row);
@@ -167,7 +172,7 @@ internal sealed partial class MainModel
             if (row.SignIn.SignedIn == false)
             {
                 Forget(row);
-                row.UsageNote = account.LimitsOnly ? Phrase.Of("There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to.")
+                row.UsageNote = usesKey ? Phrase.Of("A terminal uses the key that you gave this account. There are no limits to show for it.") : account.LimitsOnly ? Phrase.Of("There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to.")
                     : $"{(row.CanSignInHere ? Phrase.Of("Usage shows here once you sign in: open this account, or choose “Sign in” in its menu.") : Phrase.Of("Usage shows here once you open this account and sign in."))} {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
                 return null;
             }
@@ -230,7 +235,7 @@ internal sealed partial class MainModel
             row.LastSuccess = report.AsOf ?? now();
             row.LastOf = null;
             (row.UsageFailed, row.Restored, row.IsOutdated, row.Failures, row.FailureLogged, row.WaitUntil) = (false, false, false, 0, null, null);
-            row.IsOutdated = report.AsOf is { } noted && IsOld(now() - noted);
+            row.IsOutdated = report.AsOf is { } noted && DailyShare.IsOld(now() - noted, PaceOf(row));
             row.UsageNote = row.RawLimits.Count == 0 ? Phrase.Of($"{Providers.Label(account.Provider)} reports no usage limits for this account.") : "";
             ShowLimits(row);
             // What was written down before is in the history already.
@@ -277,7 +282,7 @@ internal sealed partial class MainModel
             }
             // Nothing failed, and nothing is known about what failed before. The next look in a minute tries again. Looking into Grok's log was a reading.
             (row.LastRead, row.HeldBack, row.AtWork) = (e is NotNotedException ? row.LastRead : lastRead, true, true);
-            row.IsOutdated = row.LastSuccess is { } last && IsOld(now() - last);
+            row.IsOutdated = row.LastSuccess is { } last && DailyShare.IsOld(now() - last, PaceOf(row));
             row.ProblemWords = () => e.Message;
             ShowOlder(row, row.ProblemWords);
             if (!wasAtWork) Log(new(LogEvent.UsageWaits, row.Account));
@@ -303,7 +308,7 @@ internal sealed partial class MainModel
                 ? Phrase.Of($"{Providers.Label(row.Account.Provider)} took too long to answer.")
                 : Problem.Describe(e, Phrase.Of("Usage couldn’t be read."));
             var problem = () => why;
-            if (e is not BusyException) (row.IsUnpaid, row.Refused) = (e is UnpaidException, e is RefusedException ? why : null);
+            if (e is not BusyException) (row.IsUnpaid, row.Refused, row.Block) = (e is UnpaidException, e is RefusedException ? why : null, e as BlockedException);
             var refused = row.Refused;
             row.UsageFailed = true;
             row.Failures++;
@@ -345,6 +350,14 @@ internal sealed partial class MainModel
         Forget(row);
         (row.LastSuccess, row.UsageNote) = (null, "");
         return true;
+    }
+
+    private bool HasKey(Account account)
+    {
+        if (StartVariables.KeysOf(account).Count == 0) return false;
+        try { return backend.StartOf(account).Variables.Any(v => StartVariables.IsKey(v.Name, account)); }
+        // Opening it says so.
+        catch (Exception e) when (e is not OutOfMemoryException) { return false; }
     }
 
     /// Keeps what was read before, with why there is nothing newer.

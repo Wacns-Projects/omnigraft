@@ -19,8 +19,7 @@ public static class AppTable
         Of(Accounts, "Run the command as an account", p => Apps.CliName(p).Length > 0, _ => "It has no command."),
         Of(Accounts, "Sign in from OmniGraft", AppParts.SignsInByCommand, _ => "Open the account and sign in there."),
         Of(Accounts, "Sign in without a terminal, in your browser", AppParts.SignsInHere, _ => "The sign-in runs in a terminal that OmniGraft opens."),
-        Of(Accounts, "Use a folder you already have as an account", AppParts.CanUseFolder, p => p == Provider.Claude ? "Its app and its command have a folder each. Profiles of Claude Graft can be imported, and the limits of a sign-in in another folder can be shown."
-            : "Its app and its command have a folder each, and OmniGraft makes both."),
+        Of(Accounts, "Use a folder you already have as an account", AppParts.CanUseFolder, _ => "No setting of its maker leads it to another folder, so nobody has one."),
         Of(Accounts, "Open the web page in a browser of the account's own", AppParts.HasPage, _ => "OmniGraft can't open its maker's web page for its accounts yet."),
         Of(Accounts, "Choose what a terminal may do without asking", p => StartOptions.LevelsOf(p).Count > 0, _ => "Its maker doesn't describe such levels for the command. Options of your own can be typed."),
         Of(Accounts, "Clear caches", AppParts.HasDesktop, _ => $"Only desktop apps keep caches that OmniGraft clears. {OnlyCommand}"),

@@ -107,8 +107,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.50 | Updates of ChatGPT and Antigravity that respect your work | Done |
 | 0.7.51 | Links that open the right Antigravity | Done |
 | 0.7.52 | Links that open the right ChatGPT and Claude Code | Done |
-| 0.8 | The app itself, your accounts and closer looks | 54 |
-| 0.9 | Tools, providers and remote access | 39 |
+| 0.8 | The app itself, your accounts and closer looks | Done |
+| 0.9 | Tools, providers and remote access | 51 |
 | 0.10 | Usage windows and resets | 5 |
 | 0.11 | Switching the usual login | 11 |
 | 0.12 | Sharing usage between accounts | 19 |
@@ -801,73 +801,63 @@ Tried with made-up accounts only so far, not with real ones.
 
 ### The app itself
 
-- [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
-- [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
-- [ ] **Sync settings through a storage service**: The same through a service with a sign-in of its own, such as WebDAV or S3, without a program that keeps a folder the same.
-- [ ] **Update while the command is in use** *(partly there)*: Installs an update while an `omnigraft` command runs in a terminal, without cutting off its session.
-- [ ] **Signed installer**: Windows then knows who made OmniGraft and warns less. So far the installer isn’t signed.
+- [x] **Sync settings through a storage service**: The same through a WebDAV service with a sign-in of its own, such as Nextcloud, without a program that keeps a folder the same.
 
 ### More of Kimi and Grok
 
 What OmniGraft does for Claude, ChatGPT and Antigravity, for Kimi and Grok too, wherever these apps allow it.
 
-- [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts. The code of the Kimi app shows that a data folder of its own also gives a copy its own sign-in, but that all copies share helper programs, two fixed ports, some folders and the links that open Kimi, and that one copy can stop the helper of another. A trial with two accounts has to show that both stay signed in through a restart and an update, that a sign-in by link reaches the right copy, and whose account the shared helpers use.
-- [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
-- [ ] **More for conversations of Kimi and Grok** *(partly there)*: Takes them to another PC, and copies those of Grok to another account. Grok writes the ID of a conversation into many files and can have it at xAI too, and in those of Kimi it isn’t certain which lines give rights that must not go along.
-- [ ] **Answer Kimi and Grok from here**: Answers a question or a permission and sends a message, once the apps have an official way into a session that is open. So far a second program is refused or would write to the same conversation, and a hook can only watch or would need a change in the app’s settings.
-- [ ] **Caches of Kimi and Grok**: Measures and deletes the cache that Kimi from npm keeps outside its accounts, which its maker says can go. For the rest neither maker says what is safe to delete, so it is only shown.
+- [x] **Caches of Kimi and Grok**: Measures and deletes the cache that Kimi from npm keeps outside its accounts, which its maker says can go. For the rest neither maker says what is safe to delete, so it is only shown.
 
 ### Closer looks at limits and sessions
 
 Ideas from tools for Kimi and Grok. They are planned for every app that allows them.
 
-- [ ] **Warn before a costly message** *(partly there)*: Says, at the moment you continue a conversation as another account or after a long pause, that its cached text no longer helps and the next message costs more.
-- [ ] **Kimi’s own web page for the sign-in you already have**: The same for the account `default`. Kimi’s desktop app and editors use that sign-in too, and OmniGraft can’t tell yet whether one of them is open.
-- [ ] **Limit and conversations of Grok Bot**: Shows what the Grok Bot app keeps on this PC, with its age. By what other public tools describe, that is the weekly limit and only the newest part of each conversation; the rest is with xAI.
+- [x] **Warn before a costly message**: Says, where you continue a conversation of Claude Code, that its cached text has run out or doesn’t help another account, so the next message costs more. The other apps don’t write that down.
 
 ### Account care and moving to another PC
 
-- [ ] **Limits of ChatGPT sign-ins in other folders**: Shows the limits of Codex sign-ins kept in other folders. First it must be clear that asking `codex` there can't change the folder or sign another copy out.
-- [ ] **Use a profile folder you already have** *(partly there)*: Turns any profile folder of Claude, ChatGPT or Antigravity that you choose, with its login, into an account that can be opened. So far only folders of Claude Graft.
-- [ ] **Choose or move where accounts are stored** *(partly there)*: Moves one account, or all of them, to another folder or drive from the window. So far only a Windows variable sets the place for all, and nothing is moved.
-- [ ] **Rename an account everywhere** *(partly there)*: Has desktop shortcuts and pinned taskbar buttons follow a new name. The Start menu already does.
-- [ ] **Recycle Bin for deleted accounts** *(partly there)*: Puts the files of an account into the Recycle Bin when you remove it together with them, instead of deleting them for good, and brings the account back from there.
-- [ ] **Notice the same account added twice** *(partly there)*: Says so also for Claude Code signed in separately, and for Antigravity, Kimi and Grok.
-- [ ] **Tell workspaces of one login apart** *(partly there)*: Shows the name of the workspace each account is signed in to, and warns when a login made inside the app lands in another one.
-- [ ] **Refresh interval of its own for each account** *(partly there)*: Reads the limits of a chosen account more or less often than the others. So far there is one interval for all, and open accounts can be read more often.
-- [ ] **Share setup between accounts**: Let accounts use the same skills, extensions, instructions, theme and settings, or keep them separate.
-- [ ] **A picture for an account, and its mark on shortcuts and taskbar buttons**: So far they keep the letter of the name.
-- [ ] **Add an account with an API key or setup token**: Adds an account that uses a paid key or a long-lived token instead of a normal sign-in.
-- [ ] **Google Cloud and team accounts for Antigravity**: Signs in to Antigravity with a business account and chooses its Google Cloud project.
-- [ ] **Risk warning before signing in** *(partly there)*: Asks you to confirm before a risky sign-in, for every app that has one. So far a text warns, for Claude only.
-- [ ] **Login state of app and command** *(partly there)*: Always shows in an account's details whether the app and the command are each signed in. So far they are named only when both are.
-- [ ] **Keep unused logins from expiring**: Renews saved logins in the background so you do not have to sign in again.
-- [ ] **Blocked account help** *(partly there)*: Marks accounts that the provider has blocked or wants verified, with a button to its help page. Overdue payments and refused organisations are already explained.
-- [ ] **Protect saved logins on the PC** *(partly there)*: Lets only your Windows user read the saved logins of all accounts, wherever their folder is. So far only ChatGPT's sandbox is kept away from them.
-- [ ] **Lock the manager with a password or fingerprint**: Asks for a password or fingerprint before the account list opens.
-- [ ] **View and edit the login file**: Shows the ChatGPT login file and lets you change it by hand.
-- [ ] **Warn about an account used twice or with the wrong login** *(partly there)*: Says when the same account is open in two places at once, or when somebody else signed in to an entry from inside the app or a terminal.
-- [ ] **Account name and icon on the app's own window**: Adds the account name to the window title, so copies differ when you switch with Alt+Tab.
-- [ ] **Choose which installed program is used**: Point to a program yourself, or pick between several copies or between Antigravity's app, editor and command.
-- [ ] **Choose the settings folder of your usual account** *(partly there)*: A setting that says where your usual Claude or Codex settings are. So far OmniGraft only follows the variables that Windows has for it.
-- [ ] **Starting settings for Antigravity**: Sets the language, layout and permission choices Antigravity starts with.
-- [ ] **Repair ChatGPT's Windows sandbox**: Fixes the protected area Codex uses to run commands on Windows.
-- [ ] **Remove saved keys that override an account** *(partly there)*: Removes a key that the health check found, after asking and with a way back. So far it lists them and opens the place in Windows.
-- [ ] **Use an account in Linux on Windows**: Copies the chosen login into WSL.
-- [ ] **Preferred account** *(partly there)*: Choose the account of each app that opens when you name none, in any folder. So far only a tied project folder decides that.
-- [ ] **Notice when the usual app changes its account** *(partly there)*: Says when your normal app or command is signed in to another account than before, and marks the matching account in the list for Antigravity too.
-- [ ] **Keep the login an app uses now as an account** *(partly there)*: Saves the login that an app or command uses by itself as an added account, so that it stays when somebody else signs in there. The apps' own logins are already in the list.
-- [ ] **Bring accounts from more account managers**: Adds accounts saved in tools other than Claude Graft and Codex Account Switcher.
-- [ ] **Logins in backups** *(partly there)*: Puts logins, encrypted, into the regular backups, and takes those of other apps than ChatGPT to a new computer. The account list is already backed up daily, and ChatGPT logins can go along in a file with a password.
-- [ ] **Back up accounts to the cloud**: Uploads account backups to online storage.
-- [ ] **Public address and speed of the connection** *(partly there)*: Shows your public address, its country and trust score, and the connection speed, after asking. The connection and your own proxy can already be tested.
-- [ ] **Limits through a website sign-in**: Reads usage through claude.ai or chatgpt.com with a web session, for figures not available elsewhere.
-- [ ] **Suggest the best account to use next** *(partly there)*: Also weighs when a limit resets, and opens the account it names with one click. So far a line names the one with most left and shows it in the list.
-- [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
-- [ ] **Split a shared chat**: Makes two conversations of one that both accounts continued.
-- [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
-- [ ] **Bring back conversations in the Claude app**: Shows a conversation of Claude Code in the Claude app's list, when it is missing there.
-- [ ] **Open the same accounts again after a restart**: Remembers which accounts were open and, if you turn it on, opens them again after Windows restarts.
+- [x] **Limits of ChatGPT sign-ins in other folders**: Shows the limits that Codex noted in another folder when it was last used there, with their age. Nobody is asked, so no copy of the sign-in is signed out.
+- [x] **Use a profile folder you already have**: Turns a profile folder of Claude, ChatGPT, Kimi or Grok that you choose, with its login, into an account that can be opened.
+- [x] **Choose or move where accounts are stored**: Moves the files of one account to another folder or drive from the window, and back. A Windows variable still sets the place for all.
+- [x] **Rename an account everywhere**: Has desktop shortcuts and pinned taskbar buttons follow a new name, as the Start menu does.
+- [x] **Recycle Bin for deleted accounts**: Puts the files of an account into the Recycle Bin when you remove it together with them, instead of deleting them for good, and brings the account back from there.
+- [x] **Notice the same account added twice**: Says so also for Claude Code signed in separately, and for Antigravity, Kimi and Grok.
+- [x] **Tell workspaces of one login apart**: Shows the organisation of Claude, or the plan and the end of the ID of a ChatGPT workspace, and warns when a login made inside the app lands in another one.
+- [x] **Refresh interval of its own for each account**: Reads the limits of a chosen account more or less often than the others.
+- [x] **Share setup between accounts**: Lets accounts use the same skills, extensions, instructions and settings, or go back to their own.
+- [x] **A picture for an account, and its mark on shortcuts and taskbar buttons**: Beside the initials and colours there were before.
+- [x] **Add an account with an API key or setup token**: Adds an account whose command uses a paid key or a long-lived token instead of a normal sign-in.
+- [x] **Google Cloud and team accounts for Antigravity**: Keeps the Google Cloud project that a company account signs in with, so that the command offers it. The sign-in itself stays with Antigravity.
+- [x] **Risk warning before signing in**: Says what a sign-in or a key can put at risk, and asks you to confirm.
+- [x] **Login state of app and command**: Always shows in an account’s details whether the app and the command are each signed in.
+- [x] **Keep unused logins from expiring**: Checking the limits of a ChatGPT account renews its login when it is due. Claude’s can’t be extended, so OmniGraft says three days before it ends.
+- [x] **Blocked account help**: Marks accounts that the provider has blocked or wants verified, with a button to its help page.
+- [x] **Protect saved logins on the PC**: Lets only your Windows user read the saved logins of an account, wherever its folder is.
+- [x] **Lock the manager with a password or fingerprint**: Asks for a password or fingerprint before the account list opens.
+- [x] **View and edit the login file**: Shows the ChatGPT login file and lets you change it by hand.
+- [x] **Warn about an account used twice or with the wrong login**: Says when the same account is open in two places at once, or when somebody else signed in to an entry from inside the app or a terminal.
+- [x] **Account name and icon on the app's own window**: Adds the account name to the window title, so copies differ when you switch with Alt+Tab.
+- [x] **Choose which installed program is used**: Point to another copy of the Claude app, the Antigravity app or a command yourself.
+- [x] **Choose the settings folder of your usual account**: A setting that says where your usual Claude or Codex settings are.
+- [x] **Starting settings for Antigravity**: An account can take the language, the layout and the keys of another one. Permission choices stay each account’s own.
+- [x] **Repair ChatGPT's Windows sandbox**: Has ChatGPT set the protected area anew in which Codex runs commands on Windows.
+- [x] **Remove saved keys that override an account**: Removes a key that the health check found, after asking and with a way back.
+- [x] **Use an account in Linux on Windows**: Starts the command in Linux with the account’s own folder, so there is still one login.
+- [x] **Preferred account**: Choose the account of each app that opens when you name none, in any folder.
+- [x] **Notice when the usual app changes its account**: Says when your normal app or command is signed in to another account than before, for Antigravity too.
+- [x] **Keep the login an app uses now as an account**: Moves the login of your usual ChatGPT to an added account, so that it stays when somebody else signs in there.
+- [x] **Bring accounts from more account managers**: Adds accounts saved in codex-auth, caam, claude-swap and codex-switcher too.
+- [x] **Logins in backups**: Puts logins, encrypted, into the regular backups, and takes those of the commands of Claude, Kimi and Grok to a new computer in a file with a password.
+- [x] **Back up accounts to the cloud**: Saves a second copy of each backup in a folder you choose, such as one that a cloud service keeps the same. Logins stay on this PC.
+- [x] **Public address and speed of the connection**: Shows your public address, its country and the connection speed, after asking.
+- [x] **Limits through a website sign-in**: Opens the usage page of claude.ai or chatgpt.com in OmniGraft with a sign-in of its own, for figures not available elsewhere.
+- [x] **Suggest the best account to use next**: Also weighs when a limit resets, and opens the account it names with one click.
+- [x] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
+- [x] **Split a shared chat**: Makes two conversations of one that both accounts continued.
+- [x] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
+- [x] **Bring back conversations in the Claude app**: Shows a conversation of Claude Code in the Claude app's list, when it is missing there.
+- [x] **Open the same accounts again after a restart**: Remembers which accounts were open and, if you turn it on, opens them again after Windows restarts.
 
 ## 0.9: Tools, providers and remote access
 
@@ -910,6 +900,23 @@ Ideas from tools for Kimi and Grok. They are planned for every app that allows t
 - [ ] **See usage from remote computers**: Reads limits on other machines over a secure connection.
 - [ ] **Combine usage from several computers**: Adds up usage from your computers by a hub, a cloud service, direct pairing or a file.
 - [ ] **Send events to a web address or n8n**: Tells another service when something happens, such as an agent finishing.
+
+### Left from 0.8
+
+These wait for something outside OmniGraft, such as a certificate, a review or an official way into another app.
+
+- [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
+- [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
+- [ ] **Update while the command is in use** *(partly there)*: Installs an update while an `omnigraft` command runs in a terminal, without cutting off its session.
+- [ ] **Signed installer**: Windows then knows who made OmniGraft and warns less. So far the installer isn’t signed.
+- [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts. The code of the Kimi app shows that a data folder of its own also gives a copy its own sign-in, but that all copies share helper programs, two fixed ports, some folders and the links that open Kimi, and that one copy can stop the helper of another. A trial with two accounts has to show that both stay signed in through a restart and an update, that a sign-in by link reaches the right copy, and whose account the shared helpers use.
+- [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
+- [ ] **More for conversations of Kimi and Grok** *(partly there)*: Takes them to another PC, and copies those of Grok to another account. Grok writes the ID of a conversation into many files and can have it at xAI too, and in those of Kimi it isn’t certain which lines give rights that must not go along.
+- [ ] **Answer Kimi and Grok from here**: Answers a question or a permission and sends a message, once the apps have an official way into a session that is open. So far a second program is refused or would write to the same conversation, and a hook can only watch or would need a change in the app’s settings.
+- [ ] **Kimi’s own web page for the sign-in you already have**: The same for the account `default`. Kimi’s desktop app and editors use that sign-in too, and OmniGraft can’t tell yet whether one of them is open.
+- [ ] **Limit and conversations of Grok Bot**: Shows what the Grok Bot app keeps on this PC, with its age. By what other public tools describe, that is the weekly limit and only the newest part of each conversation; the rest is with xAI.
+- [ ] **Sync settings through S3**: The same as with WebDAV, for storage that speaks S3.
+- [ ] **Trust score of your address**: Shows beside your public address how services rate it, once there is a source that can be trusted with it.
 
 ## About versions 0.10 to 0.13
 

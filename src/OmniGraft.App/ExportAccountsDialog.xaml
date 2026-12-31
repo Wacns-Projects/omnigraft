@@ -31,8 +31,8 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock Text="Logins" Style="{StaticResource GroupHeading}" Margin="0,20,0,4" />
-        <CheckBox x:Name="WithLogins" Checked="ChoiceChanged" Unchecked="ChoiceChanged" AutomationProperties.Name="Include the logins of ChatGPT, behind a password">
-          <AccessText Text="Include the _logins of ChatGPT, behind a password" TextWrapping="Wrap" />
+        <CheckBox x:Name="WithLogins" Checked="ChoiceChanged" Unchecked="ChoiceChanged" AutomationProperties.Name="Include the logins, behind a password">
+          <AccessText Text="Include the _logins, behind a password" TextWrapping="Wrap" />
         </CheckBox>
         <StackPanel x:Name="PasswordPart" Margin="28,4,0,0" Visibility="Collapsed">
           <Label Content="_Password" Target="{Binding ElementName=PasswordBox}" Padding="0,0,0,6" />

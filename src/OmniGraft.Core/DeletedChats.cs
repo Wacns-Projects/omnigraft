@@ -284,10 +284,11 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
 
     /// With the account they belong to.
     /// With the copies that were kept of others. The account is gone by then, so that one of these must not stop the other.
-    public void ForgetAll(Account account)
+    /// <param name="toBin">Whether the kept copies go into the Recycle Bin as well, as the files of the account did.</param>
+    public void ForgetAll(Account account, bool toBin = false)
     {
         var (left, problem) = (false, "");
-        try { kept.ForgetAll(account); }
+        try { kept.ForgetAll(account, toBin ? recycle ?? RecycleBin.Put : null); }
         catch (GraftException e) { problem = e.Message + " "; }
         lock (gate)
             foreach (var (place, _) in Journals().Where(j => Files.Same(j.Journal.Home, TokenRecords.Home(account))).ToList())

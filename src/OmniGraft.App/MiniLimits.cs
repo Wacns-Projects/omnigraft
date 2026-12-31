@@ -25,7 +25,8 @@ internal sealed record MiniPlace(int Left, int Top, double Width, double Height)
 /// <summary>One account in the small window. The note says what the figures don't.</summary>
 internal sealed record MiniAccount(Provider Provider, string Letter, string? Colour, string Name, IReadOnlyList<LimitRow> Limits, string Note, string Details)
 {
-    public bool Equals(MiniAccount? other) => other is not null && (Letter, Colour, Name, Note, Details) == (other.Letter, other.Colour, other.Name, other.Note, other.Details) && Limits.SequenceEqual(other.Limits);
+    public string? Picture { get; init; }
+    public bool Equals(MiniAccount? other) => other is not null && (Letter, Colour, Picture, Name, Note, Details) == (other.Letter, other.Colour, other.Picture, other.Name, other.Note, other.Details) && Limits.SequenceEqual(other.Limits);
     public override int GetHashCode() => (Name, Note, Details).GetHashCode();
     /// What a screen reader calls the item in the list.
     public override string ToString() => Name;
@@ -54,7 +55,7 @@ internal static class MiniLimits
            let lowest = Lowest(row)
            let note = Note(row, lowest is not null, [], model.Now)
            where lowest is not null || note.Note.Length > 0
-           select new MiniAccount(row.Account.Provider, row.Letter, row.Colour, NameOf(row), lowest is null ? [] : [lowest], note.Note, note.Details),
+           select new MiniAccount(row.Account.Provider, row.Letter, row.Colour, NameOf(row), lowest is null ? [] : [lowest], note.Note, note.Details) { Picture = row.Picture },
     ];
 
     /// Choices for an account that was removed, is hidden or isn't checked don't count, but are kept in case it comes back.
@@ -81,7 +82,7 @@ internal static class MiniLimits
             if (picked.Count > 0 ? wanted.Count == 0 : row.SignIn is { SignedIn: false }) continue;
             var limits = picked.Count == 0 ? Lowest(row) is { } lowest ? [lowest] : [] : row.AllLimits.Zip(row.Chosen).Where(l => wanted.Contains(l.Second.Limit.Name)).Select(l => l.First).ToList();
             var (note, details) = Note(row, limits.Count > 0, wanted, model.Now);
-            if (limits.Count > 0 || note.Length > 0) all.Add((row, new(row.Account.Provider, row.Letter, row.Colour, NameOf(row), limits, note, details)));
+            if (limits.Count > 0 || note.Length > 0) all.Add((row, new(row.Account.Provider, row.Letter, row.Colour, NameOf(row), limits, note, details) { Picture = row.Picture }));
         }
         return all;
     }

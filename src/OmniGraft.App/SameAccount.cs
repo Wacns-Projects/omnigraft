@@ -35,8 +35,27 @@ internal static class SameAccount
         var names = Names(same.Where(r => r != row));
         var shared = same.Count < 2 ? "" : !once ? Phrase.Of($"Uses the same allowance as {names}.") : shown != row ? Phrase.Of($"Same account as “{shown.Name}”.") : Phrase.Of($"Also used by {names}.");
         var second = Second(row, same, rows);
-        var unsure = MayBeAnothers(row, rows, rows) ? Phrase.Of("OmniGraft can’t tell whether another Claude entry shares these limits.") : "";
+        var unsure = Twins(row, same, rows).Count == 0 && MayBeAnothers(row, rows, rows) ? Phrase.Of("OmniGraft can’t tell whether another Claude entry shares these limits.") : "";
         return once ? (shared, Lines(second, unsure)) : (Lines(shared, second), unsure);
+    }
+
+    /// Entries signed in to the same account by what the files on this PC say, though nothing proves that they have the same limits.
+    private static List<AccountRow> Twins(AccountRow row, IReadOnlyList<AccountRow> same, IReadOnlyList<AccountRow> rows)
+    {
+        var from = row.SignIn?.Claude is { } both ? SourceOf(row, both) : null;
+        // The other sign-in of a Claude entry has a line of its own.
+        var its = row.Account.Paused ? [] : row.People.Where(p => p.Program.Length == 0 || p.Program == from).Select(p => p.Who).ToList();
+        return its.Count == 0 ? [] : rows.Where(r => !same.Contains(r) && !r.Account.Paused && r.People.Any(p => its.Contains(p.Who))).ToList();
+    }
+
+    /// What Texts leaves out: the twins, and which others are open together with it.
+    public static string TwinText(AccountRow row, IReadOnlyList<AccountRow> rows)
+    {
+        var same = Of(row, rows);
+        var twins = Twins(row, same, rows);
+        var open = row.IsOpen == true ? same.Concat(twins).Where(r => r != row && r.IsOpen == true).ToList() : [];
+        var twice = open.Count == 0 ? "" : Phrase.Of($"Also open now: {Names(open)}.");
+        return Lines(twins.Count == 0 ? "" : Phrase.Of($"Signed in to the same account as {Names(twins)}."), twice);
     }
 
     /// The sign-in of a Claude entry whose limits aren't shown there.
@@ -45,8 +64,11 @@ internal static class SameAccount
         if (row.Account.Paused || row.SignIn?.Claude is not { App: { } app, Command: { } command } both || row.SecondTitle.Length > 0) return "";
         if (SourceOf(row, both) is not { } source) return Phrase.Of("Signed in twice: in the Claude app and in Claude Code.");
         var (its, other, name) = source == LimitSource.App ? (app, command, Apps.ProgramName(Provider.Claude)) : (command, app, Phrase.Of("the Claude app"));
-        var there = rows.Where(r => r != row && Login(r) is { } login && login.IsSame(other)).ToList();
-        return its.IsSame(other) || there.Any(same.Contains) ? Phrase.Of($"Also signed in: {name}, with the same account.")
+        // Claude Code's key names nobody, but a file beside it can.
+        string? Who(string program) => row.People.FirstOrDefault(p => p.Program == program)?.Who;
+        var (mine, theirs) = (Who(source), Who(source == LimitSource.App ? LimitSource.Command : LimitSource.App));
+        var there = rows.Where(r => r != row && (Login(r) is { } login && login.IsSame(other) || theirs is not null && !r.Account.Paused && r.People.Any(p => p.Who == theirs))).ToList();
+        return its.IsSame(other) || mine is not null && mine == theirs || there.Any(same.Contains) ? Phrase.Of($"Also signed in: {name}, with the same account.")
             : there.Count > 0 ? Phrase.Of($"Also signed in: {name}, with the same account as {Names(there)}.") : Phrase.Of($"Also signed in: {name}. Its limits aren’t read.");
     }
 

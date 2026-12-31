@@ -81,6 +81,8 @@ public sealed class Space
         Provider.ChatGpt => Apps.ChatGptFamilies.Select(f => Path.Combine(Apps.Local, $@"Packages\{f}\LocalCache\Roaming\Codex")).Append(Path.Combine(Apps.Roaming, "Codex"))
             .SelectMany(f => new[] { f, Path.Combine(f, "web", "Codex") }).ToList(),
         Provider.Antigravity => [Path.Combine(Apps.Roaming, "Antigravity")],
+        // All accounts share it.
+        Provider.Kimi => [Path.Combine(Apps.Local, AppCaches.OfKimi)],
         _ => [],
     // With CODEX_HOME set, ChatGPT and the command can use different ones.
     }, [.. (app == Provider.ChatGpt ? Launcher.UsualCodexHomes : []).Prepend(TokenRecords.Home(Account.Default(app))).Select(Files.Full).Distinct(StringComparer.OrdinalIgnoreCase)]);
@@ -194,7 +196,7 @@ public sealed class Space
         // It is asked for the file only when that starts no Linux.
         if (account.LimitsOnly) return [new(data, WhyNot(data) is null && File.Exists(Path.Combine(data, "Local State")) ? Part.App : Part.Command, app)];
         // What is beside it isn't ours either.
-        if (account.IsPersonsFolder) return [new(home, Part.Command, app)];
+        if (account.IsPersonsFolder) return [new(home, Part.Command, app), .. account.InPersonsHome ? new[] { new Place(data, Part.App, app) } : []];
         var parent = Path.GetDirectoryName(home)!;
         var isOurs = Files.Same(Path.GetDirectoryName(parent) ?? "", Path.Combine(store.Root, "profiles", Providers.Key(app)));
         return [new(data, Part.App, app), new(home, Part.Command, app), new(OwnBrowser.FolderOf(account), Part.Browser, app), .. isOurs ? new[] { new Place(parent, Part.Rest, app) } : []];

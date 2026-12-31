@@ -36,6 +36,8 @@ public sealed record Account
     /// What the person chose for its square, one of AccountMarks. AccountMarks says why they aren't saved here.
     [JsonIgnore] public string? Initials { get; init; }
     [JsonIgnore] public string? Colour { get; init; }
+    /// Where the picture is that the person chose for it, one of AccountPictures.
+    [JsonIgnore] public string? Picture { get; init; }
     /// Its usage isn't checked.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Paused { get; init; }
     /// The sign-in its limits are read with, one of LimitSource. Null, or a word from a newer version, means automatic.
@@ -47,7 +49,10 @@ public sealed record Account
 
     /// A folder that the person made for a second account and chose here. It is opened like any other, and never deleted, moved, cleaned or made anew.
     /// DataDir and HomeDir are both that folder. Nothing more is saved, so that an older version, which drops what it doesn't know, keeps it safe too.
-    [JsonIgnore] public bool IsPersonsFolder => this is { Imported: true, LimitsOnly: false, IsPlace: false, IsExport: false, DataDir: { } data, HomeDir: { } home } && AppParts.CanUseFolder(Provider) && data.Equals(home, StringComparison.OrdinalIgnoreCase);
+    [JsonIgnore] public bool IsPersonsFolder => this is { Imported: true, LimitsOnly: false, IsPlace: false, IsExport: false, DataDir: { } data, HomeDir: { } home }
+        && (InPersonsHome || !AppParts.HasDesktop(Provider) && data.Equals(home, StringComparison.OrdinalIgnoreCase));
+    /// The same for an app that has a window too: HomeDir is the person's folder, and DataDir one of ours for the window. An older version drops this, and then takes neither folder for its own.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool InPersonsHome { get; init; }
     public static string FolderStays => Phrase.Of("You made the folder of this account yourself, so OmniGraft never deletes it. Remove the account without its files, and delete the folder yourself if you want.");
 
     /// Only a folder whose tokens are counted, from TokenChoices.Places.

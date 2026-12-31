@@ -10,7 +10,7 @@ namespace OmniGraft.Core;
 public enum ProxyUse { Windows, None, Own }
 
 /// <summary>What OmniGraft connects to the internet for by itself.</summary>
-public enum InternetUse { Limits, Faults, Updates, Commands, Claude, Speech, Messages, Check }
+public enum InternetUse { Limits, Faults, Updates, Commands, Claude, Speech, Messages, Storage, Address, Check }
 
 /// <summary>One of them, as the person reads it. Hosts are those that are asked first; a download can lead on to another one.</summary>
 public sealed record InternetPlace(InternetUse Use, IReadOnlyList<string> Hosts)
@@ -25,6 +25,8 @@ public sealed record InternetPlace(InternetUse Use, IReadOnlyList<string> Hosts)
         InternetUse.Claude => Phrase.Of("a newer Claude for Windows"),
         InternetUse.Speech => Phrase.Of("the speech model"),
         InternetUse.Messages => Phrase.Of("limit notifications to a messaging service"),
+        InternetUse.Storage => Phrase.Of("settings that your PCs share"),
+        InternetUse.Address => Phrase.Of("your public address and the speed"),
         _ => Phrase.Of("the health check and the test of the connection"),
     };
 }
@@ -179,6 +181,9 @@ public static class Internet
         new(InternetUse.Speech, ["huggingface.co"]),
         // Only the one that the person set up. A server of ntfy can also be their own.
         new(InternetUse.Messages, ["ntfy.sh", "api.telegram.org", "discord.com", "hooks.slack.com"]),
+        // Only the storage service that the person set up. This is a made-up name.
+        new(InternetUse.Storage, ["cloud.example.com"]),
+        new(InternetUse.Address, [PublicAddress.Host]),
         new(InternetUse.Check, ["status.claude.com", "status.openai.com", "github.com"]),
     ];
 

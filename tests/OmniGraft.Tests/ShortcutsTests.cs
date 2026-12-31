@@ -63,6 +63,23 @@ public sealed class ShortcutsTests : IDisposable
     }
 
     [Fact]
+    public void Shortcuts_follow_a_new_name()
+    {
+        var now = Work with { Name = "job" };
+        var (first, own) = (Shortcuts.Create(Work, Launcher, _folder), Path.Combine(_folder, "My chat.lnk"));
+        File.Copy(first, own);
+        File.Copy(first, Path.Combine(_folder, "ChatGPT (work) 2.lnk"));
+        var other = Shortcuts.Create(Work with { Name = "work2" }, Launcher, _folder);
+        Shortcuts.Renamed(Work, now, Launcher, _folder, null, movesFile: true);
+        Assert.Equal(["ChatGPT (job) 2.lnk", "ChatGPT (job).lnk", "ChatGPT (work2).lnk", "My chat.lnk"], Directory.GetFiles(_folder, "*.lnk").Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("--open chatgpt job", Shortcuts.Read(own).Arguments);
+        Assert.Equal("--open chatgpt work2", Shortcuts.Read(other).Arguments);
+        // A pinned one keeps the name of its file.
+        Shortcuts.Renamed(now, Work, Launcher, _folder, null, movesFile: false);
+        Assert.Equal("--open chatgpt work", Shortcuts.Read(Path.Combine(_folder, "ChatGPT (job).lnk")).Arguments);
+    }
+
+    [Fact]
     public void A_shortcut_to_something_else_is_kept()
     {
         var other = Shortcuts.Create(Work, Path.Combine(_folder, "Other.exe"), _folder);

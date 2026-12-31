@@ -14,10 +14,12 @@ internal static class AccountCommands
     {
         var its = store.LookAtFolder(App(input), Path.GetFullPath(folder));
         yield return $"This folder will be used where it is: {its.Folder}";
-        yield return $"In it: {string.Join(", ", new[] { its.Conversations == 1 ? "1 conversation" : $"{its.Conversations} conversations", its.HasSettings ? "settings" : "", its.HasSignIn ? "a sign-in" : "no sign-in" }.Where(t => t.Length > 0))}.";
+        if (its.IsProfile) yield return "It is one of the Claude app's window. Claude Code gets a folder of its own.";
+        else yield return $"In it: {string.Join(", ", new[] { its.Conversations == 1 ? "1 conversation" : $"{its.Conversations} conversations", its.HasSettings ? "settings" : "", its.HasSignIn ? "a sign-in" : "no sign-in" }.Where(t => t.Length > 0))}.";
         var account = store.UseFolder(its.App, input.Words[1], its.Folder);
         yield return $"Added {Title(account)}. OmniGraft doesn't move, copy or change anything in the folder, and never deletes it.";
-        if (!its.HasSignIn) yield return $"To sign in, run 'omnigraft login {Providers.Key(account.Provider)} {account.Name}'.";
+        if (AppParts.HasDesktop(its.App) && !its.IsProfile) yield return $"The window of {Providers.Label(its.App)} gets a folder of its own, where you sign in once more.";
+        if (its.IsProfile || !its.HasSignIn) yield return $"To sign in, run 'omnigraft login {Providers.Key(account.Provider)} {account.Name}'.";
     }
 
     private static Provider App(Input input)
@@ -149,6 +151,25 @@ internal static class AccountCommands
     /// As --json gives it to other programs, so the names stay.
     private sealed record AliasLine(string Command, string? App, string? Name, bool? AccountExists, string Folder, bool InPath, string? Problem);
 
+    public const string PreferUsage = "omnigraft prefer [<app> <name>], or omnigraft prefer <app> --remove";
+
+    public static IEnumerable<string> Prefer(AccountStore store, Input input)
+    {
+        var preferred = new PreferredAccounts(store);
+        if (input.Words.Length == 0)
+        {
+            Refuse(input.Options.Count > 0, PreferUsage);
+            var all = Enum.GetValues<Provider>().Select(preferred.Of).OfType<Account>().ToList();
+            return all.Count == 0 ? ["You prefer no account. To choose one: omnigraft prefer <app> <name>"] : all.Select(Title);
+        }
+        Refuse(input.Words.Length != (input.Has("--remove") ? 1 : 2), PreferUsage);
+        if (input.Has("--remove")) return [preferred.Clear(App(input)) ? "You prefer none any more." : "You preferred none."];
+        var account = Find(store, input);
+        preferred.Choose(account);
+        var key = Providers.Key(account.Provider);
+        return [$"'omnigraft run {key}' and 'omnigraft open {key}' use {Title(account)} when you name none. A project folder tied to another account comes first for 'run'."];
+    }
+
     public static IEnumerable<string> Project(AccountStore store, Input input, string here)
     {
         var projects = new ProjectFolders(store);
@@ -188,16 +209,16 @@ internal static class AccountCommands
             catch (GraftException e) when (IsTied(store, app, here) && !IsListed(store, app, rest[0]))
             {
                 var typed = rest[0].Any(c => !char.IsLetterOrDigit(c)) ? "..." : rest.Length > 1 ? rest[0] + " ..." : rest[0];
-                throw new GraftException($"{e.Message} To hand '{rest[0]}' to {Apps.CliName(app)} as the account of this folder, put -- before it: omnigraft run {Apps.CliName(app)} -- {typed}");
+                throw new GraftException($"{e.Message} To hand '{rest[0]}' to {Apps.CliName(app)} without naming an account, put -- before it: omnigraft run {Apps.CliName(app)} -- {typed}");
             }
         var (account, folder) = new ProjectFolders(store).For(app, here);
-        return (account, After(rest), $"Using {Title(account)}, because {folder} is tied to it.");
+        return (account, After(rest), folder is null ? $"Using {Title(account)}, which you prefer." : $"Using {Title(account)}, because {folder} is tied to it.");
     }
 
     private static bool IsListed(AccountStore store, Provider app, string name) => store.All().Any(a => a.Provider == app && a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
     private static bool IsTied(AccountStore store, Provider app, string here)
     {
-        try { return new ProjectFolders(store).At(app, here) is not null; }
+        try { return new ProjectFolders(store).At(app, here) is not null || new PreferredAccounts(store).Of(app) is not null; }
         catch (GraftException) { return false; }
     }
 

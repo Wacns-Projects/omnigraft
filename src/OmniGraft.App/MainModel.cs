@@ -53,6 +53,7 @@ internal sealed partial class MainModel : Observable
         this.backend = backend;
         this.now = now ?? (() => DateTimeOffset.Now);
         Settings = backend.LoadSettings();
+        Lock = new(backend);
         memory = new(backend, saves, this.now);
         picture = new(backend);
         Sound = new(Settings, Choose);
@@ -77,7 +78,7 @@ internal sealed partial class MainModel : Observable
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now, IsMuted = a => Mutes(a.Home.Provider), IsQuiet = () => Quiet.IsOn, UnseenBefore = Settings.Finished };
         AgentAlerts.OnScreenChanged += () => { Changed(nameof(OnScreen)); Changed(nameof(OnScreenText)); };
         Faults = new(backend, Groups, () => Settings.ShowFaults && !IsOffline, this.now, quitting.Token);
-        Storage = new(backend, () => Counted, this.now, quitting.Token) { Found = left => HiddenNames.LearnRemoved(this, left) };
+        Storage = new(backend, () => Counted, this.now, quitting.Token) { Found = left => HiddenNames.LearnRemoved(this, left), Returned = LoadAsync };
         Health = new(backend, this.now, Log, quitting.Token) { Choice = () => Settings.Internet };
         backend.KimiPagesChanged += () => { if (ui is null) ShowPages(); else ui.Post(_ => ShowPages(), null); };
         Settings.InternetLearned += () => { hasLearned = true; ui?.Post(_ => TakeLearned(), null); };
@@ -93,6 +94,7 @@ internal sealed partial class MainModel : Observable
     public event Action? MessageShown;
 
     public Settings Settings { get; }
+    public Locking Lock { get; }
     public DateTimeOffset Now => now();
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
     public TokensModel Tokens() => Watched(new TokensModel(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions.All, Subscriptions.Problem)) { Story = StoryAsync }, its => its.MonthBudget.HasTyped);
@@ -399,6 +401,7 @@ internal sealed partial class MainModel : Observable
             group.Match(search.Trim(), filter, tag);
             if (group.Provider == Provider.Claude) ShowSignIns(group.Rows);
             Listing.Pair(group.Rows, Settings);
+            LookAtPeople(group.Rows);
             group.Together = Listing.Together(group.Rows, Settings);
             group.Arrange(!LeavesOut, Settings.Sort);
         }
@@ -564,7 +567,9 @@ internal sealed partial class MainModel : Observable
                 : (Wording.Version(claude), Phrase.Of("Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them."));
             await ClaudeInstaller.LookAsync();
             var looks = Followers.Select(f => (Of: f, Look: f.BeginLook())).ToList();
-            var open = await Task.Run(() => backend.OpenAccounts(accounts));
+            // Not while names are hidden.
+            var names = Settings.NameWindows && !HiddenNames.Hides;
+            var open = await Task.Run(() => { backend.NameWindows(names); return backend.OpenAccounts(accounts); });
             foreach (var (follower, look) in looks) follower.See(open, look);
             foreach (var row in rows.Where(r => !r.Busy))
             {
@@ -573,8 +578,11 @@ internal sealed partial class MainModel : Observable
                 row.IsOpen = found is not null;
                 row.Old = found?.Old;
             }
+            NoteOpen();
+            BringClosed();
             foreach (var group in Groups) group.OldChanged();
             if (filter == Filter.Open || Settings.Sort == SortBy.OpenFirst) Arrange();
+            else foreach (var group in Groups) LookAtPeople(group.Rows);
             Polled?.Invoke();
             // Not awaited: a slow answer would hold up the next check of what is open.
             foreach (var row in Rows.ToList().Where(r => (r.IsOpen == true || r.IsInTerminal) && (r.SignIn is { SignedIn: false } || AwaitsSignIn(r)))) _ = ReadUsageAsync(row);

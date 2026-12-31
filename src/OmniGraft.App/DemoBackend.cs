@@ -68,6 +68,7 @@ internal partial class DemoBackend : IBackend
     /// Nothing is left of the first account’s 5-hour limit.
     public bool HasUsedUp { get; init; }
     public bool IsUnpaid { get; init; }
+    public bool IsBlocked { get; init; }
     public bool IsNotAllowed { get; init; }
     /// Only so many accounts. 0 for all.
     public int Most { init { if (value > 0) accounts.RemoveRange(Math.Min(value, accounts.Count), Math.Max(0, accounts.Count - value)); } }
@@ -93,6 +94,7 @@ internal partial class DemoBackend : IBackend
     /// Whether the newest Claude is installed, or was only downloaded.
     public bool IsUpdated { get; init; }
     public ClaudeVersions? ClaudeVersions() => HasNoApps ? null : IsUpdated ? new(Newest) : new(new(19, 39161, 7, 0), Newest);
+    public void NameWindows(bool on) { }
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).Select(a => new OpenAccount(a, false) { Old = HasOldRuns && a.Provider == Provider.Claude ? new("19.39161.7", "19.56994.1") : null }).ToList(); }
     /// The accounts of Claude that are open have been so since before its update.
     public bool HasOldRuns { get; init; }
@@ -138,6 +140,7 @@ internal partial class DemoBackend : IBackend
         return Id(a) switch
         {
             "Claude/default" when IsUnpaid => throw new UnpaidException(Phrase.Of("The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing.")),
+            "Claude/default" when IsBlocked => throw BlockedAccounts.Find(Provider.Claude, "account_disabled")!,
             "Claude/default" when IsNotAllowed => throw new RefusedException(Usage.NotAllowedText),
             "ChatGpt/default" or "ChatGpt/laptop" when HasCut => Both(93, 2.4, 71, 3.2, "Plus"),
             "Claude/default" when HasUsedUp => Both(0, 1.6, 58, 3.2, "Max 5x"),
@@ -294,9 +297,9 @@ internal partial class DemoBackend : IBackend
         return changed;
     }
 
-    public Account Mark(Account account, string? initials, string? colour)
+    public Account Mark(Account account, string? initials, string? colour, string? picture = null)
     {
-        var marked = account with { Initials = initials is null ? account.Initials : AccountMarks.Initials(initials), Colour = colour is null ? account.Colour : AccountMarks.Colour(colour) };
+        var marked = account with { Picture = picture switch { null => account.Picture, "" => null, _ => picture }, Initials = initials is null ? account.Initials : AccountMarks.Initials(initials), Colour = colour is null ? account.Colour : AccountMarks.Colour(colour) };
         lock (gate) accounts[accounts.IndexOf(account)] = marked;
         return marked;
     }
@@ -310,12 +313,18 @@ internal partial class DemoBackend : IBackend
         }
     }
 
-    public void Remove(Account account, bool deleteFiles)
+    private readonly List<BinnedAccount> binned = [];
+    /// For pictures of the page.
+    public bool HasBinned { init => binned.Add(new(new() { Provider = Provider.ChatGpt, Name = "side-job", DataDir = @"C:\Users\you\.omnigraft\profiles\chatgpt\side-job\data", HomeDir = @"C:\Users\you\.omnigraft\profiles\chatgpt\side-job\home" }, DateTimeOffset.Now.AddDays(-2), false)); }
+    public IReadOnlyList<BinnedAccount> Binned() { lock (gate) return [.. binned]; }
+    public Account BringBack(BinnedAccount its) { lock (gate) { binned.Remove(its); accounts.Add(its.Account); return its.Account; } }
+    public void Remove(Account account, bool deleteFiles, bool forGood = false)
     {
         lock (gate)
         {
             if (open.Contains(Id(account))) throw new GraftException(Phrase.Of($"“{account.Name}” is open. Close it first, then remove it."));
             accounts.Remove(account);
+            if (deleteFiles && !forGood) binned.Insert(0, new(account, DateTimeOffset.Now, false));
         }
     }
 
@@ -351,6 +360,30 @@ internal partial class DemoBackend : IBackend
     }
     public void OpenPage(SignInStep step) { }
     public void SignInToCommand(Account account, string? region = null) => OpenTerminal(account);
+    public bool HasLinux() => true;
+    private (Account? From, SetupParts Parts)? setup;
+    public (string Project, string Location) Project { get; set; } = ("", "global");
+    public (string Project, string Location) ProjectOf(Account account) => Project;
+    public void SaveProject(Account account, string project, string location) => Project = (project, location);
+    public (Account? From, SetupParts Parts)? SetupOf(Account account) => setup;
+    public void UseSetup(Account account, Account? from, SetupParts parts) => setup = from is null ? null : (from, parts);
+    public string? PlaceOf(Account account) => null;
+    public bool CanMoveFiles(Account account) => !account.IsDefault && !account.LimitsOnly;
+    public void MoveFiles(Account account, string? to, CancellationToken cancel) => throw new GraftException(Phrase.Of("The demo changes nothing."));
+    public void OpenLinux(Account account) => OpenTerminal(account);
+    private string loginFile = "{\n  \"auth_mode\": \"chatgpt\",\n  \"OPENAI_API_KEY\": null,\n  \"tokens\": {\n    \"id_token\": \"made-up\",\n    \"access_token\": \"made-up\",\n    \"refresh_token\": \"made-up\",\n    \"account_id\": \"made-up\"\n  },\n  \"last_refresh\": \"2026-12-20T08:00:00Z\"\n}";
+    public string ReadLoginFile(Account account) => loginFile;
+    public void SaveLoginFile(Account account, string text, string was, bool isBack = false) => loginFile = text;
+    public bool RepairSandbox(Account account) => false;
+    public AppLock ReadLock() => AppLock.None;
+    /// Only for as long as the demo runs.
+    public void SaveLock(AppLock its) { }
+    public string? ChosenProgram(Provider app, bool isApp) => null;
+    public (string Folder, bool IsChosen) UsualHome(Provider app) => ($@"C:\Users\you\{(app switch { Provider.Claude => ".claude", Provider.ChatGpt => ".codex", Provider.Kimi => ".kimi-code", _ => ".grok" })}", false);
+    public void ChooseUsualHome(Provider app, string? folder) => throw new GraftException(Phrase.Of("The demo changes nothing on this PC."));
+    public void ChooseProgram(Provider app, bool isApp, string? file) => throw new GraftException(Phrase.Of("The demo changes nothing on this PC."));
+    public Account KeepLogin(string name) => throw new GraftException(Phrase.Of("The demo changes nothing on this PC."));
+    public string? AppPlace(Provider app) => app switch { Provider.Claude => @"C:\Users\you\AppData\Local\AnthropicClaude\claude.exe", Provider.Antigravity => @"C:\Users\you\AppData\Local\Programs\antigravity\Antigravity.exe", _ => null };
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => app switch
     {
         Provider.Claude =>
@@ -386,6 +419,13 @@ internal partial class DemoBackend : IBackend
     public string OpenBrowser(Account account, string? page = null) => throw new GraftException(Phrase.Of("The demo doesn’t open a browser."));
     public IReadOnlyDictionary<string, Figures> LoadFigures() => new Dictionary<string, Figures>();
     public void SaveFigures(IReadOnlyDictionary<string, Figures> figures) { }
+    public IReadOnlyList<AccountLink> LoadLastOpen() => [];
+    /// Somebody else has signed in at one of them.
+    public bool HasStranger { get; init; }
+    public Dictionary<string, KnownPeople> LoadPeople() => HasStranger
+        ? Accounts().Where(a => Id(a) is "ChatGpt/laptop").ToDictionary(Figures.KeyOf, a => new KnownPeople(a.Created, new Dictionary<string, string> { [""] = "BEFORE" })) : [];
+    public void SavePeople(IReadOnlyDictionary<string, KnownPeople> people) { }
+    public void SaveLastOpen(IReadOnlyList<AccountLink> open) { }
     private readonly Dictionary<string, List<LimitReading>> history = [];
     public IReadOnlyList<LimitReading> LoadHistory(Account account) { lock (gate) return history.GetValueOrDefault(Id(account))?.ToList() ?? []; }
     public void ClearHistory(Account account) { lock (gate) history[Id(account)] = []; }
@@ -426,6 +466,13 @@ internal partial class DemoBackend : IBackend
     public int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel) => throw new GraftException(Phrase.Of("The demo saves nothing."));
     public IReadOnlyList<PackedChat> LookAtChats(string file) => throw new GraftException(Phrase.Of("The demo opens no files."));
     public (int Added, int Known) AddChats(string file, Account target, CancellationToken cancel) => throw new GraftException(Phrase.Of("The demo opens no files."));
+    private readonly List<Account> sharing = [];
+    /// For pictures of the dialog.
+    public Account[] SharedChats { init => sharing.AddRange(value); }
+    public IReadOnlyList<Account> SharesWith(Account account) { lock (gate) return sharing.Contains(account) ? [.. sharing.Where(a => a != account)] : []; }
+    public ShareResult Share(IReadOnlyList<Account> together, CancellationToken cancel) { lock (gate) { sharing.AddRange(together.Except(sharing).ToList()); return new(4, 0, 0, 0, null); } }
+    public ShareResult BringShared(Account account, CancellationToken cancel) => ShareResult.None;
+    public int StopSharing(Account account, bool keep, CancellationToken cancel) { lock (gate) { sharing.Remove(account); if (sharing.Count == 1) sharing.Clear(); return keep ? 0 : 4; } }
     public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => throw new GraftException(Phrase.Of("The demo copies nothing."));
     public int ShowChats(IReadOnlyList<Chat> chats) => throw new GraftException(Phrase.Of("The demo shows nothing in ChatGPT."));
     public void ForgetDeleted(IReadOnlyList<Chat> chats) => deleted.RemoveAll(chats.Contains);

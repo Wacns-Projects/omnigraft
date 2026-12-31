@@ -24,6 +24,8 @@ internal sealed partial class MainModel
         {
             RefuseWhileErasing(row.Account);
             if (await Task.Run(() => backend.OpenQuestion(row.Account)) is { } question && !ConfirmOpen(question)) return;
+            // One that was just added said so where its name was typed.
+            if (said is null && row.IsOpen != true && SignIn.Question(row.Account, row.SignIn) is { } risk && !ConfirmOpen(risk)) return;
             if (await Task.Run(() => backend.Warning(row.Account)) is { } warning && (said is not null || warned.Add(row)))
                 Say(() => $"{said?.Invoke()} {warning}".TrimStart());
             if (row.IsOpen != true) FollowerOf(row.Provider)?.OpensByHand(row.Account);
@@ -81,10 +83,22 @@ internal sealed partial class MainModel
     }
 
     /// Adds an account and leaves it closed. Neither a row nor a problem means that the list couldn't be read.
-    public async Task<(AccountRow? Row, string? Problem)> AddOnlyAsync(Provider provider, string name)
+    public Task<(AccountRow? Row, string? Problem)> AddOnlyAsync(Provider provider, string name) => AddOnlyAsync(provider, () => backend.Add(provider, name));
+
+    /// Hands back why the login of the usual ChatGPT couldn't be moved to a new account, or null.
+    public async Task<string?> KeepLoginAsync(AccountRow usual, string name)
+    {
+        var (row, problem) = await AddOnlyAsync(usual.Provider, () => backend.KeepLogin(name));
+        if (row is null) return problem;
+        _ = ReadUsageAsync(usual);
+        Say(() => Phrase.Of($"The sign-in is in “{HiddenNames.Name(row.Account)}” now. Your usual {Providers.Label(row.Provider)} is signed out."));
+        return null;
+    }
+
+    private async Task<(AccountRow? Row, string? Problem)> AddOnlyAsync(Provider provider, Func<Account> add)
     {
         Account account;
-        try { account = await Task.Run(() => backend.Add(provider, name)); }
+        try { account = await Task.Run(add); }
         catch (Exception e) { return (null, Problem.Describe(e, Phrase.Of("The account couldn’t be added."))); }
         Log(new(LogEvent.Added, account));
         // It would seem lost in a hidden app.
@@ -112,7 +126,7 @@ internal sealed partial class MainModel
         foreach (var row in rows.Where(r => r.Account.Paused)) _ = ReadUsageAsync(row);
         return () => Phrase.Count(saved.Count, $"Saved 1 account in {HiddenNames.Folder(Path.GetFileName(file))}.", $"Saved {Wording.Plain(saved.Count):count} accounts in {HiddenNames.Folder(Path.GetFileName(file))}.")
             + string.Concat(saved.Without.Select(w => " " + WentWithout(HiddenNames.Name(w.Account), HiddenNames.Said(w.Why, ""))))
-            + (password is null ? "" : saved.Logins.Count == 0 ? saved.Without.Count > 0 ? "" : " " + Phrase.Of("None of them has a login of ChatGPT to take along.")
+            + (password is null ? "" : saved.Logins.Count == 0 ? saved.Without.Count > 0 ? "" : " " + Phrase.Of("None of them has a login that can go along.")
                 : " " + Phrase.Of($"The login of {Listed(saved.Logins.Select(HiddenNames.Name).ToList())} is in it.") + " " + (saved.Logins.Count == 1 ? Phrase.Of("Import it on the other PC, and don’t use that account here any more.") : Phrase.Of("Import it on the other PC, and don’t use those accounts here any more.")));
     }
     private static string WentWithout(string name, string why) => why.Length == 0 ? Phrase.Of($"“{name}” went without its login.") : $"{Phrase.Of($"“{name}” went without its login:")} {why}";
@@ -148,6 +162,22 @@ internal sealed partial class MainModel
                 : offers.All(o => !o.HasLogin) ? "" : " " + Phrase.Of("Now delete the file: it still holds the login, also in the Recycle Bin and in backups.")));
     }
 
+    public Task<(string? Chosen, string? Place)> ProgramAsync(Provider app, bool isApp) => Task.Run(() => (backend.ChosenProgram(app, isApp), isApp ? backend.AppPlace(app) : null));
+    /// Null for the one that OmniGraft finds by itself. Hands back why it couldn't be chosen, or "".
+    public async Task<string> ChooseProgramAsync(Provider app, bool isApp, string? file)
+    {
+        try { await Task.Run(() => backend.ChooseProgram(app, isApp, file)); return ""; }
+        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, Phrase.Of("The choice couldn’t be saved.")); }
+    }
+    public Task<(string Folder, bool IsChosen)> UsualHomeAsync(Provider app) => Task.Run(() => backend.UsualHome(app));
+    public async Task<string> ChooseUsualHomeAsync(Provider app, string? folder)
+    {
+        try { await Task.Run(() => backend.ChooseUsualHome(app, folder)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, Phrase.Of("The choice couldn’t be saved.")); }
+        // The sign-in and the limits are read from there now.
+        await LoadAsync();
+        return "";
+    }
     public Task<IReadOnlyList<CommandCopy>> FindCommandsAsync(Provider app) => Task.Run(() => backend.FindCommands(app));
     /// Null for the answer while offline, when nobody is asked.
     public async Task<(IReadOnlyDictionary<string, string> Newer, bool Complete)?> NewerCommandsAsync(IReadOnlyList<CommandCopy> copies) =>
@@ -208,19 +238,19 @@ internal sealed partial class MainModel
         edits++;
         // Other entries may name it.
         ShowUsage();
-        Say(() => Phrase.Of($"Renamed to “{row.Name}”.") + (row.CanOpen ? " " + Phrase.Of("Desktop shortcuts made before this still use the old name.") : ""));
+        Say(() => Phrase.Of($"Renamed to “{row.Name}”."));
         return null;
     }
 
     /// What is on the square of an account. "" takes the person's own away, and null leaves what is saved, which can be more than was read.
-    public async Task<string?> MarkAsync(AccountRow row, string? initials, string? colour) => (await TryMarkAsync(row, initials, colour))?.Invoke();
+    public async Task<string?> MarkAsync(AccountRow row, string? initials, string? colour, string? picture = null) => (await TryMarkAsync(row, initials, colour, picture))?.Invoke();
 
     /// These say what is wrong in words that are asked for when they are shown, as names can be hidden by then.
-    private async Task<Func<string>?> TryMarkAsync(AccountRow row, string? initials, string? colour)
+    private async Task<Func<string>?> TryMarkAsync(AccountRow row, string? initials, string? colour, string? picture = null)
     {
-        if (initials is null && colour is null) return null;
-        try { row.Account = await Task.Run(() => backend.Mark(row.Account, initials, colour)); }
-        catch (Exception e) { return () => Problem.Describe(e, Phrase.Of("The initials and the colour couldn’t be saved.")); }
+        if (initials is null && colour is null && picture is null) return null;
+        try { row.Account = await Task.Run(() => backend.Mark(row.Account, initials, colour, picture)); }
+        catch (Exception e) { return () => Problem.Describe(e, Phrase.Of("The initials, the colour and the picture couldn’t be saved.")); }
         edits++;
         // The small window and the icons by the clock have it too.
         ShowUsage();
@@ -257,28 +287,29 @@ internal sealed partial class MainModel
     }
 
     /// <param name="says">False when whoever removes several says it for all of them.</param>
-    public async Task<string?> RemoveAsync(AccountRow row, bool deleteFiles, bool says = true) => (await TryRemoveAsync(row, deleteFiles, says))?.Invoke();
+    public async Task<string?> RemoveAsync(AccountRow row, bool deleteFiles, bool says = true, bool forGood = false) => (await TryRemoveAsync(row, deleteFiles, says, forGood))?.Invoke();
 
-    private async Task<Func<string>?> TryRemoveAsync(AccountRow row, bool deleteFiles, bool says)
+    private async Task<Func<string>?> TryRemoveAsync(AccountRow row, bool deleteFiles, bool says, bool forGood = false)
     {
         if (row.Busy) return () => Phrase.Of($"“{row.Name}” is being opened or closed. Try again in a moment.");
         // Until it is gone from the list, or an account that comes back after an update could open while its files are deleted.
         row.Busy = true;
-        try { return await RemoveNowAsync(row, deleteFiles, says); }
+        try { return await RemoveNowAsync(row, deleteFiles, says, forGood); }
         finally { row.Busy = false; }
     }
 
-    private async Task<Func<string>?> RemoveNowAsync(AccountRow row, bool deleteFiles, bool says)
+    private async Task<Func<string>?> RemoveNowAsync(AccountRow row, bool deleteFiles, bool says, bool forGood)
     {
-        try { await Task.Run(() => backend.Remove(row.Account, deleteFiles)); }
-        catch (Exception e) { return () => Problem.Describe(e, Phrase.Of("The account couldn’t be removed.")); }
+        row.IsBinRefused = false;
+        try { await Task.Run(() => backend.Remove(row.Account, deleteFiles, forGood)); }
+        catch (Exception e) { row.IsBinRefused = e is BinRefusedException; return () => Problem.Describe(e, Phrase.Of("The account couldn’t be removed.")); }
         Log(new(LogEvent.Removed, row.Account));
         // The plan may still be paid, so what the person typed stays. A link left behind fits no account, so nothing is said when this fails.
         if (Subscriptions.All.Any(s => s.Account == LinkTo(row)))
             await Subscriptions.UntieAsync(LinkTo(row));
         await LoadAsync();
         SaveFigures();
-        if (says) Say(() => row.Account.LimitsOnly || row.Account.IsPersonsFolder ? Phrase.Of($"Removed “{row.Name}” from the list. Its folder stays as it is.") : deleteFiles && row.Account.Imported ? Phrase.Of($"Removed “{row.Name}” and deleted what OmniGraft made for it. The files of Claude Graft are still there.") : deleteFiles ? Phrase.Of($"Removed “{row.Name}” and deleted its files.") : Phrase.Of($"Removed “{row.Name}” from the list. Its files are still there."));
+        if (says) Say(() => row.Account.LimitsOnly || row.Account.IsPersonsFolder ? Phrase.Of($"Removed “{row.Name}” from the list. Its folder stays as it is.") : deleteFiles && !forGood ? Phrase.Of($"Removed “{row.Name}”. Its files are in the Recycle Bin. To bring it back, open Settings > Storage.") : deleteFiles && row.Account.Imported ? Phrase.Of($"Removed “{row.Name}” and deleted what OmniGraft made for it. The files of Claude Graft are still there.") : deleteFiles ? Phrase.Of($"Removed “{row.Name}” and deleted its files.") : Phrase.Of($"Removed “{row.Name}” from the list. Its files are still there."));
         return null;
     }
 

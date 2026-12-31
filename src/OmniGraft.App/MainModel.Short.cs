@@ -39,6 +39,9 @@ internal sealed partial class MainModel
         ((IReadOnlyList<(string, string?)>)[.. backend.Projects().Where(p => IsOf(p, row.Account)).Select(p => (p.Folder, backend.FolderProblem(p.Folder)))],
             (IReadOnlyDictionary<string, string>)others.Distinct().Select(f => (Folder: f, Tied: backend.ProjectAt(row.Provider, f))).Where(f => f.Tied is not null && !IsOf(f.Tied, row.Account)).ToDictionary(f => f.Folder, f => f.Tied!.Name)));
 
+    public Task<bool> IsPreferredAsync(AccountRow row) => Task.Run(() => backend.IsPreferred(row.Account));
+    public Task<string?> PreferAsync(AccountRow row, bool on) => TryAsync(() => backend.Prefer(row.Account, on), Phrase.Of("This couldn’t be saved."));
+
     private static bool IsOf(ProjectFolder project, Account account) => project.App == account.Provider && project.Account is { } its && its.Created == account.Created && its.DataDir == account.DataDir;
 
     private static async Task<string?> TryAsync(Action change, string failed, Func<string, string>? shown = null)

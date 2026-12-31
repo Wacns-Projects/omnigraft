@@ -52,7 +52,8 @@ public sealed class KimiGrokTests : IDisposable
     {
         Assert.Null(Apps.FindDesktop(app));
         Assert.Contains("terminal", Assert.Throws<GraftException>(() => Apps.RequireDesktop(app)).Message);
-        Assert.Empty(Space.UsualOf(app).Data);
+        // Only what every account of Kimi shares.
+        Assert.Equal(app == Provider.Kimi ? 1 : 0, Space.UsualOf(app).Data.Count);
         Assert.Equal([Files.Full(TokenRecords.Home(Account.Default(app)))], Space.UsualOf(app).Homes);
         Assert.False(Space.IsOpen(Account.Default(app), [new(1, @"C:\Antigravity\Antigravity.exe", "Antigravity.exe")], 1, _ => true));
     }

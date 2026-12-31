@@ -22,6 +22,9 @@ internal partial class AccountPane : UserControl
     public event RoutedEventHandler? Opens;
     /// For an account that still runs an older version.
     public event Action<AccountRow>? Restarts;
+    /// Whoever is signed in there now belongs there.
+    public event Action<AccountRow>? Keeps;
+    public event Action<AccountRow, string>? OpensPage;
 
     public void Show(AccountRow? row, IReadOnlyList<AccountAction> actions)
     {
@@ -66,6 +69,14 @@ internal partial class AccountPane : UserControl
     }
 
     private void Restart(object sender, RoutedEventArgs e) { if (row is not null) Restarts?.Invoke(row); }
+    private void Keep(object sender, RoutedEventArgs e)
+    {
+        if (row is null) return;
+        Keeps?.Invoke(row);
+        // The button is gone with what it answers.
+        TakeKeyboard();
+    }
+    private void OpenBlockPage(object sender, RoutedEventArgs e) { if (row?.Block is { } block) OpensPage?.Invoke(row, block.Page); }
     private void Open(object sender, RoutedEventArgs e) => Opens?.Invoke(this, e);
     private void Close(object sender, RoutedEventArgs e) => Leave?.Invoke();
 }

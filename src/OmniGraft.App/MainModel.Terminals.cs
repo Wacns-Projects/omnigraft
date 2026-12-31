@@ -16,6 +16,41 @@ internal sealed partial class MainModel
         return problem;
     }
 
+    /// Asked once, as installing Linux needs a restart.
+    public bool HasLinux => hasLinux ??= backend.HasLinux();
+    private bool? hasLinux;
+    public async Task<string?> OpenLinuxAsync(AccountRow row)
+    {
+        string? problem = null;
+        try { RefuseWhileErasing(row.Account); await Task.Run(() => backend.OpenLinux(row.Account)); }
+        catch (Exception e) { problem = Problem.Describe(e, Phrase.Of("The terminal couldn’t be opened.")); }
+        if (problem is null) row.SayOpened(() => Phrase.Of("Opened a terminal in Linux.")); else row.Opened = problem;
+        row.OpenedAt = now();
+        return problem;
+    }
+
+    public Task<string> ReadLoginFileAsync(AccountRow row) => Task.Run(() => backend.ReadLoginFile(row.Account));
+    /// Returns what is wrong, or null.
+    public async Task<string?> SaveLoginFileAsync(AccountRow row, string text, string was, bool isBack = false)
+    {
+        try { RefuseWhileErasing(row.Account); await Task.Run(() => backend.SaveLoginFile(row.Account, text, was, isBack)); return null; }
+        catch (Exception e) { return Problem.Describe(e, Phrase.Of("The login file couldn’t be saved.")); }
+    }
+
+    public static string RepairQuestion => Phrase.Of("Repair the space that Codex runs commands in?\n\nIf another account has a setup that works, this one gets it. Otherwise ChatGPT makes a new one for all accounts when you open it next, and asks for administrator permission. Quit ChatGPT first. Conversations and sign-ins stay as they are.");
+    public async Task RepairSandboxAsync(AccountRow row)
+    {
+        row.Opened = "";
+        try
+        {
+            RefuseWhileErasing(row.Account);
+            var asks = await Task.Run(() => backend.RepairSandbox(row.Account));
+            row.SayOpened(() => asks ? Phrase.Of("Done. ChatGPT asks for administrator permission at its next start.") : Phrase.Of("Done. This account has the setup of another account now."));
+        }
+        catch (Exception e) { row.Opened = Problem.Describe(e, Phrase.Of("It couldn’t be repaired.")); }
+        row.OpenedAt = now();
+    }
+
     /// The last ones, each with what is wrong with it now, and the usual one of this account.
     public Task<(IReadOnlyList<(string Folder, string? Problem)> Last, string Usual)> TerminalFoldersAsync(AccountRow row) => Task.Run(() =>
         ((IReadOnlyList<(string, string?)>)[.. backend.TerminalFolders().Select(f => (f, backend.FolderProblem(f)))], backend.StartOf(row.Account).Folder));

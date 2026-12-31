@@ -87,7 +87,7 @@ internal partial class MainWindow : Window
         PreviewKeyDown += (_, e) =>
         {
             // A box that takes a combination says itself what is wrong with this one.
-            if (!model.IsChoosingKey && model.Keys.Pressed(e) is { } action) e.Handled = Do(action, held: e.IsRepeat);
+            if (!model.IsChoosingKey && !Locking.Covers(this) && model.Keys.Pressed(e) is { } action) e.Handled = Do(action, held: e.IsRepeat);
         };
         Menu.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; GoTo((MenuDrag.LineAt(e.OriginalSource)?.DataContext as MenuPlace)?.Place ?? at); } };
         KeyDown += (_, e) => PageKey(Page, e);
@@ -122,6 +122,8 @@ internal partial class MainWindow : Window
     /// Keys of the page also work while the menu, or nothing at all, has the keyboard.
     private static void PageKey(AppPage page, KeyEventArgs e)
     {
+        // Under the cover of a lock it has no window.
+        if (Window.GetWindow(page) is null) return;
         if (e.Key == Key.Escape && page is AccountsPage { HasMore: true } accounts)
         {
             e.Handled = true;
@@ -461,7 +463,8 @@ internal partial class MainWindow : Window
     }
 
     /// The pages write their names anew. Hiding also closes or covers what is open over any window, as that can be a real name in a box.
-    private void NamesChanged()
+    private void NamesChanged() => model.Lock.Lifted(WriteNames);
+    private void WriteNames()
     {
         // The small window has dialogs of its own.
         var all = readers.Values.Concat<Window>(outs.Values).Append(this).Union(Application.Current?.Windows.Cast<Window>().Where(w => w.Owner is null) ?? []).ToList();

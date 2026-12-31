@@ -9,6 +9,8 @@ public enum CacheKind { Pages, Scripts, Graphics }
 /// what may be deleted: a name is on it only when Chromium's own code uses it for nothing but a cache. docs/how-it-works.md names the sources.</summary>
 internal static partial class AppCaches
 {
+    /// In the local app data of the person.
+    internal const string OfKimi = "kimi-code";
     /// Once in the data folder.
     private static readonly (string Name, CacheKind Kind)[] Shared = [("ShaderCache", CacheKind.Graphics), ("GrShaderCache", CacheKind.Graphics), ("GraphiteDawnCache", CacheKind.Graphics)];
     /// In each profile, and in each of its partitions.
@@ -21,6 +23,9 @@ internal static partial class AppCaches
     /// Those that are there. None in a folder that isn't Chromium's, and none behind a link.
     public static IReadOnlyList<(string Path, CacheKind Kind)> In(string data)
     {
+        // Kimi from npm keeps it apart from its accounts. Its maker says it can be deleted at any time.
+        if (Path.GetFileName(data).Equals(OfKimi, StringComparison.OrdinalIgnoreCase))
+            return [.. new[] { AccountStore.Aside(Path.Combine(data, "compile")), Path.Combine(data, "compile") }.Where(IsFolder).Select(f => (f, CacheKind.Scripts))];
         if (!IsChromium(data)) return [];
         var profiles = Inside(data).Where(f => ProfileName().IsMatch(Path.GetFileName(f))).Prepend(data).ToList();
         var places = profiles.Concat(profiles.Select(p => Path.Combine(p, "Partitions")).Where(IsFolder).SelectMany(Inside));

@@ -71,7 +71,7 @@ internal partial class ExportAccountsDialog : Window, IWritesNames
         List.IsEnabled = WithLogins.IsEnabled = PasswordPart.IsEnabled = !busy;
         SaveButton.IsEnabled = !busy && lines.Any(l => l.Chosen);
         Note.Text = lines.Count == 0 ? Phrase.Of("There are no accounts to export yet. Those you add show up here.")
-            : withLogins ? Phrase.Of("Only logins of ChatGPT can be moved. Sign in once to the other accounts on the other PC. Conversations aren’t in the file either.")
+            : withLogins ? Phrase.Of("Logins of ChatGPT and of the commands claude, kimi and grok move to the other PC. Sign in there once to the Claude app and to Antigravity. Conversations aren’t in the file.")
             : Phrase.Of("The file has their names, tags and notes, which anyone who has it can read. On the other PC, sign in once to each. Conversations aren’t in it.");
     }
 

@@ -12,7 +12,7 @@ internal sealed class PastNoticeRow : TalkRow
     {
         (Notice, Heading, IsLast) = (notice, heading, isLast);
         foreach (var app in Enum.GetValues<Provider>()) if (Providers.Key(app) == notice.App) Provider = app;
-        Colour = account?.Colour;
+        (Colour, Picture) = (account?.Colour, account?.Picture);
         Letter = account?.Letter ?? (Provider is { } its ? Providers.Label(its)[..1] : "");
         var times = (notice.Times ?? []).Where(t => Enum.IsDefined(typeof(HeldKind), t.Kind)).Select(t => new HeldTime(Enum.Parse<HeldKind>(t.Kind), t.At)).ToList();
         var said = new HeldNotice(notice.At, notice.Title, notice.Text, times).Worded(now).Trim();
@@ -35,6 +35,7 @@ internal sealed class PastNoticeRow : TalkRow
     public string Letter { get; }
     /// What the person chose for the account.
     public string? Colour { get; }
+    public string? Picture { get; }
     public string Title => Notice.Title;
     public string Text { get; }
     /// Both, as the title alone doesn't say what about.

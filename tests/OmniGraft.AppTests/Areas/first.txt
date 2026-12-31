@@ -40,6 +40,9 @@ WindowPaint
 MarkKey
 SyncBox
 SyncDialog
+WebSync
+StorageServiceDialog
+WebFolder
 SyncBackDialog
 SyncGroup
 SyncModel

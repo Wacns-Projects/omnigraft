@@ -53,9 +53,12 @@ internal static class RunningCommands
         foreach (var process in Process.GetProcesses())
             using (process)
             {
-                try { if (process.SessionId != own.SessionId || !IsOne(process)) continue; }
+                bool isLinux;
+                try { if (process.SessionId != own.SessionId || !(isLinux = process.ProcessName.Equals("wsl", StringComparison.OrdinalIgnoreCase)) && !IsOne(process)) continue; }
                 catch (InvalidOperationException) { continue; }
                 var (hasEnded, text) = VariablesOf(process.Id);
+                // Of Linux only what we started as an account.
+                if (isLinux && text?.Split('\0').Contains($"{Linux.Mark}=1") != true) continue;
                 if (!hasEnded) found.Add(new(process.ProcessName, text is null ? null : FoldersIn(text)) { IsOurs = text?.Split('\0').Contains($"{Mark}=1") == true });
             }
         return found;
@@ -75,7 +78,7 @@ internal static class RunningCommands
         return all.FirstOrDefault(e => e.Folders is null) is { } unclear ? Phrase.Of($"{Called(unclear.Name)} runs as administrator, and Windows doesn’t say as which account. Close it first.") : null;
     }
 
-    private static string Called(string name) => name.ToLowerInvariant() switch { "claude" => "Claude Code", "codex" => "Codex", "agy" => Phrase.Of("The command of Antigravity"), "agent-host" => "Grok Build",
+    private static string Called(string name) => name.ToLowerInvariant() switch { "claude" => "Claude Code", "codex" => "Codex", "agy" => Phrase.Of("The command of Antigravity"), "agent-host" => "Grok Build", "wsl" => Phrase.Of("A command in Linux"),
         _ => CommandInUse.Named(name) switch { Provider.Kimi => "Kimi Code", Provider.Grok => "Grok Build", _ => Phrase.Of($"The program {name}") } };
 
     internal static IReadOnlyList<string> FoldersIn(string block) => [.. block.Split('\0').Select(v => v.Split('=', 2))

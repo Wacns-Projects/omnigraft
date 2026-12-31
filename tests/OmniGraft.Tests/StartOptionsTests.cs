@@ -105,7 +105,6 @@ public sealed class StartOptionsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("ANTHROPIC_API_KEY")]
     [InlineData("anthropic_auth_token")]
     [InlineData("OPENAI_API_KEY")]
     [InlineData("AZURE_OPENAI_API_KEY")]
@@ -113,7 +112,6 @@ public sealed class StartOptionsTests : IDisposable
     [InlineData("GOOGLE_CLOUD_PROJECT")]
     [InlineData("CLAUDE_CONFIG_DIR")]
     [InlineData("CLAUDE_CODE_USE_BEDROCK")]
-    [InlineData("CLAUDE_CODE_OAUTH_TOKEN")]
     [InlineData("CODEX_HOME")]
     [InlineData("UserProfile")]
     [InlineData("HOME")]

@@ -43,7 +43,42 @@ public sealed class StripTests
         // All alike, as the rows write it, and all of them last.
         Assert.Equal("|", Say(Row("a", Weekly(70.2)), Row("b", Weekly(70.9))).Replace(" ", ""));
         // Nothing left anywhere is no "most".
-        Assert.Equal("|", Say(Row("a", Weekly(0)), Row("b", Weekly(0.4, 6.9))).Replace(" ", ""));
+        Assert.DoesNotContain("left", Say(Row("a", Weekly(0)), Row("b", Weekly(0.4, 6.9))));
+    }
+
+    [Fact]
+    public void What_would_be_lost_with_a_reset_goes_first()
+    {
+        AccountRow[] rows = [Row("full", Weekly(95)), Row("later", Weekly(60, 0.9)), Row("soon", Weekly(45, 0.5))];
+        Assert.StartsWith($"Claude soon 45% left, resets {Wording.When(Now.AddDays(0.5), Now)}|", Say(rows));
+        // Too little is left of it, or its short limit is used up, so it can't be used now.
+        Assert.StartsWith("Claude full 95% left|", Say(rows[0], Row("little", Weekly(19, 0.5))));
+        Assert.StartsWith("Claude full 95% left|", Say(rows[0], Row("out", Weekly(45, 0.5), new Limit("5-hour", 0, Now.AddHours(4), TimeSpan.FromHours(5)))));
+    }
+
+    [Fact]
+    public void When_all_are_used_up_it_names_the_one_that_is_back_first()
+    {
+        // The second one waits for both of its limits.
+        AccountRow[] rows = [Row("a", Weekly(0, 2)), Row("b", new Limit("5-hour", 0, Now.AddHours(1), TimeSpan.FromHours(5)), Weekly(0, 3)), Row(Provider.ChatGpt, "c", Weekly(0.4, 1.5))];
+        Assert.Equal($"ChatGPT c {Wording.When(Now.AddDays(1.5), Now)}|", Say(rows).Trim());
+        Assert.Equal("|", Say(Row("a", new Limit("Weekly", 0, null)), Row("b", new Limit("Weekly", 0, null))).Replace(" ", ""));
+    }
+
+    [Fact]
+    public async Task It_opens_the_one_it_names_or_another_entry_of_the_same_account()
+    {
+        var backend = new FakeBackend { EveryoneSignedIn = true, Limits = { ["default"] = [new("weekly", 60, AppTests.Now.AddDays(5))], ["work"] = [new("weekly", 90, AppTests.Now.AddDays(5))] } };
+        var model = new MainModel(backend, () => AppTests.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        Assert.Equal(("work", "Open"), (model.Best!.Opens!.Name, model.Best.Opens.Action));
+        // One that OmniGraft only reads can't be opened.
+        var read = new AccountRow(new() { Provider = Provider.ChatGpt, Name = "read", HomeDir = @"X:\read", LimitsOnly = true }, true) { RawLimits = [Weekly(90)], Chosen = Listing.Choose([Weekly(90)], Provider.ChatGpt, new()) };
+        IReadOnlyList<AccountRow> all = [read, Row(Provider.ChatGpt, "less", Weekly(50))];
+        Listing.Join(all, new()); Listing.Rank(all, new(), Now); Listing.Pair(all, new());
+        var best = Strip.Of([all], new(), Now, (_, _) => null, _ => false).Best!;
+        Assert.Equal((read, null), (best.Row, best.Opens));
     }
 
     [Fact]
@@ -84,9 +119,9 @@ public sealed class StripTests
         Assert.True(OneThread.IsHere);
         var best = model.Rows.Single(r => r.Standing == Standing.MostLeft);
         // The panel by the clock has no line, so there the word stays.
-        Assert.Equal(("Claude work", "", "Most left"), (model.MostLeft?.Name, best.Badge, best.PanelBadge));
+        Assert.Equal(("Claude work", "", "Most left"), (model.Best?.Name, best.Badge, best.PanelBadge));
         model.Search = "work";
-        Assert.Equal((null, "Most left"), (model.MostLeft?.Name, best.Badge));
+        Assert.Equal((null, "Most left"), (model.Best?.Name, best.Badge));
         Assert.Contains("Most left", best.Spoken);
         model.Search = "";
         Assert.Equal("", best.Badge);
@@ -98,22 +133,23 @@ public sealed class StripTests
         var model = new MainModel(new DemoBackend());
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
-        Assert.Equal(("Antigravity default", "88% left"), (model.MostLeft!.Name, model.MostLeft.Figure));
+        Assert.Equal("Claude studio", model.Best!.Name);
+        Assert.StartsWith("83% left, resets ", model.Best.Figure);
         var first = model.RunsOutFirst!;
         Assert.Equal("Claude work", first.Name);
         Assert.Contains($"the {first.Figure.Replace(" about", " runs out about")}.", first.Row.Outlook);
         Assert.Equal("Low", first.Row.Badge);
         model.Search = "work";
-        Assert.Equal((null, null), (model.MostLeft, model.RunsOutFirst));
+        Assert.Equal((null, null), (model.Best, model.RunsOutFirst));
         model.Search = "";
-        Assert.NotNull(model.MostLeft);
+        Assert.NotNull(model.Best);
         // What the rows no longer say isn't said here either.
         model.ShowPace = false;
         Assert.Null(model.RunsOutFirst);
         model.ShowUsed = true;
-        Assert.Equal("12% used", model.MostLeft.Figure);
+        Assert.StartsWith("17% used, resets ", model.Best.Figure);
         // An app that isn't shown can't be named.
-        model.Show(Provider.Antigravity, false);
-        Assert.Equal("Claude studio", model.MostLeft.Name);
+        model.Show(Provider.Claude, false);
+        Assert.Equal(("Antigravity default", "12% used"), (model.Best.Name, model.Best.Figure));
     }
 }

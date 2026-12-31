@@ -30,8 +30,15 @@ internal sealed partial class FakeBackend
     /// What the health check finds. Nothing of this PC is looked at.
     public Func<Action<int>, CancellationToken, Task<HealthResult>> CheckingHealth { get; set; } = (_, _) => Task.FromResult(new HealthResult([], 8, 8));
     public Task<HealthResult> CheckHealthAsync(Action<int> done, Action<Exception> failed, CancellationToken cancel) => CheckingHealth(done, cancel);
+    public void CloseLogins(IReadOnlyList<Account> accounts) { if (KeysProblem is { } e) throw e; Note($"closed {accounts.Count}"); }
+    public List<RemovedKey> KeysOut { get; } = [];
+    public Exception? KeysProblem { get; set; }
+    public IReadOnlyList<RemovedKey> RemovedKeys() => [.. KeysOut];
+    public void RemoveKeys(IReadOnlyList<string> names) { if (KeysProblem is { } e) throw e; KeysOut.AddRange(names.Select(n => new RemovedKey(n, AppTests.Now))); }
+    public void PutKeyBack(string name, DateTimeOffset at) { if (KeysProblem is { } e) throw e; KeysOut.RemoveAll(k => k.Name == name && k.At == at); }
     public void ShowHealthPlace(HealthPlace place, string? file) => Note(file is null ? $"{place}" : $"{place} {file}");
     public Func<Task<HealthFinding>> Testing { get; set; } = () => Task.FromResult(new HealthFinding(HealthLevel.Fine, "The internet connection works", "a.example answered."));
+    public Task<PublicAddress> LookUpAddressAsync(CancellationToken cancel) => Task.FromResult(new PublicAddress("203.0.113.7", "Germany", 94.4));
     public Task<HealthFinding> TestConnectionAsync(CancellationToken cancel) => Testing();
     public List<LogEntry> Logged { get; } = [];
     public void Log(LogEntry entry) { lock (Logged) Logged.Add(entry); }

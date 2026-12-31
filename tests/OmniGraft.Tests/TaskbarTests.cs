@@ -37,6 +37,28 @@ public sealed class TaskbarTests : IDisposable
     }
 
     [Fact]
+    public void A_window_has_the_name_of_its_account_for_as_long_as_it_should()
+    {
+        var window = CreateWindowEx(0, "STATIC", "Plans", 0, 0, 0, 10, 10, 0, 0, 0, 0);
+        try
+        {
+            WindowNames.Look(window, Made("work"), null);
+            Assert.Equal("Plans", WindowNames.TitleOf(window));
+            WindowNames.Turn(true);
+            var icon = AccountIcon.Make(Made("work"), Exe, Path.Combine(_root, "icons"));
+            WindowNames.Look(window, Made("work"), icon);
+            WindowNames.Look(window, Made("work"), icon);
+            Assert.Equal("Plans (work)", WindowNames.TitleOf(window));
+            WindowNames.Look(window, Made("office"), null);
+            Assert.Equal("Plans (office)", WindowNames.TitleOf(window));
+            WindowNames.Look(window, Account.Default(Provider.ChatGpt), null);
+            WindowNames.Turn(false);
+            Assert.Equal("Plans", WindowNames.TitleOf(window));
+        }
+        finally { WindowNames.Turn(false); DestroyWindow(window); }
+    }
+
+    [Fact]
     public void A_window_is_given_its_id_once_more_only_when_asked()
     {
         var window = CreateWindowEx(0, "STATIC", "test", 0, 0, 0, 10, 10, 0, 0, 0, 0);

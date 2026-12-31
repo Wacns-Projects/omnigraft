@@ -62,6 +62,12 @@
               </StackPanel>
             </local:SettingLine.Below>
           </local:SettingLine>
+          <local:SettingLine x:Name="PreferLine" Text="_Use it when I name no account">
+            <CheckBox x:Name="PreferBox" Style="{StaticResource Switch}" Click="Prefer" />
+            <local:SettingLine.Below>
+              <TextBlock x:Name="PreferText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+            </local:SettingLine.Below>
+          </local:SettingLine>
           <!-- What the line above says only works once terminals find omnigraft. The installer leaves that to the person. -->
           <local:SettingLine x:Name="ItselfLine" Text="Let terminals find omnigraft" Visibility="Collapsed" Control="{Binding ElementName=ItselfButton}">
             <local:SettingLine.Below>

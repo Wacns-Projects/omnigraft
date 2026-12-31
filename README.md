@@ -188,6 +188,8 @@ letters, digits, `-` and `_`.
 | `omnigraft mcp --setup` | Shows how Claude or Codex can look up your limits, tokens and costs when you ask them |
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
+| `omnigraft share <app> <name> <other>` | Lets two accounts of Claude, ChatGPT or Kimi show the same conversations of this PC, for going on with the other one. Alone, it lists which do, and `omnigraft unshare` ends it |
+| `omnigraft linux <app> <name>` | Runs the command of Claude, Codex, Kimi or Grok inside Linux on Windows (WSL) as this account |
 | `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. Kimi and Grok do it only in the folder it belongs to. With `--copy`, as a new one, except in Antigravity, and for Claude with `--as <name>` as another account |
 | `omnigraft programs` | Shows the programs that agents started and that still run although the session has ended. `omnigraft programs stop <number>` stops one after you agree. Add `--json` to the list for other programs |
 | `omnigraft stopped` | Shows the sessions that were cut off at work or stopped at a limit, and are open nowhere now. `omnigraft resume` continues one. Add `--json` for other programs |
@@ -200,6 +202,7 @@ letters, digits, `-` and `_`.
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |
 | `omnigraft import claude-graft` | Adds the profiles you made in Claude Graft |
 | `omnigraft import codex-switcher` | Adds the accounts in Codex Account Switcher by name. `--with-logins` brings their logins too; stop using the Switcher for those accounts afterwards |
+| `omnigraft import other-tools` | The same for codex-auth, caam, claude-swap and codex-switcher. `--with-logins` brings the ChatGPT logins that codex-auth and caam keep |
 | `omnigraft export my-accounts` | Saves your accounts in a file for another PC. `--with-logins` takes ChatGPT logins along behind a password; stop using those accounts here afterwards |
 | `omnigraft import my-accounts.omnigraft-accounts` | Shows what is in such a file, or in the `auth.json` of Codex, and adds it after asking |
 | `omnigraft commands` | Lists every copy of `claude`, `codex`, `agy`, `kimi` and `grok`, and how to update or remove it. Changes nothing. Add `--json` for other programs |
@@ -482,13 +485,14 @@ Or do it by hand:
    turned it on, and run `cli\omnigraft.exe hooks remove` in its folder if you let Claude Code
    be answered or sent messages in OmniGraft. If you turned them on, also turn off **Complete omnigraft with Tab** and
    **Type omnigraft in every terminal** in **Settings > Windows and updates**. The installed copy does all this when it is uninstalled.
-2. Remove each extra account and choose to delete its files, or run:
+2. Remove each extra account and choose to put its files into the Recycle Bin, or run:
 
    ```powershell
    omnigraft remove chatgpt work --delete-data
    ```
 
-   This also deletes that account's local history, and it cannot be undone. The
+   This takes that account's sign-in and local history along. They are gone for good
+   once you empty the bin, or at once with `--for-good` in place of `--delete-data`. The
    profiles of accounts imported from Claude Graft stay with Claude Graft.
 3. Uninstall OmniGraft from **Settings > Apps > Installed apps**. For the portable
    copy, quit it and delete its folder. Delete any account shortcuts still on your

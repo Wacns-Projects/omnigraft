@@ -23,6 +23,7 @@ public static class Apps
 
     public static Desktop? FindDesktop(Provider provider) => provider switch
     {
+        Provider.Claude or Provider.Antigravity when ChosenPrograms.AppOf(provider) is { } chosen => new(chosen, null),
         Provider.Claude => Existing(Path.Combine(Local, "AnthropicClaude", "claude.exe")) ?? Packaged(ClaudeFamilies),
         Provider.ChatGpt => Packaged(ChatGptFamilies),
         Provider.Antigravity => Existing(Path.Combine(Local, "Programs", "antigravity", "Antigravity.exe")),
@@ -72,6 +73,7 @@ public static class Apps
     /// Without its app, a command that only the app brought isn't an installed one: that copy was left behind and never updates.
     internal static string? FindCli(Provider provider, bool appInstalled)
     {
+        if (ChosenPrograms.CommandOf(provider) is { } chosen) return chosen;
         if (provider is Provider.Kimi or Provider.Grok) return KimiGrok.FindCli(provider, Home, ChosenGrokHome, Environment.GetEnvironmentVariable("PATH") ?? "");
         var exe = CliName(provider) + ".exe";
         var known = OwnPlace(provider);

@@ -5,12 +5,14 @@ using System.Text.Json.Serialization;
 
 namespace OmniGraft.Core;
 
-/// <summary>The initials and the colour that the person chose for an account. They are in marks.json, as an older version would drop them from accounts.json
+/// <summary>The initials, the colour and the picture that the person chose for an account. They are in marks.json, as an older version would drop them from accounts.json
 /// with its next change. That version leaves this file alone.</summary>
 public static class AccountMarks
 {
     private sealed record Entry(string App, string Folder, DateTimeOffset Created, string? Initials, string? Colour)
     {
+        /// The name of the file, without its folder.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Picture { get; init; }
         /// What a newer version saves here.
         [JsonExtensionData] public Dictionary<string, JsonElement>? More { get; init; }
     }
@@ -68,7 +70,7 @@ public static class AccountMarks
     /// Marks that can't be read must not hide the accounts, so then there are none.
     internal static IReadOnlyList<Account> AddTo(IReadOnlyList<Account> accounts, string root)
     {
-        try { return Read(root) is { Count: > 0 } all ? accounts.Select(a => all.TryGetValue(KeyOf(a), out var its) ? a with { Initials = Initials(its.Initials), Colour = Colour(its.Colour) } : a).ToList() : accounts; }
+        try { return Read(root) is { Count: > 0 } all ? accounts.Select(a => all.TryGetValue(KeyOf(a), out var its) ? a with { Initials = Initials(its.Initials), Colour = Colour(its.Colour), Picture = AccountPictures.PathOf(root, its.Picture) } : a).ToList() : accounts; }
         catch (Exception e) when (IsUnreadable(e)) { return accounts; }
     }
 
@@ -77,8 +79,8 @@ public static class AccountMarks
     internal static Action? Save(IReadOnlyList<Account> before, IReadOnlyList<Account> after, string root)
     {
         var old = before.DistinctBy(KeyOf).ToDictionary(KeyOf);
-        static bool IsMarked(Account? a) => a is not null && (a.Initials ?? a.Colour) is not null;
-        var changed = after.Where(a => old.GetValueOrDefault(KeyOf(a)) is var was && (a.Initials, a.Colour) != (was?.Initials, was?.Colour)).ToList();
+        static bool IsMarked(Account? a) => a is not null && (a.Initials ?? a.Colour ?? a.Picture) is not null;
+        var changed = after.Where(a => old.GetValueOrDefault(KeyOf(a)) is var was && (a.Initials, a.Colour, a.Picture) != (was?.Initials, was?.Colour, was?.Picture)).ToList();
         var gone = old.Where(o => IsMarked(o.Value)).Select(o => o.Key).Except(after.Select(KeyOf)).ToList();
         if (changed.Count + gone.Count == 0) return null;
         Dictionary<string, Entry> all;
@@ -94,7 +96,8 @@ public static class AccountMarks
             // Only what differs, as a newer version can have saved a colour that isn't known here.
             if (account.Initials != was?.Initials) entry = entry with { Initials = account.Initials };
             if (account.Colour != was?.Colour) entry = entry with { Colour = account.Colour };
-            if (entry is { Initials: null, Colour: null, More: null or { Count: 0 } }) all.Remove(key);
+            if (account.Picture != was?.Picture) entry = entry with { Picture = Path.GetFileName(account.Picture) };
+            if (entry is { Initials: null, Colour: null, Picture: null, More: null or { Count: 0 } }) all.Remove(key);
             else all[key] = entry;
         }
         Files.WriteAtomic(file, JsonSerializer.Serialize(all.Values.ToList(), Json));

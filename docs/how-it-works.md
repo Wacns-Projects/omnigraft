@@ -11,16 +11,27 @@ does not change the apps, and it does not copy sign-ins between accounts.
       settings.json                       the desktop app's settings
       defaults.json                       the first tag, note and usage choices of the default accounts
       tags.json                           further tags of all accounts, only if you give any
-      marks.json                          initials and colours of accounts, only if you choose any
+      marks.json                          initials, colours and pictures of accounts, only if you choose any
+      pictures\                           small copies of the pictures you chose for accounts
       terminal.json                       the terminal you chose and the last folders, only if you choose one
       starts.json                         terminal options of the accounts, only if you save any. Values of variables are encrypted
       short-commands.json                 the short commands and what was added to your PATH, only if you make one
       short-commands\                     the files of the short commands, and nothing else
       short-commands-old\                 files that were taken away while they ran, until they have ended
       harmless.json                       codes of keys you marked as harmless in conversations, only if you mark one. Nobody can tell the key from its code
+      removed-keys.json                   keys that you had the health check take out of your Windows variables, encrypted, until you put them back
+      preferred.json                      the account of each app that is used when you name none, only if you choose one
+      chosen-programs.json                the programs and settings folders you chose yourself, only if you choose one
+      lock.json                           how OmniGraft is unlocked, only if you lock it. A password isn’t in it, only what it can be checked with
       projects.json                       which folders are tied to which accounts, only if you tie one
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
+      open-accounts.json                  which accounts have their app open, only if they should open again after a restart
+      shared-chats.json                   which accounts share conversations, and which of those were copied, without any text
+      shared-setup.json                   which accounts use the setup of another one, only if you choose that
+      setup-before\                       what these accounts had before, until they have their own setup again
+      removed.json                        accounts that were removed with their files, to bring them back from the Recycle Bin
+      people.json                         short codes that tell whether somebody else has signed in to an account, without a name or an address
       programs.json                       which programs agents started and that still run, without what they were started with
       stopped.json                        which stopped sessions you took off the list, for 7 days
       history\                            past limits of each account, in percent, for 90 days
@@ -28,10 +39,12 @@ does not change the apps, and it does not copy sign-ins between accounts.
       dictations.jsonl                    what you dictated, for as long as you chose and at most 1,000, only if you turn that on
       log.txt, log.old.txt                the log for problems, up to 1 MB together, unless you turn it off
       tokens.json                         your own prices, currency, budget and folders, and whether tokens are counted
+      web-folder.json                     the address of your storage service for the same settings on several PCs, and the password, encrypted for your Windows account, only if you set one up
+      OmniGraft settings\                 a copy of the files there
       sync.json                           the folder for the same settings on several PCs, what each choice was last, and what was told about it until you dismiss it, only if you turn that on
       tokens\                             token counts, without any text
       hooks\                              the settings of Claude Code as they were before OmniGraft's entries, until they are taken out
-      backups\                            backups of the settings and the list of accounts, at most seven, what the last restore can undo, and short notes: what a
+      backups\                            backups of the settings and the list of accounts, at most seven, the encrypted copy of your sign-ins if you turn that on, what the last restore can undo, and short notes: what a
                                           restart has to finish, an erase that is under way, damaged files, and accounts that an undo took off the list
       checks\                             when each account was last asked for, and for how long it waits
       checks\<app>-<code>.last.json       the last limits and plan read of an account, for the omnigraft command
@@ -49,7 +62,7 @@ imported from Claude Graft keeps its data where Claude Graft put it, so both too
 can open it.
 
 A folder added under **Settings > Accounts and files > Other folders** stays where it is too, and only its path is in
-`accounts.json`. See [Claude sign-ins in other folders](#claude-sign-ins-in-other-folders).
+`accounts.json`. See [Sign-ins in other folders](#sign-ins-in-other-folders).
 
 OmniGraft uses your user folder and not AppData because Windows gives some apps a
 private copy of AppData. If one of those started OmniGraft, the accounts would end
@@ -97,9 +110,11 @@ linked folder is saved in the real one.
 OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not the desktop apps. An app shows as soon as its command, or an account of it, is there. Where the command is missing, that is what OmniGraft says, and not that the app isn't installed. The Kimi app for Windows is looked for only to say that it was found: in `%LOCALAPPDATA%\Programs\Kimi`, then in Windows' list of installed programs. Its data isn't read.
 
 - **The sign-in you already have** is the account `default`. It is used where it is, in `.kimi-code` or `.grok`, and nothing is copied: each sign-in can be renewed only once, so two copies would sign each other out. For another account, add one and sign in there.
+- **Its settings are elsewhere?** Settings, **Accounts and files**, **Settings folder of your default accounts** takes the folder you name, for Claude Code, Codex, Kimi Code and Grok Build. OmniGraft reads the sign-in, limits and conversations there and starts the command with it. It comes before a variable such as `CODEX_HOME`. A command you start yourself, and the window of ChatGPT, still go by the variable in Windows only.
 - **Each account you add** has a data folder of its own. Settings, connected tools and sessions in it aren't shared, as they can hold keys.
-- **A data folder you made yourself** can be used as an account where it is: **Add account**, choose Kimi or Grok, then **Use a folder you have…**, or `omnigraft add <app> <name> --folder <folder>`. OmniGraft shows what is in it first, by the names of the files, without opening the sign-in.
+- **A data folder you made yourself** can be used as an account where it is: **Add account**, choose any app but Antigravity, then **Use a folder you have…**, or `omnigraft add <app> <name> --folder <folder>`. OmniGraft shows what is in it first, by the names of the files, without opening the sign-in.
   Don't use a copy of a folder that you also use elsewhere, or one that a cloud program keeps the same on several PCs: the sign-in can be renewed only once each time, so the copies would sign each other out.
+  For Claude and ChatGPT it is the folder of the command, `CLAUDE_CONFIG_DIR` or `CODEX_HOME`. Their windows need another folder, which OmniGraft makes, so you sign in there once more. A folder that you made for the window of Claude (`--user-data-dir`) works as well: then Claude Code gets the new one.
   It never moves, copies, cleans or deletes anything in the folder, also not when you remove the account, erase everything or restore a backup, and a backup or a file for another PC doesn't take it along. So conversations in it can't be deleted or copied to another account, and none can be copied into it. The app itself goes on writing there.
   Refused are the folder the app uses by itself, one that is in the list already under any name, one inside or around another account's, and one on a network, inside Linux or on a drive that can be taken out.
   While its drive is locked or not connected, what was counted stays, and the account isn't taken for signed out. If you later let the app's own variable lead to the folder, it shows only as the account "default", and OmniGraft says so when you use the other name.
@@ -122,6 +137,8 @@ OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not 
 
 ## The commands
 
+**Settings > Accounts and files > Programs** shows which Claude app and which Antigravity app OmniGraft opens, and lets you choose another copy. Its file must have the app's own name, because OmniGraft recognises an open window by that. In **Commands…**, **Use this one** and **Choose a file…** do the same for a command. This counts for what OmniGraft starts: terminals you open yourself use the copy that Windows finds. Limits of ChatGPT are still read with the copy inside its app when there is one, as that one fits the sign-in. A chosen program that is gone counts as not chosen.
+
 **Settings > Windows and updates > Commands…** looks for `claude`, `codex`, `agy`, `kimi` and `grok` in the folders of the `PATH` and in the places their makers install them to.
 It tells from a copy's place and files how it was installed, and offers only the update that belongs to that: the command's own, npm's or WinGet's.
 The update runs in a terminal that you can read, after a question. OmniGraft removes no copy; it shows the line for that, to copy.
@@ -143,6 +160,7 @@ is gone, OmniGraft says so and opens no other. An update of a command always ope
 - **Terminal options…** also keeps options, variables and a permission level for the account's command, and shows the whole command before you save. They are added when
   OmniGraft opens a terminal, with `omnigraft run <app> <name>` without arguments, and each time a conversation is continued by its ID: here, with **Copy command**, or when you type such a
   command yourself, like `omnigraft run claude <name> -- --resume <id>`. With any other arguments, only yours count. Signing in, reading limits and the desktop app never get them.
+  **Key instead of a sign-in** there gives an account that you added a token from `claude setup-token`, an API key of the Claude Console or of xAI, or an access token for Codex. It is encrypted like the other values and goes along with every start of the command, also with arguments of your own, but never to the desktop app. An API key is paid for apart from any plan, and such an account shows no limits.
   The apps' own accounts have no terminal options. A permission level that a newer version set is kept, and the command doesn't start from here until you choose another one or update.
 - **What you type goes through no shell.** The terminal's line has only the path of the `omnigraft` command and plain words. That command reads the options from `starts.json` and hands
   each one to `claude`, `codex`, `agy`, `kimi` or `grok` as it is.
@@ -154,6 +172,10 @@ is gone, OmniGraft says so and opens no other. An update of a command always ope
 - **Windows Terminal** gives a new tab its own variables. So an OmniGraft that is started with `OMNIGRAFT_HOME` doesn't open it, as the tab would use your usual accounts.
   The same goes for an app's own account when OmniGraft was started with another `CLAUDE_CONFIG_DIR` or `CODEX_HOME` than the one saved in Windows: the tab would use other files, and
   so perhaps another account, than the one shown.
+
+### In Linux on Windows
+
+**Open terminal in Linux** in the menu of an account, or `omnigraft linux <app> <name>`, starts the command of Claude, Codex, Kimi or Grok that is installed in your usual Linux (WSL), as this account. It gets the account's folder on the Windows side through its variable, such as `CLAUDE_CONFIG_DIR`, so nothing is copied and there is still one login. The command has to be installed in Linux first. Antigravity isn't offered, as its command knows no such variable. While it runs, the account counts as in use.
 
 ## Short commands and project folders
 
@@ -178,6 +200,7 @@ Both are under **…**, **Short command and project folders…** of an account, 
 - **A project folder** is tied to one account for each app, for itself and all below it. The nearest one above counts. Capital letters and links make no difference. When a folder was tied through a link that is gone or leads elsewhere now, `omnigraft run` starts nothing in the folder it led to and says so. It has to be on a drive of this PC. When a folder was tied to another account before, OmniGraft names that one. Nothing is written into it.
 - **It counts for `omnigraft run <app>` without a name**, also when options follow, as in `omnigraft run claude --resume`. A word would be taken for a name, so put `--` before it: `omnigraft run codex -- exec "explain this project"`. One line on the error stream says which account is used and why. A name you give always wins. Without a
   tied folder, or when its account isn't in the list any more, nothing starts and a message says what to do. OmniGraft never takes another account instead.
+- **An account you prefer** is used by `omnigraft run <app>` and `omnigraft open <app>` when you name none and, for `run`, no folder above is tied. Choose it in the same window or with `omnigraft prefer <app> <name>`. When it is removed, nothing starts until you choose another.
 - **Open terminal in another folder…** offers the account's own project folders first, and says when one of the last folders is tied to another account. It still opens as the account you chose.
   Continuing a conversation, signing in and opening an app don't look at project folders, because there the account is chosen already.
 
@@ -200,6 +223,7 @@ The app keeps its own sign-in, so signing in or out in one doesn't change the ot
 - **OmniGraft doesn't look into the page.** It runs nothing in it, reads nothing from it, and makes no requests of its own to claude.ai. It only knows the address, to show whose page it is. So it can't tell whether you are signed in, and can't put the artifacts of several accounts into one list.
 - **The sign-in is a live one.** It is in `browser\inside` in the account's folder, or in `online\claude` for the default account. Whoever can use your Windows account can open these pages. It is left out of exports, and goes when you remove the account together with its files or erase everything.
 - Links that lead elsewhere open in your usual browser. **Open in browser** shows the same page in the account's own browser.
+- For ChatGPT it is **Usage and chats online…**, with the pages of chatgpt.com about usage and your chats. There you see figures that Codex itself doesn't tell. OmniGraft shows the page and copies no figure from it.
 - It needs Microsoft's WebView2, which is part of Windows 11. It uses the proxy that you chose for OmniGraft, and doesn't open while **Stay offline** is on. A page that is open already goes on.
 
 ## Signing in from OmniGraft
@@ -423,12 +447,18 @@ ChatGPT can run commands as two restricted Windows users, `CodexSandboxOffline` 
 administrator permission and gives them new passwords, which are saved only in the
 profile that asked. The other profiles' saved passwords then stop working.
 
+**Keep this sign-in as an account…**, in the menu of your usual ChatGPT, moves its login to a new account, so that it stays when somebody else signs in there. ChatGPT and Codex have to be closed. The login isn't copied, because each can be renewed only once and two copies would sign each other out: your usual ChatGPT is signed out afterwards. This is the only time OmniGraft deletes a file in its folder.
+
 Each time an extra ChatGPT account opens, OmniGraft copies the latest setup into it
 from your usual ChatGPT or another extra account. It never changes the usual one.
 
 ChatGPT also lets those two users read most folders in your home folder. OmniGraft
 refuses them its own folder, except the parts of a ChatGPT profile that commands need.
 They can't read the saved logins.
+
+**Repair command sandbox…** in the menu of a ChatGPT account helps when Codex can't run commands because of these passwords. It renames the setup files in that account, with `.before-repair` at the end, so that ChatGPT sets the protected area up anew the next time it needs it. Windows then asks for administrator permission once. ChatGPT has to be closed.
+
+**Login file…** shows the `auth.json` of a ChatGPT account and lets you change it. ChatGPT has to be closed, and only text that has the form of a sign-in is saved. Whoever sees this file can use the account, so it isn't shown while names are hidden, and never written to the log.
 
 ## Usage
 
@@ -453,6 +483,7 @@ They can't read the saved logins.
   a minute later at the earliest, then uses the other one, unless you chose. OmniGraft
   remembers a refusal only while it runs, so `omnigraft usage` always starts with the app's
   sign-in unless you chose the other. The choice counts for the command too.
+  When an answer of Claude, ChatGPT or Antigravity says that the account is blocked, or that Google wants it verified first, the list marks it with **Blocked** or **Verify first**. Its details then have **Help page**, which opens the service's own page about that. OmniGraft knows this only from words seen in public reports, so a service that words it differently gets the usual message.
   When Claude answers that the payment is overdue (`subscription_past_due`, or words that say so), the account says so. When it answers that
   the sign-in isn't allowed for its organization (`oauth_not_allowed_for_organization`, or the sentence that says so), the account says that, and what to check:
   whether the plan is active, and in a team whether you have a seat and may use Claude Code. Claude doesn't give the cause, so OmniGraft names none. Of any
@@ -488,7 +519,8 @@ They can't read the saved logins.
   stops the check until you go on with it. The Antigravity app is not looked at, as it hasn't been tried.
 
 Limits are read every 10 minutes and when you open the window, or as you choose in
-**Settings**. Accounts that are open are read every 3 minutes, unless you turn that off. An
+**Settings**. Accounts that are open are read every 3 minutes, unless you turn that off. An account can
+have an interval of its own under **⋯ > Colour, tags and note… > Refresh it**, which then also holds while it is open. An
 account is never read more than once a minute, and when a service asks OmniGraft to wait, it
 does. The app, `omnigraft usage` and `omnigraft check` share this rule: if one of them has just read an account,
 the other leaves it alone and says when to try again. If the service doesn't say how long to
@@ -501,7 +533,8 @@ has expired, the command can try again at once.
 
 Several ChatGPT entries can be signed in to the same account. OmniGraft sees that in the saved
 sign-ins, before anything is read: the account's ID and the email address must both be the same.
-Two workspaces of one email address are therefore two accounts. An account is read once, and the
+Two workspaces of one email address are therefore two accounts. The details of a ChatGPT account name
+the plan of its workspace and the end of its ID, to tell them apart; the sign-in holds no name of it. An account is read once, and the
 answer is used for every entry signed in to it. They share the minute and any wait, in the app and in
 `omnigraft usage`, also after a restart, by a file in `checks` that is named by a code made from
 the ID and the address. If one entry's sign-in brings no answer, the next reading uses another
@@ -510,15 +543,16 @@ same code. The list shows the limits at one of the entries, one that fits the se
 is one, and the others say which one that is. The tray icon, the panel, the mini window and notifications always go by the first of
 them in your order, whatever you search for or filter in the window. **Settings** can show them at each entry instead. Tokens are
 still counted for each entry. An entry with its checks off isn't read, used or compared, but the minute
-and a wait hold for it too. For Antigravity, OmniGraft can't tell that two entries are the same account, so it
-reads and lists each.
+and a wait hold for it too. Entries of Antigravity, Kimi and Grok that are signed in with
+the same email address are named as the same account, but nothing proves that they share their limits, so each is read and listed.
 
 Claude entries are joined only when it is certain, from what is saved on this PC. No request is sent for it.
 
 - **The Claude app's sign-in:** some versions of the app save the IDs of the account and of the organisation with it.
   Both must be the same, as each person in a team has limits of their own. The organisation alone isn't enough.
 - **Claude Code's sign-in** names nobody. It is the same only if it has the very same access token, as after another
-  tool copied it. That ends when one of the two is renewed.
+  tool copied it. That ends when one of the two is renewed. A file beside it says who signed in last. By that, OmniGraft
+  names the entries with the same account, but doesn't join their limits.
 
 What counts is the sign-in an entry's limits were read with, not the other one it may have. Entries that can't be matched stay
 apart, and the details say that OmniGraft can't tell. The average over all entries then says so too, and
@@ -526,6 +560,11 @@ counts what is known to be one allowance once. Each entry of Claude is still rea
 All joined entries show the newest reading of any of them, with its time, also when another one's check has failed since. **Limits in detail** then draws what each of them has read, but readings with Claude Code's sign-in only at the entry that made them, as nothing says whose they were. The same goes for readings from before 0.7.0, which name only the organisation.
 When a reading comes in, OmniGraft looks at the saved sign-ins of the other joined entries again. Once one is of another account, they part, and figures that are certainly of the account before are taken away. `omnigraft usage` lists each.
 An entry with its checks off isn't compared.
+
+**Somebody else signed in.** OmniGraft remembers who was signed in at each entry, also at the apps' own ones, and says so when that changes from inside the app or in a terminal.
+If it is right, choose **That's right** in the details of the account. Otherwise sign in again. A sign-in through OmniGraft needs no such answer.
+`people.json` keeps only a short code for each, which can't be turned back into a name or an address. Sign-ins that don't say whose they are can't be compared.
+When two entries of one account are open at the same time, both say so, as they use up the same limits.
 
 A Claude entry can have two sign-ins, one of the app and one of Claude Code. The limits of only one are read. The details name the other one, and the
 entry whose limits it uses if that is certain. With **Settings > Limits > When entries use the same account** set to
@@ -664,7 +703,7 @@ Closing its window brings the page back. These windows stay open when you close 
 Messages of OmniGraft also show there while you use that window. While a dialog is open, a notification you click shows its page once the dialog is closed.
 
 Under **Settings > Windows and updates** you choose what happens when you close the window, what a click on the icon opens, and whether the window opens when Windows starts OmniGraft.
-Without a choice, closing keeps OmniGraft running by the clock, a click opens the panel, and a start by Windows shows only the icon. **Quit OmniGraft** does the same as **Quit** in the menu of the icon. While accounts are closed or restarted, quitting waits for the one in hand; until then the window stays, and your key still hides and shows it. While an update is being prepared, quitting only hides the window, because the update ends OmniGraft itself. If the update fails, the window comes back and says why.
+Without a choice, closing keeps OmniGraft running by the clock, a click opens the panel, and a start by Windows shows only the icon. **Open my accounts again after a restart** opens those of Claude, ChatGPT and Antigravity that were open when Windows restarted, shut down or signed you out, one after another. It works only when Windows starts OmniGraft, and only for what OmniGraft saw, so quitting it yourself forgets them. Nothing is asked: an account that would need an answer stays closed, and OmniGraft says so. Work and terminals inside the apps don’t come back. **Quit OmniGraft** does the same as **Quit** in the menu of the icon. While accounts are closed or restarted, quitting waits for the one in hand; until then the window stays, and your key still hides and shows it. While an update is being prepared, quitting only hides the window, because the update ends OmniGraft itself. If the update fails, the window comes back and says why.
 Starting OmniGraft yourself always shows the window. If it is just ending at that moment, the new start waits up to eight seconds for that and then opens normally, so that there are never two.
 
 **Show the icon by the clock** can be turned off there. OmniGraft runs on, but closing the window then only minimizes it: its button stays in the taskbar, also after a start by Windows, and opening OmniGraft again shows it as always. The choices about the icon and **Leave the window out of the taskbar** wait until it is back. **Quit OmniGraft**, which is otherwise in the menu of the icon, then stands below the switch. The name of the conversation on screen shows only in the panel then, so it needs the shortcut key for usage. If you chose that closing the window quits OmniGraft, it still does.
@@ -694,9 +733,9 @@ What it can't tell, it says, and doesn't count. **Close** takes it away for good
 ### The demo
 
 **Settings > How to use OmniGraft > Open demo** starts OmniGraft a second time, as a program of its own with made-up accounts. It never reads or writes your accounts, settings or files, and asks no service. Every page says that it is the demo. So do its icon by the clock, the panel it opens, the mini window and the details of the rings.
-Choose first what you want to see: everyday use, the first start, a PC without the apps, many accounts, a used-up limit, an overdue payment, an update of OmniGraft, accounts closed by an update of Claude, faults of the services, or a list or settings that can't be read. For another one, open the demo again; the one that is open closes. It also closes when OmniGraft quits or updates, even with a dialog open. One that doesn't answer within 2 seconds is stopped.
+Choose first what you want to see: everyday use, the first start, a PC without the apps, many accounts, a used-up limit, an overdue payment, a blocked account, an update of OmniGraft, accounts closed by an update of Claude, faults of the services, or a list or settings that can't be read. For another one, open the demo again; the one that is open closes. It also closes when OmniGraft quits or updates, even with a dialog open. One that doesn't answer within 2 seconds is stopped.
 
-In a terminal, `OmniGraft.exe --demo` does the same, with `--scene` and one of `everyday`, `first`, `no-apps`, `many`, `used-up`, `unpaid`, `update`, `claude-closed`, `fault`, `list-lost` or `settings-lost`.
+In a terminal, `OmniGraft.exe --demo` does the same, with `--scene` and one of `everyday`, `first`, `no-apps`, `many`, `used-up`, `unpaid`, `blocked`, `update`, `claude-closed`, `fault`, `list-lost` or `settings-lost`.
 
 ### Pages in the menu
 
@@ -804,6 +843,8 @@ Some things work only while OmniGraft runs: alerts about limits, news from agent
 | Your pages of claude.ai, only while their window is open | `claude.ai` and whatever that site uses, as in a browser |
 | The speech model | `huggingface.co` and where it hands the download on to |
 | Limit notifications to a messaging service, only the one you set up | `ntfy.sh` or your own ntfy server, `api.telegram.org`, `discord.com` or `hooks.slack.com` |
+| The settings that your PCs share, only if you set up a storage service | the address you gave |
+| Your public address and the speed, only when you choose **Look up** | `speed.cloudflare.com` |
 | The health check and the test of the connection | `status.claude.com`, `status.openai.com`, `github.com` |
 
 Prices, exchange rates and figures of the past need no internet. OmniGraft can send to a webhook of Discord or Slack that you give it, and receives none.
@@ -819,7 +860,7 @@ A backup has **Stay offline**, but never the proxy. Neither a restore, an undo n
 
 ### Checking for problems
 
-**Settings > Help and about > Check for problems** looks for what keeps OmniGraft or your accounts from working. `omnigraft doctor` makes the same check and says the same, except that it has a short code for an account and only the name of a file, unless you add `--names`. It runs only when you start it, and it repairs nothing: each finding has one next step, such as a button to a page of Windows.
+**Settings > Help and about > Check for problems** looks for what keeps OmniGraft or your accounts from working. `omnigraft doctor` makes the same check and says the same, except that it has a short code for an account and only the name of a file, unless you add `--names`. It runs only when you start it, and by itself it repairs nothing: each finding has one next step, such as a button to a page of Windows.
 
 - **Apps:** which apps and commands are there. One that is missing needs you only if you added accounts of it. If only its command is there, that is worth knowing then. A `codex` that a removed ChatGPT app left behind doesn't count.
 - **OmniGraft's files:** whether the list of accounts, the settings, the terminal options and the other lists can be read, and if not, whether they are damaged, in use or closed to you.
@@ -830,7 +871,13 @@ A backup has **Stay offline**, but never the proxy. Neither a restore, an undo n
   - The same names and an `apiKeyHelper` in the settings of Claude Code: the `settings.json` of each account, and [those of an organisation](https://code.claude.com/docs/en/managed-settings) in `remote-settings.json`, in Program Files and in the registry. Settings inside a project aren't looked at. Accounts inside Linux are left out, as looking would start it.
 - **The internet:** it asks the addresses that OmniGraft also uses for [faults](#faults-of-the-services) and updates, on `status.claude.com`, `status.openai.com` and `github.com`, once each and without a sign-in. This also happens when you turned those off. The servers of your accounts aren't asked. While OmniGraft [stays offline](#staying-offline-and-the-proxy), none is asked, and the text with the check says so. A proxy is mentioned, never its address: your own, or that of the environment variable `HTTPS_PROXY` or `ALL_PROXY` if one is set, as Windows' own setting doesn't count then. With only `HTTP_PROXY`, OmniGraft uses no proxy, and says so without a connection. An answer that OmniGraft can't use, such as the page of a network that blocks the site, is worth knowing, but shows that there is a connection.
 - **The clock:** whether it is more than 5 minutes off, by the time in those answers.
+- **Saved logins:** whether other Windows users of this PC can read the folder of an account, as on a second drive. In your own user folder Windows sees to that itself.
 - **The start with Windows:** whether Windows blocks it.
+
+Two findings have a button that changes something, after a question:
+
+- **Remove…** takes a key out of your own Windows variables. Its value waits in `removed-keys.json`, encrypted for your Windows user, and **Put back** under **Removed keys** brings it back. Variables for everybody on the PC, and those a company sets up, have no such button.
+- **Protect…** leaves the folders of those accounts to your Windows user, the system and administrators. Rights that you gave to a single other user for that very folder stay, and so do those of ChatGPT's sandbox, except for the login itself. To undo it, change the rights in the folder's properties in Windows.
 
 The checks run beside each other. One that takes over 15 seconds is given up, and the others are shown. `omnigraft doctor` ends with 1 when something needs you, also without a connection.
 
@@ -1009,7 +1056,7 @@ Each account has settings of its own, so add it where you want to ask. If you mo
 - **To take it out:** `claude mcp remove omnigraft --scope user`, `codex mcp remove omnigraft`, or delete the part `omnigraft` in the Claude app's file. For another account, use its own terminal,
   or `omnigraft run claude work mcp remove omnigraft --scope user`. Do it everywhere before you remove OmniGraft.
 
-### Claude sign-ins in other folders
+### Sign-ins in other folders
 
 Some tools keep a Claude sign-in in a folder of their own, such as `.claude-work`. **Settings > Accounts and files > Other folders**
 finds folders in your user folder whose names begin with `.claude`, and you can choose any other one.
@@ -1017,9 +1064,12 @@ OmniGraft goes by the files in it: `.credentials.json` of Claude Code, or `confi
 An added folder shows in the list as "Limits only, from another folder", and `omnigraft usage` and `omnigraft list` show it too.
 Its chats count under **Usage and cost**, like those of any account.
 
+Folders of Codex, such as `.codex-work` with an `auth.json` in it, can be added too. OmniGraft asks nobody about those: Codex could renew the sign-in then, which signs out whoever else has a copy of it.
+It reads the limits that Codex wrote into the newest conversations there each time it was used, and says from when they are.
+
 OmniGraft only reads there. It has no Open button, terminal, shortcut or Start menu entry for such an account, doesn't look
 whether it is open, and never signs in there. The `open`, `close`, `run`, `login` and `shortcut` commands refuse
-it, and so does `remove --delete-data`. Removing it takes it off the list, with its past limits and token counts, and leaves the folder as it is.
+it, and so do `remove --delete-data` and `remove --for-good`. Removing it takes it off the list, with its past limits and token counts, and leaves the folder as it is.
 If you added the same folder under **Usage and cost** too, its counts stay. When the sign-in has expired, use the
 tool the folder belongs to once.
 
@@ -1122,9 +1172,16 @@ The colour of an account's square is its app. Under **…**, **Colour, tags and 
 initials or an emoji, and one of six colours, which is a stripe under the square. The square is the same everywhere in OmniGraft. An icon by the clock
 that stands for one account uses the first of your initials where it can. In a high contrast theme of Windows there is no stripe.
 
-Both are saved in `marks.json`, so an older version of OmniGraft leaves them alone. Desktop shortcuts and taskbar buttons keep the letter of the name.
+A **picture** can stand in the square in place of the signs. OmniGraft cuts out its middle and keeps a small copy, so you can move or delete the file you chose. The square then has a frame in the colour of its app. While names are hidden, the picture is too.
 
-The line above the list says which account has most left, over all apps, and which one runs out first at the pace of now. A click shows that account.
+All of it is saved in `marks.json`, and the copies in `pictures`, so an older version of OmniGraft leaves them alone. Backups and files with accounts have the signs and the colour but not the picture.
+
+Desktop shortcuts, entries in the Start menu and taskbar buttons have the icon of the app with a small circle on it: the picture, your signs or the first letter of the name, in the colour you chose. When you rename an account, its shortcuts and pinned buttons open it as before, and those on the desktop get the new name. A shortcut that you called something else keeps that name, and so does the file behind a pinned button.
+
+**Name the account in the title**, under **Settings > Windows and updates**, puts the name behind the title of the app's own window, such as "Claude (work)", and gives the window the account's icon, for Alt+Tab. An app writes its title anew now and then, so the name can be missing for some seconds. Your usual accounts keep their title, and all windows get it back when you turn this off, hide names or quit OmniGraft.
+
+The line above the list says which account to use next, over all apps, and which one runs out first at the pace of now. A click shows that account, and **Open** beside it opens it.
+**Use first** names one whose weekly or longer limit still has at least 20% and resets within a day, as that would be lost. Else **Most left** names the one with the most left. When all are used up, **Back first** names the one that can be used again first, and when.
 It uses only current figures, counts entries that use the same account once, and is gone when there is nothing to compare, or while you search or filter.
 The label **Most left** is in the list then.
 **Runs out first** is also gone when you turn off the pace under **Settings > Limits**.
@@ -1162,6 +1219,30 @@ With names hidden:
 If you had email addresses hidden before there were three choices, still only those are hidden. Version 0.7.4 and older know only that choice, so they show
 names again.
 
+## Locking OmniGraft
+
+**Settings > Accounts and files > Lock** asks who you are before anybody sees your accounts here. It is off at first.
+
+- **Unlock with Windows Hello** takes your fingerprint, your face or the PIN of Windows. Windows asks, and OmniGraft only hears yes or no. It is tried once when you turn it on.
+- **Unlock with a password** takes one that is only for OmniGraft. `lock.json` has a salted code that it can be checked with, never the password. With both on, either opens it. After three wrong ones each try takes longer.
+- It is locked when it starts, with **Lock now**, and after the time without use that you choose.
+- Every window of OmniGraft is covered then, also those that open meanwhile, and their titles say nothing. What is under a cover goes on, and nothing typed is lost. The menu of the icon by the clock names no accounts.
+- **What it doesn't do:** it protects no files, and whoever uses your Windows account can read them. The `omnigraft` command, shortcuts of accounts, notifications, widgets, the mini window and the icons by the clock work as before. For a PC that others use, lock Windows with Win+L.
+- **If you forgot the password,** quit OmniGraft and delete `lock.json` in its folder. A damaged file locks nobody out either.
+- The lock isn't saved with your settings and doesn't go to other PCs.
+
+## The same setup for several accounts
+
+**…** > **Share setup** lets an added account use the instructions, skills, extensions (MCP servers) and settings of another account of the same app. Before each opening, OmniGraft copies what changed there. It never writes to the account it comes from, and never to the app's usual account. If that account is removed, the setup stays as it is until you choose to have its own back.
+
+- What the account had before is kept in `setup-before` and comes back with **Use its own setup again**.
+- In settings files, only choices are taken. Variables, API keys, helpers that hand one out, hooks, the status line and whatever loosens what an agent has to ask for stay each account's own.
+- For ChatGPT, only `AGENTS.md`, `skills` and `prompts`: its settings stand in one file with the folders it trusts, which OmniGraft doesn't write. For Antigravity also the language, the layout and the keys of its editor. A settings file with remarks in it is left alone.
+
+## Where the files of an account are
+
+**…** > **Move its files** moves the files of an added account, with sign-in and conversations, to `OmniGraft accounts` in a folder you choose on a drive that is built in, and leaves a link (a junction) at the old place. The files are copied and compared first, and the old ones are deleted last. The account has to be closed, and can't be opened from OmniGraft until it is done. If something writes into its files meanwhile, nothing is moved. Other Windows users of the PC get no right to read the new folder. **Move its files back** ends it, and is needed before the account can be removed together with its files.
+
 ## Moving accounts in a file
 
 **Settings > Accounts and files > Export** and `omnigraft export` save accounts in a file that ends with `.omnigraft-accounts`.
@@ -1170,8 +1251,9 @@ names again.
   of other tools aren't either. An OmniGraft before 0.7.32 refuses a file with an account of Kimi or Grok and asks for an update. Any other file it reads as before.
 - **ChatGPT logins** go along only if you ask, and then the whole file is encrypted, names too: AES-256-GCM, with a key
   made from the password by PBKDF2-SHA256 in 600,000 rounds. The password can't be recovered.
-- **Logins of the other apps** never do. Windows ties the sign-in of the Claude app to your Windows user, and Anthropic
-  says to sign in to Claude Code on each PC.
+- **Sign-ins of the commands `claude`, `kimi` and `grok`** go along the same way since 0.8: only the part of the file that is
+  the sign-in, and for Kimi and Grok only one of the maker's own service. An older OmniGraft asks for an update then. The sign-in
+  of the Claude app and that of Antigravity can't: Windows ties them to your Windows user. If an app asks you to sign in on the other PC anyway, do so there.
 - **It is a move and no backup.** OpenAI replaces a login each time it is renewed, so of two copies one stops working.
   Codex renews it by itself, even when only limits are read. OmniGraft therefore stops checking such an account when it is
   exported, and waits up to 95 seconds for a check that is running to end. An account that is open, or used by `omnigraft run`, can't be exported
@@ -1192,6 +1274,25 @@ names again.
   under **…**, **Colour, tags and note**, by **Check this account's usage**. That is also when you see whether it still works. ChatGPT may still ask you to sign in.
 - Delete the file afterwards. The Recycle Bin, backups and cloud folders can keep copies of it.
 - If the PC loses power during an import, an account can be listed without its login. Import the file again to add it.
+
+### From other account tools
+
+Above the list of accounts, OmniGraft offers what other tools for several accounts saved: Claude Graft, Codex Account Switcher, codex-auth, caam, claude-swap and codex-switcher. `omnigraft import` with `claude-graft`, `codex-switcher` (for Codex Account Switcher) or `other-tools` does the same.
+
+- OmniGraft only reads the lists of these tools, and changes nothing of theirs. The account a tool uses right now is left out, because it is the default account here.
+- **Logins** can come along from Codex Account Switcher, codex-auth and caam, for ChatGPT, if you say so. Stop using the tool for them afterwards: each login can be renewed only once, so two that use it sign each other out. The others are added by name, and you sign in once.
+- A login that an account here has already isn't offered, nor is a key.
+- The places and forms are from the public sources of these tools of 31 December 2026, and were tried with made-up files only.
+
+### Google Cloud project for Antigravity
+
+**Google Cloud project…** under **…** beside an Antigravity account you added keeps the ID and location of the project that a company or team signs in with. OmniGraft writes `gcp` into the settings of the `agy` command of that account and touches nothing else there. The command offers it at the next sign-in, which you do yourself in a terminal: **Continue with Google**, then **Other billing options**. The Antigravity app asks for the project in its own settings. This is from Google's description and wasn't tried with a company account.
+
+### Logins you seldom use
+
+- **ChatGPT:** Codex renews a login when it is asked something shortly before its key runs out. OmniGraft's usage check asks it, so accounts whose limits are checked stay signed in, also when you don't open them. That stops with checks turned off for the account.
+- **Claude:** a sign-in of Claude Code has a fixed end, and using it doesn't extend it. OmniGraft can't either. It tells you three days before, and in the details of the account.
+- **Others:** neither maker says how long a sign-in lasts.
 
 ## Storage
 
@@ -1224,8 +1325,17 @@ A profile is the data folder itself, `Default` or `Profile 1` and so on. A parti
 - The account is looked up again first. If it was removed or changed since the measuring, nothing is deleted.
 - Caches are deleted for good. The next start of the app takes longer.
 - Nothing in the folders of Claude Code, Codex and `agy` is deleted: their caches are tiny, not documented, or beside things you added.
-- Nothing in those of Kimi and Grok is deleted either. Their conversations, extensions and app files are told apart by the names that the makers describe. Sign-ins, settings, memory, worktrees, which can hold work of yours, and all that isn't known count as **Other**. Grok clears old downloads of itself away. Kimi from npm keeps a cache in `%LOCALAPPDATA%\kimi-code\compile`, which all accounts share. Its maker says it can be deleted at any time, but OmniGraft doesn't measure or delete it yet.
+- Nothing in those of Kimi and Grok is deleted either. Their conversations, extensions and app files are told apart by the names that the makers describe. Sign-ins, settings, memory, worktrees, which can hold work of yours, and all that isn't known count as **Other**. Grok clears old downloads of itself away. Kimi from npm keeps a cache in `%LOCALAPPDATA%\kimi-code\compile`, which all accounts share. Its maker says it can be deleted at any time, so it is measured with the account `default` and deleted with its caches.
 - Folders of other tools that are only read for their limits are measured, but never cleaned.
+
+### Removed accounts in the Recycle Bin
+
+**Remove… > Put its files into the Recycle Bin** takes an account off the list and moves its folder there, whole or not at all. The sign-in is in it, so whoever uses this PC as you can use it until you empty the bin.
+
+- **Settings > Storage > Bring back**, or `omnigraft restore`, puts the folder back with its sign-in, and the account into the list with its name, tags, note and place. If there is another account of that name by now, it gets a number.
+- Past limits, short commands and terminal options are forgotten when it goes and don't come back. Tokens are counted again. Kept and deleted conversations go into the bin as things of their own, and stay there.
+- In the bin the name of the folder ends in `.1`, or another number. When you restore it in Explorer, it can still be brought back here.
+- OmniGraft changes nothing when the bin can't take the folder, such as when it has no room left, is turned off, or a path is longer than 240 characters. Only then the window offers to delete the files for good. The command does that with `remove --for-good`.
 
 ### Folders of removed accounts
 
@@ -1254,6 +1364,10 @@ Afterwards the page shows what is still there, not what was measured before.
 A backup is one readable file that ends in `.omnigraft-backup`. It holds the choices in Settings and, for each account, its name, app, tags, note, initials, colour, pause and which sign-in its limits are read with. Names and notes can hold emails, and whoever has the file can read them.
 
 It never holds sign-ins, passwords, tokens, cookies or conversations, and no path of this PC. Not in it either: start options, short commands, project folders, subscriptions, prices, past limits, the terminal, the start with Windows, the proxy, answering agents, where the windows were and which pages have one of their own, which version of OmniGraft was found or skipped and when it last looked, and choices that name a program, a sound file, a picture or a screen. After a restore, those are as they are on this PC. To take ChatGPT logins along, use [a file with accounts](#moving-accounts-in-a-file).
+
+**Keep a copy in a second folder** copies each daily backup to `OmniGraft backups\<name of the PC>` in a folder you choose, such as one that OneDrive or Google Drive uploads, and keeps the last seven there too. OmniGraft itself uploads nothing.
+
+**Back up sign-ins too** is off at first. It keeps the sign-in files of ChatGPT and of the commands `claude`, `kimi` and `grok` in `backups\sign-ins.bin`, encrypted by Windows for your user. Nobody else can open it, on no other PC, so it isn't copied to the second folder. A damaged copy is set aside as `sign-ins found damaged.bin`. **Put back lost sign-ins** writes one only where the file is gone, and one of ChatGPT only while no other account has it: apps renew a sign-in, and an old copy could end the newer one. Turning it off deletes the file.
 
 **Back up by itself** is on at first. Once a day, when something changed, OmniGraft writes one into `backups`, and keeps the last seven. One with a date that is still to come was made while the clock was wrong: it stops no new ones, and is the first to go.
 
@@ -1290,6 +1404,7 @@ You choose which groups go along: colours, font and times, lists and menus, limi
 These never go along, and are never taken from the folder, whatever a file there says: accounts and choices about one account, sign-ins, emails, conversations, programs, sound files, pictures, folders, screens and the places of windows, the proxy and staying offline, updates, hidden names and details, prices and budgets, the language, which warnings about agents you want and other choices about them, dictation, the history, the log, and shortcut keys that work in every program. A new choice of a later version stays out too until it was looked at for this.
 
 - In the folder, OmniGraft makes one called `OmniGraft settings`. Each PC writes only its own file there, `pc-` with a made-up number, so two PCs never write the same one. The files are readable and have the choices, when each was made and the made-up numbers. Copies that a cloud program makes, such as “(conflict)”, are left alone.
+- **Use a storage service…** does the same without a cloud program, with any service that speaks WebDAV, such as Nextcloud or ownCloud. It takes `https` only, asks the service before anything is saved, leaves the one you use now alone until you choose the new one, and makes the folder there if only that one is missing. OmniGraft lists the folder every minute, fetches only the `pc-` files that changed, writes its own one and leaves everything else there alone. The password is encrypted for your Windows account and bound to this address and name. Redirects aren't followed. **Remove** deletes this PC's file there and forgets the address.
 - It looks there at the start, every minute, soon after a change, and with **Look now**. What comes counts at once, without a restart. While a dialog of OmniGraft is open, or something you typed in one of its windows isn't saved yet, also in one that is closed to the clock, what comes waits, and the page says so. What you changed here goes along meanwhile.
 - What you change in OmniGraft, or with `omnigraft settings`, counts from that moment, also when OmniGraft ends right after or the folder can't be reached. Nothing else is taken for a change of yours. If the settings of this PC differ in another way, such as after somebody edited or lost `settings.json`, what your PCs share counts again. OmniGraft says so, and you can put back what was here, but not a sound or picture of your own, which you choose again.
 - Changes of different choices on two PCs are both kept. When the same choice was changed on both, the later change counts, and the PC whose change didn't says so. Whatever OmniGraft tells you about this stays above the page until you dismiss it, also over a restart, and is in **Past notifications**. A change made after another one arrived always counts as the later one, whatever the clocks say. Only for changes made without knowing of each other does the clock decide.
@@ -1805,7 +1920,7 @@ above it keeps copies. **Copy and save > Keep a copy** does the same for any Cla
 - When the original is gone, the copy takes its place in the list. It can be read and searched, but not continued. It isn't counted under **Usage and cost** again.
 - A conversation that went on after it was copied needs a new copy, which replaces the old one.
 - **Settings > Conversations > Keep copies of conversations before Claude Code deletes them** is off at first. When it is on, OmniGraft looks every six hours while it runs and copies what is deleted within ten days, except the copies described above.
-- **Delete > Delete the kept copy** moves it to the Recycle Bin. Removing an account with its files deletes its copies for good. If you keep its files, its copies stay too.
+- **Delete > Delete the kept copy** moves it to the Recycle Bin. Removing an account with its files moves its copies there too, or deletes them for good when you chose that for the files. If you keep its files, its copies stay too.
 - No copy is made when less than 1 GB would be left on the disk.
 
 **Delete** removes conversations of Claude, ChatGPT, Kimi and Grok from the PC, and **Show > Deleted** can restore them. OmniGraft can't do this for Antigravity yet; delete those in its app.
@@ -1835,6 +1950,23 @@ above it keeps copies. **Copy and save > Keep a copy** does the same for any Cla
   It has to be closed, as for deleting. A session that another version of Kimi saved, that ran on another PC, or that Kimi keeps under another project than its folder is refused, as Kimi might not find the copy.
 - **Grok:** not offered. Grok writes the ID of a session into many files, and can save the session at xAI under it.
 
+### Sharing conversations between accounts
+
+**Accounts > ⋯ > Share conversations…**, or `omnigraft share <app> <name> <other>`, lets accounts of Claude, ChatGPT or Kimi show the same conversations of this PC. That is for one you want to go on with when an account reached its limit.
+
+- **Each account keeps files of its own.** OmniGraft copies what one of them lacks, and adds what was said since. It makes no links between the folders, so removing an account takes nothing from the others.
+- **When:** at once when you begin, before one of them opens from OmniGraft or with `omnigraft run`, after its app closed while OmniGraft runs, and whenever you choose **Bring in step now**. A conversation that is open somewhere waits.
+- **Nothing that is there is changed.** To a record, something is only added at its end. The one exception is a split.
+- **Splitting:** when two accounts went on with the same conversation differently, what was said in the added account becomes a conversation of its own, with the name of the account behind its title, in both. The other one keeps its place. Your usual account's own record is never rewritten.
+- **Deleting isn't shared.** A conversation you delete in one account stays in the others and doesn't come back to that one.
+- **Going back:** **Stop sharing** moves what came from the others, and what this account didn't go on with, to Deleted, where you can restore it. Everything else stays. With **Keep** nothing moves.
+- **The Claude app** has a list of its own for each account. OmniGraft writes to it only while that app is closed, and only once its Code tab was used. A conversation that worked in the app's own folder isn't listed elsewhere, and neither are those of Cowork.
+- **Pins and the order of projects:** the pins of the Claude app go along with its list. For ChatGPT, the order of projects of the account that changed it last counts for all of them, and it is written only while ChatGPT is closed.
+- **Kimi** gives each copy an ID of its own. It is made anew when the first one goes on, for as long as nobody went on with the copy. The one before goes to Deleted.
+- **Grok and Antigravity** can't share: they save their conversations in a form that nobody but them can copy safely.
+- A conversation that newer versions of Codex tied to one ChatGPT account can't be shown in another, and is counted as waiting.
+- **Usage and cost** shows shared replies at each account that holds them. Every sum counts them once.
+
 **Copy and save > Save for another PC** puts conversations of Claude or ChatGPT, not of Kimi or Grok, into one file, and **Import > Add conversations from another PC** there adds them to an account you choose.
 
 - The file ends in `.omnigraft-chats` and is a ZIP. It has everything that was said and done, which can include passwords or keys, and it isn't encrypted.
@@ -1843,6 +1975,8 @@ above it keeps copies. **Copy and save > Keep a copy** does the same for any Cla
 - A conversation that is in several of the accounts you save from is taken from where it was used last.
 - Only add files from people you trust. A conversation can have instructions in it that the AI follows when you go on with it.
 - The folder of the project may not be on that PC. **Resume in another folder** lets you choose one.
+
+**Copy and save > Show in the Claude app** puts a conversation of Claude Code back into the list of the Claude app when it is missing there. The app has to be closed, and its Code tab must have been used before. OmniGraft only adds an entry to the list, or takes back that one was archived. The conversation itself isn't touched. The form of that list isn't described by its maker, so a new version of the app could need another one.
 
 **Copy and save > Show in ChatGPT again** is there for conversations that are archived or that say **not in ChatGPT's list**. Codex's own program puts them back in it.
 
@@ -2023,6 +2157,8 @@ The services keep the text of a conversation for a while, and a message within t
 - **Where it is from:** each reply in Claude Code's record says how much was cached and whether for five minutes or an hour, and every reply that uses it begins the time anew. So the end is that long after the last reply was asked for. The service begins to count a little later, so the text can be kept a little longer than shown, never shorter by this. With both kinds in one reply, the shorter one counts. It is what the record says, and the service can still drop it earlier.
 - **When nothing is shown:** while the session works, when the record doesn't say it, and after the conversation was made shorter or `/model` was used, until the next reply. Helper agents have a cache of their own, which doesn't count.
 - **Other apps:** Codex can ask for a time but doesn't write it down, Kimi asks its service for an estimate, and Grok and Antigravity record nothing about it. So nothing is shown for them.
+
+In **Conversations**, the text beside **Resume in a terminal** says the same for a conversation of Claude Code: until when its cached text helps, that it has run out, or that another account can't use it, so that the next message costs more.
 
 ### Answering Claude Code from outside
 

@@ -126,7 +126,9 @@ internal sealed partial class MainModel
         try
         {
             RefuseWhileErasing(row.Account);
-            if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !(asks && ConfirmOpen(question))) return alone => Phrase.Of(alone ? "It stays closed, as you chose." : "it stays closed, as you chose.");
+            if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !(asks && ConfirmOpen(question)))
+                return !asks ? alone => Phrase.Of(alone ? "It stays closed, because an open account has some of the same conversations." : "it stays closed, because an open account has some of the same conversations.")
+                    : alone => Phrase.Of(alone ? "It stays closed, as you chose." : "it stays closed, as you chose.");
             if (row.IsOpen != true) FollowerOf(row.Provider)?.OpensByHand(row.Account);
             await LaunchAsync(row.Account);
             Log(new(LogEvent.Opened, row.Account));

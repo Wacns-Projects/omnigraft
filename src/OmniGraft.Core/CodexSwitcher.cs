@@ -74,7 +74,7 @@ public static class CodexSwitcher
     public static void BringLogin(Login login, Account account, AccountStore store)
     {
         account.RefuseIfOnlyRead();
-        if (IsRunning())
+        if (login.Source.StartsWith("codex-switcher:", StringComparison.Ordinal) && IsRunning())
             throw new GraftException(Phrase.Of("Codex Account Switcher is running and could renew this login meanwhile. Quit it from its icon near the clock, then try again."));
         if (Running.Find(account) is not null)
             throw new GraftException(Phrase.Of($"“{account.Name}” is open. Quit it first, then try again."));

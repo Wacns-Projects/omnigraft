@@ -14,9 +14,9 @@ internal sealed record HitLine(string Label, string Text, IReadOnlyList<string> 
 /// <summary>One conversation in the list. It stays the same object as long as the chat is there, so that the list keeps its place.</summary>
 internal sealed class ChatRow(Chat chat) : TalkRow
 {
-    private sealed record Look(string Title, string Time, string Detail, string Heading, bool IsLast, string Spoken, string More, string When, string Rest, string Project, string Warning, ChatMatch? Match, string Letter = "", string? Colour = null);
+    private sealed record Look(string Title, string Time, string Detail, string Heading, bool IsLast, string Spoken, string More, string When, string Rest, string Project, string Warning, ChatMatch? Match, string Letter = "", string? Colour = null, string? Picture = null);
 
-    private Look look = new("", "", "", "", false, "", "", "", "", "", "", null, LetterOf(chat.Home), chat.Home.Colour);
+    private Look look = new("", "", "", "", false, "", "", "", "", "", "", null, LetterOf(chat.Home), chat.Home.Colour, HiddenNames.Picture(chat.Home));
 
     public Chat Chat { get; private set; } = chat;
     public string Title => look.Title;
@@ -28,6 +28,7 @@ internal sealed class ChatRow(Chat chat) : TalkRow
     public Provider Provider => Chat.Home.Provider;
     public string Letter => look.Letter;
     public string? Colour => look.Colour;
+    public string? Picture => look.Picture;
     /// The same in fixed places: the time without the day that stands above it, the project, what is quiet, and what the person should know.
     public string When => look.When;
     public string Project => look.Project;
@@ -75,7 +76,7 @@ internal sealed class ChatRow(Chat chat) : TalkRow
                 helpers.Count == 0 ? "" : Phrase.Count(helpers.Count, $"found in 1 helper agent", $"found in {Numbers.Count(helpers.Count):count} helper agents")),
             match is { More: > 0 } ? Phrase.Count(match.More, $"and 1 more", $"and {Numbers.Count(match.More):count} more") : "",
             namesDay ? time : ClockTime.Text(Wording.Here(chat.Last, now)), Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, chat.Branch, archived, warns ? "" : kept, hidden, tags),
-            namesProject ? project : "", warns ? Kept(alone: true) : "", match, LetterOf(chat.Home), chat.Home.Colour);
+            namesProject ? project : "", warns ? Kept(alone: true) : "", match, LetterOf(chat.Home), chat.Home.Colour, HiddenNames.Picture(chat.Home));
         // Others can be as many as before.
         var its = helpers.OrderBy(m => m.Chat.Last).ThenBy(m => m.Chat.Key, StringComparer.Ordinal).ToList();
         if (next == look && its.SequenceEqual(Helpers)) return;
@@ -299,8 +300,8 @@ internal sealed partial class ChatsModel : Observable
             + (known > 0 ? " " + Phrase.Count(known, $"1 conversation was there already.", $"{Numbers.Count(known):count} conversations were there already.") : "") + (added > 0 && target.Provider == Provider.ChatGpt ? " " + AfterNextStart : ""));
     });
     internal void TellOfImport(string text) => ExportAnswer = text;
-    public Task ShowInAppAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(ChatCopies.CanShow).ToList(), Phrase.Of("Asking Codex…"), its =>
-        (backend.ShowChats(its) is var count ? Phrase.Count(count, $"1 conversation is in ChatGPT’s list again.", $"{Numbers.Count(count):count} conversations are in ChatGPT’s list again.") : "") + " " + AfterNextStart);
+    public Task ShowInAppAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(ChatCopies.CanShow).ToList(), chats.All(c => c.Home.Provider == Provider.Claude) ? Phrase.Of("Adding it to the list…") : Phrase.Of("Asking Codex…"), its =>
+        chats.All(c => c.Home.Provider == Provider.Claude) ? backend.ShowChats(its) is var added ? Phrase.Count(added, $"1 conversation is in the Claude app’s list now.", $"{Numbers.Count(added):count} conversations are in the Claude app’s list now.") : "" : (backend.ShowChats(its) is var count ? Phrase.Count(count, $"1 conversation is in ChatGPT’s list again.", $"{Numbers.Count(count):count} conversations are in ChatGPT’s list again.") : "") + " " + AfterNextStart);
     /// Not one that is back, of which only earlier versions of some files are left.
     public static bool CanRestore(Chat chat) => chat.Deleted is { Older: "" };
     public Task ShowOlderAsync(Chat chat) => ChangeKeptAsync([chat], Phrase.Of("Opening the folder…"), its => { backend.ShowLeftFolder(its[0].Deleted!.Older); return ""; });
@@ -506,7 +507,7 @@ internal sealed partial class ChatsModel : Observable
 
     private bool HaveAccountsChanged()
     {
-        static IEnumerable<(string, string, string?, string?, string?)> Marks(IEnumerable<Account> its) => its.Select(a => (Key(a), TitleOf(a), a.HomeDir, a.Initials, a.Colour));
+        static IEnumerable<(string, string, string?, string?, string?, string?)> Marks(IEnumerable<Account> its) => its.Select(a => (Key(a), TitleOf(a), a.HomeDir, a.Initials, a.Colour, a.Picture));
         var before = unread;
         try { return !Marks(AccountsNow()).SequenceEqual(Marks(accounts)); }
         // Asking says nothing about what the list on screen misses.

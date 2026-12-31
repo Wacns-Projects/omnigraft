@@ -36,6 +36,12 @@
             </ComboBox>
           </StackPanel>
         </DockPanel>
+        <Label Content="_Picture" Target="{Binding ElementName=ChoosePicture}" Padding="0,0,0,6" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+          <Button x:Name="ChoosePicture" Content="Choose…" Click="ChoosePictureClick" AutomationProperties.Name="Choose a picture"
+                  AutomationProperties.HelpText="It stands in the square in place of the letter. OmniGraft keeps a small copy." />
+          <Button x:Name="RemovePicture" Content="Remove" Click="RemovePictureClick" Margin="8,0,0,0" AutomationProperties.Name="Remove the picture" />
+        </StackPanel>
         <Label Content="_Tags, with commas between them" Target="{Binding ElementName=TagsBox}" Padding="0,0,0,6" />
         <TextBox x:Name="TagsBox" MaxLength="900" TextWrapping="Wrap" TextChanged="ShowKnown" AutomationProperties.Name="Tags, with commas between them"
                  AutomationProperties.HelpText="For example Work, Client. The list shows the first ones when there isn’t room for all." />
@@ -58,6 +64,10 @@
                    Text="The list shows both, the first tags when there isn’t room for all. You can search for them, and show only accounts with one tag. They are saved as plain text, so don’t put passwords here." />
         <TextBlock x:Name="UsageHeading" Text="Usage" Style="{StaticResource GroupHeading}" Margin="0,24,0,4" />
         <CheckBox x:Name="ChecksUsage" Content="_Check this account’s usage" />
+        <StackPanel x:Name="Pace">
+          <Label Content="Re_fresh it" Target="{Binding ElementName=PaceChoice}" Padding="0,12,0,6" />
+          <ComboBox x:Name="PaceChoice" HorizontalAlignment="Stretch" IsEnabled="{Binding IsChecked, ElementName=ChecksUsage}" SelectedValuePath="Key" DisplayMemberPath="Value" AutomationProperties.Name="Refresh its usage" />
+        </StackPanel>
         <!-- With checks off too: the omnigraft command still reads an account that is named. -->
         <StackPanel x:Name="Source">
           <Label Content="_Read limits with" Target="{Binding ElementName=SourceChoice}" Padding="0,12,0,6" />

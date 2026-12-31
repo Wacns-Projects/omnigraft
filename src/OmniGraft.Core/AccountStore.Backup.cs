@@ -233,7 +233,7 @@ public sealed partial class AccountStore
                 else if (step is { Kind: RestoreKind.Back, Folder: { } folder } && Path.GetDirectoryName(account.HomeDir!) is { } place && !Files.Same(folder, place)) Files.Move(folder, place);
                 var at = step.Here is { } was ? list.IndexOf(was) : list.Count;
                 if (step.Here is null) list.Add(account); else list[at] = account;
-                if (step.Here is { } old && old.Name != account.Name) new ProjectFolders(this).Renamed(account);
+                if (step.Here is { } old && old.Name != account.Name) { new ProjectFolders(this).Renamed(account); new PreferredAccounts(this).Renamed(account); }
                 made[step] = (account, at);
             }
             // In the order of the backup, in the places these have. The others keep theirs.
@@ -328,7 +328,7 @@ public sealed partial class AccountStore
         for (var n = 2; list.Any(a => a.Provider == account.Provider && Named(a, name)); n++) name = $"{(account.Name.Length > 36 ? account.Name[..36] : account.Name)}-{n}";
         var its = name == account.Name ? account : account with { Name = name, NameFromEmail = false };
         list.Insert(Math.Clamp(at, 0, list.Count), its);
-        if (its.Name != account.Name || was is not null) new ProjectFolders(this).Renamed(its, was);
+        if (its.Name != account.Name || was is not null) { new ProjectFolders(this).Renamed(its, was); new PreferredAccounts(this).Renamed(its, was); }
         if (was is not null) new ShortCommands(this).Follow(its, was);
         return its;
     });

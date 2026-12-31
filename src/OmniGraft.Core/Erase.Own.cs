@@ -9,15 +9,15 @@ public static partial class Erase
     /// What OmniGraft writes in each of its folders. Another program can have a folder of the same name when OMNIGRAFT_HOME leads to one that isn't OmniGraft's alone.
     private static readonly Dictionary<string, Regex> Inside = new Dictionary<string, string>
     {
-        ["history"] = $@"{App}-[0-9a-f]{{16}}\.jsonl", ["tokens"] = $@"{App}-[0-9a-f]{{16}}\.bin(\.damaged)?", ["checks"] = $@"({App}|sign-in)-[0-9a-f]{{16}}(-second)?\.(txt|last\.json)",
-        ["hooks"] = @"[0-9a-f]{16}(\.codex|\.say)?\.(json|backup)", ["speech"] = @"ggml-[\w.-]+\.bin(\.part)?", ["icons"] = $@"{App}-[a-z0-9_-]{{1,40}}\.ico", ["kept"] = $"{App}-[0-9a-f]{{16}}",
-        ["deleted"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["exports"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["short-commands-old"] = @"[0-9a-f]{32}\.exe", [OnlinePages.FolderName] = App,
-        [Backups] = @"\d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.omnigraft-backup|undo\.json|found damaged\.json|taken back\.json|erasing\.json|(more-)?list was missing\.txt|((more-)?(accounts|defaults)|tags|marks) before erasing \d{8}-\d{6}\.json",
+        ["history"] = $@"{App}-[0-9a-f]{{16}}\.jsonl", ["tokens"] = $@"{App}-[0-9a-f]{{16}}\.bin(\.damaged)?", ["checks"] = $@"({App}|sign-in)-[0-9a-f]{{16}}(-second)?\.(txt|last\.json|since\.json)",
+        ["hooks"] = @"[0-9a-f]{16}(\.codex|\.say)?\.(json|backup)", ["speech"] = @"ggml-[\w.-]+\.bin(\.part)?", ["icons"] = $@"{App}-[a-z0-9_-]{{1,60}}\.ico", [AccountPictures.FolderName] = @"[0-9a-f]{32}\.png", ["kept"] = $"{App}-[0-9a-f]{{16}}",
+        ["deleted"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["exports"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["short-commands-old"] = @"[0-9a-f]{32}\.exe", [OnlinePages.FolderName] = App, [SetupShare.FolderName] = @"[0-9a-f]{16}", [WebFolder.MirrorName] = @"pc-[0-9a-f]{32}\.json", [WebFolder.PendingName] = @"pc-[0-9a-f]{32}\.json",
+        [Backups] = @"\d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.omnigraft-backup|undo\.json|choices\.json|sign-ins( found damaged)?\.bin|found damaged\.json|taken back\.json|erasing\.json|(more-)?list was missing\.txt|((more-)?(accounts|defaults)|tags|marks) before erasing \d{8}-\d{6}\.json",
     }.ToDictionary(p => p.Key, p => new Regex($"^({p.Value})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), StringComparer.OrdinalIgnoreCase);
 
     /// Not finished when OmniGraft was cut off while it wrote.
     [GeneratedRegex(@"\.[0-9a-f]{32}\.tmp$", RegexOptions.IgnoreCase)] private static partial Regex Unfinished();
-    [GeneratedRegex(@"^((more-)?(accounts|defaults)|settings|tags|marks)\.damaged(-\d+)?\.json$", RegexOptions.IgnoreCase)] private static partial Regex SetAside();
+    [GeneratedRegex(@"^(((more-)?(accounts|defaults)|settings|tags|marks)\.damaged(-\d+)?\.json|moving-[0-9a-f]{16}\.lock)$", RegexOptions.IgnoreCase)] private static partial Regex SetAside();
 
     /// <summary>Something directly in OmniGraft's folder. Takes is what goes: all of it at once, or what is known in it. Stays is what nobody here knows.</summary>
     private sealed record OwnPart(FileSystemInfo Item, IReadOnlyList<(FileSystemInfo Item, string To)> Takes, IReadOnlyList<string> Stays);

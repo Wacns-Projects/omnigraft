@@ -32,6 +32,10 @@ internal sealed class Session
         (this.app, this.model) = (app, model);
         window = new MainWindow(model) { Quit = QuitIfAgreed, ComeForward = Show };
         if (model.Scene is not null) DemoProcess.WhenAsked(() => app.Dispatcher.BeginInvoke(Quit));
+        model.Lock.ShowMain = Show;
+        model.Lock.Start();
+        System.Windows.Input.InputManager.Current.PreProcessInput += (_, e) => { if (e.StagingItem.Input is System.Windows.Input.KeyEventArgs or System.Windows.Input.MouseEventArgs && HasMoved(e.StagingItem.Input)) model.Lock.LastUse = DateTime.UtcNow; };
+        Every(TimeSpan.FromSeconds(20), () => { model.Lock.LookAtTime(DateTime.UtcNow); return Task.CompletedTask; });
         keeper = new(window, model) { HasIcon = () => model.ShowsTrayIcon && tray!.IsThere };
         window.ComeBackTo(model.Settings.LastPage);
         if (left is not null) window.ComeBackAs(left);
@@ -56,8 +60,8 @@ internal sealed class Session
         model.OpenKey.Start(opens.Take);
         Every(TimeSpan.FromMinutes(1), () => { model.UsageKey.TryAgain(); model.OpenKey.TryAgain(); return Task.CompletedTask; });
         app.Exit += (_, _) => { key.Dispose(); opens.Dispose(); };
-        app.Exit += (_, _) => { model.Quit(); model.AgentAlerts.Close(); tray.Dispose(); accounts.Dispose(); model.CloseDemo(); };
-        app.SessionEnding += (_, _) => { quitting = true; keeper.Remember(); foreach (var its in model.Followers) its.Stop(); SignOut.Wait(window, model.Backup); };
+        app.Exit += (_, _) => { model.Reopening.Quits(); model.UnnameWindows(); model.Quit(); model.AgentAlerts.Close(); tray.Dispose(); accounts.Dispose(); model.CloseDemo(); };
+        app.SessionEnding += (_, _) => { quitting = true; model.Reopening.WindowsEnds(); keeper.Remember(); foreach (var its in model.Followers) its.Stop(); SignOut.Wait(window, model.Backup); };
         app.DispatcherUnhandledException += (_, e) =>
         {
             e.Handled = true;
@@ -184,6 +188,8 @@ internal sealed class Session
             Show();
             if (row is null) window.GoTo(Place.Accounts); else window.ShowAccount(row);
         }, () => { Show(); window.ShowMiniSettings(); if (WindowFamily.CanBeUsed(WindowFamily.Handle(window))) new WidgetsDialog(model) { Owner = window }.ShowDialog(); });
+        // After an update of its own it has no window either, but then Windows went on.
+        model.Reopening.Begin(byWindows: background && !noWindow);
         loaded = model.LoadAsync();
         _ = Start(noWindow, minimized);
         if (began is not null) _ = TellAsync(began);
@@ -243,6 +249,7 @@ internal sealed class Session
         if (asksAt is not null) _ = model.Asks.StartAsync(asksAt, saysAt);
         model.StayAwake();
         await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, LookForFaults(), model.RefreshDueAsync(), model.CheckForUpdateAsync(), model.Sync.LookAsync());
+        await model.ReopenAsync();
         model.Scene?.Then?.Invoke(model);
     }
 
@@ -306,7 +313,19 @@ internal sealed class Session
     private bool ends;
 
     /// For whoever chooses it. A restart that something else needs was agreed to before.
-    private void QuitIfAgreed() { if (!ends && model.MayEndPages(Phrase.Of("Quit OmniGraft?"))) Quit(); }
+    /// Windows and WPF tell of a move also when something under a still mouse changes, such as a limit.
+    private bool HasMoved(System.Windows.Input.InputEventArgs input)
+    {
+        if (input is System.Windows.Input.MouseButtonEventArgs or System.Windows.Input.MouseWheelEventArgs) return true;
+        var at = System.Windows.Forms.Cursor.Position;
+        if (at == mouse) return false;
+        mouse = at;
+        return true;
+    }
+    private System.Drawing.Point mouse = System.Windows.Forms.Cursor.Position;
+
+    /// A question can't be seen while it is locked, so the window to unlock it comes first.
+    private void QuitIfAgreed() { if (model.Lock.IsLocked && model.AsksToEndPages) { Show(); return; }  if (!ends && model.MayEndPages(Phrase.Of("Quit OmniGraft?"))) Quit(); }
 
     private async void Quit()
     {

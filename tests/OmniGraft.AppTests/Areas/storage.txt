@@ -7,6 +7,7 @@ Backups
 BackupModel
 BackupBox
 BackupFile
+LoginBackup
 MainModel.Backup
 Backend.Backup
 RestoreDialog
@@ -69,4 +70,13 @@ no: OmniGraft {0}{1}
 no: Answer
 no: Codex
 no: John Doe
-no: \d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.omnigraft-backup|undo\.json|found damaged\.json|taken back\.json|erasing\.json|(more-)?list was missing\.txt|((more-)?(accounts|defaults)|tags|marks) before erasing \d{8}-\d{6}\.json
+no: \d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.omnigraft-backup|undo\.json|choices\.json|sign-ins( found damaged)?\.bin|found damaged\.json|taken back\.json|erasing\.json|(more-)?list was missing\.txt|((more-)?(accounts|defaults)|tags|marks) before erasing \d{8}-\d{6}\.json
+AccountBin
+# The name of a folder of Chromium, a folder of copies, what the password is bound to, and words of the WebDAV protocol.
+no: Default
+no: OmniGraft backups
+no: OmniGraft storage
+no: OmniGraft settings to look at
+no: Basic
+no: Depth
+no: sign-ins found damaged.bin

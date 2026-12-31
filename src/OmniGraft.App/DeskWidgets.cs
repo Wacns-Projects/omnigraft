@@ -46,7 +46,7 @@ internal static class DeskWidgets
         var name = MiniLimits.NameOf(row);
         var (note, _) = MiniLimits.NoteOf(row, model.Now);
         if (widget.Kind == WidgetKind.Limits)
-            return new(name, row, [new(row.Account.Provider, row.Letter, row.Colour, name, row.AllLimits, "", "")], null, "", row.AllLimits.Count == 0 && note.Length == 0 ? Phrase.Of("No limits yet.") : note);
+            return new(name, row, [new(row.Account.Provider, row.Letter, row.Colour, name, row.AllLimits, "", "") { Picture = row.Picture }], null, "", row.AllLimits.Count == 0 && note.Length == 0 ? Phrase.Of("No limits yet.") : note);
         var limit = row.AllLimits.Zip(row.Chosen).FirstOrDefault(l => l.Second.Limit.Name == widget.Limit).First;
         return new(name, row, [], limit, limit?.Name ?? Wording.LimitName(widget.Limit), limit is null && note.Length == 0 ? Phrase.Of("This limit isn’t there now.") : note);
     }

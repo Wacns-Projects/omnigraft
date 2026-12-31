@@ -13,7 +13,7 @@ internal enum Filter { All, Open, Low, Plenty, Attention }
 internal enum Layout { Full, Lines, FoldPlenty, Cards }
 
 /// <summary>What stands out about an account, the most urgent first.</summary>
-internal enum Standing { Unpaid, UsedUp, Low, ResetsSoon, MostLeft, None }
+internal enum Standing { Blocked, Verify, Unpaid, UsedUp, Low, ResetsSoon, MostLeft, None }
 
 /// <summary>The person's choice for one limit of an app. The list they are in is also their order, after the pinned ones.</summary>
 internal sealed record LimitChoice(Provider App, string Name, string Label = "", bool Hidden = false, bool Pinned = false);
@@ -59,14 +59,17 @@ internal static class Listing
         // Two that are equal are both a good choice, so neither is "the" one.
         if (most is not null && current.Count(r => r.Usable >= most.Usable) > 1) most = null;
         foreach (var row in rows)
-            row.Standing = row.IsUnpaid ? Standing.Unpaid : !row.IsCurrent || row.Usable is not { } left ? Standing.None
+            row.Standing = row.Block is { } block ? block.IsVerifying ? Standing.Verify : Standing.Blocked : row.IsUnpaid ? Standing.Unpaid : !row.IsCurrent || row.Usable is not { } left ? Standing.None
                 : left <= 0 ? Standing.UsedUp
                 : left < settings.RedBelow ? Standing.Low
                 // Worth using before it is gone. A 5-hour limit always resets soon, so that says nothing.
-                : row.Chosen.Any(l => l.Limit is { Extra: false, Remaining: >= 20, Window: { } window } && window >= TimeSpan.FromDays(1)
-                    && l.Limit.Resets - now is { } wait && wait > TimeSpan.Zero && wait <= TimeSpan.FromDays(1)) ? Standing.ResetsSoon
+                : EndingSoon(row, now).Any() ? Standing.ResetsSoon
                 : most is not null && SameAccount.Of(row, rows).Contains(most) ? Standing.MostLeft : Standing.None;
     }
+
+    /// The long limits with something left that is gone within a day.
+    public static IEnumerable<Limit> EndingSoon(AccountRow row, DateTimeOffset now) => row.Chosen.Select(l => l.Limit).Where(l => l is { Extra: false, Remaining: >= 20, Window: { } window }
+        && window >= TimeSpan.FromDays(1) && l.Resets - now is { } wait && wait > TimeSpan.Zero && wait <= TimeSpan.FromDays(1));
 
     /// Finds the entries that use one allowance, the newest reading of it, and the entry that stands for them. Nothing here goes by what the main window lists.
     public static void Join(IReadOnlyList<AccountRow> rows, Settings settings)

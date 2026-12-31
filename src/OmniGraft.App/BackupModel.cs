@@ -97,8 +97,41 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
     /// When the page is opened.
     public async Task LookAsync()
     {
-        try { (made, undo, found) = await Task.Run(() => (backups.Made(), backups.Undo(), backups.Found())); }
+        try { (made, undo, found, choices) = await Task.Run(() => (backups.Made(), backups.Undo(), backups.Found(), backups.Choices)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        Changed("");
+    }
+
+    // The second folder, and the sign-ins.
+
+    private BackupChoices choices = new();
+    private Func<string> second = () => "", logins = () => "";
+    public string SecondFolder => choices.Folder is { } folder ? Phrase.Of($"Each daily backup is copied to {HiddenNames.Folder(folder)} too.") : Phrase.Of("A copy of each daily backup in a folder of your choice, such as one of OneDrive or on another drive.");
+    public string SecondButton => choices.Folder is null ? Phrase.Of("Choose…") : Phrase.Of("Stop");
+    public bool HasSecond => choices.Folder is not null;
+    public string SecondState => second();
+    public string LoginsState => logins();
+    public bool BacksUpLogins { get => choices.Logins; set { if (value != choices.Logins) _ = ChooseAsync(choices with { Logins = value }); } }
+
+    public async Task ChooseAsync(BackupChoices next)
+    {
+        var isFolder = next.Folder != choices.Folder;
+        string problem = "";
+        try { await Task.Run(() => backups.Choose(next)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { problem = Problem.Describe(e, Phrase.Of("The choice couldn’t be saved.")); }
+        choices = await Task.Run(() => backups.Choices);
+        if (isFolder) second = () => problem; else logins = () => problem;
+        Changed("");
+    }
+
+    public async Task PutLoginsBackAsync()
+    {
+        try
+        {
+            var back = await Task.Run(backups.PutLoginsBack);
+            logins = () => back.Count == 0 ? Phrase.Of("No account lacks a sign-in that is in the backup.") : Phrase.Of($"Put back for {MainModel.Listed([.. back.Select(HiddenNames.Name)])}. If the app asks to sign in anyway, the copy was too old.");
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { var its = Problem.Describe(e, Phrase.Of("The sign-ins couldn’t be put back.")); logins = () => its; }
         Changed("");
     }
 

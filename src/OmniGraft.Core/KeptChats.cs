@@ -247,12 +247,12 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
         }
     }
 
-    /// For good, with the account they belong to.
-    public void ForgetAll(Account account)
+    /// With the account they belong to: for good, or by what puts them into the Recycle Bin.
+    public void ForgetAll(Account account, Action<string>? recycle = null)
     {
         lock (gate)
         {
-            try { Files.Retry(() => { Files.DeleteTree(FolderOf(account)); return true; }); }
+            try { if (recycle is null) Files.Retry(() => { Files.DeleteTree(FolderOf(account)); return true; }); else if (Directory.Exists(FolderOf(account))) recycle(FolderOf(account)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{Phrase.Of($"The account is removed, but copies of its conversations are left in {FolderOf(account)}. Delete that folder yourself.")} {e.Message}"); }
         }
     }

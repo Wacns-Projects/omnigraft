@@ -44,7 +44,7 @@ internal partial class DemoBackend
         {
             App = p => apps.First(a => a.App == p), Root = () => @"C:\Users\you\.omnigraft", Added = () => Accounts().Where(a => !a.IsDefault && a.Provider != Provider.Antigravity).ToList(), All = () => [],
             Variables = () => isFine ? [] : [(KeyScope.User, "ANTHROPIC_API_KEY"), (KeyScope.Machine, "CLAUDE_CODE_USE_BEDROCK")],
-            HasRoom = (_, needed) => isFine || needed < 1L << 30, UsesProxy = _ => false, Now = () => DateTimeOffset.UtcNow, StartIsBlocked = () => false, OfOrganisation = () => ([], []),
+            HasRoom = (_, needed) => isFine || needed < 1L << 30, UsesProxy = _ => false, Now = () => DateTimeOffset.UtcNow, StartIsBlocked = () => false, OfOrganisation = () => ([], []), OpenLogins = () => Health == "health-removed" ? [.. Accounts().Where(a => !a.IsDefault).Take(2)] : [],
             Ask = async (_, stop) =>
             {
                 if (Health is "health-running" or "health-stopped") await Task.Delay(Timeout.Infinite, stop);
@@ -54,6 +54,11 @@ internal partial class DemoBackend
         }, done, cancel, failed);
     }
 
+    public void CloseLogins(IReadOnlyList<Account> accounts) { }
+    private readonly List<RemovedKey> keysOut = [];
+    public IReadOnlyList<RemovedKey> RemovedKeys() => Health == "health-removed" && keysOut.Count == 0 ? [new("ANTHROPIC_API_KEY", DateTimeOffset.Now.AddHours(-2))] : [.. keysOut];
+    public void RemoveKeys(IReadOnlyList<string> names) => keysOut.AddRange(names.Select(n => new RemovedKey(n, DateTimeOffset.Now)));
+    public void PutKeyBack(string name, DateTimeOffset at) => keysOut.RemoveAll(k => k.Name == name && k.At == at);
     public void ShowHealthPlace(HealthPlace place, string? file) => throw new GraftException(Phrase.Of("The demo opens nothing in Windows."));
     public void Log(LogEntry entry) { }
     public int LogRound => 0;

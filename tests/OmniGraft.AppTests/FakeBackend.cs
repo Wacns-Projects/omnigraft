@@ -1,5 +1,6 @@
 using OmniGraft.App;
 using OmniGraft.Core;
+using Xunit;
 
 namespace OmniGraft.AppTests;
 
@@ -189,6 +190,16 @@ internal sealed partial class FakeBackend : IBackend
     public ClaudeVersions? ClaudeVersions() => Claude;
     public HashSet<string> Windowless { get; } = [];
     public Exception? OpenProblem { get; set; }
+    /// The accounts that were open the last time.
+    public IReadOnlyList<AccountLink> LastOpen { get; set; } = [];
+    public IReadOnlyList<AccountLink> LoadLastOpen() => LastOpen;
+    /// Who was signed in where.
+    public Dictionary<string, KnownPeople> People { get; set; } = [];
+    public Dictionary<string, KnownPeople> LoadPeople() => new(People);
+    public void SavePeople(IReadOnlyDictionary<string, KnownPeople> people) => People = new(people);
+    public void SaveLastOpen(IReadOnlyList<AccountLink> open) => LastOpen = open;
+    public bool NamesWindows { get; private set; }
+    public void NameWindows(bool on) => NamesWindows = on;
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) => OpenProblem is { } e ? throw e :
         accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name)) { Main = Mains.GetValueOrDefault(a.Name), Old = OldRuns.GetValueOrDefault(a.Name) }).ToList();
     /// Those that are open in an older version, by name.
@@ -490,6 +501,25 @@ internal sealed partial class FakeBackend : IBackend
     public void OpenPage(SignInStep step) { if (PageProblem is { } e) throw e; Pages.Add(step.Link); }
     public List<string> CommandSignIns { get; } = [];
     public void SignInToCommand(Account account, string? region = null) => CommandSignIns.Add(account.Name + (region is null ? "" : " " + region));
+    public bool HasLinux() => true;
+    public (Account? From, SetupParts Parts)? Setup { get; set; }
+    public (string Project, string Location) Project { get; set; } = ("", "global");
+    public (string Project, string Location) ProjectOf(Account account) => Project;
+    public void SaveProject(Account account, string project, string location) => Project = (project, location);
+    public (Account? From, SetupParts Parts)? SetupOf(Account account) => Setup;
+    public void UseSetup(Account account, Account? from, SetupParts parts) => Setup = from is null ? null : (from, parts);
+    public string? Moved { get; set; }
+    public string? PlaceOf(Account account) => Moved;
+    public bool CanMoveFiles(Account account) => !account.IsDefault && !account.LimitsOnly;
+    public void MoveFiles(Account account, string? to, CancellationToken cancel) => Moved = to;
+    public List<string> InLinux { get; } = [];
+    public void OpenLinux(Account account) => InLinux.Add(account.Name);
+    public string LoginText { get; set; } = "{}";
+    public Exception? LoginFileProblem { get; set; }
+    public string ReadLoginFile(Account account) => LoginText;
+    public void SaveLoginFile(Account account, string text, string was, bool isBack = false) { if (LoginFileProblem is { } e) throw e; Assert.Equal(LoginText, was); LoginText = text; }
+    public bool AsksForSandbox { get; set; }
+    public bool RepairSandbox(Account account) => AsksForSandbox;
     public string? KimiRegion { get; set; }
     public Account Import(string name, Offer offer) => imported = Made(name);
     /// Runs on another thread.
@@ -529,7 +559,7 @@ internal sealed partial class FakeBackend : IBackend
     public Exception? MarkProblem { get; set; }
     /// Those that the window may not have read.
     public Dictionary<string, (string? Initials, string? Colour)> SavedMarks { get; } = [];
-    public Account Mark(Account account, string? initials, string? colour) => MarkProblem is { } e ? throw e : account with { Initials = initials is null ? account.Initials : AccountMarks.Initials(initials), Colour = colour is null ? account.Colour : AccountMarks.Colour(colour) };
+    public Account Mark(Account account, string? initials, string? colour, string? picture = null) => MarkProblem is { } e ? throw e : account with { Picture = picture switch { null => account.Picture, "" => null, _ => picture }, Initials = initials is null ? account.Initials : AccountMarks.Initials(initials), Colour = colour is null ? account.Colour : AccountMarks.Colour(colour) };
     /// The names in the order after a move. Until then it is that of Accounts.
     public List<string>? Order { get; set; }
     public Exception? MoveProblem { get; set; }
@@ -543,7 +573,18 @@ internal sealed partial class FakeBackend : IBackend
     /// By name: the first tag, and the others one on each line.
     public Dictionary<string, (string First, string? More)> Tags { get; } = [];
     public Action<Account>? Removing { get; set; }
-    public void Remove(Account account, bool deleteFiles) => (Removing ?? throw new NotSupportedException())(account);
+    public bool? RemovedForGood { get; private set; }
+    public void Remove(Account account, bool deleteFiles, bool forGood = false) { (Removing ?? throw new NotSupportedException())(account); RemovedForGood = deleteFiles ? forGood : null; }
+    public List<Account> Shared { get; } = [];
+    public Func<ShareResult> SharedNow { get; set; } = () => ShareResult.None;
+    public IReadOnlyList<Account> SharesWith(Account account) => Shared.Contains(account) ? [.. Shared.Where(a => a != account)] : [];
+    public ShareResult Share(IReadOnlyList<Account> together, CancellationToken cancel) { var result = SharedNow(); Shared.AddRange(together.Except(Shared).ToList()); return result; }
+    public ShareResult BringShared(Account account, CancellationToken cancel) => Shared.Contains(account) ? SharedNow() : ShareResult.None;
+    public int StopSharing(Account account, bool keep, CancellationToken cancel) { Shared.Remove(account); return keep ? 0 : 2; }
+    public List<BinnedAccount> InBin { get; } = [];
+    public Exception? BringBackProblem { get; set; }
+    public IReadOnlyList<BinnedAccount> Binned() => [.. InBin];
+    public Account BringBack(BinnedAccount its) { if (BringBackProblem is { } e) throw e; InBin.Remove(its); return its.Account; }
     public string? Warning(Account account) { Cautioning?.Invoke(); return Caution; }
     /// Runs on another thread.
     public Action? Cautioning { get; set; }
@@ -577,6 +618,26 @@ internal sealed partial class FakeBackend : IBackend
     public Action<Account>? MakingShortcut { get; set; }
     public void CreateShortcut(Account account) => (MakingShortcut ?? throw new NotSupportedException())(account);
     public Dictionary<Provider, IReadOnlyList<CommandCopy>> Commands { get; } = [];
+    public Dictionary<(Provider App, bool IsApp), string> Chosen { get; } = [];
+    public AppLock SavedLock { get; set; } = AppLock.None;
+    public AppLock ReadLock() => SavedLock;
+    public void SaveLock(AppLock its) => SavedLock = its;
+    public string? ChosenProgram(Provider app, bool isApp) => Chosen.GetValueOrDefault((app, isApp));
+    public Dictionary<Provider, string> UsualHomes { get; } = [];
+    public (string Folder, bool IsChosen) UsualHome(Provider app) => UsualHomes.TryGetValue(app, out var its) ? (its, true) : ($@"C:\usual\{app}", false);
+    public void ChooseUsualHome(Provider app, string? folder)
+    {
+        if (folder == "wrong") throw new GraftException("Nothing of it was found there.");
+        if (folder is null) UsualHomes.Remove(app); else UsualHomes[app] = folder;
+    }
+    public void ChooseProgram(Provider app, bool isApp, string? file)
+    {
+        if (file?.Contains("wrong") == true) throw new GraftException("Not that one.");
+        if (file is null) Chosen.Remove((app, isApp)); else Chosen[(app, isApp)] = file;
+    }
+    public Func<string, Account> KeepingLogin { get; set; } = _ => throw new NotSupportedException();
+    public Account KeepLogin(string name) => KeepingLogin(name);
+    public string? AppPlace(Provider app) => ChosenProgram(app, true) ?? $@"C:\usual\{app}.exe";
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => Commands.GetValueOrDefault(app) ?? [];
     public Func<CommandCopy, Task> Updating { get; set; } = _ => throw new NotSupportedException();
     public Task UpdateCommandAsync(CommandCopy copy) => Updating(copy);

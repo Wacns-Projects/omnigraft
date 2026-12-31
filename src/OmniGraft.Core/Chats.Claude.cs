@@ -35,7 +35,8 @@ internal sealed partial class ClaudeChats : ChatReader
             catch (Exception) { Interlocked.Increment(ref unreadable); }
         }, cancel);
         // A chat that was copied by hand to another project has the same id there.
-        return new(MarkCopies(chats.GroupBy(c => c.Key).Select(g => g.MaxBy(c => c.Last)!).OrderByDescending(c => c.Last).ToList(), cancel), unreadable);
+        var all = chats.GroupBy(c => c.Key).Select(g => g.MaxBy(c => c.Last)!).OrderByDescending(c => c.Last).Select(c => listed.Count > 0 && !listed.ContainsKey(c.Id) ? c with { MissesInClaude = true } : c).ToList();
+        return new(MarkCopies(all, cancel), unreadable);
     }
 
     /// The names of the messages in a record, as long as it stays the same. Only those that begin alike are read.

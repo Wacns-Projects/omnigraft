@@ -20,7 +20,7 @@ public sealed class OnlinePagesTests : IDisposable
         Assert.Equal(Path.Combine(_store.Root, "online", "claude"), usual);
         // Otherwise the browser would try to sign in to Windows with an empty password.
         Assert.All(new[] { folder, usual }, f => Assert.Contains("os_password_blank", File.ReadAllText(Path.Combine(f, "EBWebView", "Local State"))));
-        Assert.Throws<GraftException>(() => OnlinePages.Prepare(_store, _store.Add(Provider.ChatGpt, "other")));
+        Assert.Throws<GraftException>(() => OnlinePages.Prepare(_store, _store.Add(Provider.Antigravity, "other")));
         Assert.False(OnlinePages.CanHave(work with { LimitsOnly = true }));
     }
 

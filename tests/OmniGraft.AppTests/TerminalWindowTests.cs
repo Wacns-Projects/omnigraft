@@ -60,7 +60,7 @@ public sealed partial class TokensWindowTests
         dialog.FolderBox.Text = "\"C:\\work\"";
         Assert.False(dialog.FolderProblem.IsVisible);
         // Typed and not added yet.
-        dialog.NameBox.Text = "ANTHROPIC_API_KEY";
+        dialog.NameBox.Text = "ANTHROPIC_BASE_URL";
         dialog.ValueBox.Password = "secret-4";
         await dialog.SaveAsync();
         Assert.Contains("who pays", dialog.VariableProblem.Text);
