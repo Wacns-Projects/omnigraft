@@ -20,11 +20,11 @@
 <meta name="twitter:card" content="summary_large_image">
 <style>
 :root{
-  --page:#fff; --ink:#17332b; --soft:#486058; --pine:#1f6b58; --on-pine:#fff; --sage:#dcebe4; --line:#b9cdc4; --link:#175a49; --win:#fff; --pine-deep:#185545; --out:cubic-bezier(.16,1,.3,1);
+  --page:#fff; --ink:#17332b; --soft:#486058; --pine:#1f6b58; --on-pine:#fff; --sage:#dcebe4; --line:#b9cdc4; --link:#175a49; --win:#fff; --app:#f3f3f3; --pine-deep:#185545; --out:cubic-bezier(.16,1,.3,1);
   --gap:clamp(1rem,3vw,2.5rem);
 }
 @media (prefers-color-scheme:dark){:root{
-  --page:#14231e; --ink:#eaf3ef; --soft:#b0c5bc; --pine:#2a7d67; --on-pine:#fff; --sage:#24382f; --line:#3f574d; --link:#8fd9c1; --win:#101b17; --pine-deep:#236a57;
+  --page:#14231e; --ink:#eaf3ef; --soft:#b0c5bc; --pine:#2a7d67; --on-pine:#fff; --sage:#24382f; --line:#3f574d; --link:#8fd9c1; --win:#101b17; --app:#202020; --pine-deep:#236a57;
 }}
 *{box-sizing:border-box}
 ::selection{background:var(--pine);color:var(--on-pine)}
@@ -147,9 +147,9 @@ section{padding-block:clamp(2.75rem,6vw,5rem)}
 .tabs label{display:block;padding:.85rem 1.1rem;border-radius:9px;cursor:pointer;transition:background-color .2s}
 .tabs label:hover{background:color-mix(in srgb,var(--page) 45%,transparent)}
 .tabs b{display:block;font-size:1.2rem;font-weight:650}
-.shots{flex:1.6 1 min(100%,28rem);min-width:0;display:grid;overflow:hidden;aspect-ratio:1512/1021;border-radius:9px;border:1px solid var(--line);background:var(--page)}
-.shots picture{grid-area:1/1;min-height:0;visibility:hidden;clip-path:inset(0 0 0 100%);transition:clip-path .5s var(--out),visibility 0s .5s}
-.shots img{display:block;width:100%;height:auto}
+.shots{flex:1.6 1 min(100%,28rem);min-width:0;display:grid;overflow:hidden;aspect-ratio:1512/1021;border-radius:9px;border:1px solid var(--line);background:var(--app)}
+.shots picture{background:var(--app);grid-area:1/1;min-height:0;visibility:hidden;clip-path:inset(0 0 0 100%);transition:clip-path .5s var(--out),visibility 0s .5s}
+.shots img{display:block;width:100%;height:100%;object-fit:contain}
 #t1:checked~.tabs [for=t1],#t2:checked~.tabs [for=t2],#t3:checked~.tabs [for=t3]{background:var(--page)}
 #t1:focus-visible~.tabs [for=t1],#t2:focus-visible~.tabs [for=t2],#t3:focus-visible~.tabs [for=t3]{outline:3px solid var(--link);outline-offset:2px}
 #t1:checked~.shots .s1,#t2:checked~.shots .s2,#t3:checked~.shots .s3{visibility:visible;clip-path:inset(0);z-index:1;transition:clip-path .5s var(--out)}
@@ -188,9 +188,9 @@ footer p+p{margin-top:.75rem}
 <div class="wrap hero">
   <h1>Stop signing&nbsp;out to use your other account.</h1>
   <div>
-    <p>OmniGraft opens your work and your personal Claude or ChatGPT at the same time, each in its own window, on one Windows PC.</p>
-    <a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download from GitHub</a>
-    <p class="small">Free and open source, for Windows 10 and 11.</p>
+    <p>Use two Claude accounts, or two ChatGPT accounts, at the same time: work and personal, each in its own window.</p>
+    <a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download for Windows</a>
+    <p class="small">Free, early and unofficial. For 64-bit Windows 10 and 11.</p>
   </div>
 </div>
 
@@ -208,14 +208,14 @@ footer p+p{margin-top:.75rem}
     </div></div>
     <div class="task"><span class="tag w">W</span><span class="tag p">P</span></div>
   </div>
-  <p class="says no">Sign out, wait for the code, sign in. Then all of it again to go back.</p>
-  <p class="says yes">Both accounts are open. Click the window you need.</p>
+  <p class="says no">Sign out, wait for the code, sign in. Then all of it again to go back. <span class="small">Drawn example.</span></p>
+  <p class="says yes">Both accounts are open. Click the window you need. <span class="small">Drawn example.</span></p>
 </div>
 
 <section class="wrap" aria-labelledby="steps">
   <h2 id="steps">Set it up once</h2>
   <ol class="steps">
-    <li><h3>Install it</h3><p>On GitHub, choose the file that ends in <b>win-x64-Setup.exe</b>, or <b>win-arm64-Setup.exe</b> for Windows on ARM. Windows asks you to confirm it: <a href="#confirm">here is why</a>.</p></li>
+    <li><h3>Install it</h3><p>On GitHub, choose the file that ends in <b>win-x64-Setup.exe</b>, or <b>win-arm64-Setup.exe</b> for Windows 11 on ARM. You also need the Claude or ChatGPT app. Windows shows a warning: <a href="#confirm">here is why</a>.</p></li>
     <li><h3>Add your second account</h3><p>Choose <b>Add account</b>, pick Claude or ChatGPT, and give it a name, such as <b>work</b>.</p></li>
     <li><h3>Sign in to it</h3><p>For Claude, use your email address and the code it emails you, not Google or company sign-in.</p></li>
   </ol>
@@ -231,7 +231,7 @@ footer p+p{margin-top:.75rem}
     <div class="tabs">
       <label for="t1"><b>Search all of them</b>Past conversations of Claude Code and Codex on this PC, from every account in one list. Chats on claude.ai and chatgpt.com aren't included.</label>
       <label for="t2"><b>Go on where you stopped</b>Read a conversation again, find a line in it, and resume it in a terminal.</label>
-      <label for="t3"><b>See what each one used</b>Tokens of Claude Code and Codex by day, account, model or project, with an estimate at API prices.</label>
+      <label for="t3"><b>See what each one used</b>Tokens of Claude Code and Codex by day, account, model or project, with an estimate at API prices. Claude Code inside an extra Claude window may count under your usual account.</label>
     </div>
     <div class="shots">
       <picture class="s1">
@@ -240,7 +240,7 @@ footer p+p{margin-top:.75rem}
       </picture>
       <picture class="s2">
         <source media="(prefers-color-scheme: dark)" srcset="images/reader-dark.png">
-        <img src="images/reader-light.png" width="1118" height="1084" loading="lazy" alt="One made-up conversation, open to read, with a button to resume it in a terminal">
+        <img src="images/reader-light.png" width="1116" height="1021" loading="lazy" alt="One made-up conversation, open to read, with a button to resume it in a terminal">
       </picture>
       <picture class="s3">
         <source media="(prefers-color-scheme: dark)" srcset="images/tokens-dark.png">
@@ -264,10 +264,10 @@ footer p+p{margin-top:.75rem}
   <h2 id="ask-h">Questions</h2>
   <details open><summary>Can I use two Claude accounts at the same time on Windows?</summary>
     <p>Yes. OmniGraft opens the normal Claude app once for each account, so both can be open at once. The same goes for ChatGPT.</p></details>
-  <details id="confirm"><summary>Why does Windows ask me to confirm the installer?</summary>
+  <details id="confirm"><summary>Why does Windows warn about the installer?</summary>
     <p>It isn't code-signed, so Windows doesn't know who made it. You can <a href="https://github.com/Wacns-Projects/omnigraft#install">check that GitHub built it from the public source</a>, then choose <b>More info</b> and <b>Run anyway</b>.</p></details>
   <details><summary>Does it change the account I already use?</summary>
-    <p>OmniGraft doesn't move or remove it, and changes its settings only if you turn on answering or messaging Claude Code there. But a Claude sign-in through Google, your company or an emailed link can end in your usual Claude and change its account. To prevent that, <a href="https://github.com/Wacns-Projects/omnigraft#limits">turn on the setting that asks which account is meant</a>.</p></details>
+    <p>OmniGraft doesn't move or remove it, and changes its settings only if you turn on answering or messaging Claude Code there. But a Claude sign-in through Google, your company or an emailed link can end in your usual Claude and change its account. OmniGraft can <a href="https://github.com/Wacns-Projects/omnigraft#limits">ask which account is meant</a>, once you turn that on.</p></details>
   <details><summary>Does it switch accounts when I reach a limit?</summary>
     <p>No. A conversation stays with the account it started in, unless you copy it or continue it as another account yourself.</p></details>
   <details><summary>How does it know what is left of my limits?</summary>
@@ -275,19 +275,19 @@ footer p+p{margin-top:.75rem}
   <details><summary>What happens when Claude or ChatGPT updates?</summary>
     <p>The update closes your open accounts, and OmniGraft opens them again if it is running. Work that Claude was in the middle of has to be started again.</p></details>
   <details><summary>What does it send, and to whom?</summary>
-    <p>OmniGraft has no server, no analytics and no account of its own. It looks for updates on GitHub and downloads them, and reads the public status pages of the services. For limits, it asks Anthropic directly, and OpenAI through its own <b>codex</b> program. Features you turn on can connect to more. <a href="https://github.com/Wacns-Projects/omnigraft#privacy">The privacy notes list everything</a>.</p></details>
+    <p>OmniGraft has no server, no analytics and no account of its own. It looks for updates on GitHub and downloads them, and reads the public status pages of the services. For limits, it asks Anthropic directly, and OpenAI through its own <b>codex</b> program. Other apps, and features you open or turn on, can connect to more. <a href="https://github.com/Wacns-Projects/omnigraft#privacy">The privacy notes list everything</a>.</p></details>
   <details><summary>Does it work with other apps too?</summary>
     <p>Antigravity, and the commands of Kimi and Grok, are in it too. Signing in to an extra Antigravity account is still being tested. Kimi and Grok <a href="https://github.com/Wacns-Projects/omnigraft#project-status">haven't been tried with real accounts yet</a>.</p></details>
   <details><summary>Is there a version for Mac or Linux?</summary>
     <p>No, only for Windows.</p></details>
   <details><summary>How do I remove it?</summary>
-    <p>Uninstall it in Windows. Your extra accounts stay on the PC, with their sign-ins. To remove those too, first use <b>Erase everything OmniGraft has stored</b> in its settings, then empty the Recycle Bin. <a href="https://github.com/Wacns-Projects/omnigraft#uninstall">All steps for uninstalling</a>.</p></details>
+    <p>Do you want to remove your extra accounts and their sign-ins too? Then first use <b>Erase everything OmniGraft has stored</b> in its settings, and empty the Recycle Bin. After that, uninstall OmniGraft in Windows. If you only uninstall it, those accounts stay on the PC. <a href="https://github.com/Wacns-Projects/omnigraft#uninstall">All steps for uninstalling</a>.</p></details>
 </section>
 
 <section class="wrap end" aria-labelledby="end-h" style="padding-top:0">
   <h2 id="end-h">Open both.</h2>
   <p>Tried it already? Say whether the second one was still signed in the next day, and where you got stuck. <a href="https://github.com/Wacns-Projects/omnigraft/discussions">Write in the discussions on GitHub</a>.</p>
-  <a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download from GitHub</a>
+  <a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download for Windows</a>
 </section>
 </main>
 
