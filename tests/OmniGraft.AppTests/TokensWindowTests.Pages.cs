@@ -40,7 +40,7 @@ public sealed partial class TokensWindowTests
         model.ShowPage(Place.Usage, false);
         model.ShowPage(Place.Accounts, false);
         await Settle(window);
-        Assert.Equal("Accounts,Conversations,Agents,Subscriptions,Tools,Settings", MenuOf(window));
+        Assert.Equal("Accounts,Conversations,Agents,Subscriptions,Tools,Projects,Settings", MenuOf(window));
         await Type(window, Key.D2, ctrl: true);
         Assert.IsType<ChatsPage>(window.Page);
 
@@ -48,18 +48,18 @@ public sealed partial class TokensWindowTests
         window.GoTo(Place.Usage);
         await Settle(window);
         Assert.IsType<TokensPage>(window.Page);
-        Assert.Equal("Accounts,Conversations,Agents,Subscriptions,Tools,Settings,Usage", MenuOf(window));
+        Assert.Equal("Accounts,Conversations,Agents,Subscriptions,Tools,Projects,Settings,Usage", MenuOf(window));
         var line = ItemOf(window, Place.Usage)!;
         Assert.Equal((true, "Usage and cost, in the menu only while it is open", "", "Usage and cost. In the menu only while it is open"),
             (line.IsSelected, AutomationProperties.GetName(line), AutomationProperties.GetAcceleratorKey(line), line.ToolTip));
         line.Focus();
-        await Type(window, Key.D7, ctrl: true);
+        await Type(window, Key.D8, ctrl: true);
         // It would go on in the page.
         Assert.Same(line, HeldIn(window));
         // With the arrows of the menu too, where the line goes away in the middle of the choice.
         await Type(window, Key.Up);
         Assert.IsType<SettingsPage>(window.Page);
-        Assert.Equal("Accounts,Conversations,Agents,Subscriptions,Tools,Settings", MenuOf(window));
+        Assert.Equal("Accounts,Conversations,Agents,Subscriptions,Tools,Projects,Settings", MenuOf(window));
         Assert.Same(ItemOf(window, Place.Settings), HeldIn(window));
 
         // As when OmniGraft was closed with it.
@@ -67,7 +67,7 @@ public sealed partial class TokensWindowTests
         Assert.IsType<TokensPage>(window.Page);
         model.ShowPage(Place.Usage, true);
         await Settle(window);
-        Assert.Equal(("Accounts,Usage,Conversations,Agents,Subscriptions,Tools,Settings", "Ctrl+2"), (MenuOf(window), LineOf(window, Place.Usage).Keys));
+        Assert.Equal(("Accounts,Usage,Conversations,Agents,Subscriptions,Tools,Projects,Settings", "Ctrl+2"), (MenuOf(window), LineOf(window, Place.Usage).Keys));
         Assert.IsType<TokensPage>(window.Page);
         window.Close();
     });
@@ -128,14 +128,14 @@ public sealed partial class TokensWindowTests
             var page = window.Page;
             await TypeWithAlt(window, Key.Up);
             // Past the one that is seen, not past the hidden one.
-            Assert.Equal("Accounts,Agents,Usage,Subscriptions,Tools,Settings", MenuOf(window));
+            Assert.Equal("Accounts,Agents,Usage,Subscriptions,Tools,Projects,Settings", MenuOf(window));
             Assert.Same(ItemOf(window, Place.Agents), HeldIn(window));
-            Assert.Equal(("Agents: place 2 of 5", "Ctrl+2"), (told[^1], LineOf(window, Place.Agents).Keys));
+            Assert.Equal(("Agents: place 2 of 7", "Ctrl+2"), (told[^1], LineOf(window, Place.Agents).Keys));
             await TypeWithAlt(window, Key.Up);
             await TypeWithAlt(window, Key.Up);
-            Assert.Equal("Agents,Accounts,Usage,Subscriptions,Tools,Settings", MenuOf(window));
+            Assert.Equal("Agents,Accounts,Usage,Subscriptions,Tools,Projects,Settings", MenuOf(window));
             await TypeWithAlt(window, Key.Down);
-            Assert.Equal("Accounts,Agents,Usage,Subscriptions,Tools,Settings", MenuOf(window));
+            Assert.Equal("Accounts,Agents,Usage,Subscriptions,Tools,Projects,Settings", MenuOf(window));
             // Moving isn't opening.
             Assert.Same(page, window.Page);
         }
@@ -171,7 +171,7 @@ public sealed partial class TokensWindowTests
         await Until(() => scroller.VerticalOffset >= scroller.ScrollableHeight);
         drag.Let();
         await Settle(window);
-        Assert.Equal("Usage,Conversations,Agents,Subscriptions,Tools,Settings,Accounts", MenuOf(window));
+        Assert.Equal("Usage,Conversations,Agents,Subscriptions,Tools,Projects,Settings,Accounts", MenuOf(window));
         Assert.Same(page, window.Page);
         // Afterwards it stays where it is.
         scroller.ScrollToVerticalOffset(0);
@@ -210,7 +210,7 @@ public sealed partial class TokensWindowTests
         Assert.Equal((null, Drop.None, Drop.None), (drag.Spot, Line(Place.Usage).Drop, Line(Place.Agents).Drop));
         drag.Over(MiddleOf(window, Place.Usage, 8));
         drag.Let();
-        Assert.Equal("Accounts,Usage,Subscriptions,Conversations,Agents,Settings", MenuOf(window));
+        Assert.Equal("Accounts,Usage,Subscriptions,Conversations,Agents,Tools,Projects,Settings", MenuOf(window));
         Assert.Equal((null, false, Drop.None), (drag.Dragged, Line(Place.Subscriptions).IsDragged, Line(Place.Usage).Drop));
         Assert.Same(page, window.Page);
 
@@ -222,7 +222,7 @@ public sealed partial class TokensWindowTests
         window.RaiseEvent(escape);
         Assert.True(escape.Handled && drag.Dragged is null);
         drag.Let();
-        Assert.Equal("Accounts,Usage,Subscriptions,Conversations,Agents,Settings", MenuOf(window));
+        Assert.Equal("Accounts,Usage,Subscriptions,Conversations,Agents,Tools,Projects,Settings", MenuOf(window));
 
         // A finger only chooses, and one that is hidden has no place.
         drag.Press(Line(Place.Settings), MiddleOf(window, Place.Settings), isTouch: true);
@@ -289,13 +289,13 @@ public sealed partial class TokensWindowTests
         Assert.DoesNotContain("sessions", Tip(Place.Usage));
         Assert.Contains("how many sessions wait", Tip(Place.Agents));
         await Do(Place.Usage, "Move down");
-        Assert.Equal("Accounts,Conversations,Usage,Agents,Subscriptions,Tools,Settings", MenuOf(window));
+        Assert.Equal("Accounts,Conversations,Usage,Agents,Subscriptions,Tools,Projects,Settings", MenuOf(window));
 
         // The open one is left, or it would seem to stay.
         window.Go(Place.Usage);
         await Do(Place.Usage, "Hide from the menu");
         Assert.IsType<AccountsPage>(window.Page);
-        Assert.Equal("Accounts,Conversations,Agents,Subscriptions,Tools,Settings", MenuOf(window));
+        Assert.Equal("Accounts,Conversations,Agents,Subscriptions,Tools,Projects,Settings", MenuOf(window));
         // The page that is open now has the keyboard, and it is said.
         Assert.Same(ItemOf(window, Place.Accounts), HeldIn(window));
         Assert.Equal("Usage and cost is hidden from the menu. Ctrl+K still opens it. Accounts is open now", told[^1]);
@@ -305,7 +305,7 @@ public sealed partial class TokensWindowTests
         Assert.Equal("Usage and cost is hidden from the menu. Settings › Look shows it there again, and then it can be moved", told[^1]);
         Assert.Equal("Open in its own window,Show in the menu,Choose pages…", Items(Place.Usage));
         await Do(Place.Usage, "Show in the menu");
-        Assert.Equal("Accounts,Conversations,Usage,Agents,Subscriptions,Tools,Settings", MenuOf(window));
+        Assert.Equal("Accounts,Conversations,Usage,Agents,Subscriptions,Tools,Projects,Settings", MenuOf(window));
         Assert.IsType<TokensPage>(window.Page);
 
         await Do(Place.Subscriptions, "Choose pages…");
@@ -348,13 +348,13 @@ public sealed partial class TokensWindowTests
 
         Part<CheckBox>(Place.Agents, "ShownChoice").IsChecked = false;
         await Settle(window);
-        Assert.Equal("Accounts,Usage,Conversations,Subscriptions,Tools,Settings", MenuOf(window));
+        Assert.Equal("Accounts,Usage,Conversations,Subscriptions,Tools,Projects,Settings", MenuOf(window));
         Assert.Contains("how many sessions wait", Lines().Single(l => l.Page == Place.Agents).Note);
         var down = Part<Button>(Place.Usage, "DownButton");
         down.Focus();
         Press(down);
         await Settle(window);
-        Assert.Equal("Accounts,Conversations,Usage,Subscriptions,Tools,Settings", MenuOf(window));
+        Assert.Equal("Accounts,Conversations,Usage,Subscriptions,Tools,Projects,Settings", MenuOf(window));
         Assert.Same(Part<Button>(Place.Usage, "DownButton"), HeldIn(window));
         // Changed in the menu.
         window.MovePlace(LineOf(window, Place.Usage), up: true);
@@ -367,9 +367,9 @@ public sealed partial class TokensWindowTests
         page.PagesBox.PutBackButton.Focus();
         Press(page.PagesBox.PutBackButton);
         await Settle(window);
-        Assert.Equal("Accounts,Usage,Conversations,Subscriptions,Tools,Settings", MenuOf(window));
+        Assert.Equal("Accounts,Usage,Conversations,Subscriptions,Tools,Projects,Settings", MenuOf(window));
         Assert.Same(Part<Button>(Place.Accounts, "DownButton"), HeldIn(window));
-        Assert.Equal("Ctrl+6", model.Keys.Text(KeyAction.Settings));
+        Assert.Equal("Ctrl+7", model.Keys.Text(KeyAction.Settings));
 
         // What is off can't be shown here, and the line says where it can.
         model.ShowConversations = false;

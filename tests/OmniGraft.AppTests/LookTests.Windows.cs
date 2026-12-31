@@ -296,6 +296,7 @@ public sealed partial class LookTests
             model.Keys.GoBackForAll();
             // With five pages, the 6 is free.
             model.ShowConversations = false;
+            model.ShowPage(Place.Projects, false);
             await Idle(window);
             Assert.Equal(free, Listed());
             Assert.StartsWith($"{usual} It makes", model.ZoomNote);

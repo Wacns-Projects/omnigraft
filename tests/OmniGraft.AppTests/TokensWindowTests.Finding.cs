@@ -239,7 +239,7 @@ public sealed partial class TokensWindowTests
         var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Quit = () => quits++, Confirm = question => { asked.Add(question); return agrees; } };
         window.Show();
         await Settle(window);
-        Assert.Equal(["Accounts", "Usage and cost", "Conversations", "Agents", "Subscriptions", "Tools and skills", "Settings"], Fits(window, model, "").Take(7).Select(l => l.Name));
+        Assert.Equal(["Accounts", "Usage and cost", "Conversations", "Agents", "Subscriptions", "Tools and skills", "Projects", "Settings"], Fits(window, model, "").Take(8).Select(l => l.Name));
         Assert.Equal("Ctrl+2", Fits(window, model, "usage and")[0].Keys);
         foreach (var row in model.Rows)
         {
@@ -357,13 +357,13 @@ public sealed partial class TokensWindowTests
             Assert.All(window.Page.CommandBindings.Cast<CommandBinding>().Select(b => (RoutedCommand)b.Command), c => Assert.All(c.InputGestures.OfType<KeyGesture>(), g => Assert.Contains(g.Key, new[] { Key.Escape, Key.A })));
         }
         Assert.Contains("Ctrl+K", listed);
-        Assert.Equal(("Alt+Up, Alt+Down", 9), (KeyList.Of(model)[1].Lines[^1].Keys, KeyList.Of(model)[1].Lines.Count));
-        Assert.Equal("Ctrl+7", KeyList.Of(model)[1].Lines[6].Keys);
+        Assert.Equal(("Alt+Up, Alt+Down", 10), (KeyList.Of(model)[1].Lines[^1].Keys, KeyList.Of(model)[1].Lines.Count));
+        Assert.Equal("Ctrl+8", KeyList.Of(model)[1].Lines[7].Keys);
         Assert.All(Enum.GetValues<KeyAction>(), a => Assert.Contains(model.Keys.Text(a), listed));
         Assert.Equal(Enum.GetValues<KeyAction>().Length, Enum.GetValues<KeyAction>().Select(model.Keys.Text).Distinct().Count());
         model.ShowConversations = false;
         Assert.Equal(window.PlacesNow.Select(p => p.Keys), KeyList.Of(model)[1].Lines.SkipLast(2).Select(l => l.Keys));
-        Assert.Equal("Ctrl+5", window.PlacesNow[^1].Keys);
+        Assert.Equal("Ctrl+6", window.PlacesNow[^1].Keys);
         // What can't be used now isn't there.
         Assert.Equal(["Everywhere in the window", "Pages of the menu"], KeyList.Of(new MainModel(new DemoBackend()) { ShowConversations = false }).Select(g => g.Name));
         Assert.Equal(["Everywhere in the window", "Pages of the menu", "Accounts"], KeyList.Of(model).Select(g => g.Name));

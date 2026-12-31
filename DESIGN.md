@@ -14,6 +14,7 @@ Decide the place before building. A feature without a fitting group gets a new g
 | **Agents** | Sessions that are open now, answering them, those that stopped in the middle, and what ended ones left running |
 | **Subscriptions** | The person's own list of plans and payments |
 | **Tools and skills** | What the assistants of all accounts work with: connected tools, skills, commands, helper agents, plugins, hooks, instructions and memory. One line for a thing, whichever accounts have it, and what can be done with it beside each account in the pane |
+| **Projects** | The project folders of all accounts: names, groups and colours for them, what opens one, and which accounts worked there |
 | **Settings** | Choices that are made once, in categories. **Storage** there shows what takes the space and frees it, as Windows' own settings do. **Backup and reset** beside it saves the choices and the list of accounts, puts them back, keeps them the same on several PCs, and starts again: harmless things first, erasing everything last. **How to use OmniGraft** has the first steps and the help. **Help and about** is the last category: the health check, the log, reporting a problem, the version, the source, the licence and credits |
 | **Mini window** | A few limits that stay on screen beside other programs, in one of two forms: a small window, or rings at an edge of the screen. Nothing to do there but choose them |
 | **Widgets** | One thing each on the desktop, behind all other windows: the lowest limits, all limits of an account, one figure, or the past of a limit. As many as the person adds, none at first |
@@ -246,7 +247,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 
 ## Keyboard, screen reader and movement
 
-- Everything works with the keyboard. Without a choice of the person, Ctrl+1 to Ctrl+6 open the places of the menu by where they stand in it, Ctrl+Plus, Ctrl+Minus and Ctrl+0 zoom, F5 reads again, Ctrl+F goes to the search of the page, Ctrl+K opens the palette, F1 opens the help about the page, Ctrl+Shift+C copies the newest message and then the next, Escape clears a search or closes what was opened last.
+- Everything works with the keyboard. Without a choice of the person, Ctrl+1 to Ctrl+8 open the places of the menu by where they stand in it, Ctrl+Plus, Ctrl+Minus and Ctrl+0 zoom, F5 reads again, Ctrl+F goes to the search of the page, Ctrl+K opens the palette, F1 opens the help about the page, Ctrl+Shift+C copies the newest message and then the next, Escape clears a search or closes what was opened last.
 - People change the keys in the list of keyboard shortcuts itself, never in a second place. A new key is a `KeyAction` in `AppKeys`, with a line in `KeyList`. Only keys that Windows, a text box or a screen reader relies on are fixed, such as Ctrl+A for all, and those of the zoom, and those stand in the list without a button.
 - The number of a page follows the menu (`MenuPages.InMenu`), so one that is hidden has none. A key that the person chose for a page stays with it, wherever it stands and also while it is hidden.
 - `ZoomKeys` finds plus and minus on every keyboard, also on the row of numbers. A key that already does something in the window goes before it, and the list and the setting then name the number pad.

@@ -7,7 +7,7 @@ namespace OmniGraft.App;
 internal enum KeyAction
 {
     Palette, Names, Find, Refresh, CopyMessage, AddAccount,
-    Accounts, Usage, Conversations, Agents, Subscriptions, Tools, Settings,
+    Accounts, Usage, Conversations, Agents, Subscriptions, Tools, Projects, Settings,
     NextPlace, PreviousPlace, PreviousMessage, NextMessage, Help,
 }
 

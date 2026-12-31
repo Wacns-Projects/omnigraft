@@ -141,14 +141,14 @@ public sealed class KeysTests : IDisposable
         var keys = new AppKeys(settings, () => { });
         MenuPages.Move(settings, Place.Subscriptions, Place.Accounts, after: true);
         settings.HiddenPages = ["Usage"];
-        Assert.Equal([KeyAction.Accounts, KeyAction.Subscriptions, KeyAction.Conversations, KeyAction.Agents, KeyAction.Tools, KeyAction.Settings, KeyAction.Usage], keys.Pages);
-        Assert.Equal(["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6", ""], keys.Pages.Select(keys.Text));
+        Assert.Equal([KeyAction.Accounts, KeyAction.Subscriptions, KeyAction.Conversations, KeyAction.Agents, KeyAction.Tools, KeyAction.Projects, KeyAction.Settings, KeyAction.Usage], keys.Pages);
+        Assert.Equal(["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", "Ctrl+6", "Ctrl+7", ""], keys.Pages.Select(keys.Text));
         Assert.Equal((null, "", true, false), (keys.Original(KeyAction.Usage), keys.WhyNone(KeyAction.Usage), keys.IsHiddenPage(KeyAction.Usage), keys.IsHiddenPage(KeyAction.Palette)));
         // The number that a hidden page had is free for it, and it has no other.
-        Assert.Null(keys.Choose(KeyAction.Usage, Read("Ctrl+7")));
+        Assert.Null(keys.Choose(KeyAction.Usage, Read("Ctrl+8")));
         Assert.Null(keys.Choose(KeyAction.Agents, Read("F7")));
         MenuPages.Move(settings, Place.Agents, Place.Accounts, after: false);
-        Assert.Equal(("Ctrl+7", "F7", "Ctrl+2"), (keys.Text(KeyAction.Usage), keys.Text(KeyAction.Agents), keys.Text(KeyAction.Accounts)));
+        Assert.Equal(("Ctrl+8", "F7", "Ctrl+2"), (keys.Text(KeyAction.Usage), keys.Text(KeyAction.Agents), keys.Text(KeyAction.Accounts)));
         Assert.Null(keys.GoBack(KeyAction.Usage));
         Assert.Equal((false, ""), (keys.IsChanged(KeyAction.Usage), keys.Text(KeyAction.Usage)));
         settings.HiddenPages = [];
@@ -174,7 +174,7 @@ public sealed class KeysTests : IDisposable
         // The number is that of the page that is there now.
         Assert.True(await Press(window, "Ctrl+2"));
         Assert.IsType<ChatsPage>(window.Page);
-        Assert.False(await Press(window, "Ctrl+7"));
+        Assert.False(await Press(window, "Ctrl+8"));
 
         Assert.Null(model.Keys.Choose(KeyAction.Subscriptions, Read("F7")));
         window.HidePlace(Line(Place.Subscriptions));
@@ -217,19 +217,19 @@ public sealed class KeysTests : IDisposable
     {
         var settings = new Settings { ShowConversations = false };
         var keys = new AppKeys(settings, () => { });
-        Assert.Equal("Ctrl+5", keys.Text(KeyAction.Settings));
+        Assert.Equal("Ctrl+6", keys.Text(KeyAction.Settings));
         Assert.Equal("", keys.Text(KeyAction.Agents));
-        Assert.Null(keys.Choose(KeyAction.Palette, Read("Ctrl+7")));
+        Assert.Null(keys.Choose(KeyAction.Palette, Read("Ctrl+8")));
         Assert.Null(keys.Choose(KeyAction.Find, Read("F3")));
         settings.ShowConversations = true;
-        Assert.Equal(("Ctrl+7", "", "F3", "", "Ctrl+4"), (keys.Text(KeyAction.Palette), keys.Text(KeyAction.Settings), keys.Text(KeyAction.Find), keys.Text(KeyAction.NextPlace), keys.Text(KeyAction.Agents)));
-        Assert.Equal("Ctrl+7 already does this in OmniGraft: Go somewhere or do something by typing it.", keys.WhyNone(KeyAction.Settings));
+        Assert.Equal(("Ctrl+8", "", "F3", "", "Ctrl+4"), (keys.Text(KeyAction.Palette), keys.Text(KeyAction.Settings), keys.Text(KeyAction.Find), keys.Text(KeyAction.NextPlace), keys.Text(KeyAction.Agents)));
+        Assert.Equal("Ctrl+8 already does this in OmniGraft: Go somewhere or do something by typing it.", keys.WhyNone(KeyAction.Settings));
 
         // Also when the other one stands before it in the menu.
         (settings.ShowConversations, _) = (false, settings.Keys.Remove("Palette"));
-        Assert.Null(keys.Choose(KeyAction.Settings, Read("Ctrl+6")));
+        Assert.Null(keys.Choose(KeyAction.Settings, Read("Ctrl+7")));
         settings.ShowConversations = true;
-        Assert.Equal(("Ctrl+6", ""), (keys.Text(KeyAction.Settings), keys.Text(KeyAction.Tools)));
+        Assert.Equal(("Ctrl+7", ""), (keys.Text(KeyAction.Settings), keys.Text(KeyAction.Projects)));
     }
 
     [Fact]
@@ -237,11 +237,11 @@ public sealed class KeysTests : IDisposable
     {
         var settings = new Settings { ShowConversations = false };
         var keys = new AppKeys(settings, () => { });
-        Assert.Null(keys.Choose(KeyAction.Settings, Read("Ctrl+7")));
+        Assert.Null(keys.Choose(KeyAction.Settings, Read("Ctrl+8")));
         settings.ShowConversations = true;
         Assert.True(keys.AnyChanged);
         Assert.Null(keys.GoBack(KeyAction.Settings));
-        Assert.Equal((false, "Ctrl+7"), (keys.AnyChanged, keys.Text(KeyAction.Settings)));
+        Assert.Equal((false, "Ctrl+8"), (keys.AnyChanged, keys.Text(KeyAction.Settings)));
     }
 
     [Fact]
@@ -400,7 +400,7 @@ public sealed class KeysTests : IDisposable
         model.HideNames = true;
         // It finds them while they are the original ones.
         var found = Seen().SelectMany(t => pattern.Matches(t)).Select(m => m.Value).Distinct().ToList();
-        foreach (var key in new[] { "Ctrl+K", "Ctrl+Shift+H", "Ctrl+Shift+C", "Ctrl+F", "F5", "Ctrl+N", "Ctrl+1", "Ctrl+7" }) Assert.Contains(key, found);
+        foreach (var key in new[] { "Ctrl+K", "Ctrl+Shift+H", "Ctrl+Shift+C", "Ctrl+F", "F5", "Ctrl+N", "Ctrl+1", "Ctrl+8" }) Assert.Contains(key, found);
 
         for (var i = 0; i < actions.Length; i++) Assert.Null(model.Keys.Choose(actions[i], Read($"Ctrl+Shift+F{(i < 5 ? i + 5 : i + 6)}")));
         await Settle(window);

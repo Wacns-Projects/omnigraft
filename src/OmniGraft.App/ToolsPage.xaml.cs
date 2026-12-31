@@ -29,6 +29,7 @@ internal partial class ToolsPage : AppPage
         Root.SizeChanged += (_, _) => Fit();
         FilterButton.Checked += (_, _) => Fit();
         FilterButton.Unchecked += (_, _) => Fit();
+        SearchBox.IsKeyboardFocusWithinChanged += (_, _) => Fit();
         model.PropertyChanged += (_, _) => Fit();
         // They can have changed in the app meanwhile, or accounts were added.
         IsVisibleChanged += async (_, _) => { if (IsVisible && !model.IsBusy) await model.ReadAsync(); };
@@ -46,9 +47,10 @@ internal partial class ToolsPage : AppPage
         Grid.SetRowSpan(Pane, isBeside ? 2 : 1);
         (Pane.Width, Pane.BorderThickness) = isBeside ? (360, new Thickness(1, 0, 0, 0)) : (double.NaN, new Thickness(0, 1, 0, 0));
         (Bar.MaxHeight, PaneBody.Margin) = isBeside ? (double.PositiveInfinity, new Thickness(20, 18, 20, 20)) : (height * (isShort ? 0.34 : 0.42), isShort ? new Thickness(24, 8, 24, 8) : new Thickness(24, 12, 24, 12));
-        // The list needs the lines of the boxes that are rarely used.
-        FilterButton.Visibility = IsNarrow ? Visibility.Visible : Visibility.Collapsed;
+        // The list needs the lines of the boxes that are rarely used. With much larger text also that of the search.
+        FilterButton.Visibility = IsNarrow || isShort ? Visibility.Visible : Visibility.Collapsed;
         AccountPart.Visibility = KindPart.Visibility = IsNarrow && FilterButton.IsChecked != true && !model.IsFiltered ? Visibility.Collapsed : Visibility.Visible;
+        Boxes.Visibility = isShort && FilterButton.IsChecked != true && !model.IsFiltered && model.Search.Length == 0 && model.HasSelected && !SearchBox.IsKeyboardFocusWithin ? Visibility.Collapsed : Visibility.Visible;
         SearchBox.Width = Math.Clamp(width - 100, 90, 190);
         (Header.Margin, TitleText.FontSize) = isShort ? (new Thickness(24, 8, 24, 6), 18) : (new Thickness(24, 18, 24, 14), 24);
         // Under the title when they don't fit beside it.
@@ -69,7 +71,7 @@ internal partial class ToolsPage : AppPage
         if (List.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item) GiveKeyboard(item);
     }
 
-    private void Find(object sender, ExecutedRoutedEventArgs e) { SearchBox.Focus(); SearchBox.SelectAll(); }
+    private void Find(object sender, ExecutedRoutedEventArgs e) { Boxes.Visibility = Visibility.Visible; SearchBox.Focus(); SearchBox.SelectAll(); }
     private async void Refresh(object sender, ExecutedRoutedEventArgs e) { if (model.IsBusy) return; await model.ReadAsync(); if (IsActive) MainWindow.Announce(StatusText); }
 
     private static ToolPlace Of(object sender) => (ToolPlace)((FrameworkElement)sender).DataContext;

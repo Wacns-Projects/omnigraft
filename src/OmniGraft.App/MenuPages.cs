@@ -10,11 +10,11 @@ internal static class MenuPages
     public static string Label(Place page) => page switch
     {
         Place.Accounts => Phrase.Of("Accounts"), Place.Usage => Phrase.Of("Usage and cost"), Place.Conversations => Phrase.Of("Conversations"),
-        Place.Agents => Phrase.Of("Agents"), Place.Subscriptions => Phrase.Of("Subscriptions"), Place.Tools => Phrase.Of("Tools and skills"), _ => Phrase.Of("Settings"),
+        Place.Agents => Phrase.Of("Agents"), Place.Subscriptions => Phrase.Of("Subscriptions"), Place.Tools => Phrase.Of("Tools and skills"), Place.Projects => Phrase.Of("Projects"), _ => Phrase.Of("Settings"),
     };
     public static string Icon(Place page) => page switch
     {
-        Place.Accounts => "\uE716", Place.Usage => "\uE9D9", Place.Conversations => "\uE8BD", Place.Agents => "\uE99A", Place.Subscriptions => "\uE8C7", Place.Tools => "\uE90F", _ => "\uE713",
+        Place.Accounts => "\uE716", Place.Usage => "\uE9D9", Place.Conversations => "\uE8BD", Place.Agents => "\uE99A", Place.Subscriptions => "\uE8C7", Place.Tools => "\uE90F", Place.Projects => "\uE8F4", _ => "\uE713",
     };
 
     public static KeyAction KeyOf(Place page) => Enum.Parse<KeyAction>(page.ToString());

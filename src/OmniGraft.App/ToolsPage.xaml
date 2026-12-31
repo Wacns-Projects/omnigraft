@@ -62,7 +62,7 @@
     <DockPanel>
       <DockPanel x:Name="Header" DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
         <WrapPanel x:Name="Buttons" DockPanel.Dock="Right" VerticalAlignment="Center">
-          <ToggleButton x:Name="FilterButton" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Account and Show" AutomationProperties.Name="Filter">
+          <ToggleButton x:Name="FilterButton" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Search and choices" AutomationProperties.Name="Filter">
             <TextBlock Text="&#xE71C;" Style="{StaticResource Glyph}" />
           </ToggleButton>
           <Button x:Name="RefreshButton" Command="local:AppCommands.Refresh" Margin="0,0,8,0" local:KeyTip.For="Refresh" local:KeyTip.Text="Look again" AutomationProperties.Name="Refresh the list">

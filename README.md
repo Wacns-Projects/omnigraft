@@ -437,6 +437,8 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   **Resume in a terminal** starts the tool's own command, which works with its service as usual and adds to the conversation.
 - The subscriptions you type in are kept as plain text in `.omnigraft\subscriptions.json`: names, prices,
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.
+- The names, groups and colours you give project folders, and the editor you choose, are kept as plain text in
+  `.omnigraft\project-list.json`. Nothing is written into the folders.
 - A picture of your usage holds no account names, emails, projects or folders. It is saved only
   where you choose, or copied to the clipboard, and OmniGraft sends it nowhere.
 - If you connect Claude or Codex to OmniGraft, they send the figures they look up to their makers. It is off until you

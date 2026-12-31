@@ -63,6 +63,8 @@ times, models and sums. OmniGraft gives it no account ID, folder, project, conve
 can't get more than that. A name you typed is given as it is, so don't put anything in it that they shouldn't know. A name that OmniGraft made from an email address, or that may
 have been made from one before 0.6.1, is given as a number until you rename the account. The window lists the names as they are sent.
 
+The editor chosen on the **Projects** page is started with your rights when you press its button, with only the folder as its argument. It is kept in `.omnigraft\project-list.json`, which a program running as your Windows user could change.
+
 **Settings > Notifications > Program…** starts a program you chose, with your rights. It can be chosen only there, but it is kept in
 `.omnigraft\settings.json`, which a program running as your Windows user could change.
 

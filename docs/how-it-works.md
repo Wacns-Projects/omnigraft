@@ -25,6 +25,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       chosen-programs.json                the programs and settings folders you chose yourself, only if you choose one
       lock.json                           how OmniGraft is unlocked, only if you lock it. A password isn’t in it, only what it can be checked with
       projects.json                       which folders are tied to which accounts, only if you tie one
+      project-list.json                   the names, groups and colours you gave project folders, and the editor you chose, only if you did
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
       open-accounts.json                  which accounts have their app open, only if they should open again after a restart
@@ -702,7 +703,7 @@ or its title bar can’t be reached, does it move: to the screen that had most o
 With more than one screen, **Screen the window opens on** (**Settings > Windows and updates > Window and icon**) has it open on the main screen or on one you choose: in its middle, or where it was if that is on this screen. That counts each time the window opens after it was closed or hidden; a minimized one comes back where it was.
 The choice is kept as for the rings above. While that screen is gone, the window opens on one that is there.
 
-**Usage and cost**, **Conversations**, **Agents**, **Subscriptions** and **Tools and skills** can each be opened **in a window of their own**: right-click the page in the menu, press Ctrl+Enter on it, or type its name after Ctrl+K. The page itself moves there, so nothing is read twice, and the main window says where it is.
+**Usage and cost**, **Conversations**, **Agents**, **Subscriptions**, **Tools and skills** and **Projects** can each be opened **in a window of their own**: right-click the page in the menu, press Ctrl+Enter on it, or type its name after Ctrl+K. The page itself moves there, so nothing is read twice, and the main window says where it is.
 Closing its window brings the page back. These windows stay open when you close the main one to the clock, and close when OmniGraft quits. `settings.json` keeps their places and which were open, and those come back once the main window is shown. If your settings couldn't be read at the start, none of that is saved until you open OmniGraft again.
 Messages of OmniGraft also show there while you use that window. While a dialog is open, a notification you click shows its page once the dialog is closed.
 
@@ -1265,6 +1266,16 @@ names again.
 - **Add…** takes a connected tool as its maker gives it: a command, an address, or the lines in `{ }` for Claude. Keys are written into the app's own file as plain text, because the app looks for them there. A skill is copied from a folder with a `SKILL.md`.
 - **Removing:** files and folders go to the Recycle Bin. A connected tool can be put back while the page is open and no other change was made.
 - **Test** starts a connected tool with your rights, or calls its address with its keys, as the app does in each session. It asks what the tool offers and ends it again after a minute at most. OmniGraft uses none of what is offered.
+
+## Projects
+
+**Projects** lists every folder that an assistant of any account worked in, together with folders you tied to an account and those you added yourself. Copies of a project that agents work in (`.claude\worktrees`) count for the project. While conversations are turned off in **Settings**, OmniGraft doesn't read them for this either, and only tied and added folders are listed.
+
+- **Open in …** starts your editor with the folder. OmniGraft looks for well-known editors, such as Visual Studio Code, Cursor, Visual Studio and those of JetBrains, in the places they install themselves to. **Another program…** takes any `.exe`. The choice counts for all folders.
+- **Show in Explorer** opens the folder, and **Open terminal** beside an account opens a terminal in it as that account.
+- **Tie to this account** is the same as `omnigraft project`: `omnigraft run` then uses this account in the folder when you name none.
+- **Name and group…** changes only how the folder stands in this list, with a colour if you like. Nothing is written into the folder, and it isn't renamed. **Hide from the list** deletes nothing either; **Show: Hidden** has it again.
+- **A folder that isn't found** was moved, renamed or deleted, or its drive isn't connected. **Choose where it is now…** gives its name, group and tied accounts to the new folder and counts its conversations there. The conversations themselves aren't changed, so the app may still look for them under the old folder.
 
 ## Where the files of an account are
 
