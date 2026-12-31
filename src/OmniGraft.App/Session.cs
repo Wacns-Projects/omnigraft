@@ -34,7 +34,7 @@ internal sealed class Session
         if (model.Scene is not null) DemoProcess.WhenAsked(() => app.Dispatcher.BeginInvoke(Quit));
         model.Lock.ShowMain = Show;
         model.Lock.Start();
-        System.Windows.Input.InputManager.Current.PreProcessInput += (_, e) => { if (e.StagingItem.Input is System.Windows.Input.KeyEventArgs or System.Windows.Input.MouseEventArgs && HasMoved(e.StagingItem.Input)) model.Lock.LastUse = DateTime.UtcNow; };
+        System.Windows.Input.InputManager.Current.PreProcessInput += (_, e) => { if (e.StagingItem.Input is System.Windows.Input.KeyEventArgs or System.Windows.Input.MouseEventArgs && IsUse(e.StagingItem.Input)) model.Lock.LastUse = DateTime.UtcNow; };
         Every(TimeSpan.FromSeconds(20), () => { model.Lock.LookAtTime(DateTime.UtcNow); return Task.CompletedTask; });
         keeper = new(window, model) { HasIcon = () => model.ShowsTrayIcon && tray!.IsThere };
         window.ComeBackTo(model.Settings.LastPage);
@@ -314,9 +314,9 @@ internal sealed class Session
 
     /// For whoever chooses it. A restart that something else needs was agreed to before.
     /// Windows and WPF tell of a move also when something under a still mouse changes, such as a limit.
-    private bool HasMoved(System.Windows.Input.InputEventArgs input)
+    private bool IsUse(System.Windows.Input.InputEventArgs input)
     {
-        if (input is System.Windows.Input.MouseButtonEventArgs or System.Windows.Input.MouseWheelEventArgs) return true;
+        if (input is System.Windows.Input.KeyEventArgs or System.Windows.Input.MouseButtonEventArgs or System.Windows.Input.MouseWheelEventArgs) return true;
         var at = System.Windows.Forms.Cursor.Position;
         if (at == mouse) return false;
         mouse = at;

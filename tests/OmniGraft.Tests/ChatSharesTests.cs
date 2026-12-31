@@ -195,6 +195,24 @@ public sealed class ChatSharesTests : IDisposable, ICodexThreads
     }
 
     [Fact]
+    public void A_conversation_that_became_two_reaches_the_third_account_at_once()
+    {
+        var (a, b) = Pair();
+        var c = Made("c");
+        all = [a, b, c];
+        Say(a, Message(One, "1", "Fix it"));
+        Closed();
+        Shares.Begin([a, b], all, default);
+        Shares.Begin([b, c], all, default);
+        Say(a, Message(One, "2", "This way"));
+        Say(b, Message(One, "3", "That way"));
+        Assert.Equal(1, Shares.Bring(a, all, default).Split);
+        Assert.All(all, one => Assert.Equal(2, Chats(one).Count));
+        Assert.False(Shares.IsDue(c, all));
+        Assert.True(Shares.Bring(c, all, default).IsNothing);
+    }
+
+    [Fact]
     public void The_list_of_the_Claude_app_is_shared_while_it_is_closed()
     {
         var (a, b) = Pair();

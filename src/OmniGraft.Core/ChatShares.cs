@@ -136,6 +136,8 @@ public sealed class ChatShares
             try
             {
                 result += Records(its, accounts, cancel);
+                // The new conversation of a split is only in two accounts so far, and the others get it too.
+                if (result.Split > 0) result += Records(its, accounts, cancel);
                 if (share.App == Provider.Claude) result += Lists(its, cancel);
                 if (share.App == Provider.ChatGpt) ProjectOrder.Share([.. its.Select(m => m.Account)], isOpen);
                 // One that waits is looked at again the next time.
