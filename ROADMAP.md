@@ -108,7 +108,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.51 | Links that open the right Antigravity | Done |
 | 0.7.52 | Links that open the right ChatGPT and Claude Code | Done |
 | 0.8 | The app itself, your accounts and closer looks | Done |
-| 0.9 | Tools, providers and remote access | 51 |
+| 0.9 | Tools, providers and remote access | 53 |
 | 0.10 | Usage windows and resets | 5 |
 | 0.11 | Switching the usual login | 11 |
 | 0.12 | Sharing usage between accounts | 19 |
@@ -903,7 +903,7 @@ Ideas from tools for Kimi and Grok. They are planned for every app that allows t
 
 ### Left from 0.8
 
-These wait for something outside OmniGraft, such as a certificate, a review or an official way into another app.
+Most of these wait for something outside OmniGraft, such as a certificate, a review or an official way into another app.
 
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
@@ -917,6 +917,8 @@ These wait for something outside OmniGraft, such as a certificate, a review or a
 - [ ] **Limit and conversations of Grok Bot**: Shows what the Grok Bot app keeps on this PC, with its age. By what other public tools describe, that is the weekly limit and only the newest part of each conversation; the rest is with xAI.
 - [ ] **Sync settings through S3**: The same as with WebDAV, for storage that speaks S3.
 - [ ] **Trust score of your address**: Shows beside your public address how services rate it, once there is a source that can be trusted with it.
+- [ ] **Starting permissions for Antigravity**: Chooses what an account of Antigravity may do without asking when it starts, beside the language, layout and keys it can take already.
+- [ ] **Accounts from CC Switch and Cockpit Tools**: Adds the accounts saved in these two as well.
 
 ## About versions 0.10 to 0.13
 
