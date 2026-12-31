@@ -20,14 +20,15 @@
 <meta name="twitter:card" content="summary_large_image">
 <style>
 :root{
-  --page:#fff; --ink:#17332b; --soft:#486058; --pine:#1f6b58; --on-pine:#fff; --sage:#dcebe4; --line:#b9cdc4; --link:#175a49;
+  --page:#fff; --ink:#17332b; --soft:#486058; --pine:#1f6b58; --on-pine:#fff; --sage:#dcebe4; --line:#b9cdc4; --link:#175a49; --win:#fff; --pine-deep:#185545; --out:cubic-bezier(.16,1,.3,1);
   --gap:clamp(1rem,3vw,2.5rem);
 }
 @media (prefers-color-scheme:dark){:root{
-  --page:#14231e; --ink:#eaf3ef; --soft:#b0c5bc; --pine:#2a7d67; --on-pine:#fff; --sage:#24382f; --line:#3f574d; --link:#8fd9c1;
+  --page:#14231e; --ink:#eaf3ef; --soft:#b0c5bc; --pine:#2a7d67; --on-pine:#fff; --sage:#24382f; --line:#3f574d; --link:#8fd9c1; --win:#101b17; --pine-deep:#236a57;
 }}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+::selection{background:var(--pine);color:var(--on-pine)}
+html{accent-color:var(--pine);scrollbar-color:var(--soft) var(--page);interpolate-size:allow-keywords;-webkit-text-size-adjust:100%;scroll-behavior:smooth}
 body{margin:0;background:var(--page);color:var(--ink);font:1.125rem/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
 .wrap{max-width:72rem;margin-inline:auto;padding-inline:var(--gap)}
 a{color:var(--link);text-underline-offset:.18em}
@@ -43,39 +44,124 @@ p{margin:0;max-width:62ch;text-wrap:pretty}
 .name{display:flex;align-items:center;gap:.6rem;font-weight:650;font-size:1.25rem;margin-right:auto}
 .name img{width:2rem;height:2rem}
 
-/* The headline runs over both panes and closes under them. */
-.graft{display:grid;grid-template-columns:1fr 1fr;font-weight:650;letter-spacing:-.025em;font-size:clamp(1.6rem,5vw,3.75rem);line-height:1.06}
-.pane{padding:clamp(1.1rem,3.4vw,2.75rem) var(--gap) clamp(2.5rem,8vw,6rem)}
-.work{background:var(--pine);color:var(--on-pine);padding-left:max(var(--gap),calc((100vw - 72rem)/2 + var(--gap)))}
-.own{background:var(--sage);padding-right:max(var(--gap),calc((100vw - 72rem)/2 + var(--gap)))}
-.both{grid-column:1/-1;padding-block:clamp(1.25rem,3vw,2.25rem) 0;padding-inline:max(var(--gap),calc((100vw - 72rem)/2 + var(--gap)))}
-
-.start{display:grid;gap:1.5rem;padding-block:1.25rem 4.5rem}
-.start>p{font-size:1.25rem}
-.get{display:inline-block;background:var(--pine);color:var(--on-pine);font-weight:650;font-size:1.25rem;padding:.8rem 1.6rem;border-radius:6px;text-decoration:none}
-.get:hover{text-decoration:underline}
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:1.5rem clamp(1.5rem,5vw,4.5rem);align-items:end;padding-block:clamp(1rem,3vw,2.25rem) clamp(1.5rem,3vw,2.25rem)}
+h1{font-size:clamp(2.3rem,5.2vw,4.25rem);font-weight:650;letter-spacing:-.03em;line-height:1.05}
+.hero p{font-size:1.2rem}
+.get{display:inline-block;background:var(--pine);color:var(--on-pine);font-weight:650;font-size:1.25rem;padding:.8rem 1.6rem;border-radius:6px;text-decoration:none;transition:transform .16s var(--out),background-color .16s}
+.get:hover{background:var(--pine-deep)}
+.get:active{transform:scale(.97)}
 .small{font-size:1rem;color:var(--soft)}
 .small a{color:inherit}
-.start .small{margin-top:.75rem}
+.hero .get{margin-top:1.25rem}
+.hero .small{font-size:1rem;margin-top:.7rem}
+
+/* The demo: one desktop. A second pane is grafted on, with the second account in it. Only CSS: the two radio buttons pick the story. */
+.demo{position:relative;margin:0}
+.pick{position:absolute;opacity:0;width:1px;height:1px}
+.switch{display:flex;flex-wrap:wrap;gap:.25rem;width:fit-content;margin:0 auto 1.1rem;padding:.25rem;background:var(--sage);border-radius:10px}
+.switch label{padding:.45rem 1.1rem;border-radius:7px;font-weight:600;font-size:1.05rem;cursor:pointer;transition:background-color .2s,color .2s}
+.switch label:active{opacity:.75}
+#with:checked~.switch [for=with],#without:checked~.switch [for=without]{background:var(--pine);color:var(--on-pine)}
+#with:focus-visible~.switch [for=with],#without:focus-visible~.switch [for=without]{outline:3px solid var(--link);outline-offset:3px}
+.desk{--x:100%;--y:0;--cx:50%;--cy:0;position:relative;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;background:var(--pine);height:clamp(24rem,36vw,30rem);padding-bottom:3.25rem}
+.half{display:grid;place-items:center;padding:1.25rem clamp(1rem,3vw,2.5rem);min-width:0}
+.half.b{background:var(--sage)}
+.win{width:min(100%,30rem);outline:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:9px;overflow:hidden;box-shadow:0 18px 40px -14px rgb(6 24 18/.5),0 3px 9px rgb(6 24 18/.16)}
+.bar{display:flex;align-items:center;gap:.6rem;padding:.55rem .8rem;border-bottom:1px solid var(--line);font-size:1rem;font-weight:600}
+.bar svg{margin-left:auto;width:3.4rem;height:.75rem;fill:none;stroke:var(--soft);stroke-width:1.2}
+.tag{display:grid;place-items:center;flex:none;width:1.55rem;height:1.55rem;border-radius:5px;font-size:.95rem;font-weight:700;background:var(--pine);color:var(--on-pine)}
+.tag.p{background:var(--ink);color:var(--page)}
+.chat{display:grid;gap:.8rem;align-content:center;min-height:clamp(9.5rem,15vw,12rem);padding:1.1rem 1.1rem 1.3rem;font-size:1.05rem;line-height:1.45}
+.chat .me{justify-self:end;background:var(--sage);border-radius:12px 12px 3px 12px;padding:.5rem .85rem}
+.task{position:absolute;inset:auto 0 0;height:3.25rem;display:flex;justify-content:center;align-items:center;gap:.6rem;background:var(--win);border-top:1px solid var(--line)}
+.task .tag{width:2.1rem;height:2.1rem;font-size:1.15rem;position:relative}
+.task .tag::after{content:"";position:absolute;inset:auto .55rem -.4rem;height:3px;border-radius:2px;background:var(--link)}
+.alone{display:none;grid-column:1/-1}
+.scene{display:grid}
+.scene>*{grid-area:1/1}
+.sign{align-content:center;justify-items:center;text-align:center;gap:.65rem}
+.code{display:flex;gap:.4rem;font-variant-numeric:tabular-nums}
+.code i{font-style:normal;font-weight:650;width:2rem;line-height:2.3rem;border:1px solid var(--soft);border-radius:5px}
+.says{display:none;margin:1rem auto 0;text-align:center;text-wrap:balance;padding-inline:var(--gap)}
+#with:checked~.yes,#without:checked~.no{display:block}
+#without:checked~.desk .half:not(.alone){display:none}
+#without:checked~.desk .task .p{visibility:hidden;margin-left:-2.7rem}
+#without:checked~.desk .alone{display:grid}
+/* At rest, and with reduced motion, this story stands still at the code. */
+.scene .one,.scene .two{visibility:hidden}
+
+@media (max-width:44rem){
+  .desk{--x:0;--y:100%;--cx:0;--cy:50%;grid-template-columns:1fr;grid-template-rows:1fr 1fr;height:35rem}
+  .half{padding-block:.75rem}
+  .chat{min-height:0}
+  .alone{grid-row:1/-1}
+  .alone .chat{min-height:12rem}
+}
+@media (prefers-reduced-motion:no-preference){
+  #with:checked~.desk .a{animation:aside .8s 1s var(--out) both}
+  #with:checked~.desk .b{animation:graft .8s 1s var(--out) both}
+  #with:checked~.desk .b .win{animation:open .6s 1.15s var(--out) both}
+  #with:checked~.desk .task .p{animation:pop .35s .7s var(--out) both}
+  #with:checked~.desk .a .it{animation:say .4s 2.3s var(--out) both}
+  #with:checked~.desk .b .it{animation:say .4s 2.55s var(--out) both}
+  #without:checked~.desk{animation:pine 5.2s both}
+  #without:checked~.desk .one{animation:one 5.2s both}
+  #without:checked~.desk .sign{animation:sign 5.2s both}
+  #without:checked~.desk .two{animation:two 5.2s both}
+  #without:checked~.desk .task .w{animation:gone 5.2s both}
+  #without:checked~.desk .task .p{animation:two 5.2s both}
+  #without:checked~.desk .code b{animation:type .1s calc(2.3s + var(--n)*.26s) both}
+}
+@keyframes aside{from{transform:translate(var(--cx),var(--cy))}}
+@keyframes graft{from{transform:translate(var(--x),var(--y))}}
+@keyframes open{from{opacity:0;transform:translateY(45%) scale(.6);filter:blur(6px)}}
+@keyframes pop{from{opacity:0;transform:scale(.5)}}
+@keyframes say{from{opacity:0;transform:translateY(.5rem)}}
+@keyframes type{from{opacity:0}}
+@keyframes pine{0%,84%{background-color:var(--pine)}92%,100%{background-color:var(--sage)}}
+@keyframes one{0%,22%{visibility:visible;opacity:1}28%,100%{visibility:hidden;opacity:0}}
+@keyframes sign{0%,26%{visibility:hidden;opacity:0}32%,82%{visibility:visible;opacity:1}88%,100%{visibility:hidden;opacity:0}}
+@keyframes gone{0%,82%{visibility:visible;opacity:1}88%,100%{visibility:hidden;opacity:0}}
+@keyframes two{0%,86%{visibility:hidden;opacity:0}93%,100%{visibility:visible;opacity:1}}
 
 section{padding-block:clamp(2.75rem,6vw,5rem)}
 .steps{list-style:none;counter-reset:s;margin:2rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:2rem 2.5rem}
-.steps li{counter-increment:s;border-top:4px solid var(--pine);padding-top:1rem}
+.steps li{counter-increment:s;position:relative;padding-top:1.25rem}
+.steps li::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:var(--pine);transform-origin:left}
+/* The line runs from step to step while the steps scroll in. */
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
+  .steps{view-timeline:--steps}
+  .steps li::before{animation:run linear both;animation-timeline:--steps;animation-range:entry 20% entry 80%}
+  .steps li:nth-child(2)::before{animation-range:entry 80% cover 38%}
+  .steps li:nth-child(3)::before{animation-range:cover 38% cover 48%}
+}}
+@keyframes run{from{transform:scaleX(0)}}
 .steps h3{font-size:1.35rem;margin-bottom:.4rem}
 .steps h3::before{content:counter(s) ". "}
 .after{margin-top:2rem}
 
 .more{background:var(--sage)}
-.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:2.5rem;align-items:start}
-.pair img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:8px}
-.pair dl{margin:1.5rem 0 0}
-dt{font-weight:650}
-dd{margin:0 0 1.1rem;max-width:56ch}
+.look{position:relative;display:flex;flex-wrap:wrap;gap:1.5rem clamp(1.5rem,4vw,3rem);align-items:center}
+.look h2{flex:0 0 100%}
+.tabs{display:grid;gap:.5rem;flex:1 1 18rem;min-width:min(100%,18rem)}
+.tabs label{display:block;padding:.85rem 1.1rem;border-radius:9px;cursor:pointer;transition:background-color .2s}
+.tabs label:hover{background:color-mix(in srgb,var(--page) 45%,transparent)}
+.tabs b{display:block;font-size:1.2rem;font-weight:650}
+.shots{flex:1.6 1 min(100%,28rem);min-width:0;display:grid;overflow:hidden;aspect-ratio:1512/1021;border-radius:9px;border:1px solid var(--line);background:var(--page)}
+.shots picture{grid-area:1/1;min-height:0;visibility:hidden;clip-path:inset(0 0 0 100%);transition:clip-path .5s var(--out),visibility 0s .5s}
+.shots img{display:block;width:100%;height:auto}
+#t1:checked~.tabs [for=t1],#t2:checked~.tabs [for=t2],#t3:checked~.tabs [for=t3]{background:var(--page)}
+#t1:focus-visible~.tabs [for=t1],#t2:focus-visible~.tabs [for=t2],#t3:focus-visible~.tabs [for=t3]{outline:3px solid var(--link);outline-offset:2px}
+#t1:checked~.shots .s1,#t2:checked~.shots .s2,#t3:checked~.shots .s3{visibility:visible;clip-path:inset(0);z-index:1;transition:clip-path .5s var(--out)}
+@media (max-width:52rem){.shots{order:1}.tabs{order:2}}
 
 .good{list-style:none;margin:2rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:2rem 2.5rem}
 .good h3{font-size:1.35rem;margin-bottom:.4rem}
 .ask{padding-top:0}
 
+details::details-content{block-size:0;overflow:clip;transition:block-size .3s var(--out),content-visibility .3s allow-discrete}
+details[open]::details-content{block-size:auto}
+summary:hover{color:var(--link)}
 details{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;font-weight:650;font-size:1.2rem;padding:1rem 0}
 details p{padding-bottom:1.25rem}
@@ -83,8 +169,8 @@ details p{padding-bottom:1.25rem}
 .end{display:grid;gap:1.25rem;justify-items:start}
 footer{box-shadow:inset 0 1px var(--line);padding-block:2rem 3rem}
 footer p+p{margin-top:.75rem}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-@media (forced-colors:active){.get,.pane{border:1px solid}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.shots picture,.get,details::details-content{transition:none!important}}
+@media (forced-colors:active){.get,.win,.switch label,.tabs label{border:1px solid}#with:checked~.switch [for=with],#without:checked~.switch [for=without],#t1:checked~.tabs [for=t1],#t2:checked~.tabs [for=t2],#t3:checked~.tabs [for=t3]{border:3px solid Highlight}}
 </style>
 </head>
 <body>
@@ -94,52 +180,73 @@ footer p+p{margin-top:.75rem}
   <nav aria-label="Main">
   <a href="#steps">How it works</a>
   <a href="#questions">Questions</a>
-  <a href="https://github.com/Wacns-Projects/omnigraft">Source code on GitHub</a>
+  <a href="https://github.com/Wacns-Projects/omnigraft">GitHub</a>
   </nav>
 </header>
 
 <main id="main">
-<h1 class="graft">
-  <span class="pane work">Your work account </span>
-  <span class="pane own">and your personal account, </span>
-  <span class="both">both open on one Windows PC.</span>
-</h1>
-
-<div class="wrap start">
-  <p>One Claude or ChatGPT account from work, and one of your own? OmniGraft opens the normal desktop app once for each. Every account has its own window, sign-in and taskbar button, so you don't sign out to change.</p>
+<div class="wrap hero">
+  <h1>Stop signing&nbsp;out to use your other account.</h1>
   <div>
+    <p>OmniGraft opens your work and your personal Claude or ChatGPT at the same time, each in its own window, on one Windows PC.</p>
     <a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download from GitHub</a>
-    <p class="small">Free, for 64-bit Windows 10 or 11. On GitHub, choose the file that ends in <b>win-x64-Setup.exe</b>, or <b>win-arm64-Setup.exe</b> for Windows 11 on ARM. Windows asks you to confirm it: <a href="#confirm">here is why</a>.</p>
+    <p class="small">Free and open source, for Windows 10 and 11.</p>
   </div>
 </div>
 
-<section class="wrap" aria-labelledby="steps" style="padding-top:0">
-  <h2 id="steps">Add your second account</h2>
+<div class="demo" role="group" aria-label="Changing accounts, without and with OmniGraft">
+  <input class="pick" type="radio" name="demo" id="without">
+  <input class="pick" type="radio" name="demo" id="with" checked>
+  <div class="switch"><label for="without">Without OmniGraft</label><label for="with">With OmniGraft</label></div>
+  <div class="desk" aria-hidden="true">
+    <div class="half a"><div class="win"><div class="bar"><span class="tag w">W</span>Claude: work<svg viewBox="0 0 54 12" aria-hidden="true"><path d="M2 6h9M23 2h8v8h-8zM43 2l8 8M51 2l-8 8"/></svg></div><div class="chat"><span class="me">Shorten the release notes.</span><span class="it">Done. The three changes that matter are on top.</span></div></div></div>
+    <div class="half b"><div class="win"><div class="bar"><span class="tag p">P</span>Claude: personal<svg viewBox="0 0 54 12" aria-hidden="true"><path d="M2 6h9M23 2h8v8h-8zM43 2l8 8M51 2l-8 8"/></svg></div><div class="chat"><span class="me">Plan our dinners for this week.</span><span class="it">Here are five, with one shopping list for all of them.</span></div></div></div>
+    <div class="half alone"><div class="win scene">
+      <div class="one"><div class="bar"><span class="tag w">W</span>Claude: work<svg viewBox="0 0 54 12" aria-hidden="true"><path d="M2 6h9M23 2h8v8h-8zM43 2l8 8M51 2l-8 8"/></svg></div><div class="chat"><span class="me">Shorten the release notes.</span><span class="it">Done. The three changes that matter are on top.</span></div></div>
+      <div class="sign chat"><b>Sign in again</b><span>Type the code from your email.</span><span class="code"><i><b style="--n:0">4</b></i><i><b style="--n:1">0</b></i><i><b style="--n:2">2</b></i><i><b style="--n:3">9</b></i><i><b style="--n:4">1</b></i><i><b style="--n:5">7</b></i></span></div>
+      <div class="two"><div class="bar"><span class="tag p">P</span>Claude: personal<svg viewBox="0 0 54 12" aria-hidden="true"><path d="M2 6h9M23 2h8v8h-8zM43 2l8 8M51 2l-8 8"/></svg></div><div class="chat"><span class="me">Plan our dinners for this week.</span><span class="it">Here are five, with one shopping list for all of them.</span></div></div>
+    </div></div>
+    <div class="task"><span class="tag w">W</span><span class="tag p">P</span></div>
+  </div>
+  <p class="says no">Sign out, wait for the code, sign in. Then all of it again to go back.</p>
+  <p class="says yes">Both accounts are open. Click the window you need.</p>
+</div>
+
+<section class="wrap" aria-labelledby="steps">
+  <h2 id="steps">Set it up once</h2>
   <ol class="steps">
-    <li><h3>Add it</h3><p>Install OmniGraft and choose <b>Add account</b>.</p></li>
-    <li><h3>Name it</h3><p>Pick Claude or ChatGPT and give the account a name, such as <b>work</b>.</p></li>
-    <li><h3>Sign in once</h3><p>Open it and sign in. For Claude, use your email address and the code it emails you, not Google or company sign-in.</p></li>
+    <li><h3>Install it</h3><p>On GitHub, choose the file that ends in <b>win-x64-Setup.exe</b>, or <b>win-arm64-Setup.exe</b> for Windows on ARM. Windows asks you to confirm it: <a href="#confirm">here is why</a>.</p></li>
+    <li><h3>Add your second account</h3><p>Choose <b>Add account</b>, pick Claude or ChatGPT, and give it a name, such as <b>work</b>.</p></li>
+    <li><h3>Sign in to it</h3><p>For Claude, use your email address and the code it emails you, not Google or company sign-in.</p></li>
   </ol>
   <p class="after">Signed in with the emailed code, the new account leaves the one you already use as it is. Does your work account need company sign-in? Then keep it as the account you already use, and add your personal one.</p>
 </section>
 
 <section class="more" aria-labelledby="more">
-  <div class="wrap pair">
-    <div>
-      <h2 id="more">What you see in one place</h2>
-      <dl>
-        <dt>Past conversations</dt>
-        <dd>Search what Claude Code and Codex keep on this PC, across all accounts, and resume one in a terminal. Chats on claude.ai and chatgpt.com aren't included.</dd>
-        <dt>Your tokens</dt>
-        <dd>See what Claude Code and Codex used on this PC, by day, account, model or project, with an estimate at API prices.</dd>
-        <dt>Who waits for you</dt>
-        <dd>See which sessions are working, have finished or need an answer.</dd>
-      </dl>
+  <div class="wrap look" role="group" aria-labelledby="more">
+    <h2 id="more">Which account was that conversation in?</h2>
+    <input class="pick" type="radio" name="look" id="t1" checked>
+    <input class="pick" type="radio" name="look" id="t2">
+    <input class="pick" type="radio" name="look" id="t3">
+    <div class="tabs">
+      <label for="t1"><b>Search all of them</b>Past conversations of Claude Code and Codex on this PC, from every account in one list. Chats on claude.ai and chatgpt.com aren't included.</label>
+      <label for="t2"><b>Go on where you stopped</b>Read a conversation again, find a line in it, and resume it in a terminal.</label>
+      <label for="t3"><b>See what each one used</b>Tokens of Claude Code and Codex by day, account, model or project, with an estimate at API prices.</label>
     </div>
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="images/conversations-dark.png">
-      <img src="images/conversations-light.png" width="1512" height="1021" loading="lazy" alt="The Conversations page with made-up examples from Claude, ChatGPT and Antigravity accounts in one list, each with its account, project and time">
-    </picture>
+    <div class="shots">
+      <picture class="s1">
+        <source media="(prefers-color-scheme: dark)" srcset="images/conversations-dark.png">
+        <img src="images/conversations-light.png" width="1512" height="1021" loading="lazy" alt="The Conversations page with made-up examples from Claude, ChatGPT and Antigravity accounts in one list, each with its account, project and time">
+      </picture>
+      <picture class="s2">
+        <source media="(prefers-color-scheme: dark)" srcset="images/reader-dark.png">
+        <img src="images/reader-light.png" width="1118" height="1084" loading="lazy" alt="One made-up conversation, open to read, with a button to resume it in a terminal">
+      </picture>
+      <picture class="s3">
+        <source media="(prefers-color-scheme: dark)" srcset="images/tokens-dark.png">
+        <img src="images/tokens-light.png" width="1512" height="1317" loading="lazy" alt="The Usage and cost page with a chart of made-up token prices per day for Claude and ChatGPT accounts">
+      </picture>
+    </div>
   </div>
 </section>
 
@@ -178,8 +285,8 @@ footer p+p{margin-top:.75rem}
 </section>
 
 <section class="wrap end" aria-labelledby="end-h" style="padding-top:0">
-  <h2 id="end-h">Tried it with two accounts?</h2>
-  <p>Say whether the second one was still signed in the next day, and where you got stuck. <a href="https://github.com/Wacns-Projects/omnigraft/discussions">Write in the discussions on GitHub</a>.</p>
+  <h2 id="end-h">Open both.</h2>
+  <p>Tried it already? Say whether the second one was still signed in the next day, and where you got stuck. <a href="https://github.com/Wacns-Projects/omnigraft/discussions">Write in the discussions on GitHub</a>.</p>
   <a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download from GitHub</a>
 </section>
 </main>
