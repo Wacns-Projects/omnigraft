@@ -24,21 +24,28 @@ public sealed partial class ToolShelf
         ToolKind.Skill => account.Provider is Provider.Claude or Provider.Antigravity,
         _ => false,
     };
-    public static bool CanRemove(Account account, Tool tool) => CanChange(account) && !tool.IsShared && tool.Kind switch { ToolKind.Server => WritesServers(account.Provider), ToolKind.Skill => true, _ => false };
+    public static bool CanRemove(Account account, Tool tool) => CanChange(account) && !tool.IsShared && tool.Kind switch { ToolKind.Server => WritesServers(account.Provider), ToolKind.Skill or ToolKind.Command or ToolKind.Agent => true, _ => false };
     /// Skills are written the same way everywhere, and connected tools nearly so. The Claude app has only those that are a program.
     public static bool CanCopy(Tool tool, Account from, Account to) => CanChange(to) && !tool.IsShared && tool.Kind switch
     {
         ToolKind.Server => WritesServers(to.Provider) && (!tool.IsOfApp || to.Provider == Provider.Claude || from.Provider == Provider.Claude),
         ToolKind.Skill => true,
+        // Each app writes these in its own way.
+        ToolKind.Command or ToolKind.Agent => from.Provider == to.Provider,
         _ => false,
     };
 
     private void RefuseUnlessFree(Account account, Tool tool)
     {
-        if (!CanChange(account)) throw new GraftException(Phrase.Of("OmniGraft changes this only in accounts that you added."));
-        if ((Borrows(account) & (tool.Kind == ToolKind.Server ? SetupParts.Extensions : SetupParts.Skills | SetupParts.Settings)) != SetupParts.None)
-            throw new GraftException(Phrase.Of("This account uses the setup of another one. Change it there, or give this account its own setup back first."));
+        RefuseBorrowed(account, tool.Kind);
         if (WhyInUse(account) is { } its) throw new GraftException(its);
+    }
+
+    private void RefuseBorrowed(Account account, ToolKind kind)
+    {
+        if (!CanChange(account)) throw new GraftException(Phrase.Of("OmniGraft changes this only in accounts that you added."));
+        if ((Borrows(account) & (kind switch { ToolKind.Server => SetupParts.Extensions, ToolKind.Instructions => SetupParts.Instructions, _ => SetupParts.Skills | SetupParts.Settings })) != SetupParts.None)
+            throw new GraftException(Phrase.Of("This account uses the setup of another one. Change it there, or give this account its own setup back first."));
     }
 
     public void Switch(Account account, Tool tool, bool on)
@@ -63,7 +70,7 @@ public sealed partial class ToolShelf
             });
     }
 
-    /// Hands back what puts it back, for as long as the page is open. A skill goes to the Recycle Bin instead, and then there is none.
+    /// Hands back what puts it back, for as long as the page is open. A file or folder goes to the Recycle Bin instead, and then there is none.
     public Action? Remove(Account account, Tool tool)
     {
         if (!CanRemove(account, tool)) throw new GraftException(Phrase.Of("This can only be changed in the app itself."));
@@ -73,6 +80,12 @@ public sealed partial class ToolShelf
             if (!Directory.Exists(tool.Path)) throw new GraftException(Phrase.Of("It isn’t there any more."));
             // Only the link, or what it leads to would go.
             if (Files.IsLink(tool.Path)) { Directory.Delete(tool.Path); return null; }
+            Recycle(tool.Path);
+            return null;
+        }
+        if (tool.Kind is ToolKind.Command or ToolKind.Agent)
+        {
+            if (!File.Exists(tool.Path)) throw new GraftException(Phrase.Of("It isn’t there any more."));
             Recycle(tool.Path);
             return null;
         }
@@ -92,6 +105,15 @@ public sealed partial class ToolShelf
             if (Path.Exists(target)) throw new GraftException(Has(tool.Name));
             if (!Directory.Exists(tool.Path)) throw new GraftException(Phrase.Of("It isn’t there any more."));
             SetupShare.CopyFolder(tool.Path, target);
+            return;
+        }
+        if (tool.Kind is ToolKind.Command or ToolKind.Agent)
+        {
+            var target = Path.Combine(TextFolder(to, tool.Kind), Path.GetRelativePath(TextFolder(from, tool.Kind), tool.Path));
+            if (File.Exists(target)) throw new GraftException(Has(tool.Name));
+            if (!File.Exists(tool.Path)) throw new GraftException(Phrase.Of("It isn’t there any more."));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(tool.Path, target);
             return;
         }
         var its = Raw(from, tool) ?? throw new GraftException(Phrase.Of("It isn’t there any more."));

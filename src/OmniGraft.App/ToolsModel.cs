@@ -17,6 +17,8 @@ internal sealed class ToolPlace(AccountRow row, Tool tool) : Observable
     }.Where(s => s.Length > 0));
     public bool CanSwitch { get; } = ToolShelf.CanSwitch(row.Account, tool);
     public bool CanRemove { get; } = ToolShelf.CanRemove(row.Account, tool);
+    public bool CanTest { get; } = tool.Kind == ToolKind.Server;
+    public string TestSpoken => $"{Phrase.Of("Test")}{Phrase.Comma}{Name}";
     public bool CanEdit { get; } = ToolShelf.TextOf(tool) is not null;
     public string SwitchWord => tool.IsOn == true ? Phrase.Of("Switch off") : Phrase.Of("Switch on");
     public string SwitchSpoken => $"{SwitchWord}{Phrase.Comma}{Name}";
@@ -41,9 +43,9 @@ internal sealed class ToolRow : TalkRow
         Name = tool.Kind == ToolKind.Memory ? HiddenNames.Folder(tool.Name) : HiddenNames.Own(tool.Name);
         What = HiddenNames.Own(places.Select(p => p.Tool.What).FirstOrDefault(w => w.Length > 0) ?? "");
         var names = places.Select(p => p.Name).Distinct().ToList();
-        Where = names.Count == 1 ? names[0] : Phrase.Count(names.Count, $"1 account", $"{names.Count:count} accounts");
+        Where = names.Count == 1 ? names[0] : Phrase.Count(names.Count, $"1 account", $"{Numbers.Count(names.Count):count} accounts");
         var off = places.Count(p => p.Tool.IsOn == false);
-        Off = off == 0 ? "" : off == places.Count ? Phrase.Of("Off") : Phrase.Of($"Off in {off} of {places.Count}");
+        Off = off == 0 ? "" : off == places.Count ? Phrase.Of("Off") : Phrase.Of($"Off in {Numbers.Count(off)} of {Numbers.Count(places.Count)}");
         var hands = places.SelectMany(p => p.Tool.Hands).Distinct().ToList();
         Hands = hands.Count == 0 ? "" : Phrase.Of($"It is given: {string.Join(Phrase.Comma, hands)}. OmniGraft doesn’t show the values.");
         Heading = isFirst ? KindName(tool.Kind) : "";
@@ -105,7 +107,9 @@ internal sealed class ToolsModel(MainModel main) : Observable
     public bool IsBusy { get; private set { field = value; Changed(""); } }
     public bool IsFree => !IsBusy;
 
-    public string Status => !hasRead ? Phrase.Of("Looking…") : Rows.Count == 0 ? "" : Phrase.Count(Rows.Count, $"1 thing", $"{Rows.Count:count} things");
+    public string Status => !hasRead ? Phrase.Of("Looking…") : Rows.Count == 0 ? "" : Phrase.Count(Rows.Count, $"1 thing", $"{Numbers.Count(Rows.Count):count} things");
+    /// Those boxes stay in sight, as nobody would know why things are missing.
+    public bool IsFiltered => Account != Every || Kind != Every;
     public string Problem { get; private set; } = "";
     public string EmptyText => !hasRead || Rows.Count > 0 ? "" : found.All(f => f.List.Tools.Count == 0)
         ? Phrase.Of("Nothing found yet. Connected tools, skills, plugins, hooks and instructions that you add in Claude Code, Codex or another app show up here.")
@@ -113,7 +117,7 @@ internal sealed class ToolsModel(MainModel main) : Observable
 
     public bool CanCopy => CopySources.Count > 0;
     /// Those with something that another account could get.
-    public IReadOnlyList<AccountRow> CopySources => [.. found.Where(f => CopyTargets(f.Row).Count > 0 && f.List.Tools.Any(t => t.Kind is ToolKind.Server or ToolKind.Skill && !t.IsShared)).Select(f => f.Row)];
+    public IReadOnlyList<AccountRow> CopySources => [.. found.Where(f => CopyTargets(f.Row).Count > 0 && f.List.Tools.Any(t => t.Kind is (ToolKind.Server or ToolKind.Skill or ToolKind.Command or ToolKind.Agent) && !t.IsShared)).Select(f => f.Row)];
     public IReadOnlyList<AccountRow> CopyTargets(AccountRow from) => [.. found.Where(f => f.Row != from && ToolShelf.CanChange(f.Row.Account)).Select(f => f.Row)];
     /// What one has and the other hasn't.
     public IReadOnlyList<Tool> Missing(AccountRow from, AccountRow to)
@@ -126,7 +130,7 @@ internal sealed class ToolsModel(MainModel main) : Observable
     public ToolPlace? CopyFrom => Selected?.Places.FirstOrDefault(p => CopyTargets(p.Row).Any(to => Missing(p.Row, to).Contains(p.Tool)));
     public bool CanCopySelected => IsFree && CopyFrom is not null;
     /// Why the buttons are few.
-    public string Note => Selected is not { Kind: ToolKind.Server or ToolKind.Skill } row || row.Places.All(p => p.CanRemove || p.CanSwitch) ? ""
+    public string Note => Selected is not { Kind: ToolKind.Server or ToolKind.Skill or ToolKind.Command or ToolKind.Agent } row || row.Places.All(p => p.CanRemove || p.CanSwitch) ? ""
         : row.Places.All(p => p.Row.Account.IsDefault) ? Phrase.Of("OmniGraft reads the accounts of the apps themselves and changes nothing in them. It changes only accounts that you added.")
         : row.Places.Any(p => p.Tool.IsShared) ? Phrase.Of("What is in a folder for all accounts stays as it is, as a change would count for each of them.")
         : Phrase.Of("Codex and Grok keep their connected tools in a file with all their settings. OmniGraft reads it and doesn’t write to it.");
@@ -203,6 +207,23 @@ internal sealed class ToolsModel(MainModel main) : Observable
         await ReadAsync();
         IsBusy = false;
         if (Selected?.Places.FirstOrDefault(p => p.Row == place.Row) is { } now) now.Answer = answer;
+    }
+
+    public async Task TestAsync(ToolPlace place)
+    {
+        if (IsBusy) return;
+        (IsBusy, place.Answer) = (true, Phrase.Of("Asking it. The first time can take a minute."));
+        place.Answer = await main.TestToolAsync(place.Row, place.Tool);
+        IsBusy = false;
+    }
+
+    public IReadOnlyList<AccountRow> Receivers(ToolKind kind) => [.. found.Where(f => ToolShelf.CanAdd(f.Row.Account, kind)).Select(f => f.Row)];
+    public bool CanAdd => Receivers(ToolKind.Skill).Count > 0;
+    public async Task<(string Answer, bool Worked)> AddAsync(AccountRow to, ToolKind kind, string name, string text, string hands, string? folder)
+    {
+        var its = await main.AddToolAsync(to, kind, name, text, hands, folder);
+        if (its.Worked) await ReadAsync();
+        return its;
     }
 
     public async Task RemoveAsync(ToolPlace place)

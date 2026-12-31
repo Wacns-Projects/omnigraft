@@ -702,7 +702,7 @@ or its title bar can’t be reached, does it move: to the screen that had most o
 With more than one screen, **Screen the window opens on** (**Settings > Windows and updates > Window and icon**) has it open on the main screen or on one you choose: in its middle, or where it was if that is on this screen. That counts each time the window opens after it was closed or hidden; a minimized one comes back where it was.
 The choice is kept as for the rings above. While that screen is gone, the window opens on one that is there.
 
-**Usage and cost**, **Conversations**, **Agents** and **Subscriptions** can each be opened **in a window of their own**: right-click the page in the menu, press Ctrl+Enter on it, or type its name after Ctrl+K. The page itself moves there, so nothing is read twice, and the main window says where it is.
+**Usage and cost**, **Conversations**, **Agents**, **Subscriptions** and **Tools and skills** can each be opened **in a window of their own**: right-click the page in the menu, press Ctrl+Enter on it, or type its name after Ctrl+K. The page itself moves there, so nothing is read twice, and the main window says where it is.
 Closing its window brings the page back. These windows stay open when you close the main one to the clock, and close when OmniGraft quits. `settings.json` keeps their places and which were open, and those come back once the main window is shown. If your settings couldn't be read at the start, none of that is saved until you open OmniGraft again.
 Messages of OmniGraft also show there while you use that window. While a dialog is open, a notification you click shows its page once the dialog is closed.
 
@@ -849,6 +849,7 @@ Some things work only while OmniGraft runs: alerts about limits, news from agent
 | Limit notifications to a messaging service, only the one you set up | `ntfy.sh` or your own ntfy server, `api.telegram.org`, `discord.com` or `hooks.slack.com` |
 | The settings that your PCs share, only if you set up a storage service | the address you gave |
 | Your public address and the speed, only when you choose **Look up** | `speed.cloudflare.com` |
+| The test of a connected tool, only when you choose **Test** | the address in its settings, with the keys that are there |
 | The health check and the test of the connection | `status.claude.com`, `status.openai.com`, `github.com` |
 
 Prices, exchange rates and figures of the past need no internet. OmniGraft can send to a webhook of Discord or Slack that you give it, and receives none.
@@ -1247,6 +1248,23 @@ names again.
 - What the account had before is kept in `setup-before` and comes back with **Use its own setup again**.
 - In settings files, only choices are taken. Variables, API keys, helpers that hand one out, hooks, the status line and whatever loosens what an agent has to ask for stay each account's own.
 - For ChatGPT, only `AGENTS.md`, `skills` and `prompts`: its settings stand in one file with the folders it trusts, which OmniGraft doesn't write. For Antigravity also the language, the layout and the keys of its editor. A settings file with remarks in it is left alone.
+
+## Tools and skills
+
+**Tools and skills** lists what the assistants of all accounts work with: connected tools (MCP servers), skills, commands, helper agents, plugins, hooks, instructions and memory. What several accounts have is one line, and the accounts are beside it. OmniGraft reads the files of the apps for this and starts nothing. It shows the names of the keys that a tool is given and never their values. Of a command that a hook runs, only the program is shown, and of an address only the site.
+
+| App | What OmniGraft can change in an account that you added |
+|---|---|
+| Claude, Antigravity, Kimi | Add, copy and remove connected tools. Switch them on and off for Antigravity and Kimi; Claude Code has no switch for it in a file |
+| ChatGPT, Grok | Their connected tools stand in `config.toml` with all other settings, which OmniGraft reads and doesn't write |
+| All five | Add, copy and remove skills, helper agents and, except for Kimi, commands. Switch skills on and off for Claude and Antigravity |
+
+- **Accounts of the apps themselves are only read**, and so are folders that all accounts share, such as `.agents\skills`. You can copy from them. **Edit** opens a text in Notepad, also one of theirs, as it is your own file.
+- **A change waits until the account is closed**, as its app would write over it. An account that uses the setup of another one is changed there.
+- **Copying never replaces anything.** A tool or skill with the same name stays as it is. What may have a key in it is ticked only by you. Between different apps, a connected tool is written in the words of the other app. If one of its settings has no word there, nothing is copied and OmniGraft names the setting.
+- **Add…** takes a connected tool as its maker gives it: a command, an address, or the lines in `{ }` for Claude. Keys are written into the app's own file as plain text, because the app looks for them there. A skill is copied from a folder with a `SKILL.md`.
+- **Removing:** files and folders go to the Recycle Bin. A connected tool can be put back while the page is open and no other change was made.
+- **Test** starts a connected tool with your rights, or calls its address with its keys, as the app does in each session. It asks what the tool offers and ends it again after a minute at most. OmniGraft uses none of what is offered.
 
 ## Where the files of an account are
 

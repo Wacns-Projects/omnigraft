@@ -16,7 +16,7 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition x:Name="WhereColumn" Width="190" />
           </Grid.ColumnDefinitions>
-          <TextBlock Text="{Binding Icon}" Style="{StaticResource Glyph}" FontSize="16" Margin="0,3,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+          <TextBlock Text="{Binding Icon}" Style="{StaticResource Glyph}" FontSize="16" Margin="0,3,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" local:AppFont.Beside="14" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
           <StackPanel Grid.Column="1">
             <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
             <TextBlock Text="{Binding What}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Visibility="{Binding What, Converter={StaticResource HasText}}" />
@@ -60,11 +60,15 @@
     </Grid.RowDefinitions>
 
     <DockPanel>
-      <DockPanel DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+      <DockPanel x:Name="Header" DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
         <WrapPanel x:Name="Buttons" DockPanel.Dock="Right" VerticalAlignment="Center">
+          <ToggleButton x:Name="FilterButton" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Account and Show" AutomationProperties.Name="Filter">
+            <TextBlock Text="&#xE71C;" Style="{StaticResource Glyph}" />
+          </ToggleButton>
           <Button x:Name="RefreshButton" Command="local:AppCommands.Refresh" Margin="0,0,8,0" local:KeyTip.For="Refresh" local:KeyTip.Text="Look again" AutomationProperties.Name="Refresh the list">
             <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" />
           </Button>
+          <Button x:Name="AddButton" Content="A_dd…" Click="Add" IsEnabled="{Binding CanAdd}" Margin="0,0,8,0" ToolTip="Adds a connected tool, a skill, a command or instructions to an account that you added" ToolTipService.ShowOnDisabled="True" />
           <Button x:Name="CopyButton" Content="_Copy to an account…" Click="CopyMissing" IsEnabled="{Binding CanCopy}" ToolTip="Gives an account that you added the connected tools and skills that it lacks" ToolTipService.ShowOnDisabled="True" />
         </WrapPanel>
         <TextBlock x:Name="TitleText" Text="Tools and skills" Style="{StaticResource PageTitle}" />
@@ -74,11 +78,11 @@
           <Label Content="_Search" Target="{Binding ElementName=SearchBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
           <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="190" MaxLength="200" local:KeyTip.For="Find" local:KeyTip.Text="A name, what it does, or an account" AutomationProperties.Name="Search tools and skills" />
         </DockPanel>
-        <DockPanel Margin="0,0,16,8">
+        <DockPanel x:Name="AccountPart" Margin="0,0,16,8">
           <Label Content="_Account" Target="{Binding ElementName=AccountBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
           <ComboBox x:Name="AccountBox" MinWidth="100" ItemsSource="{Binding AccountChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Account}" AutomationProperties.Name="Account" />
         </DockPanel>
-        <DockPanel Margin="0,0,16,8">
+        <DockPanel x:Name="KindPart" Margin="0,0,16,8">
           <Label Content="Sho_w" local:Languages.About="what is listed" Target="{Binding ElementName=KindBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
           <ComboBox x:Name="KindBox" MinWidth="100" MaxWidth="230" ItemsSource="{Binding KindChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Kind}" AutomationProperties.Name="Show" />
         </DockPanel>
@@ -120,9 +124,10 @@
                       <TextBlock Text="{Binding State}" Style="{StaticResource Quiet}" Visibility="{Binding State, Converter={StaticResource HasText}}" />
                       <WrapPanel>
                         <Button Content="{Binding SwitchWord}" Click="SwitchPlace" Style="{StaticResource PlaceButton}" AutomationProperties.Name="{Binding SwitchSpoken}" Visibility="{Binding CanSwitch, Converter={StaticResource Shown}}" />
-                        <Button Content="Edit" Click="EditPlace" Style="{StaticResource PlaceButton}" ToolTip="{local:Said Opens its text in Notepad}" AutomationProperties.Name="{Binding EditSpoken}" Visibility="{Binding CanEdit, Converter={StaticResource Shown}}" />
-                        <Button Content="Show in folder" Click="ShowPlace" Style="{StaticResource PlaceButton}" AutomationProperties.Name="{Binding ShowSpoken}" />
-                        <Button Content="Remove…" Click="RemovePlace" Style="{StaticResource PlaceButton}" AutomationProperties.Name="{Binding RemoveSpoken}" Visibility="{Binding CanRemove, Converter={StaticResource Shown}}" />
+                        <Button Content="{local:Said Test}" Click="TestPlace" Style="{StaticResource PlaceButton}" ToolTip="{local:Said Starts it or calls its address and asks what it offers}" AutomationProperties.Name="{Binding TestSpoken}" Visibility="{Binding CanTest, Converter={StaticResource Shown}}" />
+                        <Button Content="{local:Said Edit}" Click="EditPlace" Style="{StaticResource PlaceButton}" ToolTip="{local:Said Opens its text in Notepad}" AutomationProperties.Name="{Binding EditSpoken}" Visibility="{Binding CanEdit, Converter={StaticResource Shown}}" />
+                        <Button Content="{local:Said Show in folder}" Click="ShowPlace" Style="{StaticResource PlaceButton}" AutomationProperties.Name="{Binding ShowSpoken}" />
+                        <Button Content="{local:Said Remove…}" Click="RemovePlace" Style="{StaticResource PlaceButton}" AutomationProperties.Name="{Binding RemoveSpoken}" Visibility="{Binding CanRemove, Converter={StaticResource Shown}}" />
                       </WrapPanel>
                       <TextBlock Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,6,0,0" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
                     </StackPanel>

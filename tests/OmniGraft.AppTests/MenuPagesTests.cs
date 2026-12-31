@@ -24,13 +24,13 @@ public sealed class MenuPagesTests
     {
         // Agents and Usage are new to this file, and Nowhere is of a version to come.
         var its = new Settings { PageOrder = ["Settings", "Nowhere", "Conversations", "Accounts", "Subscriptions"] };
-        Assert.Equal("Settings,Conversations,Agents,Accounts,Usage,Subscriptions", Menu(its));
+        Assert.Equal("Settings,Conversations,Agents,Accounts,Usage,Subscriptions,Tools", Menu(its));
         MenuPages.Move(its, Place.Settings, Place.Subscriptions, after: true);
-        Assert.Equal("Conversations,Agents,Accounts,Usage,Subscriptions,Tools,Settings", Menu(its));
+        Assert.Equal("Conversations,Agents,Accounts,Usage,Subscriptions,Settings,Tools", Menu(its));
         MenuPages.Move(its, Place.Settings, Place.Agents, after: false);
-        Assert.Equal("Conversations,Settings,Agents,Accounts,Usage,Subscriptions", Menu(its));
+        Assert.Equal("Conversations,Settings,Agents,Accounts,Usage,Subscriptions,Tools", Menu(its));
         // Its own place, for when that version is back.
-        Assert.Equal("Nowhere,Conversations,Settings,Agents,Accounts,Usage,Subscriptions", string.Join(",", its.PageOrder));
+        Assert.Equal("Nowhere,Conversations,Settings,Agents,Accounts,Usage,Subscriptions,Tools", string.Join(",", its.PageOrder));
         // A number would be read as a page too.
         Assert.Equal(Enum.GetValues<Place>(), MenuPages.InMenu(new Settings { PageOrder = ["3", "agents"] }));
     }

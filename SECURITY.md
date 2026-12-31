@@ -43,6 +43,7 @@ Only the latest version gets security fixes.
 
 - A storage service of yours, only after you set one up for the same settings on several PCs. It gets this PC's file with the choices listed in [How it works](docs/how-it-works.md#the-same-settings-on-several-pcs), and your name and password for it, or with S3 a signature in place of the secret. Only `https` is accepted and no redirect is followed.
 - `speed.cloudflare.com`, only when you choose **Look up** beside **Your public address and speed**. It sees your address, as every site does, and nothing else about you is sent.
+- The address of a connected tool (MCP server), only when you choose **Test** beside it under **Tools and skills**. It gets the keys that its own settings hold for it, as from the app itself. No redirect is followed.
 
 For ChatGPT and Antigravity it runs their own commands, `codex` and `agy`, which contact their services themselves.
 Other programs that you start from OmniGraft, such as an app, a browser or the installation or update of a command, make connections of their own.

@@ -12,7 +12,7 @@ internal partial class ToolsPage : AppPage
 
     /// Replaced by tests, which can't answer a dialog.
     internal Func<string, bool> Confirm { get; set; }
-    internal Action<CopyToolsDialog> OpenDialog { get; set; }
+    internal Action<Window> OpenDialog { get; set; }
 
     /// Too narrow for the accounts beside the name.
     public static readonly DependencyProperty IsNarrowProperty = DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(ToolsPage));
@@ -27,6 +27,9 @@ internal partial class ToolsPage : AppPage
         Confirm = text => QuestionBox.Asks(Host, text);
         OpenDialog = dialog => dialog.ShowDialog();
         Root.SizeChanged += (_, _) => Fit();
+        FilterButton.Checked += (_, _) => Fit();
+        FilterButton.Unchecked += (_, _) => Fit();
+        model.PropertyChanged += (_, _) => Fit();
         // They can have changed in the app meanwhile, or accounts were added.
         IsVisibleChanged += async (_, _) => { if (IsVisible && !model.IsBusy) await model.ReadAsync(); };
         Fit();
@@ -36,16 +39,22 @@ internal partial class ToolsPage : AppPage
     {
         var (width, height) = (Root.ActualWidth, Root.ActualHeight);
         var isBeside = width >= 760;
+        var isShort = height < 420;
         IsNarrow = width - (isBeside ? 360 : 0) < 480;
         Grid.SetColumn(Pane, isBeside ? 1 : 0);
         Grid.SetRow(Pane, isBeside ? 0 : 1);
         Grid.SetRowSpan(Pane, isBeside ? 2 : 1);
         (Pane.Width, Pane.BorderThickness) = isBeside ? (360, new Thickness(1, 0, 0, 0)) : (double.NaN, new Thickness(0, 1, 0, 0));
-        (Bar.MaxHeight, PaneBody.Margin) = isBeside ? (double.PositiveInfinity, new Thickness(20, 18, 20, 20)) : (height * 0.42, new Thickness(24, 12, 24, 12));
+        (Bar.MaxHeight, PaneBody.Margin) = isBeside ? (double.PositiveInfinity, new Thickness(20, 18, 20, 20)) : (height * (isShort ? 0.34 : 0.42), isShort ? new Thickness(24, 8, 24, 8) : new Thickness(24, 12, 24, 12));
+        // The list needs the lines of the boxes that are rarely used.
+        FilterButton.Visibility = IsNarrow ? Visibility.Visible : Visibility.Collapsed;
+        AccountPart.Visibility = KindPart.Visibility = IsNarrow && FilterButton.IsChecked != true && !model.IsFiltered ? Visibility.Collapsed : Visibility.Visible;
+        SearchBox.Width = Math.Clamp(width - 100, 90, 190);
+        (Header.Margin, TitleText.FontSize) = isShort ? (new Thickness(24, 8, 24, 6), 18) : (new Thickness(24, 18, 24, 14), 24);
         // Under the title when they don't fit beside it.
-        var isUnder = width - (isBeside ? 360 : 0) < 480;
+        var isUnder = width - (isBeside ? 360 : 0) < (isShort ? 400 : 480);
         DockPanel.SetDock(Buttons, isUnder ? Dock.Bottom : Dock.Right);
-        Buttons.Margin = new(0, isUnder ? 8 : 0, 0, 0);
+        Buttons.Margin = new(0, isUnder ? isShort ? 4 : 8 : 0, 0, 0);
     }
 
     public override void NamesChanged() => model.NamesChanged();
@@ -68,13 +77,14 @@ internal partial class ToolsPage : AppPage
     private async void SwitchPlace(object sender, RoutedEventArgs e) => await DoAsync(() => model.SwitchAsync(Of(sender)));
     private async void EditPlace(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) await model.OpenAsync(Of(sender), edits: true); }
     private async void ShowPlace(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) await model.OpenAsync(Of(sender), edits: false); }
+    private async void TestPlace(object sender, RoutedEventArgs e) => await model.TestAsync(Of(sender));
     private async void PutBack(object sender, RoutedEventArgs e) => await DoAsync(model.PutBackAsync);
 
     private async void RemovePlace(object sender, RoutedEventArgs e)
     {
         var place = Of(sender);
         var name = HiddenNames.Own(place.Tool.Name);
-        if (!Confirm(place.Tool.Kind == ToolKind.Skill ? Phrase.Of($"Move the skill “{name}” of {place.Name} to the Recycle Bin?") : Phrase.Of($"Remove “{name}” from {place.Name}? Other accounts keep it."))) return;
+        if (!Confirm(place.Tool.Kind is ToolKind.Skill or ToolKind.Command or ToolKind.Agent ? Phrase.Of($"Move “{name}” of {place.Name} to the Recycle Bin?") : Phrase.Of($"Remove “{name}” from {place.Name}? Other accounts keep it."))) return;
         await DoAsync(() => model.RemoveAsync(place));
         if (AnswerText.IsVisible && IsActive) MainWindow.Announce(AnswerText);
     }
@@ -87,10 +97,11 @@ internal partial class ToolsPage : AppPage
         if (hadKeyboard && IsActive && Keyboard.FocusedElement is null or Window) FocusRow();
     }
 
+    private void Add(object sender, RoutedEventArgs e) { if (model.CanAdd) OpenDialog(new AddToolDialog(Host, model)); }
     private void CopyMissing(object sender, RoutedEventArgs e)
     {
         var sources = model.CopySources;
-        if (sources.Count > 0) OpenDialog(new(Host, model, sources.FirstOrDefault(r => Figures.KeyOf(r.Account) == model.Account) ?? sources[0], null));
+        if (sources.Count > 0) OpenDialog(new CopyToolsDialog(Host, model, sources.FirstOrDefault(r => Figures.KeyOf(r.Account) == model.Account) ?? sources[0], null));
     }
-    private void CopyOne(object sender, RoutedEventArgs e) { if (model.CopyFrom is { } from) OpenDialog(new(Host, model, from.Row, from.Tool)); }
+    private void CopyOne(object sender, RoutedEventArgs e) { if (model.CopyFrom is { } from) OpenDialog(new CopyToolsDialog(Host, model, from.Row, from.Tool)); }
 }

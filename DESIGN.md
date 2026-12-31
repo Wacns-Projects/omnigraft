@@ -13,6 +13,7 @@ Decide the place before building. A feature without a fitting group gets a new g
 | **Conversations** | Past conversations: find, read, keep, copy, export |
 | **Agents** | Sessions that are open now, answering them, those that stopped in the middle, and what ended ones left running |
 | **Subscriptions** | The person's own list of plans and payments |
+| **Tools and skills** | What the assistants of all accounts work with: connected tools, skills, commands, helper agents, plugins, hooks, instructions and memory. One line for a thing, whichever accounts have it, and what can be done with it beside each account in the pane |
 | **Settings** | Choices that are made once, in categories. **Storage** there shows what takes the space and frees it, as Windows' own settings do. **Backup and reset** beside it saves the choices and the list of accounts, puts them back, keeps them the same on several PCs, and starts again: harmless things first, erasing everything last. **How to use OmniGraft** has the first steps and the help. **Help and about** is the last category: the health check, the log, reporting a problem, the version, the source, the licence and credits |
 | **Mini window** | A few limits that stay on screen beside other programs, in one of two forms: a small window, or rings at an edge of the screen. Nothing to do there but choose them |
 | **Widgets** | One thing each on the desktop, behind all other windows: the lowest limits, all limits of an account, one figure, or the past of a limit. As many as the person adds, none at first |

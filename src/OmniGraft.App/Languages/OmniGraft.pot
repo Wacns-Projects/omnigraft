@@ -126,6 +126,7 @@ msgstr ""
 #: HandOverDialog.xaml
 #: SubscriptionDialog.xaml
 #: TokensPage.xaml
+#: ToolsPage.xaml
 #: WidgetsDialog.xaml
 msgid "Account"
 msgstr ""
@@ -178,6 +179,8 @@ msgstr ""
 #: HealthBox.xaml
 #: PlacesDialog.xaml
 #: SubscriptionsPage.xaml
+#: ToolsModel.cs
+#: ToolsPage.xaml
 msgid "Remove…"
 msgstr ""
 
@@ -354,6 +357,7 @@ msgstr ""
 
 #. It is a name.
 #: AccountsPage.xaml
+#: ToolsPage.xaml
 msgid "Search"
 msgstr ""
 
@@ -369,6 +373,7 @@ msgstr ""
 #: AccountsPage.xaml
 #: ChatWindow.xaml
 #: ChatsPage.xaml
+#: ToolsPage.xaml
 msgctxt "what is listed"
 msgid "Show"
 msgstr ""
@@ -761,6 +766,166 @@ msgid_plural "{count} replies"
 msgstr[0] ""
 msgstr[1] ""
 
+#. It is a heading.
+#: AddToolDialog.xaml
+msgid "Add a tool or skill"
+msgstr ""
+
+#. It is a button.
+#: AddToolDialog.xaml
+#: StartDialog.xaml
+msgid "Add"
+msgstr ""
+
+#. It is a button.
+#: AddToolDialog.xaml
+#: AnswersDialog.xaml
+#: AskUsageDialog.xaml
+#: CachesDialog.xaml.cs
+#: CommandDialog.xaml
+#: CommandsDialog.xaml
+#: CopyToolsDialog.xaml
+#: Covered.cs
+#: DictationBar.xaml
+#: DictationsDialog.xaml
+#: ExportAccountsDialog.xaml
+#: GuideBox.xaml
+#: HandOverDialog.xaml
+#: ImportAccountsDialog.xaml
+#: KeysDialog.xaml
+#: LeftDialog.xaml
+#: LegalWindow.xaml
+#: LevelsDialog.xaml
+#: LimitWindow.xaml
+#: LimitsDialog.xaml
+#: LinkOfferBox.xaml
+#: LoginFileDialog.xaml
+#: MiniLimitsDialog.xaml
+#: NewsWindow.xaml
+#: PastNoticesDialog.xaml
+#: PlacesDialog.xaml
+#: PricesDialog.xaml
+#: ProjectDialog.xaml
+#: ReportDialog.xaml
+#: SetupDialog.xaml
+#: ShareDialog.xaml
+#: SharePictureDialog.xaml
+#: ShortDialog.xaml
+#: SignInsDialog.xaml
+#: StatusLineDialog.xaml
+#: StoppedDialog.xaml
+#: TrayAccountsDialog.xaml
+#: TrayMenuDialog.xaml
+#: WidgetsDialog.xaml
+msgid "Close"
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+msgid "What"
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+msgid "For"
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+msgid "Command, address or settings"
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+msgid "As its maker gives it, such as “npx -y name-of-tool”, an address, or the lines in { } for Claude. A tool runs with your rights on this PC, so add only those you trust."
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+msgid "Folder with the SKILL.md"
+msgstr ""
+
+#. It is a button.
+#: AddToolDialog.xaml
+#: BackgroundBox.xaml
+#: BackupBox.xaml
+#: BackupModel.cs
+#: DetailsDialog.xaml
+#: PanelBox.xaml
+#: ProgramsBox.xaml
+#: SchemeBox.xaml
+#: SettingsPage.xaml
+#: StorageBox.xaml
+#: TrayIconBox.xaml
+#: UsualFoldersBox.xaml
+msgid "Choose…"
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+msgid "The folder is copied. A skill tells the assistant what to do and can bring programs along, so add only those you trust."
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+#: FolderDialog.xaml
+#: NameDialog.xaml
+#: ProxyDialog.xaml
+#: StartDialog.xaml
+#: StorageServiceDialog.xaml
+#: StorageServiceDialog.xaml.cs
+#: SubscriptionDialog.xaml
+msgid "Name"
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+msgid "What it is for"
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+msgid "Keys it needs, if any"
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+msgid "One on each line, such as API_KEY=value. They are written into the settings of the app as plain text, where it looks for them."
+msgstr ""
+
+#. It is a name.
+#: AddToolDialog.xaml
+msgid "Opens the file that the assistant reads before every task, and makes it when there is none."
+msgstr ""
+
+#: AddToolDialog.xaml.cs
+msgid "Choose the folder of the skill"
+msgstr ""
+
+#: AddToolDialog.xaml.cs
+msgid "Connected tool (MCP server)"
+msgstr ""
+
+#: AddToolDialog.xaml.cs
+msgid "Skill from a folder"
+msgstr ""
+
+#: AddToolDialog.xaml.cs
+msgid "New skill"
+msgstr ""
+
+#: AddToolDialog.xaml.cs
+msgid "New command or prompt"
+msgstr ""
+
+#: AddToolDialog.xaml.cs
+msgid "New helper agent"
+msgstr ""
+
+#: AddToolDialog.xaml.cs
+msgid "Instructions for every task"
+msgstr ""
+
 #. {0}: Providers.Label(warned[0].Home.Provider)
 #: AgentAlerts.cs
 msgid "Have a look at {0}"
@@ -848,6 +1013,7 @@ msgstr ""
 #: MainModel.Guide.cs
 #: ProgramsBox.xaml
 #: SettingsPage.xaml
+#: ToolsModel.cs
 #: UsualFoldersBox.xaml
 msgid "Looking…"
 msgstr ""
@@ -1320,47 +1486,6 @@ msgstr ""
 #. It is a button.
 #: AnswersDialog.xaml
 msgid "Repair"
-msgstr ""
-
-#. It is a button.
-#: AnswersDialog.xaml
-#: AskUsageDialog.xaml
-#: CachesDialog.xaml.cs
-#: CommandDialog.xaml
-#: CommandsDialog.xaml
-#: Covered.cs
-#: DictationBar.xaml
-#: DictationsDialog.xaml
-#: ExportAccountsDialog.xaml
-#: GuideBox.xaml
-#: HandOverDialog.xaml
-#: ImportAccountsDialog.xaml
-#: KeysDialog.xaml
-#: LeftDialog.xaml
-#: LegalWindow.xaml
-#: LevelsDialog.xaml
-#: LimitWindow.xaml
-#: LimitsDialog.xaml
-#: LinkOfferBox.xaml
-#: LoginFileDialog.xaml
-#: MiniLimitsDialog.xaml
-#: NewsWindow.xaml
-#: PastNoticesDialog.xaml
-#: PlacesDialog.xaml
-#: PricesDialog.xaml
-#: ProjectDialog.xaml
-#: ReportDialog.xaml
-#: SetupDialog.xaml
-#: ShareDialog.xaml
-#: SharePictureDialog.xaml
-#: ShortDialog.xaml
-#: SignInsDialog.xaml
-#: StatusLineDialog.xaml
-#: StoppedDialog.xaml
-#: TrayAccountsDialog.xaml
-#: TrayMenuDialog.xaml
-#: WidgetsDialog.xaml
-msgid "Close"
 msgstr ""
 
 #. It is a name.
@@ -2303,6 +2428,7 @@ msgstr ""
 
 #. It is a button.
 #: AskUsageDialog.xaml
+#: CopyToolsDialog.xaml
 #: DictationBar.xaml
 #: DictationBox.xaml
 #: DictationsDialog.xaml
@@ -2537,6 +2663,13 @@ msgstr ""
 msgid "There is no profile that this OmniGraft can change."
 msgstr ""
 
+#: Backend.Tools.cs
+#: SoundFile.cs
+#: ToolShelf.Add.cs
+#: ToolShelf.Change.cs
+msgid "It isn’t there any more."
+msgstr ""
+
 #. It is a name.
 #: BackgroundBox.xaml
 #: SettingsBackup.cs
@@ -2561,21 +2694,6 @@ msgstr ""
 
 #: BackgroundBox.xaml
 msgid "PNG, JPEG or BMP, up to 50 MB. It fills the window, and what doesn’t fit is cut off."
-msgstr ""
-
-#. It is a button.
-#: BackgroundBox.xaml
-#: BackupBox.xaml
-#: BackupModel.cs
-#: DetailsDialog.xaml
-#: PanelBox.xaml
-#: ProgramsBox.xaml
-#: SchemeBox.xaml
-#: SettingsPage.xaml
-#: StorageBox.xaml
-#: TrayIconBox.xaml
-#: UsualFoldersBox.xaml
-msgid "Choose…"
 msgstr ""
 
 #: BackgroundBox.xaml
@@ -4010,6 +4128,7 @@ msgstr ""
 #: Chats.Codex.cs
 #: Chats.Grok.cs
 #: Chats.Kimi.cs
+#: CopyToolsDialog.xaml.cs
 msgid "Helper agent"
 msgstr ""
 
@@ -4574,6 +4693,7 @@ msgstr ""
 
 #: ChatsModel.cs
 #: TokensModel.cs
+#: ToolsModel.cs
 msgid "All accounts"
 msgstr ""
 
@@ -4881,6 +5001,7 @@ msgid "Look for new conversations"
 msgstr ""
 
 #: ChatsPage.xaml
+#: ToolsPage.xaml
 msgid "Refresh the list"
 msgstr ""
 
@@ -4899,6 +5020,7 @@ msgstr ""
 #. It is a button.
 #: ChatsPage.xaml
 #: SettingsPage.xaml
+#: ToolsPage.xaml
 msgid "Show"
 msgstr ""
 
@@ -6566,6 +6688,66 @@ msgstr ""
 msgid "{0}’s own installer then downloads {1} and installs it for your Windows account. It can add its folder to your PATH, the list of folders that terminals search."
 msgstr ""
 
+#. It is a heading.
+#: CopyToolsDialog.xaml
+msgid "Copy tools and skills"
+msgstr ""
+
+#. It is a name.
+#: CopyToolsDialog.xaml
+msgid "Choose what the other account gets. What it has already stays as it is."
+msgstr ""
+
+#. It is a name.
+#: CopyToolsDialog.xaml
+msgid "From"
+msgstr ""
+
+#. It is a name.
+#: CopyToolsDialog.xaml
+msgid "To"
+msgstr ""
+
+#. It is a name.
+#: CopyToolsDialog.xaml
+msgid "What it lacks"
+msgstr ""
+
+#. It is a name.
+#: CopyToolsDialog.xaml
+msgid "It lacks nothing that can be copied from there."
+msgstr ""
+
+#. It is a name.
+#: CopyToolsDialog.xaml
+msgid "A connected tool can have a key or password in it, which is copied with it. Tick those only for an account that may have them."
+msgstr ""
+
+#: CopyToolsDialog.xaml.cs
+msgid "Skill"
+msgstr ""
+
+#: CopyToolsDialog.xaml.cs
+msgid "Command"
+msgstr ""
+
+#: CopyToolsDialog.xaml.cs
+msgid "Connected tool of the Claude app"
+msgstr ""
+
+#: CopyToolsDialog.xaml.cs
+msgid "Connected tool"
+msgstr ""
+
+#. {0}: string.Join(Phrase.Comma, tool.Hands)
+#: CopyToolsDialog.xaml.cs
+msgid "with {0}"
+msgstr ""
+
+#: CopyToolsDialog.xaml.cs
+msgid "may have a key in it"
+msgstr ""
+
 #: Covered.cs
 msgid "Names are hidden now, so this window is covered. What you typed is still there, and what it does goes on. It comes back when names are shown again."
 msgstr ""
@@ -7350,6 +7532,7 @@ msgstr ""
 
 #: Dictation.cs
 #: HealthModel.cs
+#: MainModel.Tools.cs
 msgid "It couldn’t be removed."
 msgstr ""
 
@@ -8442,17 +8625,6 @@ msgstr ""
 msgid "Don’t add a copy of a folder that you also use elsewhere, or one that a cloud program keeps the same on several PCs: the copies would sign each other out."
 msgstr ""
 
-#. It is a name.
-#: FolderDialog.xaml
-#: NameDialog.xaml
-#: ProxyDialog.xaml
-#: StartDialog.xaml
-#: StorageServiceDialog.xaml
-#: StorageServiceDialog.xaml.cs
-#: SubscriptionDialog.xaml
-msgid "Name"
-msgstr ""
-
 #: FolderDialog.xaml
 #: NameDialog.xaml
 msgid "Letters, digits, hyphens and underscores"
@@ -8883,6 +9055,7 @@ msgstr ""
 #: HealthBox.xaml
 #: OrderBox.xaml
 #: SyncBackDialog.xaml
+#: ToolsPage.xaml
 msgid "Put back"
 msgstr ""
 
@@ -9031,6 +9204,7 @@ msgid "The rights couldn’t be changed."
 msgstr ""
 
 #: HealthModel.cs
+#: MainModel.Tools.cs
 msgid "It couldn’t be put back."
 msgstr ""
 
@@ -9067,6 +9241,7 @@ msgstr[1] ""
 
 #: HealthModel.cs
 #: MainModel.Several.cs
+#: MainModel.Tools.cs
 msgid "It couldn’t be opened."
 msgstr ""
 
@@ -9301,6 +9476,7 @@ msgid "All helper agents of this conversation"
 msgstr ""
 
 #: HelpersWindow.xaml
+#: ToolsModel.cs
 msgid "Helper agents"
 msgstr ""
 
@@ -11703,6 +11879,8 @@ msgstr ""
 
 #. It is a button.
 #: MadeFilesWindow.xaml
+#: ToolsModel.cs
+#: ToolsPage.xaml
 msgid "Show in folder"
 msgstr ""
 
@@ -11718,6 +11896,7 @@ msgstr ""
 #: MadeFilesWindow.xaml
 #: MainModel.Guide.cs
 #: SecretsModel.cs
+#: ToolsPage.xaml
 msgid "Look again"
 msgstr ""
 
@@ -11983,12 +12162,14 @@ msgstr[1] ""
 #: MainModel.Messages.cs
 #: SettingStyles.xaml
 #: SettingsBackup.cs
+#: ToolsModel.cs
 msgid "Off"
 msgstr ""
 
 #: MainModel.Alerts.cs
 #: SettingStyles.xaml
 #: SettingsBackup.cs
+#: ToolsModel.cs
 msgid "On"
 msgstr ""
 
@@ -13846,6 +14027,77 @@ msgstr ""
 msgid "You still have test version {0}, and keep it until a newer version is out for everybody. OmniGraft never goes back to an older one, which could damage your settings."
 msgstr ""
 
+#: MainModel.Tools.cs
+msgid "Switched on. It counts from the next session."
+msgstr ""
+
+#: MainModel.Tools.cs
+msgid "Switched off. It counts from the next session."
+msgstr ""
+
+#: MainModel.Tools.cs
+msgid "It couldn’t be switched."
+msgstr ""
+
+#. {0}: name
+#. {1}: row.FullName
+#: MainModel.Tools.cs
+msgid "“{0}” of {1} is in the Recycle Bin."
+msgstr ""
+
+#. {0}: name
+#. {1}: row.FullName
+#: MainModel.Tools.cs
+msgid "“{0}” was removed from {1}."
+msgstr ""
+
+#. {0}: name
+#: MainModel.Tools.cs
+msgid "“{0}” is back."
+msgstr ""
+
+#. {0}: to.FullName
+#: MainModel.Tools.cs
+msgid "1 thing was copied to {0}. It counts from the next session."
+msgid_plural "{count} things were copied to {0}. They count from the next session."
+msgstr[0] ""
+msgstr[1] ""
+
+#: MainModel.Tools.cs
+msgid "It works and answered."
+msgstr ""
+
+#. {0}: names
+#: MainModel.Tools.cs
+msgid "It works and offers 1 tool: {0}"
+msgid_plural "It works and offers {count} tools: {0}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: MainModel.Tools.cs
+msgid "It couldn’t be tested."
+msgstr ""
+
+#. {0}: made.Name
+#. {1}: to.FullName
+#: MainModel.Tools.cs
+msgid "“{0}” of {1} is open in Notepad. Write there what the assistant should do, and save it."
+msgstr ""
+
+#: MainModel.Tools.cs
+msgid "It couldn’t be added."
+msgstr ""
+
+#. {0}: to.FullName
+#. {1}: string.Join(Phrase.Comma, names)
+#: MainModel.Tools.cs
+msgid "{0} has it now: {1}. It counts from the next session."
+msgstr ""
+
+#: MainModel.Tools.cs
+msgid "It couldn’t be copied."
+msgstr ""
+
 #: MainModel.Tray.cs
 msgid "The percentage"
 msgstr ""
@@ -14505,6 +14757,13 @@ msgstr ""
 #: SubscriptionsPage.xaml
 #: SubscriptionsPage.xaml.cs
 msgid "Subscriptions"
+msgstr ""
+
+#. It is a name.
+#: MenuPages.cs
+#: ToolsPage.xaml
+#: ToolsPage.xaml.cs
+msgid "Tools and skills"
 msgstr ""
 
 #. It is a name.
@@ -20138,6 +20397,7 @@ msgstr ""
 
 #: SeveralDialog.xaml.cs
 #: SeveralPane.xaml.cs
+#: ToolsModel.cs
 msgid "1 account"
 msgid_plural "{count} accounts"
 msgstr[0] ""
@@ -20151,6 +20411,7 @@ msgstr ""
 #. {1}: of
 #: SeveralDialog.xaml.cs
 #: SeveralPane.xaml.cs
+#: ToolsModel.cs
 msgid "{0} of {1}"
 msgstr ""
 
@@ -20863,10 +21124,6 @@ msgid "number format currency money price decimal point comma separator thousand
 msgstr ""
 
 #: SoundFile.cs
-msgid "It isn’t there any more."
-msgstr ""
-
-#: SoundFile.cs
 msgid "It can’t be read."
 msgstr ""
 
@@ -21018,11 +21275,6 @@ msgstr ""
 #. It is a name.
 #: StartDialog.xaml
 msgid "Value"
-msgstr ""
-
-#. It is a button.
-#: StartDialog.xaml
-msgid "Add"
 msgstr ""
 
 #: StartDialog.xaml
@@ -23309,6 +23561,7 @@ msgid "Filter: {0}"
 msgstr ""
 
 #: TokensModel.cs
+#: ToolsPage.xaml
 msgid "Filter"
 msgstr ""
 
@@ -24090,6 +24343,180 @@ msgstr ""
 
 #: TokensPage.xaml.cs
 msgid "Start over"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "In the Claude app"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "One folder for all accounts"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Switch off"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Switch on"
+msgstr ""
+
+#. {0}: Numbers.Count(off)
+#. {1}: Numbers.Count(places.Count)
+#: ToolsModel.cs
+msgid "Off in {0} of {1}"
+msgstr ""
+
+#. {0}: string.Join(Phrase.Comma, hands)
+#: ToolsModel.cs
+msgid "It is given: {0}. OmniGraft doesn’t show the values."
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Connected tools (MCP servers)"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Skills"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Commands and prompts"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Plugins"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Hooks (commands that run by themselves)"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Instructions"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Memory"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Everything"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "1 thing"
+msgid_plural "{count} things"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ToolsModel.cs
+msgid "Nothing found yet. Connected tools, skills, plugins, hooks and instructions that you add in Claude Code, Codex or another app show up here."
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Nothing fits. Change the search or the choices above."
+msgstr ""
+
+#: ToolsModel.cs
+msgid "OmniGraft reads the accounts of the apps themselves and changes nothing in them. It changes only accounts that you added."
+msgstr ""
+
+#: ToolsModel.cs
+msgid "What is in a folder for all accounts stays as it is, as a change would count for each of them."
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Codex and Grok keep their connected tools in a file with all their settings. OmniGraft reads it and doesn’t write to it."
+msgstr ""
+
+#: ToolsModel.cs
+msgid "The tools and skills couldn’t be read."
+msgstr ""
+
+#. {0}: string.Join(Phrase.Comma, unread)
+#: ToolsModel.cs
+msgid "Some of it can’t be read, so something can be missing here: {0}"
+msgstr ""
+
+#: ToolsModel.cs
+msgid "Asking it. The first time can take a minute."
+msgstr ""
+
+#. It is a button.
+#: ToolsModel.cs
+#: ToolsPage.xaml
+msgid "Test"
+msgstr ""
+
+#. It is a button.
+#: ToolsModel.cs
+#: ToolsPage.xaml
+msgid "Edit"
+msgstr ""
+
+#: ToolsPage.xaml
+msgid "Account and Show"
+msgstr ""
+
+#. It is a button.
+#: ToolsPage.xaml
+msgid "Add…"
+msgstr ""
+
+#: ToolsPage.xaml
+msgid "Adds a connected tool, a skill, a command or instructions to an account that you added"
+msgstr ""
+
+#. It is a button.
+#: ToolsPage.xaml
+msgid "Copy to an account…"
+msgstr ""
+
+#: ToolsPage.xaml
+msgid "Gives an account that you added the connected tools and skills that it lacks"
+msgstr ""
+
+#: ToolsPage.xaml
+msgid "A name, what it does, or an account"
+msgstr ""
+
+#: ToolsPage.xaml
+msgid "Search tools and skills"
+msgstr ""
+
+#: ToolsPage.xaml
+msgid "The selected tool or skill"
+msgstr ""
+
+#. It is a button.
+#: ToolsPage.xaml
+msgid "Copy to another account…"
+msgstr ""
+
+#. It is a name.
+#: ToolsPage.xaml
+msgid "Accounts that have it"
+msgstr ""
+
+#: ToolsPage.xaml
+msgid "Starts it or calls its address and asks what it offers"
+msgstr ""
+
+#: ToolsPage.xaml
+msgid "Opens its text in Notepad"
+msgstr ""
+
+#. {0}: name
+#. {1}: place.Name
+#: ToolsPage.xaml.cs
+msgid "Move “{0}” of {1} to the Recycle Bin?"
+msgstr ""
+
+#. {0}: name
+#. {1}: place.Name
+#: ToolsPage.xaml.cs
+msgid "Remove “{0}” from {1}? Other accounts keep it."
 msgstr ""
 
 #. {0}: shown.Title
@@ -27095,6 +27522,7 @@ msgstr ""
 #. {0}: file
 #: GoogleProject.cs
 #: SetupShare.cs
+#: ToolShelf.Change.cs
 msgid "{0} can’t be read, so nothing was changed."
 msgstr ""
 
@@ -28144,6 +28572,10 @@ msgstr ""
 
 #: Internet.cs
 msgid "your public address and the speed"
+msgstr ""
+
+#: Internet.cs
+msgid "the test of a connected tool"
 msgstr ""
 
 #: Internet.cs
@@ -29775,6 +30207,143 @@ msgstr ""
 
 #: Tokens.Grok.cs
 msgid "It is too large."
+msgstr ""
+
+#: ToolShelf.Add.cs
+#: ToolShelf.Change.cs
+msgid "This can only be changed in the app itself."
+msgstr ""
+
+#: ToolShelf.Add.cs
+msgid "These are several tools, so write the keys into their lines above."
+msgstr ""
+
+#: ToolShelf.Add.cs
+msgid "Give it a name with only the letters A to Z, digits, - and _."
+msgstr ""
+
+#: ToolShelf.Add.cs
+msgid "Type the command or the address of the tool."
+msgstr ""
+
+#: ToolShelf.Add.cs
+msgid "These lines don’t describe a connected tool. Copy all of them, from the first { to the last }."
+msgstr ""
+
+#: ToolShelf.Add.cs
+msgid "Give the command on one line."
+msgstr ""
+
+#: ToolShelf.Add.cs
+#: ToolTest.cs
+msgid "The address has to begin with https:// or http://."
+msgstr ""
+
+#: ToolShelf.Add.cs
+msgid "Write each key on a line of its own, such as NAME=value."
+msgstr ""
+
+#: ToolShelf.Add.cs
+#: ToolShelf.Change.cs
+msgid "OmniGraft changes this only in accounts that you added."
+msgstr ""
+
+#: ToolShelf.Add.cs
+msgid "There is no SKILL.md in this folder, so it isn’t a skill."
+msgstr ""
+
+#: ToolShelf.Add.cs
+msgid "Give it a name with small letters, digits and hyphens, such as release-notes."
+msgstr ""
+
+#: ToolShelf.Add.cs
+msgid "Say in a few words what it is for. The assistant decides by it when to use it."
+msgstr ""
+
+#: ToolShelf.Add.cs
+msgid "This can’t be tested."
+msgstr ""
+
+#: ToolShelf.Change.cs
+msgid "This account uses the setup of another one. Change it there, or give this account its own setup back first."
+msgstr ""
+
+#: ToolShelf.Change.cs
+msgid "This can’t be copied there."
+msgstr ""
+
+#. {0}: name
+#: ToolShelf.Change.cs
+msgid "There is a “{0}” already, so nothing was changed."
+msgstr ""
+
+#: ToolShelf.Change.cs
+msgid "The file isn’t written as OmniGraft knows it, so nothing was changed."
+msgstr ""
+
+#. {0}: Providers.Label(to)
+#. {1}: key
+#: ToolShelf.Change.cs
+msgid "{0} may not understand its “{1}”, so nothing was copied. Add it there by hand."
+msgstr ""
+
+#: ToolTest.cs
+msgid "It gave no answer in time."
+msgstr ""
+
+#. {0}: m.Groups[1].Value
+#: ToolTest.cs
+msgid "It needs the variable {0}, which isn’t set on this PC."
+msgstr ""
+
+#: ToolTest.cs
+msgid "It has neither a command nor an address."
+msgstr ""
+
+#. {0}: Path.GetFileName(command)
+#: ToolTest.cs
+msgid "The program “{0}” wasn’t found on this PC."
+msgstr ""
+
+#: ToolTest.cs
+msgid "Its command has signs that can’t be handed over safely here. Test it in the app itself."
+msgstr ""
+
+#: ToolTest.cs
+msgid "Its answer is too long."
+msgstr ""
+
+#: ToolTest.cs
+msgid "It started and ended again without an answer. Its command or a key may be wrong."
+msgstr ""
+
+#: ToolTest.cs
+msgid "Windows couldn’t start it."
+msgstr ""
+
+#: ToolTest.cs
+msgid "It uses an older kind of connection that can only be tested in the app itself."
+msgstr ""
+
+#: ToolTest.cs
+msgid "Its address couldn’t be reached."
+msgstr ""
+
+#: ToolTest.cs
+msgid "It answers, but wants a sign-in or another key. Many tools ask for the sign-in in the app the first time they are used."
+msgstr ""
+
+#. {0}: (int)response.StatusCode
+#: ToolTest.cs
+msgid "Its address answered with the error {0}."
+msgstr ""
+
+#: ToolTest.cs
+msgid "There is something at its address, but it doesn’t answer as a connected tool does."
+msgstr ""
+
+#: ToolTest.cs
+msgid "It answered with an error."
 msgstr ""
 
 #: Usage.Antigravity.cs

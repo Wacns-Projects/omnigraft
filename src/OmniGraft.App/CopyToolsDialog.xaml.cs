@@ -13,7 +13,7 @@ internal sealed class ToolChoice(Tool tool, bool isChosen)
     public string Name { get; } = HiddenNames.Own(tool.Name);
     public string Detail { get; } = string.Join(" · ", new[]
     {
-        tool.Kind == ToolKind.Skill ? Phrase.Of("Skill") : tool.IsOfApp ? Phrase.Of("Connected tool of the Claude app") : Phrase.Of("Connected tool"),
+        tool.Kind switch { ToolKind.Skill => Phrase.Of("Skill"), ToolKind.Command => Phrase.Of("Command"), ToolKind.Agent => Phrase.Of("Helper agent"), _ => "" } is { Length: > 0 } kind ? kind : tool.IsOfApp ? Phrase.Of("Connected tool of the Claude app") : Phrase.Of("Connected tool"),
         tool.Hands.Count > 0 ? Phrase.Of($"with {string.Join(Phrase.Comma, tool.Hands)}") : tool.MayHoldKeys ? Phrase.Of("may have a key in it") : "",
     }.Where(s => s.Length > 0));
     public string Spoken => $"{Name}{Phrase.Comma}{Detail}";

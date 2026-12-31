@@ -98,6 +98,34 @@ public sealed partial class TokensWindowTests
     }));
 
     [Fact]
+    public void A_tool_is_tested_and_a_new_one_added_with_the_answer_beside_it() => OnWindowThread(async () =>
+    {
+        var (backend, _, tools, _, added) = await ReadTools();
+        var place = tools.Rows.Single(r => r.Name == "files").Places.First(p => p.Row == added);
+        await tools.TestAsync(place);
+        Assert.Equal("It works and offers 2 tools: one, two", place.Answer);
+        var dialog = new AddToolDialog(null, tools) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, AskFolder = () => @"C:\nowhere\added" };
+        dialog.Show();
+        await Settle(dialog);
+        var folder = dialog.KindBox.Items.Cast<object>().First(c => c.ToString() == "Skill from a folder");
+        dialog.KindBox.SelectedItem = folder;
+        dialog.ToBox.SelectedItem = added;
+        Assert.False(dialog.Accept.IsEnabled);
+        dialog.FolderButton.RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.True(dialog.Accept.IsEnabled);
+        backend.ToolProblem = new GraftException("It is open.");
+        await dialog.AddAsync();
+        // What was chosen stays for another try.
+        Assert.Equal(("It is open.", true), (dialog.Status.Text, dialog.Accept.IsEnabled));
+        backend.ToolProblem = null;
+        await dialog.AddAsync();
+        Assert.Contains("has it now", dialog.Status.Text);
+        Assert.False(dialog.Accept.IsEnabled);
+        Assert.Contains(tools.Rows, r => r.Name == "added");
+        dialog.Close();
+    });
+
+    [Fact]
     public void What_may_have_a_key_in_it_is_copied_only_when_it_is_ticked() => OnWindowThread(async () =>
     {
         var model = new MainModel(new DemoBackend(), () => AppTests.Now);

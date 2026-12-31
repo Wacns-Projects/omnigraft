@@ -357,7 +357,7 @@ public sealed partial class TokensWindowTests
             Assert.All(window.Page.CommandBindings.Cast<CommandBinding>().Select(b => (RoutedCommand)b.Command), c => Assert.All(c.InputGestures.OfType<KeyGesture>(), g => Assert.Contains(g.Key, new[] { Key.Escape, Key.A })));
         }
         Assert.Contains("Ctrl+K", listed);
-        Assert.Equal(("Alt+Up, Alt+Down", 8), (KeyList.Of(model)[1].Lines[^1].Keys, KeyList.Of(model)[1].Lines.Count));
+        Assert.Equal(("Alt+Up, Alt+Down", 9), (KeyList.Of(model)[1].Lines[^1].Keys, KeyList.Of(model)[1].Lines.Count));
         Assert.Equal("Ctrl+7", KeyList.Of(model)[1].Lines[6].Keys);
         Assert.All(Enum.GetValues<KeyAction>(), a => Assert.Contains(model.Keys.Text(a), listed));
         Assert.Equal(Enum.GetValues<KeyAction>().Length, Enum.GetValues<KeyAction>().Select(model.Keys.Text).Distinct().Count());

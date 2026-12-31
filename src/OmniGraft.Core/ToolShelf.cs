@@ -163,19 +163,22 @@ public sealed partial class ToolShelf(string? sharedHome = null)
         return new(names, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// Where its commands or helper agents are, or nothing where the app has none.
+    private static string TextFolder(Account account, ToolKind kind) => (kind, account.Provider) switch
+    {
+        (ToolKind.Agent, Provider.Antigravity) => Path.Combine(Config(account), "agents"),
+        (ToolKind.Agent, _) => Path.Combine(HomeOf(account), "agents"),
+        (_, Provider.ChatGpt) => Path.Combine(HomeOf(account), "prompts"),
+        (_, Provider.Antigravity) => Path.Combine(Config(account), "global_workflows"),
+        (_, Provider.Kimi) => "",
+        _ => Path.Combine(HomeOf(account), "commands"),
+    };
+    private static string EndingOf(Account account, ToolKind kind) => kind == ToolKind.Agent && account.Provider == Provider.ChatGpt ? ".toml" : ".md";
+
     private static void Texts(Account account, List<Tool> tools)
     {
-        var home = HomeOf(account);
-        var (commands, agents, ending) = account.Provider switch
-        {
-            Provider.Claude => (Path.Combine(home, "commands"), Path.Combine(home, "agents"), "*.md"),
-            Provider.ChatGpt => (Path.Combine(home, "prompts"), Path.Combine(home, "agents"), "*.toml"),
-            Provider.Antigravity => (Path.Combine(Config(account), "global_workflows"), Path.Combine(Config(account), "agents"), "*.md"),
-            Provider.Grok => (Path.Combine(home, "commands"), Path.Combine(home, "agents"), "*.md"),
-            _ => ("", Path.Combine(home, "agents"), "*.md"),
-        };
-        Add(ToolKind.Command, commands, "*.md");
-        Add(ToolKind.Agent, agents, ending);
+        Add(ToolKind.Command, TextFolder(account, ToolKind.Command), "*" + EndingOf(account, ToolKind.Command));
+        Add(ToolKind.Agent, TextFolder(account, ToolKind.Agent), "*" + EndingOf(account, ToolKind.Agent));
         void Add(ToolKind kind, string folder, string which)
         {
             if (folder.Length == 0 || !Directory.Exists(folder)) return;

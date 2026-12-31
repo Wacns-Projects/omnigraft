@@ -12,6 +12,10 @@ internal partial interface IBackend
     /// Hands back what puts it back, or null when it is in the Recycle Bin.
     Action? RemoveTool(Account account, Tool tool);
     void CopyTool(Tool tool, Account from, Account to);
+    IReadOnlyList<string> AddServers(Account to, string text, string name, string hands);
+    string AddSkill(Account to, string folder);
+    Tool MakeTool(Account to, ToolKind kind, string name, string what);
+    Task<ToolAnswer> TestToolAsync(Account account, Tool tool);
     /// In Explorer.
     void ShowTool(Tool tool);
     /// In Windows' own editor for texts.
@@ -25,6 +29,10 @@ internal sealed partial class LiveBackend
     public void SwitchTool(Account account, Tool tool, bool on) => Shelf.Switch(account, tool, on);
     public Action? RemoveTool(Account account, Tool tool) => Shelf.Remove(account, tool);
     public void CopyTool(Tool tool, Account from, Account to) => Shelf.Copy(tool, from, to);
+    public IReadOnlyList<string> AddServers(Account to, string text, string name, string hands) => Shelf.AddServers(to, text, name, hands);
+    public string AddSkill(Account to, string folder) => Shelf.AddSkill(to, folder);
+    public Tool MakeTool(Account to, ToolKind kind, string name, string what) => Shelf.Make(to, kind, name, what);
+    public Task<ToolAnswer> TestToolAsync(Account account, Tool tool) => Shelf.TestAsync(account, tool);
 
     public void ShowTool(Tool tool)
     {
@@ -74,6 +82,10 @@ internal partial class DemoBackend
         return tool.Kind == ToolKind.Skill ? null : () => { lock (gate) DemoTools(account).Add(tool); };
     }
     public void CopyTool(Tool tool, Account from, Account to) { lock (gate) DemoTools(to).Add(tool); }
+    public IReadOnlyList<string> AddServers(Account to, string text, string name, string hands) { lock (gate) DemoTools(to).Add(new(ToolKind.Server, name, "", "") { MayHoldKeys = true }); return [name]; }
+    public string AddSkill(Account to, string folder) { lock (gate) DemoTools(to).Add(new(ToolKind.Skill, Path.GetFileName(folder), "", folder) { IsOn = true }); return Path.GetFileName(folder); }
+    public Tool MakeTool(Account to, ToolKind kind, string name, string what) { var its = new Tool(kind, name.Length == 0 ? "AGENTS.md" : name, what, ""); lock (gate) DemoTools(to).Add(its); return its; }
+    public Task<ToolAnswer> TestToolAsync(Account account, Tool tool) => Task.FromResult(new ToolAnswer(tool.Name, ["search", "read", "write"]));
     public void ShowTool(Tool tool) { }
     public void EditTool(Tool tool) { }
 }

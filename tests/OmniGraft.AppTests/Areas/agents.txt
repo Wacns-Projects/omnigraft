@@ -96,5 +96,17 @@ ToolShelf.Change
 ToolsModel
 ToolsPage
 CopyToolsDialog
+AddToolDialog
+ToolShelf.Add
+ToolTest
 MainModel.Tools
 Backend.Tools
+no: Authorization
+no: Writes the notes for a release from the merged changes
+no: Reads and fills in forms in PDF files
+no: Answer in short sentences
+no: Reads a change and looks for mistakes
+no: The shop runs on the second server
+no: Bearer
+no: Mcp-Session-Id
+no: MCP-Protocol-Version
