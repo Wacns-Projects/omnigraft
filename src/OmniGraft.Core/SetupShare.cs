@@ -35,12 +35,14 @@ public sealed partial class SetupShare(string root, Func<Account, string?>? why 
             new(SetupParts.Extensions, false, ".claude.json", Kind.Keys, ["mcpServers"]), new(SetupParts.Extensions, true, "claude_desktop_config.json", Kind.Keys, ["mcpServers"]),
             new(SetupParts.Settings, false, "settings.json", Kind.Json), File(SetupParts.Settings, "keybindings.json"), new(SetupParts.Settings, false, ".claude.json", Kind.Keys, ["theme"]),
         ],
-        [Provider.ChatGpt] = [File(SetupParts.Instructions, "AGENTS.md"), Folder(SetupParts.Skills, "skills"), Folder(SetupParts.Skills, "prompts")],
-        [Provider.Kimi] = [File(SetupParts.Instructions, "AGENTS.md"), Folder(SetupParts.Skills, "skills")],
-        [Provider.Grok] = [File(SetupParts.Instructions, "AGENTS.md"), Folder(SetupParts.Skills, "skills")],
+        [Provider.ChatGpt] = [File(SetupParts.Instructions, "AGENTS.md"), Folder(SetupParts.Skills, "skills"), Folder(SetupParts.Skills, "prompts"), Folder(SetupParts.Skills, "agents")],
+        [Provider.Kimi] = [File(SetupParts.Instructions, "AGENTS.md"), Folder(SetupParts.Skills, "skills"), Folder(SetupParts.Skills, "agents"), new(SetupParts.Extensions, false, "mcp.json", Kind.Keys, ["mcpServers"])],
+        [Provider.Grok] = [File(SetupParts.Instructions, "AGENTS.md"), Folder(SetupParts.Skills, "skills"), Folder(SetupParts.Skills, "commands"), Folder(SetupParts.Skills, "agents")],
         [Provider.Antigravity] =
         [
-            File(SetupParts.Instructions, @".gemini\GEMINI.md"), Folder(SetupParts.Skills, @".gemini\skills"), Folder(SetupParts.Extensions, @".gemini\extensions"),
+            File(SetupParts.Instructions, @".gemini\GEMINI.md"), File(SetupParts.Instructions, @".gemini\AGENTS.md"), Folder(SetupParts.Skills, @".gemini\skills"), Folder(SetupParts.Extensions, @".gemini\extensions"),
+            // Where the app and its command both look since they share a folder.
+            Folder(SetupParts.Skills, @".gemini\config\skills"), Folder(SetupParts.Skills, @".gemini\config\agents"), new(SetupParts.Extensions, false, @".gemini\config\mcp_config.json", Kind.Keys, ["mcpServers"]),
             new(SetupParts.Settings, true, @"User\settings.json", Kind.Json), new(SetupParts.Settings, true, @"User\keybindings.json", Kind.File),
             new(SetupParts.Settings, false, @".antigravity\argv.json", Kind.Keys, ["locale"]), new(SetupParts.Settings, false, @".gemini\antigravity-cli\settings.json", Kind.Json),
         ],
@@ -105,7 +107,7 @@ public sealed partial class SetupShare(string root, Func<Account, string?>? why 
     }
 
     private void RefuseIfInUse(Account account) { if ((why ?? WhyInUse)(account) is { } its) throw new GraftException(its); }
-    private static string? WhyInUse(Account account) => AccountStore.IsOpen(account) || Running.Find(account) is not null ? Phrase.Of("It is open. Quit it first.") : new RunningCommands.OneLook().Why(account.HomeDir!);
+    internal static string? WhyInUse(Account account) => AccountStore.IsOpen(account) || Running.Find(account) is not null ? Phrase.Of("It is open. Quit it first.") : new RunningCommands.OneLook().Why(account.HomeDir!);
 
     /// Nothing of it keeps an account closed.
     internal static void BeforeOpening(AccountStore store, Account account)
@@ -237,7 +239,7 @@ public sealed partial class SetupShare(string root, Func<Account, string?>? why 
     }
 
     /// The whole of it is made beside the old one, and then takes its place.
-    private static void CopyFolder(string source, string target)
+    internal static void CopyFolder(string source, string target)
     {
         var files = new List<(string From, string Name)>();
         var bytes = 0L;
