@@ -57,11 +57,11 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { model.ForgetStartAnswers(); ShowTrayChoices(); ShowScreens(); model.LookAtStart(); model.LookAtClaudeLinks(); _ = model.LookForCommandAsync(); _ = model.Sound.LookAsync(); _ = model.Terminal.LookAsync(); _ = LookForOmniGraftAsync(); _ = LookAtClaudeStopAsync(); return; }
+            if (IsVisible) { model.ForgetStartAnswers(); ShowTrayChoices(); ShowScreens(); model.LookAtStart(); model.LookAtLinks(); _ = model.LookForCommandAsync(); _ = model.Sound.LookAsync(); _ = model.Terminal.LookAsync(); _ = LookForOmniGraftAsync(); _ = LookAtClaudeStopAsync(); return; }
             Keep();
         };
         // The person comes back from the settings of Windows. Nobody tells what was changed there.
-        void Look(object? sender, EventArgs e) { if (IsVisible) { model.LookAtStart(); model.LookAgainAtClaudeLinks(); } }
+        void Look(object? sender, EventArgs e) { if (IsVisible) { model.LookAtStart(); model.LookAgainAtLinks(); } }
         Loaded += (_, _) => { if (Host is { } window) { window.Activated -= Look; window.Activated += Look; } };
         var wasBlocked = model.StartIsBlocked;
         model.PropertyChanged += (_, e) =>
@@ -284,18 +284,6 @@ internal partial class SettingsPage : AppPage
     {
         await model.ShowStartupAppsAsync();
         if (model.StartAnswer.Length > 0) MainWindow.Announce(StartupText);
-    }
-
-    private async void AskForLinks(object sender, RoutedEventArgs e)
-    {
-        await model.AskForClaudeLinksAsync();
-        if (model.ClaudeLinkAnswer.Length > 0) MainWindow.Announce(LinkAnswer);
-    }
-
-    private async void ShowDefaultApps(object sender, RoutedEventArgs e)
-    {
-        await model.ShowDefaultAppsAsync();
-        if (model.ClaudeLinkAnswer.Length > 0) MainWindow.Announce(LinkAnswer);
     }
 
     /// The next step of a finding in the health check.

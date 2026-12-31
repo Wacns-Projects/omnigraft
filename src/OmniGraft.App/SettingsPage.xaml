@@ -520,20 +520,25 @@
                          Note="Show their limits too">
               <Button Content="Other folders…" Click="ShowSignIns" AutomationProperties.Name="Show limits of Claude sign-ins in other folders" />
             </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Links from your browser">
             <local:SettingLine Text="Ask which Claude a browser sign-in is for" Info="Signing in with Google, a company or an emailed link ends in the browser, which hands a claude link to Windows. Windows gives it to your usual Claude, whichever window asked. With this on, OmniGraft gets these links, asks which open account you started in, and passes the link on. It never saves, logs or shows one. Links that aren’t an answer to a window go to your usual Claude as before."
                          Note="For sign-ins with Google, a company or an emailed link while several Claudes are open" Words="login sso magic link protocol handler default apps wrong window">
-              <CheckBox x:Name="LinkSwitch" Style="{StaticResource Switch}" IsChecked="{Binding TakesClaudeLinks}" IsEnabled="{Binding CanTakeClaudeLinks}" />
+              <CheckBox x:Name="LinkSwitch" Style="{StaticResource Switch}" IsChecked="{Binding ClaudeLinks.IsTaken}" IsEnabled="{Binding ClaudeLinks.CanTake}" />
               <local:SettingLine.Below>
-                <StackPanel x:Name="LinkPart" Margin="0,8,0,0">
+                <StackPanel Margin="0,8,0,0">
                   <local:CautionText Text="All links of Claude then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Claude in Windows again." />
-                  <TextBlock x:Name="LinkState" Text="{Binding ClaudeLinkState, Mode=OneWay}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding ClaudeLinkState, Mode=OneWay, Converter={StaticResource HasText}}" />
-                  <WrapPanel Margin="0,6,0,0">
-                    <Button x:Name="AskWindowsButton" Content="Choose OmniGraft…" Click="AskForLinks" Margin="0,2,8,2" AutomationProperties.Name="Choose OmniGraft in a window of Windows" AutomationProperties.HelpText="{Binding Text, ElementName=LinkState}"
-                            Visibility="{Binding AsksWindows, Mode=OneWay, Converter={StaticResource Shown}}" />
-                    <Button x:Name="DefaultAppsButton" Content="Open Default apps" Click="ShowDefaultApps" Margin="0,2,12,2" AutomationProperties.Name="Open Default apps in the settings of Windows" AutomationProperties.HelpText="{Binding Text, ElementName=LinkState}"
-                            Visibility="{Binding ShowsDefaultApps, Mode=OneWay, Converter={StaticResource Shown}}" />
-                    <TextBlock x:Name="LinkAnswer" Text="{Binding ClaudeLinkAnswer, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
-                  </WrapPanel>
+                  <local:LinkStepsBox x:Name="LinkPart" DataContext="{Binding ClaudeLinks}" />
+                </StackPanel>
+              </local:SettingLine.Below>
+            </local:SettingLine>
+            <local:SettingLine Text="Ask which Antigravity a link is for" Info="After a sign-in, and with buttons on some websites, the browser hands an antigravity link to Windows. Windows gives it to your usual Antigravity, whichever account you meant. With this on, OmniGraft gets these links, asks which open account is meant, and passes the link on. It never saves, logs or shows one. While only your usual Antigravity is open, nothing is asked."
+                         Note="For sign-ins, and for websites that open Antigravity, while several accounts are open" Words="login prompt protocol handler default apps wrong window">
+              <CheckBox x:Name="AntigravityLinkSwitch" Style="{StaticResource Switch}" IsChecked="{Binding AntigravityLinks.IsTaken}" IsEnabled="{Binding AntigravityLinks.CanTake}" />
+              <local:SettingLine.Below>
+                <StackPanel Margin="0,8,0,0">
+                  <local:CautionText Text="All links of Antigravity then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Antigravity in Windows again." />
+                  <local:LinkStepsBox x:Name="AntigravityLinkPart" DataContext="{Binding AntigravityLinks}" />
                 </StackPanel>
               </local:SettingLine.Below>
             </local:SettingLine>

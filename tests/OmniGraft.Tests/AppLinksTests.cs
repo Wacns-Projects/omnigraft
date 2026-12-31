@@ -3,7 +3,7 @@ using Xunit;
 
 namespace OmniGraft.Tests;
 
-public sealed class ClaudeLinksTests
+public sealed class AppLinksTests
 {
     private static readonly Apps.Desktop App = new(@"C:\Apps\AnthropicClaude\claude.exe", null);
     private static Account Extra(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = $@"C:\made up\{name}\data", HomeDir = $@"C:\made up\{name}\home" };
@@ -18,19 +18,24 @@ public sealed class ClaudeLinksTests
     [InlineData("claude://claude.ai/x/../%6Dagic-link?a=b")]
     [InlineData("claude://claude.ai/%256Dagic-link/")]
     [InlineData("claude://claude.ai//SSO-Callback")]
-    public void An_answer_that_a_window_waits_for_is_told_from_other_links(string link) => Assert.Equal(ClaudeLinkKind.FromWindow, ClaudeLinks.KindOf(link));
+    public void An_answer_that_a_window_waits_for_is_told_from_other_links(string link) => Assert.Equal(AppLinkKind.Unsure, AppLinks.KindOf(link));
 
     [Theory]
     [InlineData("claude://claude.ai/chat/11111111-1111-1111-1111-111111111111")]
     [InlineData("claude://claude.ai/new?q=magic-link")]
     [InlineData("claude://code/new")]
-    public void Any_other_link_is_an_ordinary_one(string link) => Assert.Equal(ClaudeLinkKind.Ordinary, ClaudeLinks.KindOf(link));
+    public void Any_other_link_is_an_ordinary_one(string link) => Assert.Equal(AppLinkKind.Ordinary, AppLinks.KindOf(link));
+
+    [Theory]
+    [InlineData("antigravity://oauth-success")]
+    [InlineData("Antigravity://open?prompt=made%20up")]
+    public void Any_link_of_Antigravity_can_be_for_another_account(string link) => Assert.Equal((Provider.Antigravity, AppLinkKind.Unsure), (AppLinks.AppOf(link), AppLinks.KindOf(link)));
 
     [Fact]
     public void Nothing_that_could_begin_an_option_is_a_link()
     {
-        foreach (var bad in new[] { "", "claude:", "https://claude.ai/login", "--user-data-dir=x", "claude://a b", "claude://a\"--b", "claude://a\\b", "claude://a\nb", "claude://a\u00A0b", "claude://" + new string('a', 20_000) })
-            Assert.Equal(ClaudeLinkKind.Invalid, ClaudeLinks.KindOf(bad));
+        foreach (var bad in new[] { "", "claude:", "antigravity:", "antigravity-insiders://open", "antigravity://open?prompt=a b", "antigravity://a\"--b", "codex://x", "https://claude.ai/login", "--user-data-dir=x", "claude://a b", "claude://a\"--b", "claude://a\\b", "claude://a\nb", "claude://a\u00A0b", "claude://" + new string('a', 20_000) })
+            Assert.Equal(AppLinkKind.Invalid, AppLinks.KindOf(bad));
     }
 
     [Fact]
@@ -54,8 +59,8 @@ public sealed class ClaudeLinksTests
             new(1, App.Exe, $"\"{App.Exe}\""), new(2, App.Exe, $@"""{App.Exe}"" ""--user-data-dir=C:\made up\work\data"""), new(3, App.Exe, $@"""{App.Exe}"" --type=renderer ""--user-data-dir=C:\made up\closed\data"""),
         ];
         Account[] all = [Account.Default(Provider.Claude), Extra("work"), Extra("closed"), Extra("other") with { Provider = Provider.ChatGpt }];
-        var waiting = Assert.Single(ClaudeLinks.WhoCanWait(all, open, App));
+        var waiting = Assert.Single(AppLinks.WhoCanWait(Provider.Claude, all, open, App));
         Assert.Equal(("work", 2), (waiting.Account.Name, waiting.Id));
-        Assert.Empty(ClaudeLinks.WhoCanWait(all, open, null));
+        Assert.Empty(AppLinks.WhoCanWait(Provider.Claude, all, open, null));
     }
 }

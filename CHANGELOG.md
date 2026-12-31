@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.51
+
+- **Links that open Antigravity can go to the right account.** The end of a sign-in, and buttons on websites that open Antigravity, always brought up your usual one. OmniGraft can now ask which open account is meant, as it does for Claude. Once you have a second Antigravity account, the **Accounts** page offers it. If Windows then shows a small window, click **OmniGraft** and **Always**.
+- **Settings > Accounts and files > Links from your browser** now has both switches, for Claude and for Antigravity. Each is off until you turn it on.
+- The window you choose for a link now comes to the front. It often stayed behind the browser.
+
 ## 0.7.50
 
 - **ChatGPT and Antigravity accounts open again after an update.** An update there closes every open account, just as with Claude, and usually only your main one comes back. OmniGraft now opens the others again and says so on the **Accounts** page. If your main account doesn’t come back after an update of Antigravity, you get an **Open again** button instead, because OmniGraft can’t tell then whether you closed the accounts yourself.

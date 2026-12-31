@@ -95,12 +95,13 @@ AppParts
 ClaudeLogin
 ClaudeAccounts
 ClaudeSignIns
-ClaudeLinks
-ClaudeLinkStart
-ClaudeLinkDialog
+AppLinks
+AppLinkStart
+AppLinkDialog
 LinkOfferBox
-ClaudeLinkType
-MainModel.ClaudeLinks
+LinkStepsBox
+AppLinkType
+LinksModel
 CodexLock
 CredentialManager
 NewerApps
@@ -154,11 +155,11 @@ no: Claude
 no: taken back.json
 no: list was missing.txt
 no: Kimi
-# How OmniGraft offers itself to Windows for claude links. ClaudeLinkType writes it into the registry.
+# How OmniGraft offers itself to Windows for links. AppLinkType writes it into the registry.
 no: OmniGraft
 no: Software
-no: URL:Claude
-no: Asks which open Claude a link is for.
+no: URL:
+no: Asks which open account a link is for.
 no: Only an entry of Claude has a second sign-in.
 no: Progman
 no: No icon.

@@ -294,12 +294,11 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
 - **Kimi and Grok are new here.** OmniGraft opens their commands as an account, signs them in, counts their tokens and
   shows their conversations. It shows the limit of Grok as of when you last used it. It can't show the limits of Kimi yet,
   and doesn't open their desktop apps. Kimi's own web page opens only for accounts you added, not for the sign-in you already had. It was not tried with real accounts of the two yet.
-- **Do not use Google or company sign-in for an extra Claude account.** They finish
-  in your browser, which opens a `claude://` link, and Windows gives that link to
-  your usual Claude. The extra account then stays signed out, and your usual one may
-  change account. A sign-in link in an email can go the same way. Closing the usual
-  Claude first is not expected to help, because Windows would open it again. This has
-  not been tested with OmniGraft, nor has whether `codex://` links do the same.
+- **Links from the browser go to your usual account at first.** Signing in to Claude with Google, a company or an emailed
+  link ends in your browser, and Windows hands the answer to your usual Claude. An extra account then stays signed out, and
+  your usual one may change account. The end of a sign-in to Antigravity, and websites that open it, bring up your usual
+  Antigravity too. Turn on **Settings > Accounts and files > Links from your browser**, and OmniGraft asks which account is
+  meant. The `codex://` links of ChatGPT aren't sorted.
 - **Antigravity accounts use a home folder of their own.** It links back to `.ssh`
   and similar folders. A tool that keeps its settings somewhere else in your home
   folder will not find them there.

@@ -182,7 +182,7 @@ public static class Launcher
     /// Opens the desktop app, or brings it forward if it is already open.
     public static void Open(Account account) => Open(account, null);
 
-    /// With a claude link, which an open window of that account takes over. The link is in no message that comes of it.
+    /// With a link of the app, which an open window of that account takes over. The link is in no message that comes of it.
     public static void Open(Account account, string? link)
     {
         account.RefuseIfOnlyRead();
@@ -206,9 +206,9 @@ public static class Launcher
         using var process = Start(start);
     }
 
-    /// As Claude tells Windows to start it with one: nothing after the two lines counts as an option.
+    /// As Claude tells Windows to start it with one, and Antigravity takes it so too: nothing after the two lines counts as an option.
     internal static LaunchPlan WithLink(LaunchPlan plan, string? link) => link is null ? plan
-        : ClaudeLinks.KindOf(link) == ClaudeLinkKind.Invalid ? throw new GraftException(Phrase.Of("This link can’t be opened.")) : plan with { Arguments = [.. plan.Arguments, "--", link] };
+        : AppLinks.KindOf(link) == AppLinkKind.Invalid ? throw new GraftException(Phrase.Of("This link can’t be opened.")) : plan with { Arguments = [.. plan.Arguments, "--", link] };
 
     /// Windows hands the folder we are in to the programs we open, and nobody can move or delete it while they run.
     /// In our own folder that kept an open Claude from letting an update of OmniGraft in.

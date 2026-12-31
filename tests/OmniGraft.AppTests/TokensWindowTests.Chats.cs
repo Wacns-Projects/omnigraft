@@ -418,7 +418,7 @@ public sealed partial class TokensWindowTests
         Assert.Contains(Readers(), r => ((ChatModel)r.DataContext).Chat.File.EndsWith(".moved"));
 
         // Without the feature, nothing of a conversation stays on screen. A window that is closing can bring another one forward, and that one tells of a change.
-        foreach (var its in Readers()) its.Closing += (_, _) => model.LookAtClaudeLinks();
+        foreach (var its in Readers()) its.Closing += (_, _) => model.LookAtLinks();
         model.ShowConversations = false;
         await Settle(main);
         Assert.Empty(main.Readers);

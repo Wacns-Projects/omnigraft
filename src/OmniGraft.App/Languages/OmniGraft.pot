@@ -1689,6 +1689,113 @@ msgstr ""
 msgid "That then goes back to its original key."
 msgstr ""
 
+#: AppLinkDialog.xaml
+msgid "Continue there"
+msgstr ""
+
+#. It is a button.
+#: AppLinkDialog.xaml
+#: BrowserDialog.xaml
+#: BrowserSignIn.cs
+#: CachesDialog.xaml
+#: DetailsDialog.xaml
+#: Dictation.cs
+#: EraseDialog.xaml
+#: FolderDialog.xaml
+#: KeysDialog.xaml.cs
+#: MessageServiceDialog.xaml
+#: NameDialog.xaml
+#: ProxyDialog.xaml
+#: RemoveDialog.xaml
+#: RestoreDialog.xaml
+#: SeveralDialog.xaml
+#: StartDialog.xaml
+#: SubscriptionDialog.xaml
+#: SyncBackDialog.xaml
+#: SyncDialog.xaml
+#: TerminalFolderDialog.xaml
+msgid "Cancel"
+msgstr ""
+
+#. It is a name.
+#: AppLinkDialog.xaml
+msgid "The names of your accounts are hidden. Show them here to choose."
+msgstr ""
+
+#. It is a button.
+#: AppLinkDialog.xaml
+msgid "Show names"
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "Claude link"
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "Which Claude did you start this in?"
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "Your browser has an answer for Claude, such as a sign-in. More than one Claude can have asked for it, and the link doesn’t say which."
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "Choose only the window you came from. Another one could be signed in to the wrong account."
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "If you cancel, nothing is passed on, and you can start again in Claude."
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "Antigravity link"
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "Which Antigravity is this link for?"
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "Your browser opens Antigravity, such as after a sign-in or with a prompt from a website. More than one account is open, and the link doesn’t say which is meant."
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "After a sign-in, choose the window you came from. If you clicked nothing that should open Antigravity, cancel."
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "If you cancel, nothing is passed on, and you can use the link again."
+msgstr ""
+
+#: AppLinkStart.cs
+#: Launcher.cs
+#: Program.cs
+msgid "This link can’t be opened."
+msgstr ""
+
+#: AppLinkStart.cs
+msgid "The link couldn’t be passed on to Claude. Start again in the Claude window you came from."
+msgstr ""
+
+#. {0}: Providers.Label(app)
+#. {1}: Providers.Label(app)
+#: AppLinkStart.cs
+msgid "The link couldn’t be passed on to {0}. Open {1} and use the link again."
+msgstr ""
+
+#: AppLinkStart.cs
+msgid "That Claude was closed meanwhile, so nothing was passed on. Open it and start again there."
+msgstr ""
+
+#. {0}: Providers.Label(app)
+#: AppLinkStart.cs
+msgid "That {0} was closed meanwhile, so nothing was passed on. Open it and use the link again."
+msgstr ""
+
+#: AppLinkType.cs
+msgid "Another copy of OmniGraft takes these links already. Turn this off there first."
+msgstr ""
+
 #. It is a button.
 #: AppUpdateNote.xaml
 msgid "Open again"
@@ -3026,30 +3133,6 @@ msgstr ""
 #: ImportAccountsDialog.xaml
 #: MadeFilesWindow.xaml
 msgid "Open"
-msgstr ""
-
-#. It is a button.
-#: BrowserDialog.xaml
-#: BrowserSignIn.cs
-#: CachesDialog.xaml
-#: ClaudeLinkDialog.xaml
-#: DetailsDialog.xaml
-#: Dictation.cs
-#: EraseDialog.xaml
-#: FolderDialog.xaml
-#: KeysDialog.xaml.cs
-#: MessageServiceDialog.xaml
-#: NameDialog.xaml
-#: ProxyDialog.xaml
-#: RemoveDialog.xaml
-#: RestoreDialog.xaml
-#: SeveralDialog.xaml
-#: StartDialog.xaml
-#: SubscriptionDialog.xaml
-#: SyncBackDialog.xaml
-#: SyncDialog.xaml
-#: TerminalFolderDialog.xaml
-msgid "Cancel"
 msgstr ""
 
 #. {0}: site
@@ -5522,62 +5605,6 @@ msgstr ""
 #. {0}: version
 #: ClaudeInstaller.Quiet.cs
 msgid "Claude {0} is downloaded. It is installed once no account is at work."
-msgstr ""
-
-#. It is a heading.
-#: ClaudeLinkDialog.xaml
-msgid "Claude link"
-msgstr ""
-
-#: ClaudeLinkDialog.xaml
-msgid "Continue there"
-msgstr ""
-
-#. It is a name.
-#: ClaudeLinkDialog.xaml
-msgid "Which Claude did you start this in?"
-msgstr ""
-
-#. It is a name.
-#: ClaudeLinkDialog.xaml
-msgid "Your browser has an answer for Claude, such as a sign-in. More than one Claude can have asked for it, and the link doesn’t say which."
-msgstr ""
-
-#: ClaudeLinkDialog.xaml
-msgid "Choose only the window you came from. Another one could be signed in to the wrong account."
-msgstr ""
-
-#. It is a name.
-#: ClaudeLinkDialog.xaml
-msgid "The names of your accounts are hidden. Show them here to choose."
-msgstr ""
-
-#. It is a button.
-#: ClaudeLinkDialog.xaml
-msgid "Show names"
-msgstr ""
-
-#. It is a name.
-#: ClaudeLinkDialog.xaml
-msgid "If you cancel, nothing is passed on, and you can start again in Claude."
-msgstr ""
-
-#: ClaudeLinkStart.cs
-#: Launcher.cs
-#: Program.cs
-msgid "This link can’t be opened."
-msgstr ""
-
-#: ClaudeLinkStart.cs
-msgid "The link couldn’t be passed on to Claude. Start again in the Claude window you came from."
-msgstr ""
-
-#: ClaudeLinkStart.cs
-msgid "That Claude was closed meanwhile, so nothing was passed on. Open it and start again there."
-msgstr ""
-
-#: ClaudeLinkType.cs
-msgid "Another copy of OmniGraft takes these links already. Turn this off there first."
 msgstr ""
 
 #. {0}: who
@@ -10697,23 +10724,23 @@ msgstr ""
 
 #. It is a button.
 #: LinkOfferBox.xaml
-#: SettingsPage.xaml
+#: LinkStepsBox.xaml
 msgid "Choose OmniGraft…"
 msgstr ""
 
 #: LinkOfferBox.xaml
-#: SettingsPage.xaml
+#: LinkStepsBox.xaml
 msgid "Choose OmniGraft in a window of Windows"
 msgstr ""
 
 #. It is a button.
 #: LinkOfferBox.xaml
-#: SettingsPage.xaml
+#: LinkStepsBox.xaml
 msgid "Open Default apps"
 msgstr ""
 
 #: LinkOfferBox.xaml
-#: SettingsPage.xaml
+#: LinkStepsBox.xaml
 msgid "Open Default apps in the settings of Windows"
 msgstr ""
 
@@ -10723,12 +10750,77 @@ msgstr ""
 msgid "No, thanks"
 msgstr ""
 
-#: LinkOfferBox.xaml
-msgid "No, leave the links of Claude as they are"
+#: LinksModel.cs
+msgid "Only an installed OmniGraft can take these links."
 msgstr ""
 
-#: LinkOfferBox.xaml
-msgid "Close this note about the links of Claude"
+#: LinksModel.cs
+msgid "Windows didn’t take the change."
+msgstr ""
+
+#: LinksModel.cs
+msgid "Only an installed OmniGraft can do this."
+msgstr ""
+
+#. {0}: name
+#. {1}: name
+#: LinksModel.cs
+msgid "Off. Windows may ask once what opens the links of {0}. Choose {1} then."
+msgstr ""
+
+#. {0}: name
+#: LinksModel.cs
+msgid "On. Windows gives the links of {0} to OmniGraft."
+msgstr ""
+
+#. {0}: name
+#: LinksModel.cs
+msgid "One step is left, which only you can do: click Choose OmniGraft…, and in the window that Windows opens click OmniGraft and then Always. Until then the links go to {0} as before."
+msgstr ""
+
+#. {0}: listed
+#: LinksModel.cs
+msgid "Look in Default apps of Windows whether OmniGraft is chosen for {0}. Only then do the links come here."
+msgstr ""
+
+#: LinksModel.cs
+msgid "Done. After a sign-in to Claude in the browser, OmniGraft now asks which open account it is for."
+msgstr ""
+
+#. {0}: name
+#: LinksModel.cs
+msgid "Done. When a link opens {0}, OmniGraft now asks which open account it is for."
+msgstr ""
+
+#: LinksModel.cs
+msgid "Signing in to Claude with Google, a company or an emailed link ends in your usual Claude, whichever account you started in. OmniGraft can ask which account it is for. All links of Claude then go through OmniGraft first."
+msgstr ""
+
+#. {0}: name
+#. {1}: name
+#. {2}: name
+#: LinksModel.cs
+msgid "When a sign-in or a website opens {0}, your usual {1} comes up, whichever account you meant. OmniGraft can ask which account it is for. All links of {2} then go through OmniGraft first."
+msgstr ""
+
+#. {0}: name
+#: LinksModel.cs
+msgid "No, leave the links of {0} as they are"
+msgstr ""
+
+#. {0}: name
+#: LinksModel.cs
+msgid "Close this note about the links of {0}"
+msgstr ""
+
+#. {0}: listed
+#: LinksModel.cs
+msgid "Windows couldn’t ask. Open Default apps and choose OmniGraft for {0} there."
+msgstr ""
+
+#: LinksModel.cs
+#: MainModel.Help.cs
+msgid "The settings of Windows couldn’t be opened."
 msgstr ""
 
 #. {0}: list
@@ -11295,51 +11387,6 @@ msgstr ""
 
 #: MainModel.Changes.cs
 msgid "A new plan or steady use elsewhere would look the same."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-msgid "Only an installed OmniGraft can take these links."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-msgid "Windows didn’t take the change."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-msgid "Only an installed OmniGraft can do this."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-msgid "Off. Windows may ask once what opens Claude’s links. Choose Claude then."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-msgid "On. Windows gives Claude’s links to OmniGraft."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-msgid "One step is left, which only you can do: click Choose OmniGraft…, and in the window that Windows opens click OmniGraft and then Always. Until then the links go to Claude as before."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-msgid "Look in Default apps of Windows whether OmniGraft is chosen for CLAUDE. Only then do the links come here."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-msgid "Done. After a sign-in to Claude in the browser, OmniGraft now asks which open account it is for."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-msgid "Signing in to Claude with Google, a company or an emailed link ends in your usual Claude, whichever account you started in. OmniGraft can ask which account it is for. All links of Claude then go through OmniGraft first."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-msgid "Windows couldn’t ask. Open Default apps and choose OmniGraft for CLAUDE there."
-msgstr ""
-
-#: MainModel.ClaudeLinks.cs
-#: MainModel.Help.cs
-msgid "The settings of Windows couldn’t be opened."
 msgstr ""
 
 #. {0}: version
@@ -18541,6 +18588,11 @@ msgstr ""
 msgid "Show limits of Claude sign-ins in other folders"
 msgstr ""
 
+#. It is a heading.
+#: SettingsPage.xaml
+msgid "Links from your browser"
+msgstr ""
+
 #. It is a name.
 #: SettingsPage.xaml
 msgid "Ask which Claude a browser sign-in is for"
@@ -18561,6 +18613,28 @@ msgstr ""
 
 #: SettingsPage.xaml
 msgid "All links of Claude then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Claude in Windows again."
+msgstr ""
+
+#. It is a name.
+#: SettingsPage.xaml
+msgid "Ask which Antigravity a link is for"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "After a sign-in, and with buttons on some websites, the browser hands an antigravity link to Windows. Windows gives it to your usual Antigravity, whichever account you meant. With this on, OmniGraft gets these links, asks which open account is meant, and passes the link on. It never saves, logs or shows one. While only your usual Antigravity is open, nothing is asked."
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "For sign-ins, and for websites that open Antigravity, while several accounts are open"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "login prompt protocol handler default apps wrong window"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "All links of Antigravity then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Antigravity in Windows again."
 msgstr ""
 
 #. It is a heading.

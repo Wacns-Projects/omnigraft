@@ -56,11 +56,13 @@ internal partial class AccountsPage : AppPage
         GuidePart.Adds += Add;
         GuidePart.Imports += () => Import(GuidePart, new());
         GuidePart.Left += TakeKeyboard;
-        Activated += (_, _) => LinkBox.Look();
+        Activated += (_, _) => LookAtLinks();
         model.PropertyChanged += (_, _) => DressAdd();
         DressAdd();
         model.RefreshAnswered += () => { if (model.PanelIsOpen) Messages.Told(RefreshText); else MainWindow.Announce(RefreshText); };
     }
+
+    internal void LookAtLinks() => LinkBox.Look(() => AntigravityLinkBox.Look(model.LookAgainAtLinks));
 
     /// Everything that can be done with one account, in the order of the menu. A new one needs a group, and is then in the menu and in the pane.
     internal IReadOnlyList<AccountAction> Actions { get; }
