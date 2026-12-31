@@ -265,6 +265,14 @@ jobs:
           rmdir release-arm64
           cd release && sha256sum --check SHA256SUMS.txt
 
+      # A link to a file of the newest release needs a name that stays the same. The website's download button uses this one.
+      - name: Add the installer under a name without the version
+        run: |
+          cd release
+          cp "OmniGraft-$VERSION-win-x64-Setup.exe" OmniGraft-Setup.exe
+          sha256sum OmniGraft-Setup.exe >> SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+
       # Signed proof that these files were built here, from this commit. Anyone can check it.
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -281,6 +289,11 @@ jobs:
       - name: Check that installed copies can find it
         run: |
           list() { curl -fsSL "https://github.com/$GH_REPO/releases/$1/$2" -o feed.json; }
+          # The newest release has the installer under its fixed name. GitHub tells its checksum, so nothing is downloaded and counted.
+          fixed() {
+            local sum; sum=$(sha256sum release/OmniGraft-Setup.exe | cut -d ' ' -f 1)
+            [[ $(gh api "repos/$GH_REPO/releases/latest" --jq '.assets[] | select(.name == "OmniGraft-Setup.exe") | .digest') == "sha256:$sum" ]]
+          }
           if [[ $TEST == true ]]; then at="download/v$VERSION"; else at=latest/download; fi
           names=(releases.win.json)
           if [[ $WITHOUT_ARM != true ]]; then names+=(releases.win-arm64.json); fi
@@ -289,10 +302,11 @@ jobs:
             for name in "${names[@]}"; do
               list "$at" "$name" && cmp feed.json "release/$name" || right=false
             done
+            if [[ $TEST != true ]] && ! fixed; then right=false; fi
             # Everybody else must not be offered a test version.
             if [[ $TEST == true ]] && { ! list latest/download releases.win.json || cmp -s feed.json release/releases.win.json; }; then right=false; fi
             if [[ $right == true ]]; then exit 0; fi
             sleep 10
           done
-          echo "::error::$VERSION is published, but the lists that installed copies read aren't the right ones."
+          echo "::error::$VERSION is published, but the lists that installed copies read, or the installer under its fixed name, aren't the right ones."
           exit 1

@@ -105,14 +105,14 @@ The installer is not code-signed, so Windows SmartScreen warns about it. Before 
 the same release:
 
 ```powershell
-Get-FileHash .\OmniGraft-*-Setup.exe -Algorithm SHA256
+Get-FileHash .\OmniGraft-*Setup.exe -Algorithm SHA256
 ```
 
 From 0.3.1, the [GitHub CLI](https://cli.github.com) can also prove that a file was built by this
 project on GitHub:
 
 ```powershell
-gh attestation verify (Get-Item .\OmniGraft-*-Setup.exe) --repo Wacns-Projects/omnigraft
+gh attestation verify (Get-Item .\OmniGraft-*Setup.exe) --repo Wacns-Projects/omnigraft
 ```
 
 For 0.3.1, which was built before the project moved here, write `--owner wacns` instead of

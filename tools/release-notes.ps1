@@ -47,6 +47,7 @@ $part
 - **Update:** $update
 - **Install:** download ``OmniGraft-$Version-win-x64-Setup.exe`` below and run it. It isn't code-signed, so Windows
   SmartScreen warns about it. ``SHA256SUMS.txt`` lets you check the download first.
+  ``OmniGraft-Setup.exe`` is the same file under a name that never changes, for links.
 $arm
 - **Portable:** unpack the whole ``portable`` zip for your processor and run ``OmniGraft.exe``. This copy doesn't update itself.
 

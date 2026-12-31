@@ -108,7 +108,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.51 | Links that open the right Antigravity | Done |
 | 0.7.52 | Links that open the right ChatGPT and Claude Code | Done |
 | 0.8 | The app itself, your accounts and closer looks | Done |
-| 0.9 | Tools, providers and remote access | 53 |
+| 0.9 | Tools, providers and remote access | 54 |
 | 0.10 | Usage windows and resets | 5 |
 | 0.11 | Switching the usual login | 11 |
 | 0.12 | Sharing usage between accounts | 19 |
@@ -900,6 +900,7 @@ Ideas from tools for Kimi and Grok. They are planned for every app that allows t
 - [ ] **See usage from remote computers**: Reads limits on other machines over a secure connection.
 - [ ] **Combine usage from several computers**: Adds up usage from your computers by a hub, a cloud service, direct pairing or a file.
 - [ ] **Send events to a web address or n8n**: Tells another service when something happens, such as an agent finishing.
+- [ ] **A download link that stays the same**: Each release also has the installer under a name without the version, so a link or the button on the website always gives the newest one.
 
 ### Left from 0.8
 
