@@ -75,13 +75,13 @@ p{margin:0;max-width:62ch;text-wrap:pretty}
 .ground p:not(.big){font-size:1.15rem}
 .drawn{position:absolute;left:clamp(1rem,4vw,4rem);bottom:.6rem;font-size:.95rem}
 .act{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;align-items:center;margin-top:.9rem}
-.act span{font-size:1rem}
+.act span{font-size:1rem}.act span a{color:inherit}
 .get{display:inline-block;background:var(--pine);color:var(--on-pine);font-weight:650;font-size:1.25rem;padding:.8rem 1.6rem;border-radius:7px;text-decoration:none;transition:transform .16s var(--out),background-color .16s}
 .get:hover{background:var(--pine-deep)}
 .get:active{transform:scale(.97)}
 .ground .get{background:#fff;color:#14493b}
 .ground .get:hover{background:#fff1d9}
-.ground .get:focus-visible{outline-color:#fff}
+.ground .get:focus-visible,.ground span a:focus-visible{outline-color:#fff}
 .small{font-size:1rem;color:var(--soft)}
 .small a{color:inherit}
 @media (max-width:44rem){
@@ -198,7 +198,7 @@ footer p+p{margin-top:.75rem}
     <p class="big" aria-hidden="true">Both open.</p>
     <div>
       <p>Use two Claude accounts, or two ChatGPT accounts, at the same time on one Windows PC. Each has its own window, so you don't sign out to change.</p>
-      <div class="act"><a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download for Windows</a><span>Free, early and unofficial. For 64-bit Windows 10 and 11.</span></div>
+      <div class="act"><a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest/download/OmniGraft-Setup.exe">Download for Windows</a><span>Free, early and unofficial. For 64-bit Windows 10 and 11. <a href="https://github.com/Wacns-Projects/omnigraft/releases/latest">ARM and other files</a></span></div>
     </div>
   </div></div>
 </div>
@@ -224,7 +224,7 @@ footer p+p{margin-top:.75rem}
 <section class="wrap" aria-labelledby="steps">
   <h2 id="steps">Set it up once</h2>
   <ol class="steps">
-    <li><h3>Install it</h3><p>On GitHub, choose the file that ends in <b>win-x64-Setup.exe</b>, or <b>win-arm64-Setup.exe</b> for Windows 11 on ARM. You also need the Claude or ChatGPT app. Windows shows a warning: <a href="#confirm">here is why</a>.</p></li>
+    <li><h3>Install it</h3><p>Download it and open the file. For Windows 11 on ARM, take the one that ends in <b>win-arm64-Setup.exe</b> from <a href="https://github.com/Wacns-Projects/omnigraft/releases/latest">GitHub</a>. You also need the Claude or ChatGPT app. Windows shows a warning: <a href="#confirm">here is why</a>.</p></li>
     <li><h3>Add your second account</h3><p>Choose <b>Add account</b>, pick Claude or ChatGPT, and give it a name, such as <b>work</b>.</p></li>
     <li><h3>Sign in to it</h3><p>For Claude, use your email address and the code it emails you, not Google or company sign-in.</p></li>
   </ol>
@@ -296,7 +296,7 @@ footer p+p{margin-top:.75rem}
 <section class="wrap end" aria-labelledby="end-h" style="padding-top:0">
   <h2 id="end-h">Open both.</h2>
   <p>Tried it already? Say whether the second one was still signed in the next day, and where you got stuck. <a href="https://github.com/Wacns-Projects/omnigraft/discussions">Write in the discussions on GitHub</a>.</p>
-  <a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest">Download for Windows</a>
+  <a class="get" href="https://github.com/Wacns-Projects/omnigraft/releases/latest/download/OmniGraft-Setup.exe">Download for Windows</a>
 </section>
 </main>
 
