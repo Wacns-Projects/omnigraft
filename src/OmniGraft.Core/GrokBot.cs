@@ -43,8 +43,11 @@ public static class GrokBot
         if (usage.Field("percentUsed").Number() is not (>= 0 and var used)) throw new NotNotedException(Phrase.Of("What Grok Bot last wrote down doesn't say how much of its limit is used, so nothing is shown."));
         var (resets, week) = (Time(usage.Field("nextResetMs")), TimeSpan.FromDays(7));
         if ((resets ?? at + week) <= now) throw new NotNotedException(Phrase.Of("The limit has reset since Grok Bot last looked. Open Grok Bot, then look again."));
-        return new([new("Weekly", Math.Clamp(100 - used, 0, 100), resets, week)], usage.Field("grokPlanLabel").Text()?.Trim() is { Length: > 0 and <= 40 } plan && !plan.Any(char.IsControl) ? plan : null) { AsOf = at };
+        return new([new("Weekly", Math.Clamp(100 - used, 0, 100), resets, week)], usage.Field("grokPlanLabel").Text()?.Trim() is { Length: > 0 and <= 40 } plan && !plan.Any(char.IsControl) ? PlanName(plan) : null) { AsOf = at };
     }
+
+    /// Without the word that is put behind the name of each plan.
+    private static string PlanName(string plan) => plan.EndsWith(" Plan", StringComparison.OrdinalIgnoreCase) ? plan[..^5].TrimEnd() : plan;
 
     /// Each conversation there is of whoever is signed in now: the ID of the bot, its file, and the bot's own entry in the app's list.
     internal static IReadOnlyList<(string Id, FileInfo File, JsonElement? About)> Talks(string folder)
@@ -68,7 +71,7 @@ public static class GrokBot
             try
             {
                 using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                if (stream.Length > Largest) throw new InvalidDataException("Too large for a piece of Grok Bot.");
+                if (stream.Length > Largest) throw new InvalidDataException();
                 // Its key is in the first line.
                 if (IsLong(file)) while (stream.ReadByte() is not ('\n' or -1)) { }
                 return JsonSerializer.Deserialize<JsonElement>(stream).Field("value");
@@ -76,11 +79,12 @@ public static class GrokBot
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
             // It may just be written.
             catch (JsonException) when (!isAgain) { Thread.Sleep(50); }
-            catch (JsonException) { throw new InvalidDataException("Not a piece of Grok Bot."); }
+            catch (JsonException) { throw new InvalidDataException(); }
         }
         return null;
     }
 
+    internal static bool IsPiece(string file) => IsLong(file) || file.EndsWith(".blob", StringComparison.OrdinalIgnoreCase);
     private static bool IsLong(string file) => file.EndsWith(".kblob", StringComparison.OrdinalIgnoreCase);
 
     internal static string NameOf(string key)

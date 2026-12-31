@@ -23,7 +23,9 @@ public sealed record StartOptions(IReadOnlyList<string> Arguments, string? Probl
         // As on moonshotai.github.io/kimi-code/en/reference/kimi-command and in the options of grok, seen on 27 December 2026.
         Provider.Kimi => [("plan", Phrase.Of("Only read and plan"), ["--plan"])],
         Provider.Grok => [("ask", Phrase.Of("Ask before changes"), ["--permission-mode", "default"]), ("plan", Phrase.Of("Only read and plan"), ["--permission-mode", "plan"])],
-        // Its maker doesn't describe them.
+        // As in antigravity.google/schemas/v1/settings.json, seen on 31 December 2026. Such settings count for one session and are saved nowhere. Without the empty mode, it may start in one that asks less.
+        Provider.Antigravity => [("ask", Phrase.Of("Ask before changes"), ["--settings", """{"agentMode":"","toolPermission":"request-review"}"""]),
+            ("each", Phrase.Of("Ask before every step, also before reading"), ["--settings", """{"agentMode":"","toolPermission":"strict"}"""]), ("plan", Phrase.Of("Only read and plan"), ["--mode", "plan"])],
         _ => [],
     };
 
@@ -51,7 +53,7 @@ public sealed record StartOptions(IReadOnlyList<string> Arguments, string? Probl
         var all = typed.Select(w => Split(app, w)).ToList();
         if (all.FirstOrDefault(o => PicksConversation(app, o.Name)).Name is { } picks)
             return new([], Phrase.Of($"{picks} chooses a conversation. Continue one from the Conversations page instead."));
-        if (level.Length > 0 && all.Any(o => Levels.Contains(Long(app, o.Name)) || app == Provider.Kimi && Long(app, o.Name) == "--plan" || IsLoose(app, o, null)))
+        if (level.Length > 0 && all.Any(o => Levels.Contains(Long(app, o.Name)) || app == Provider.Kimi && Long(app, o.Name) == "--plan" || app == Provider.Antigravity && Long(app, o.Name) == "--settings" || IsLoose(app, o, null)))
             return new([], Phrase.Of("These options set permissions too. Choose the first line under Permissions, or leave them out here."));
         string? warning = null;
         for (var i = 0; i < all.Count && warning is null; i++)

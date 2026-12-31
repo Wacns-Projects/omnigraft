@@ -338,6 +338,7 @@ public static class ChatFiles
     {
         Wsl.Require(file);
         raw = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
-        return file.EndsWith(".zst", StringComparison.OrdinalIgnoreCase) ? new ZstdSharp.DecompressionStream(raw, leaveOpen: false) : raw;
+        // Grok Bot replaces a file as a whole and ends no line, so the last one there is finished.
+        return file.EndsWith(".zst", StringComparison.OrdinalIgnoreCase) ? new ZstdSharp.DecompressionStream(raw, leaveOpen: false) : GrokBot.IsPiece(file) ? new Ended(raw, closes: true) : raw;
     }
 }

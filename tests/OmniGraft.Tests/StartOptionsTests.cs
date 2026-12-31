@@ -267,11 +267,22 @@ public sealed class StartOptionsTests : IDisposable
         foreach (var app in Enum.GetValues<Provider>())
             foreach (var (key, _, arguments) in StartOptions.LevelsOf(app))
             {
-                Assert.Null(StartOptions.Of(app, string.Join(' ', arguments)).Warning);
+                var typed = string.Join(' ', arguments.Select(a => a.Contains('"') ? $"\"{a.Replace("\"", "\\\"")}\"" : a));
+                Assert.Equal(arguments, StartOptions.Of(app, typed).Arguments);
+                // Whoever types settings is told to look at them, whatever they say.
+                if (arguments[0] != "--settings") Assert.Null(StartOptions.Of(app, typed).Warning);
+                Assert.Null(StartOptions.Of(app, "", key).Warning);
                 Assert.Equal([.. arguments, "--x"], StartOptions.Of(app, "--x", key).Arguments);
-                Assert.NotNull(StartOptions.Of(app, string.Join(' ', arguments), key).Problem);
+                Assert.NotNull(StartOptions.Of(app, typed, key).Problem);
             }
         Assert.NotNull(StartOptions.Of(Provider.Claude, "--dangerously-skip-permissions", "plan").Problem);
+        // Each starts in the mode that asks before edits, whatever Antigravity's own settings say.
+        foreach (var level in new[] { "ask", "each" })
+        {
+            var settings = System.Text.Json.JsonDocument.Parse(StartOptions.Of(Provider.Antigravity, "", level).Arguments[1]).RootElement;
+            Assert.Equal(("", level == "ask" ? "request-review" : "strict"), (settings.GetProperty("agentMode").GetString(), settings.GetProperty("toolPermission").GetString()));
+        }
+        Assert.NotNull(StartOptions.Of(Provider.Antigravity, "--settings x.json", "plan").Problem);
         // One of a newer version isn't quietly left out.
         Assert.NotNull(StartOptions.Of(Provider.Claude, "", "strictest").Problem);
     }

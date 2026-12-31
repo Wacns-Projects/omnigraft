@@ -54,9 +54,9 @@ public sealed class GrokBotTests : IDisposable
         Assert.Contains("already in the list", Assert.Throws<GraftException>(() => store.Watch(Folder)).Message);
         Assert.Equal((true, (string?)null), (SignIn.Read(account).SignedIn, SignIn.Read(account).Email));
 
-        var report = await Usage.ReadAsync(account, new(store.Root, () => Now));
+        var report = await Usage.ReadAsync(account, new(store.Root, () => Now), new HttpClient());
         var limit = Assert.Single(report.Limits);
-        Assert.Equal(("Weekly", 52.72, Now.AddDays(3), "Grok Bot Plan", Now.AddHours(-30)), (limit.Name, Math.Round(limit.Remaining, 2), limit.Resets, report.Plan, report.AsOf));
+        Assert.Equal(("Weekly", 52.72, Now.AddDays(3), "Grok Bot", Now.AddHours(-30)), (limit.Name, Math.Round(limit.Remaining, 2), limit.Resets, report.Plan, report.AsOf));
         Assert.Equal(Account.OnlyRead, Assert.Throws<GraftException>(() => Launcher.Run(account, [])).Message);
     }
 
@@ -103,6 +103,8 @@ public sealed class GrokBotTests : IDisposable
         Assert.Equal(Now.AddMinutes(1), text.Steps[0].At);
         Assert.Equal("In May.", ChatFiles.Step(chat, text.Steps[1].Place));
         Assert.False(ChatFiles.Read(list.Chats[0], new Progress<double>(), default).StartsMidway);
+        // The app can replace its files afterwards.
+        foreach (var file in Directory.GetFiles(Kept)) using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
     }
 
     [Fact]

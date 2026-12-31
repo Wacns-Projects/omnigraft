@@ -43,6 +43,7 @@ SyncDialog
 WebSync
 StorageServiceDialog
 WebFolder
+S3
 SyncBackDialog
 SyncGroup
 SyncModel

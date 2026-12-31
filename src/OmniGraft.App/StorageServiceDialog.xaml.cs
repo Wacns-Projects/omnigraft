@@ -36,7 +36,7 @@ internal partial class StorageServiceDialog : Window
         UserLine.Text = IsS3 ? Phrase.Of("Access _key ID") : Phrase.Of("Na_me");
         PasswordLine.Text = IsS3 ? Phrase.Of("_Secret access key") : Phrase.Of("Pass_word");
         AddressLine.Note = IsS3 ? Phrase.Of("The server, the bucket and a folder, such as https://s3.eu-central-1.amazonaws.com/my-bucket/OmniGraft") : Phrase.Of("Such as https://cloud.example.com/remote.php/dav/files/me/OmniGraft");
-        PasswordLine.Note = IsS3 ? Phrase.Of("Best of a key that may only read, write, delete and list in this bucket") : Phrase.Of("Best an app password, which you can take back at the service");
+        PasswordLine.Note = IsS3 ? Phrase.Of("Best use a key that may only read, write, delete and list in this bucket") : Phrase.Of("Best an app password, which you can take back at the service");
         Card.Note = IsS3
             ? Phrase.Of("Amazon S3, Cloudflare R2, Backblaze B2, MinIO and many others. OmniGraft sends only its small files there. The secret is encrypted for your Windows account and never sent: each request is signed with it.")
             : Phrase.Of("Nextcloud, ownCloud and many others have such an address in their settings. OmniGraft sends only its small files there. The password is encrypted for your Windows account and goes only to this address.");
