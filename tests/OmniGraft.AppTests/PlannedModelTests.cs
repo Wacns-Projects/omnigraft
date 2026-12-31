@@ -59,6 +59,11 @@ public sealed class PlannedModelTests
         var run = planned.RunAsync(backend.Planned[0]);
         await Until(() => backend.Ran.Count == 1);
         Assert.True(planned.Rows[0].IsRunning);
+        // Another one of the same account waits, also when the person starts it.
+        Assert.Null(await planned.SaveAsync(backend.Planned[0] with { Id = Guid.NewGuid(), Name = "Other", At = clock.Now.ToLocalTime().DateTime.AddDays(1) }));
+        Assert.Contains("Another task", await planned.RunAsync(backend.Planned[1]));
+        Assert.Single(backend.Ran);
+        Assert.Null(await planned.RemoveAsync(backend.Planned[1]));
         // A second one doesn't begin.
         Assert.Null(await planned.RunAsync(backend.Planned[0]));
         planned.Stop(its);

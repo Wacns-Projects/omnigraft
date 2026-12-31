@@ -149,6 +149,8 @@ internal sealed class PlannedModel(IBackend backend, Func<DateTimeOffset> now, F
     public async Task<string?> RunAsync(PlannedWork its)
     {
         if (running.ContainsKey(its.Id)) return null;
+        // Two at once could change the same files.
+        if (all.Any(p => p.Account == its.Account && running.ContainsKey(p.Id))) return Phrase.Of("Another task of this account runs now. Start this one when it is over.");
         if (RowOf(its)?.Account is not { } account)
         {
             await PutAsync(its.Id, p => p.Begun(now(), TimeZoneInfo.Local).Failed(Phrase.Of("Its account is gone. Choose another one under Edit.")));

@@ -17110,6 +17110,10 @@ msgid "This time is past already. Choose a later one."
 msgstr ""
 
 #: PlannedModel.cs
+msgid "Another task of this account runs now. Start this one when it is over."
+msgstr ""
+
+#: PlannedModel.cs
 msgid "It couldn’t be started."
 msgstr ""
 
