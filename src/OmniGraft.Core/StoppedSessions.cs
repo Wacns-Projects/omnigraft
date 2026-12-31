@@ -306,11 +306,7 @@ public sealed class StoppedWatch
             bool IsNamed() => CommandInUse.Named(name) == app && ProcessFile.Of(process) is { } file && CommandInUse.IsOf(app, file) != false;
             // From npm. What can't be read may be it.
             bool IsInNode() => name is "node" or "bun" && (CommandLine.Of(process.Id) is not { } words || ProgramTable.InNode(words) == app);
-            string? FileOf()
-            {
-                try { return process.MainModule?.FileName; }
-                catch (Exception e) when (e is Win32Exception or InvalidOperationException) { return null; }
-            }
+            string? FileOf() => ProcessFile.Of(process) is { Length: > 0 } file ? file : null;
         }
     }
 

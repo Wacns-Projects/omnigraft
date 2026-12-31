@@ -10,13 +10,13 @@ internal partial class DemoBackend
     public void ShowStartupApps() => throw new GraftException(Phrase.Of("The demo doesn’t open the settings of Windows."));
     public bool CanTakeLinks => true;
     /// For pictures.
-    public HashSet<Provider> LinksTaken { get; init; } = [];
+    public HashSet<LinkApp> LinksTaken { get; init; } = [];
     public bool MayOfferAnyLinks { get; init; }
-    public bool TakesLinks(Provider app) => LinksTaken.Contains(app);
-    public void TakeLinks(Provider app, bool on) { if (on) LinksTaken.Add(app); else LinksTaken.Remove(app); }
-    public bool? HasLinks(Provider app) => false;
-    public bool MayOfferLinks(Provider app) => MayOfferAnyLinks;
-    public void AskForLinks(Provider app) { }
+    public bool TakesLinks(LinkApp app) => LinksTaken.Contains(app);
+    public void TakeLinks(LinkApp app, bool on) { if (on) LinksTaken.Add(app); else LinksTaken.Remove(app); }
+    public bool? HasLinks(LinkApp app) => false;
+    public bool MayOfferLinks(LinkApp app) => MayOfferAnyLinks;
+    public void AskForLinks(LinkApp app) { }
     public void ShowDefaultApps() => throw new GraftException(Phrase.Of("The demo doesn’t open the settings of Windows."));
     public bool FromSetup => true;
     public void OpenPage(string page) => throw new GraftException(Phrase.Of("The demo opens no browser."));

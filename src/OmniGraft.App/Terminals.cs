@@ -108,6 +108,16 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
         catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { }
     }
 
+    /// With what is written in a link, and nothing of what the person chose for the account: a website must not start it with their options.
+    public void Open(Account account, TerminalLink link)
+    {
+        var run = CommandTool.Run(account, link);
+        // It would cut the line, and the prompt with it.
+        const int most = 7500;
+        if (Key == Terminals.Usual && run.Length > most) throw new GraftException(Phrase.Of("The prompt in this link is too long for the Command Prompt. Choose another terminal under Settings > Windows and updates."));
+        Open(tool(account), run, link.FolderFor(account), account);
+    }
+
     public void SignIn(Account account, string? region = null) => Open(tool(account), CommandTool.Login(account, region), null, account);
 
     public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null)

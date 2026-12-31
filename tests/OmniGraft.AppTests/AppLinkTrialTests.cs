@@ -15,11 +15,11 @@ public sealed class AppLinkTrialTests
     {
         if (Environment.GetEnvironmentVariable("OMNIGRAFT_TRIAL") != "applinks" || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") return;
         var exe = Path.Combine(AppContext.BaseDirectory, "OmniGraft.exe");
-        var app = Enum.Parse<Provider>(Environment.GetEnvironmentVariable("OMNIGRAFT_TRIAL_APP")!);
-        var its = app switch { Provider.ChatGpt => "codex://codex-app/apply-config", Provider.Antigravity => "antigravity://open?prompt=made%20up", _ => "claude://claude.ai/login/made-up" };
+        var app = Enum.Parse<LinkApp>(Environment.GetEnvironmentVariable("OMNIGRAFT_TRIAL_APP")!);
+        var its = app switch { LinkApp.ChatGpt => "codex://codex-app/apply-config", LinkApp.Antigravity => "antigravity://open?prompt=made%20up", _ => "claude://claude.ai/login/made-up" };
         var links = AppLinkType.Of(app);
-        var work = new AccountStore(AccountStore.DefaultRoot).Add(app, "work");
-        var usual = Account.Default(app);
+        var work = new AccountStore(AccountStore.DefaultRoot).Add(AppLinks.ProviderOf(app), "work");
+        var usual = Account.Default(AppLinks.ProviderOf(app));
         foreach (var account in new[] { usual, work }) { Launcher.Open(account); await Task.Delay(12000); }
         string Front()
         {
@@ -49,7 +49,7 @@ public sealed class AppLinkTrialTests
         // ChatGPT answers its link with a message that names the folder of the account that got it, so it shows who took it and not only who came to the front.
         async Task<string> Said()
         {
-            if (app != Provider.ChatGpt) return "not looked at";
+            if (app != LinkApp.ChatGpt) return "not looked at";
             for (var i = 0; i < 12; i++)
             {
                 if (FindWindowEx(0, 0, "#32770", null) is var box and not 0)
@@ -70,7 +70,7 @@ public sealed class AppLinkTrialTests
         Follow();
         await Task.Delay(4000);
         Console.WriteLine($"TRIAL without OmniGraft: front {Front()}, {await Said()}");
-        if (app == Provider.ChatGpt)
+        if (app == LinkApp.ChatGpt)
             foreach (var account in new[] { usual, work })
             {
                 // Told wrongly it has to be nobody, or the message would prove nothing.
@@ -79,7 +79,7 @@ public sealed class AppLinkTrialTests
                     if (!wrong) Launcher.Open(account, its);
                     else
                     {
-                        var plan = Launcher.WithLink(Launcher.DesktopPlan(account, Apps.RequireDesktop(app)), its);
+                        var plan = Launcher.WithLink(Launcher.DesktopPlan(account, Apps.RequireDesktop(AppLinks.ProviderOf(app))), its);
                         plan = plan with { Arguments = [.. plan.Arguments, "more"] };
                         if (plan.AppUserModelId is { } id) Apps.Activate(id, Launcher.ActivationArguments(plan)); else Process.Start(Launcher.StartInfo(plan))?.Dispose();
                     }
@@ -115,7 +115,7 @@ public sealed class AppLinkTrialTests
         {
             Follow();
             AutomationElement? dialog = null;
-            for (var i = 0; i < 40 && dialog is null; i++) { await Task.Delay(500); dialog = AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.NameProperty, $"{Providers.Label(app)} link")); }
+            for (var i = 0; i < 40 && dialog is null; i++) { await Task.Delay(500); dialog = AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.NameProperty, $"{AppLinks.NameOf(app)} link")); }
             if (dialog is null) { Console.WriteLine($"TRIAL no question, front {Front()}"); continue; }
             AutomationElement? Part(AutomationProperty by, string its) => dialog.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(AutomationElement.IsEnabledProperty, true), new PropertyCondition(by, its), new NotCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text))));
             var choices = dialog.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.RadioButton)).Cast<AutomationElement>().Select(e => e.Current.Name);
@@ -165,6 +165,104 @@ public sealed class AppLinkTrialTests
         links.Offer(exe);
         links.BeNew();
         await Look("offered again");
+        links.Remove(exe);
+    }
+
+    /// With the real Claude Code, not signed in. Which account it runs as is seen by the folder in which it notes its session.
+    [Fact]
+    public async Task A_real_link_of_Claude_Code_opens_a_terminal_as_the_chosen_account()
+    {
+        if (Environment.GetEnvironmentVariable("OMNIGRAFT_TRIAL") != "terminallinks" || Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true") return;
+        var exe = Path.Combine(AppContext.BaseDirectory, "OmniGraft.exe");
+        var temp = Environment.GetEnvironmentVariable("RUNNER_TEMP")!;
+        var claude = Apps.Cli(Provider.Claude);
+        var began = DateTime.Now;
+        static string Short(string its) => its.Length > 200 ? its[..200] : its;
+        bool IsNew(Process p) { try { return p.StartTime > began; } catch (Exception) { return false; } }
+        var found = Terminals.Find();
+        Console.WriteLine($"TRIAL {Environment.OSVersion.Version}, terminals {string.Join(", ", found.Select(t => t.Name))}, command {Path.GetFileName(claude)}");
+        // What a new tab of Windows Terminal gets of its starter's variables, the first time and with a window that is there.
+        if (found.FirstOrDefault(t => t.Key == Terminals.Windows) is { } wt)
+            foreach (var time in new[] { "first", "second" })
+            {
+                var file = Path.Combine(temp, time + ".txt");
+                var start = new ProcessStartInfo(wt.Exe) { ArgumentList = { "--", "cmd.exe", "/k", $"set MADE_UP_{time} > {file}" } };
+                start.Environment["MADE_UP_" + time] = "here";
+                Process.Start(start)?.Dispose();
+                await Task.Delay(8000);
+                Console.WriteLine($"TRIAL variable of the starter in a new tab, {time}: {(File.Exists(file) ? File.ReadAllText(file).Trim() is { Length: > 0 } its ? its : "lost" : "no tab")}");
+            }
+        var store = new AccountStore(AccountStore.DefaultRoot);
+        var (usual, work) = (Account.Default(Provider.Claude), store.Add(Provider.Claude, "work"));
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var folder = Directory.CreateDirectory(Path.Combine(temp, "a shop")).FullName;
+        Directory.CreateDirectory(work.HomeDir!);
+        var known = System.Text.Json.JsonSerializer.Serialize(new { hasCompletedOnboarding = true, theme = "dark", primaryApiKey = "made-up", projects = new Dictionary<string, object> { [folder.Replace('\\', '/')] = new { hasTrustDialogAccepted = true } } });
+        foreach (var place in new[] { home, work.HomeDir! }) File.WriteAllText(Path.Combine(place, ".claude.json"), known);
+        async Task Look(string what)
+        {
+            await Task.Delay(15000);
+            Picture(string.Concat(what.Where(char.IsAsciiLetterOrDigit)));
+            var all = Process.GetProcessesByName("claude");
+            foreach (var its in all)
+            {
+                bool Notes(string place) => File.Exists(Path.Combine(place, "sessions", its.Id + ".json"));
+                var line = CommandLine.Of(its.Id) ?? [];
+                Console.WriteLine($"TRIAL {what}: {(Notes(work.HomeDir!) ? "work" : "")}{(Notes(Path.Combine(home, ".claude")) ? "usual" : "")} [{string.Join(' ', line.Skip(1).Select(w => w.Length > 60 ? w[..60] : w))}]");
+            }
+            if (all.Length == 0) Console.WriteLine($"TRIAL {what}: no Claude Code runs");
+            Console.WriteLine($"TRIAL   new: {string.Join(" | ", Process.GetProcesses().Where(p => p.ProcessName is "wt" or "WindowsTerminal" or "OpenConsole" or "conhost" or "pwsh" or "powershell" or "cmd" or "omnigraft" && IsNew(p)).Select(p => $"{p.ProcessName} {Short(string.Join(' ', (CommandLine.Of(p.Id) ?? []).Skip(1)))}"))}");
+            foreach (var name in new[] { "claude", "omnigraft", "WindowsTerminal", "cmd", "pwsh", "powershell" }) foreach (var its in Process.GetProcessesByName(name)) if (IsNew(its) && its.Id != Environment.ProcessId) try { its.Kill(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            await Task.Delay(1000);
+        }
+        var link = $"claude-cli://open?cwd={folder}&q=made%20up%20%26%20%25PATH%25%20%22x%22%3B%20y";
+        foreach (var terminal in found)
+        {
+            TerminalChoice.Change(store.Root, c => c with { Terminal = terminal.Key });
+            AppLinkStart.OpenTerminal(work, link);
+            await Look($"work in {terminal.Name}");
+        }
+        try { AppLinkStart.OpenTerminal(usual, link); } catch (GraftException e) { Console.WriteLine($"TRIAL usual: {e.Message}"); }
+        await Look("usual");
+        AppLinkStart.OpenTerminal(work, "claude-cli://install-plugin?plugin=made-up");
+        await Look("plugin");
+        // All of it, from Windows on.
+        using (var type = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\claude-cli"))
+        {
+            type.SetValue("", "URL:Claude Code URL Handler");
+            type.SetValue("URL Protocol", "");
+            using var command = type.CreateSubKey(@"shell\open\command");
+            command.SetValue("", $"\"{claude}\" --handle-uri \"%1\"");
+        }
+        var links = AppLinkType.ClaudeCode;
+        void Follow(string its) => Process.Start(new ProcessStartInfo(its) { UseShellExecute = true })?.Dispose();
+        Follow(link);
+        await Look("without OmniGraft");
+        links.Offer(exe);
+        links.BeNew();
+        Program.AllowSetForegroundWindow(-1);
+        Follow(links.Question);
+        await Task.Delay(8000);
+        Picture("asks");
+        Click(512, 364);
+        await Task.Delay(1000);
+        Click(411, 502);
+        await Task.Delay(3000);
+        Picture("after");
+        Console.WriteLine($"TRIAL chosen by hand: {links.IsChosen()}");
+        if (links.IsChosen() != true) { links.Remove(exe); return; }
+        foreach (var name in new[] { "work", "Default", "" })
+        {
+            Follow(link);
+            AutomationElement? dialog = null;
+            for (var i = 0; i < 40 && dialog is null; i++) { await Task.Delay(500); dialog = AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.NameProperty, "Claude Code link")); }
+            if (dialog is null) { Console.WriteLine("TRIAL no question"); continue; }
+            Picture("question" + name);
+            AutomationElement Part(AutomationProperty by, string its) => dialog.FindFirst(TreeScope.Descendants, new AndCondition(new PropertyCondition(by, its), new NotCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text))));
+            if (name.Length > 0) { Click(Part(AutomationElement.NameProperty, name)); await Task.Delay(500); }
+            Click(Part(AutomationElement.AutomationIdProperty, name.Length > 0 ? "PassButton" : "CancelButton"));
+            await Look($"chose '{name}'");
+        }
         links.Remove(exe);
     }
 

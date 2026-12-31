@@ -29,18 +29,18 @@ public sealed class AppLinksTests
     [Theory]
     [InlineData("antigravity://oauth-success")]
     [InlineData("Antigravity://open?prompt=made%20up")]
-    public void Any_link_of_Antigravity_can_be_for_another_account(string link) => Assert.Equal((Provider.Antigravity, AppLinkKind.Unsure), (AppLinks.AppOf(link), AppLinks.KindOf(link)));
+    public void Any_link_of_Antigravity_can_be_for_another_account(string link) => Assert.Equal((LinkApp.Antigravity, AppLinkKind.Unsure), (AppLinks.AppOf(link), AppLinks.KindOf(link)));
 
     [Theory]
     [InlineData("codex://threads/new?prompt=made%20up")]
     [InlineData("codex://settings/connections")]
     [InlineData("Codex://launch")]
-    public void Any_link_of_ChatGPT_can_be_for_another_account(string link) => Assert.Equal((Provider.ChatGpt, AppLinkKind.Unsure), (AppLinks.AppOf(link), AppLinks.KindOf(link)));
+    public void Any_link_of_ChatGPT_can_be_for_another_account(string link) => Assert.Equal((LinkApp.ChatGpt, AppLinkKind.Unsure), (AppLinks.AppOf(link), AppLinks.KindOf(link)));
 
     [Fact]
     public void Nothing_that_could_begin_an_option_is_a_link()
     {
-        foreach (var bad in new[] { "", "claude:", "antigravity:", "antigravity-insiders://open", "antigravity://open?prompt=a b", "antigravity://a\"--b", "codex:", "codex://threads/new?prompt=a b", "chatgpt://x", "https://claude.ai/login", "--user-data-dir=x", "claude://a b", "claude://a\"--b", "claude://a\\b", "claude://a\nb", "claude://a\u00A0b", "claude://" + new string('a', 20_000) })
+        foreach (var bad in new[] { "", "claude:", "claude-cli:", "claude-cli://open?q=a\"b", "claude-cli://open?q=a\nb", "antigravity:", "antigravity-insiders://open", "antigravity://open?prompt=a b", "antigravity://a\"--b", "codex:", "codex://threads/new?prompt=a b", "chatgpt://x", "https://claude.ai/login", "--user-data-dir=x", "claude://a b", "claude://a\"--b", "claude://a\\b", "claude://a\nb", "claude://a\u00A0b", "claude://" + new string('a', 20_000) })
             Assert.Equal(AppLinkKind.Invalid, AppLinks.KindOf(bad));
     }
 
@@ -59,6 +59,8 @@ public sealed class AppLinksTests
         Assert.Null(chatGpt.AppUserModelId);
         Assert.Equal($"--single-argument {codex}", Launcher.ActivationArguments(Launcher.WithLink(Launcher.DesktopPlan(Account.Default(Provider.ChatGpt), new(App.Exe, "OpenAI.Codex_x!App")), codex)));
         Assert.Empty(Launcher.WithLink(Launcher.DesktopPlan(Account.Default(Provider.Claude), App), null).Arguments);
+        // That one is for a terminal and never for a window.
+        Assert.Throws<GraftException>(() => Launcher.WithLink(Launcher.DesktopPlan(Extra("work"), App), "claude-cli://open"));
         var refused = Assert.Throws<GraftException>(() => Launcher.WithLink(Launcher.DesktopPlan(Extra("work"), App), "claude://secret code"));
         Assert.DoesNotContain("secret", refused.Message);
     }
@@ -74,5 +76,12 @@ public sealed class AppLinksTests
         var waiting = Assert.Single(AppLinks.WhoCanWait(Provider.Claude, all, open, App));
         Assert.Equal(("work", 2), (waiting.Account.Name, waiting.Id));
         Assert.Empty(AppLinks.WhoCanWait(Provider.Claude, all, open, null));
+    }
+
+    [Fact]
+    public void A_new_terminal_can_be_for_every_extra_account_of_Claude()
+    {
+        Account[] all = [Account.Default(Provider.Claude), Extra("work"), Extra("read") with { LimitsOnly = true }, Extra("other") with { Provider = Provider.ChatGpt }, Extra("free")];
+        Assert.Equal([("work", 0), ("free", 0)], AppLinks.WhoCanRun(all).Select(w => (w.Account.Name, w.Id)));
     }
 }

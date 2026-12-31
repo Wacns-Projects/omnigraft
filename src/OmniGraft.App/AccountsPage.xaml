@@ -460,6 +460,7 @@
           <local:LinkOfferBox x:Name="LinkBox" DataContext="{Binding ClaudeLinks}" />
           <local:LinkOfferBox x:Name="ChatGptLinkBox" DataContext="{Binding ChatGptLinks}" />
           <local:LinkOfferBox x:Name="AntigravityLinkBox" DataContext="{Binding AntigravityLinks}" />
+          <local:LinkOfferBox x:Name="ClaudeCodeLinkBox" DataContext="{Binding ClaudeCodeLinks}" />
           <Border Margin="0,0,0,24" Padding="14,8,8,8" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                   BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Visibility="{Binding ImportCard, Converter={StaticResource HasText}}">
             <StackPanel>

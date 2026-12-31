@@ -66,7 +66,7 @@ internal sealed partial class MainModel : Observable
         UsageKey = new(Settings, SaveSettings);
         ClaudeInstaller = new(backend, this, quitting.Token);
         AppUpdates Follower(Provider app) => new(app, backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => AppUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question), IsHeldBack = () => backup?.HoldsChecks == true };
-        (ClaudeLinks, ChatGptLinks, AntigravityLinks) = (new(this, backend, Provider.Claude), new(this, backend, Provider.ChatGpt), new(this, backend, Provider.Antigravity));
+        (ClaudeLinks, ChatGptLinks, AntigravityLinks, ClaudeCodeLinks) = (new(this, backend, LinkApp.Claude), new(this, backend, LinkApp.ChatGpt), new(this, backend, LinkApp.Antigravity), new(this, backend, LinkApp.ClaudeCode));
         Followers = [Follower(Provider.Claude), Follower(Provider.ChatGpt), Follower(Provider.Antigravity)];
         foreach (var its in Followers) its.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AppUpdates.Text)) PlaceUpdates(); };
         Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = FollowerOf(p), Installer = p == Provider.Claude ? ClaudeInstaller : null }));

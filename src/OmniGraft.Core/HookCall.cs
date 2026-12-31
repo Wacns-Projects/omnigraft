@@ -290,7 +290,7 @@ public static class HookCall
         try
         {
             using var its = Process.GetProcessById(process);
-            return its.MainModule?.FileName is { } file && Files.Same(file, path);
+            return ProcessFile.Of(its) is { Length: > 0 } file && Files.Same(file, path);
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return false; }
     }

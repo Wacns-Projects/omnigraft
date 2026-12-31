@@ -1752,6 +1752,22 @@ msgstr ""
 msgid "{0} link"
 msgstr ""
 
+#: AppLinkDialog.xaml.cs
+msgid "Which account should Claude Code use?"
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "A link opens Claude Code in a new terminal, such as from a website. It doesn’t say which of your accounts is meant."
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "If you clicked nothing that should open Claude Code, cancel. The link can put words in the prompt. Read them before you press Enter there."
+msgstr ""
+
+#: AppLinkDialog.xaml.cs
+msgid "If you cancel, no terminal opens, and you can use the link again."
+msgstr ""
+
 #. {0}: name
 #: AppLinkDialog.xaml.cs
 msgid "Which {0} is this link for?"
@@ -1772,6 +1788,7 @@ msgid "If you cancel, nothing is passed on, and you can use the link again."
 msgstr ""
 
 #: AppLinkStart.cs
+#: Backend.cs
 #: Launcher.cs
 #: Program.cs
 msgid "This link can’t be opened."
@@ -1781,17 +1798,29 @@ msgstr ""
 msgid "The link couldn’t be passed on to Claude. Start again in the Claude window you came from."
 msgstr ""
 
-#. {0}: Providers.Label(app)
-#. {1}: Providers.Label(app)
+#: AppLinkStart.cs
+msgid "Claude Code couldn’t open this link."
+msgstr ""
+
+#. {0}: AppLinks.NameOf(app)
+#. {1}: AppLinks.NameOf(app)
 #: AppLinkStart.cs
 msgid "The link couldn’t be passed on to {0}. Open {1} and use the link again."
+msgstr ""
+
+#: AppLinkStart.cs
+msgid "Claude Code wasn’t found on this PC, so the link couldn’t be opened."
+msgstr ""
+
+#: AppLinkStart.cs
+msgid "This account was removed meanwhile, so nothing was opened."
 msgstr ""
 
 #: AppLinkStart.cs
 msgid "That Claude was closed meanwhile, so nothing was passed on. Open it and start again there."
 msgstr ""
 
-#. {0}: Providers.Label(app)
+#. {0}: AppLinks.NameOf(app)
 #: AppLinkStart.cs
 msgid "That {0} was closed meanwhile, so nothing was passed on. Open it and use the link again."
 msgstr ""
@@ -10791,6 +10820,10 @@ msgstr ""
 msgid "Done. After a sign-in to Claude in the browser, OmniGraft now asks which open account it is for."
 msgstr ""
 
+#: LinksModel.cs
+msgid "Done. When a link opens Claude Code, OmniGraft now asks which account the terminal should use."
+msgstr ""
+
 #. {0}: name
 #: LinksModel.cs
 msgid "Done. When a link opens {0}, OmniGraft now asks which open account it is for."
@@ -10798,6 +10831,10 @@ msgstr ""
 
 #: LinksModel.cs
 msgid "Signing in to Claude with Google, a company or an emailed link ends in your usual Claude, whichever account you started in. OmniGraft can ask which account it is for. All links of Claude then go through OmniGraft first."
+msgstr ""
+
+#: LinksModel.cs
+msgid "When a website opens Claude Code, the new terminal always uses your usual account. OmniGraft can ask which account it should use. All links of Claude Code then go through OmniGraft first."
 msgstr ""
 
 #. {0}: name
@@ -18663,6 +18700,28 @@ msgstr ""
 msgid "All links of Antigravity then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Antigravity in Windows again."
 msgstr ""
 
+#. It is a name.
+#: SettingsPage.xaml
+msgid "Ask which account a Claude Code link is for"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "Buttons on some websites, and links in documents, open Claude Code in a new terminal. It then uses your usual account. With this, OmniGraft asks which of your accounts it should use. Claude Code shows the words from the link in its prompt and sends nothing before you press Enter."
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "For websites and documents that open Claude Code in a terminal"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "claude-cli command deep link prompt repository folder protocol handler default apps"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "All links of Claude Code then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Claude Code in Windows again."
+msgstr ""
+
 #. It is a heading.
 #: SettingsPage.xaml
 msgid "Another PC"
@@ -21803,6 +21862,10 @@ msgstr ""
 
 #: Terminals.cs
 msgid "This account was removed meanwhile, so nothing was saved."
+msgstr ""
+
+#: Terminals.cs
+msgid "The prompt in this link is too long for the Command Prompt. Choose another terminal under Settings > Windows and updates."
 msgstr ""
 
 #. {0}: name

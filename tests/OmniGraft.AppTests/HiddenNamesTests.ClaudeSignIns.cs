@@ -39,7 +39,7 @@ public sealed partial class HiddenNamesTests
         var model = new MainModel(new DemoBackend());
         HiddenNames.Follow(model);
         Account[] open = [new() { Provider = Provider.Claude, Name = "work", DataDir = @"C:\made up\work" }];
-        var dialog = new AppLinkDialog(model, Provider.Claude, open) { Left = -20_000, Top = 0, WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, ShowActivated = false };
+        var dialog = new AppLinkDialog(model, LinkApp.Claude, open) { Left = -20_000, Top = 0, WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, ShowActivated = false };
         dialog.Show();
         await Settle(dialog);
         var choices = Inside<RadioButton>(dialog.Choices).ToList();
@@ -50,7 +50,7 @@ public sealed partial class HiddenNamesTests
         dialog.Close();
 
         model.HideNames = true;
-        dialog = new(model, Provider.Claude, open) { Left = -20_000, Top = 0, WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, ShowActivated = false };
+        dialog = new(model, LinkApp.Claude, open) { Left = -20_000, Top = 0, WindowStartupLocation = System.Windows.WindowStartupLocation.Manual, ShowActivated = false };
         dialog.Show();
         await Settle(dialog);
         Assert.True(dialog.HiddenPart.IsVisible && !dialog.Choices.IsVisible && !dialog.PassButton.IsEnabled);

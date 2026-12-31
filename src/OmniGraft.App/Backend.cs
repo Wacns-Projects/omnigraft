@@ -552,6 +552,8 @@ internal sealed partial class LiveBackend : IBackend
     public void Open(Account account) { if (AppParts.HasDesktop(account.Provider)) Launcher.Open(account); else OpenTerminal(account); }
     /// What a shortcut of such an account opens, without the rest of OmniGraft.
     internal static void OpenInTerminal(AccountStore store, Account account) => new TerminalOpener(store, Tool).Open(account);
+    /// What a link opens as an extra account of Claude.
+    internal static void OpenInTerminal(AccountStore store, Account account, TerminalLink link) => new TerminalOpener(store, Tool).Open(account, link);
     public CloseResult Close(Account account) { account.RefuseIfOnlyRead(); return Running.Close(account, TimeSpan.FromSeconds(10)); }
     public void Quit(Account account) { account.RefuseIfOnlyRead(); Running.Quit(account); }
     public bool AskToEnd(Account account) { account.RefuseIfOnlyRead(); return Running.AskToEnd(account, TimeSpan.FromSeconds(20)); }
@@ -760,6 +762,10 @@ internal static class CommandTool
         string[] words = conversation is not null ? ["resume", Providers.Key(account.Provider), account.Name, conversation, .. copy ? ["--copy"] : Array.Empty<string>(), .. signer is null ? Array.Empty<string>() : ["--as", signer.Name]] : ["run", Providers.Key(account.Provider), account.Name, .. more.Count > 0 ? ["--", .. more] : more];
         return Plain(words);
     }
+
+    /// A word for Claude Code can have the = of an option in it.
+    internal static string Run(Account account, TerminalLink link) => link.Arguments.All(a => a.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '='))
+        ? $"{Run(account, [], null)} -- {string.Join(' ', link.Arguments)}" : throw new GraftException(Phrase.Of("This link can’t be opened."));
 
     /// Only plain words, which mean the same to every terminal.
     private static string Plain(params string[] words) =>

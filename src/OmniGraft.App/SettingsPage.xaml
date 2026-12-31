@@ -552,6 +552,16 @@
                 </StackPanel>
               </local:SettingLine.Below>
             </local:SettingLine>
+            <local:SettingLine Text="Ask which account a Claude Code link is for" Info="Buttons on some websites, and links in documents, open Claude Code in a new terminal. It then uses your usual account. With this, OmniGraft asks which of your accounts it should use. Claude Code shows the words from the link in its prompt and sends nothing before you press Enter."
+                         Note="For websites and documents that open Claude Code in a terminal" Words="claude-cli command deep link prompt repository folder protocol handler default apps">
+              <CheckBox x:Name="ClaudeCodeLinkSwitch" Style="{StaticResource Switch}" IsChecked="{Binding ClaudeCodeLinks.IsTaken}" IsEnabled="{Binding ClaudeCodeLinks.CanTake}" />
+              <local:SettingLine.Below>
+                <StackPanel Margin="0,8,0,0">
+                  <local:CautionText Text="All links of Claude Code then go through OmniGraft first. Turn this off before you delete OmniGraft by hand, or they open nothing until you choose Claude Code in Windows again." />
+                  <local:LinkStepsBox x:Name="ClaudeCodeLinkPart" DataContext="{Binding ClaudeCodeLinks}" />
+                </StackPanel>
+              </local:SettingLine.Below>
+            </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Another PC">
             <local:SettingLine Text="Move accounts to another PC in a file" Info="The name, tags, note, colour and order of each account go along, but no conversations. You sign in again on the other PC. Only logins of ChatGPT can go along, behind a password." Words="export import backup transfer">

@@ -79,10 +79,11 @@ public static partial class Usage
 {
     /// Null for one whose checks are off, as ClaudeLoginsOf.
     public static ClaudeAccounts? ClaudeAccountsOf(Account account) => account.Provider != Provider.Claude || account.Paused || TokenPlaces.IsGone(account) ? null
-        : ClaudeAccountsOf(account.DataDir ?? DefaultClaudeData(), account.HomeDir ?? DefaultClaudeHome, account.HomeDir is null ? UsualOwnerFile : OwnerFileIn(account.HomeDir), DateTimeOffset.UtcNow);
+        : ClaudeAccountsOf(account.DataDir ?? DefaultClaudeData(), account.HomeDir ?? DefaultClaudeHome, OwnerFileOf(account), DateTimeOffset.UtcNow);
 
     /// Beside the folder where nobody chose another one, and inside it otherwise.
     private static string UsualOwnerFile => OwnerFileIn(Launcher.ChosenHome("CLAUDE_CONFIG_DIR") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+    internal static string OwnerFileOf(Account account) => account.HomeDir is null ? UsualOwnerFile : OwnerFileIn(account.HomeDir);
     private static string OwnerFileIn(string folder) => Path.Combine(folder, ".claude.json");
 
     internal static ClaudeAccounts ClaudeAccountsOf(string dataDir, string homeDir, string ownerFile, DateTimeOffset now)

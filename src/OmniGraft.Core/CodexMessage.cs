@@ -62,7 +62,7 @@ public sealed partial record CodexMessage(Agent Agent, string Text, string Id) :
         try
         {
             using var its = Process.GetProcessById(process);
-            return its.MainModule?.FileName is { } file && Path.GetFileName(file).Equals("codex.exe", StringComparison.OrdinalIgnoreCase) ? file : null;
+            return ProcessFile.Of(its) is { } file && Path.GetFileName(file).Equals("codex.exe", StringComparison.OrdinalIgnoreCase) ? file : null;
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
     }

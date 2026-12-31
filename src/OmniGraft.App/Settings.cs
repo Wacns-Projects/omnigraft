@@ -155,6 +155,7 @@ internal sealed partial class Settings
     public bool LinksAnswered { get; set; }
     public bool ChatGptLinksAnswered { get; set; }
     public bool AntigravityLinksAnswered { get; set; }
+    public bool ClaudeCodeLinksAnswered { get; set; }
     /// The version that the person wants to be asked about later, and since when. "" for none.
     public string RemindOf { get; set; } = "";
     public DateTimeOffset? RemindSince { get; set; }

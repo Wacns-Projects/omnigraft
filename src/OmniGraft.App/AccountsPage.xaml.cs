@@ -62,7 +62,7 @@ internal partial class AccountsPage : AppPage
         model.RefreshAnswered += () => { if (model.PanelIsOpen) Messages.Told(RefreshText); else MainWindow.Announce(RefreshText); };
     }
 
-    internal void LookAtLinks() => LinkBox.Look(() => ChatGptLinkBox.Look(() => AntigravityLinkBox.Look(model.LookAgainAtLinks)));
+    internal void LookAtLinks() => LinkBox.Look(() => ChatGptLinkBox.Look(() => AntigravityLinkBox.Look(() => ClaudeCodeLinkBox.Look(model.LookAgainAtLinks))));
 
     /// Everything that can be done with one account, in the order of the menu. A new one needs a group, and is then in the menu and in the pane.
     internal IReadOnlyList<AccountAction> Actions { get; }
