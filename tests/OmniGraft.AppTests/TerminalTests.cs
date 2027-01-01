@@ -81,6 +81,54 @@ public sealed class TerminalTests : IDisposable
             }
     }
 
+    /// The text has every sign that a shell could take for its own, and comes out as it was.
+    [Theory]
+    [InlineData("say \"hi\" & calc | %PATH% ^ ; $(calc) `n 'x' <> !x!")]
+    [InlineData("first\r\nsecond \\")]
+    [InlineData("It’s “curly” – ~~~ ÿÿÿ 😀")]
+    public void ATextForAnAssistantIsOneWordInEveryShell(string prompt)
+    {
+        var run = CommandTool.Ask(store.Add(Provider.Claude, "work"), prompt);
+        var tool = Tool("tool");
+        var folder = Directory.CreateDirectory(Path.Combine(root, "work")).FullName;
+        foreach (var shell in Shells)
+        {
+            var words = Assert.Single(Run(Terminals.Line(shell, tool, run, folder))).Split(' ');
+            Assert.Equal(["given", "repair-tool", "claude", "work"], words[..^1]);
+            Assert.Equal(prompt, ToolHelp.Read(words[^1]));
+        }
+        Assert.Single(AsWindowsTerminalReads(Terminals.Line(Wt, tool, run, folder)));
+    }
+
+    /// Our command finds the account by the same words as in an ordinary terminal.
+    [Fact]
+    public void ATextGoesToTheAccountThatWasChosen()
+    {
+        foreach (var account in new[] { store.Add(Provider.Claude, "work"), Account.Default(Provider.Claude), Account.Default(Provider.ChatGpt) })
+        {
+            var (asked, usual) = (CommandTool.Ask(account, "Look at it.").Split(' '), CommandTool.Run(account, [], null).Split(' '));
+            Assert.Equal(usual[1..], asked[1..^1]);
+            Assert.Equal(4, asked.Length);
+            var found = store.Find(account.Provider, asked[2]);
+            Assert.Equal((account.Provider, account.Name, account.IsDefault), (found.Provider, found.Name, found.IsDefault));
+        }
+    }
+
+    [Fact]
+    public void NoTerminalOpensForATextThatCannotBeGiven()
+    {
+        var work = store.Add(Provider.Claude, "work");
+        var opener = new TerminalOpener(store, _ => @"X:\omnigraft.exe") { Find = () => [Cmd], Start = started.Add, Home = root, Program = _ => "" };
+        Assert.Throws<GraftException>(() => opener.AskAbout(work, "/login now"));
+        // Longer in plain signs than the Command Prompt takes.
+        Assert.Contains("Command Prompt", Assert.Throws<GraftException>(() => opener.AskAbout(work, "a " + new string('é', 3900))).Message);
+        var gone = new TerminalOpener(store, _ => @"X:\omnigraft.exe") { Find = () => [Cmd], Start = started.Add, Program = _ => throw new GraftException("It is a script.") };
+        Assert.Equal("It is a script.", Assert.Throws<GraftException>(() => gone.AskAbout(work, "Look at it.")).Message);
+        Assert.Empty(started);
+        opener.AskAbout(work, "Look at it.");
+        Assert.Single(started);
+    }
+
     [Fact]
     public void AShellWhoseFolderIsGoneStartsNothing()
     {

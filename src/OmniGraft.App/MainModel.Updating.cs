@@ -276,7 +276,7 @@ internal sealed partial class MainModel
             }
             await Backup.ErasedAsync().WaitAsync(cancel);
             // Only now, as a page can be opened during a download, and a question about a restart that doesn't come would be for nothing.
-            if (!gently && !Several.IsQuitting && !cancel.IsCancellationRequested && !MayEndPages(Phrase.Of("Restart OmniGraft for the update?")))
+            if (!gently && !Several.IsQuitting && !cancel.IsCancellationRequested && !(MayEndChats(Phrase.Of("Restart OmniGraft for the update?")) && MayEndPages(Phrase.Of("Restart OmniGraft for the update?"))))
             {
                 UpdateOffer = Offered(version);
                 UpdateStopped?.Invoke();

@@ -23,6 +23,11 @@ internal sealed class HealthLine(HealthFinding its) : Observable
     public bool IsRemoved { get; set { field = value; Changed(nameof(CanRemove)); } }
     public bool CanClose => its.CanClose && !IsClosed;
     public bool IsClosed { get; set { field = value; Changed(nameof(CanClose)); } }
+    /// An assistant may read without asking, and what it reads goes to its company: nothing where a key, a login or the password of a proxy can be. Sign-ins are in OmniGraft's folder too. It also needs the internet itself.
+    public bool CanAsk => its is { Level: not HealthLevel.Fine, IsNearKeys: false, CanClose: false, Removable.Count: 0 }
+        && its.Step?.Place is not (HealthPlace.OwnFolder or HealthPlace.File or HealthPlace.Variables or HealthPlace.AllVariables or HealthPlace.Network or HealthPlace.Proxy or HealthPlace.Internet);
+    public string AskSpoken => Phrase.Of($"Ask an assistant: {Title}") + (About.Length > 0 ? Phrase.Comma + About : "");
+    public string Prompt => HealthModel.Curly(ToolHelp.PromptFor(its, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
     public string RemoveSpoken => Phrase.Of($"Remove: {Title}");
     public string Answer => answer();
     public void Say(Func<string> text) { answer = text; Changed(nameof(Answer)); }

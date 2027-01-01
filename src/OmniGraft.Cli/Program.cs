@@ -97,6 +97,9 @@ static async Task<int> Dispatch(string[] args)
 
     if (command == "temp" && rest.FirstOrDefault() is not ("--help" or "-h")) return Temporary(rest);
 
+    // The window writes this line, in a terminal that the person sees.
+    if (command == ToolHelp.Command && rest.Length == 3) return ToolHelp.Run(Store().Find(App(rest[0]), rest[1]), rest[2], new(Store().Root));
+
     if (command is "help" or "--help" or "-h" or "/?" || rest.Any(a => a is "--help" or "-h")) return ShowHelp();
     switch (command)
     {
@@ -161,7 +164,8 @@ static async Task<int> Dispatch(string[] args)
             return Say(AccountCommands.Alias(Store(), alias, Environment.ProcessPath!, AccountCommands.Asker(Console.IsInputRedirected, Console.IsErrorRedirected, Console.In, Console.Error)));
         case "ask":
             var (text, where, minutes) = (TakeValue(ref rest, "--text", "what the agent should do"), TakeValue(ref rest, "--folder", "a folder"), TakeNumber(ref rest, "--minutes", "minutes", 240));
-            return await AskCommand.RunAsync(Read(rest, AskCommand.Usage, 1, 2, "--edit", "--json"), text, where, minutes ?? 30);
+            var (wantedModel, level) = (TakeValue(ref rest, "--model", "the name of a model"), TakeValue(ref rest, "--thinking", "a level, such as high"));
+            return await AskCommand.RunAsync(Read(rest, AskCommand.Usage, 1, 2, "--edit", "--json"), text, where, minutes ?? 30, new(wantedModel ?? "", level ?? ""));
         case "project":
             var project = Read(rest, AccountCommands.ProjectUsage, 0, 3, "--remove", "--json");
             if (project.Has("--json")) { WriteJson(AccountCommands.ProjectList(Store(), project)); return 0; }

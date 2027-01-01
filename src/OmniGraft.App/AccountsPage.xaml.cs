@@ -81,6 +81,7 @@ internal partial class AccountsPage : AppPage
     private IReadOnlyList<AccountAction> MakeActions() =>
     [
         new(SeveralWork.Open, "\uE756", _ => Phrase.Of("Open _terminal as this account"), r => r.OpensApart && !r.IsInTerminal, async r => await model.OpenTerminalAsync(r)),
+        new(SeveralWork.Open, "\uE756", _ => Phrase.Of("Open terminal in OmniGraft"), r => r.OpensApart && !r.PageIsOn, async r => { if (HiddenNames.MayShowReal(Host)) await model.OpenHereAsync(r); }),
         new(SeveralWork.Open, "\uE838", _ => Phrase.Of("Open terminal in _another folder…"), r => r.OpensApart && !r.PageIsOn, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Open, "\uE8EA", _ => Phrase.Of("Remote control from your phone…"), r => r.OpensApart && AppParts.HasRemoteControl(r.Provider), r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r, forRemote: true).ShowDialog(); }),
         new(SeveralWork.Open, "\uE756", _ => Phrase.Of("Open terminal in Linux"), r => r.OpensApart && Linux.CanUse(r.Account) && model.HasLinux, async r => await model.OpenLinuxAsync(r)),

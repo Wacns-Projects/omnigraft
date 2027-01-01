@@ -11,7 +11,7 @@
       <WrapPanel>
         <Button x:Name="AllowButton" Content="{Binding AllowText}" IsEnabled="{Binding CanAllow}" Click="Allow" MinWidth="96" Margin="0,2,8,2" AutomationProperties.HelpText="{Binding Hint}" />
         <Button x:Name="DenyButton" Content="{Binding DenyText}" IsEnabled="{Binding CanDeny}" Click="Deny" MinWidth="80" Margin="0,2,8,2" Visibility="{Binding HasDeny, Converter={StaticResource Shown}}" />
-        <Button x:Name="BackButton" Content="{Binding BackText}" IsCancel="True" IsEnabled="{Binding CanGoBack}" Click="HandBack" Margin="0,2,12,2" ToolTip="{Binding BackTip}" />
+        <Button x:Name="BackButton" Content="{Binding BackText}" IsCancel="True" IsEnabled="{Binding CanGoBack}" Click="HandBack" Margin="0,2,12,2" ToolTip="{Binding BackTip}" Visibility="{Binding HasBack, Converter={StaticResource Shown}}" />
         <TextBlock x:Name="HintText" Text="{Binding Hint}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Hint, Converter={StaticResource HasText}}" />
       </WrapPanel>
       <TextBlock x:Name="SeveralText" Text="{Binding SeveralLine}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding SeveralLine, Converter={StaticResource HasText}}" />
@@ -28,6 +28,7 @@
             <TextBlock Text="{Binding HelperLine}" Style="{StaticResource Quiet}" Visibility="{Binding HelperLine, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding ServerLine}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding ServerLine, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding SecretLine}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4,0,0" Visibility="{Binding SecretLine, Converter={StaticResource HasText}}" />
+            <TextBlock x:Name="LowText" Text="{Binding LowLine}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4,0,0" Visibility="{Binding LowLine, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding Heading}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Heading, Converter={StaticResource HasText}}" />
           </StackPanel>
           <ItemsControl x:Name="FieldList" ItemsSource="{Binding Fields}" Focusable="False">

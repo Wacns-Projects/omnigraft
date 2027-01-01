@@ -105,6 +105,7 @@ internal partial class BackupBox : UserControl
     {
         // They use folders that are to go.
         OnlineWindow.CloseOf(null);
+        if (!await TerminalsWindow.CloseOpenAsync()) return;
         if (await Model!.LookAtEraseAsync() is { } look)
         {
             var goes = false;

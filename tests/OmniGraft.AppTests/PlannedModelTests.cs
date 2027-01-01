@@ -73,4 +73,41 @@ public sealed class PlannedModelTests
         Assert.Empty(ended);
         Assert.False(planned.IsAtWork);
     }
+
+    [Fact]
+    public async Task A_changed_file_begins_it_once_and_waits_for_its_turn_but_not_for_what_changed_while_it_was_off()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"omnigraft-made-up-{Guid.NewGuid():N}.txt");
+        void Write(int day) { File.WriteAllText(file, "x"); File.SetLastWriteTimeUtc(file, new(2026, 12, day, 0, 0, 0, DateTimeKind.Utc)); }
+        try
+        {
+            Write(1);
+            var (_, planned, timed) = await Loaded();
+            var its = timed with { Id = Guid.NewGuid(), Name = "Event", After = new(WorkEvent.FileChanged, file) };
+            async Task Look() { for (var i = 0; i < 3; i++) await planned.LookAsync(); }
+            Assert.Null(await planned.SaveAsync(its));
+            await Look();
+            Write(2);
+            await planned.SwitchAsync(backend.Planned[1]);
+            await planned.SwitchAsync(backend.Planned[1]);
+            await Look();
+            Assert.Empty(backend.Ran);
+
+            // Another one of the account is at work.
+            var wait = new TaskCompletionSource<AgentAnswer>();
+            backend.PlannedAnswers = _ => wait.Task;
+            var other = planned.RunAsync(backend.Planned[0]);
+            await Until(() => backend.Ran.Count == 1);
+            Write(3);
+            await Look();
+            Assert.Single(backend.Ran);
+            wait.SetResult(new(true, "", null, default));
+            await other;
+            await planned.LookAsync();
+            await Until(() => backend.Ran.Count == 2 && !planned.Rows.Any(r => r.IsRunning));
+            await Look();
+            Assert.Equal(2, backend.Ran.Count);
+        }
+        finally { File.Delete(file); }
+    }
 }

@@ -13,7 +13,7 @@ public sealed class HookCallTests
     public async Task The_command_ends_well_whatever_it_is_given()
     {
         var command = Path.Combine(AppContext.BaseDirectory, "omnigraft.dll");
-        foreach (var arguments in new[] { "hook", "hook claude", "hook claude x y", "hook claude 0123456789abcdef 0123456789ABCDEF", "hook codex", "hook codex 0123456789abcdef 0123456789ABCDEF" })
+        foreach (var arguments in new[] { "hook", "hook claude", "hook claude x y", "hook claude 0123456789abcdef 0123456789ABCDEF", "hook codex", "hook codex 0123456789abcdef 0123456789ABCDEF", "hook hold", "hook hold claude 0123456789abcdef 0123456789ABCDEF" })
         {
             using var its = Process.Start(new ProcessStartInfo("dotnet", $"\"{command}\" {arguments}") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true })!;
             try { its.StandardInput.Write("{\"hook_event_name\":\"PermissionRequest\",\"session_id\":\"s\",\"tool_name\":\"Bash\",\"tool_input\":{}}"); its.StandardInput.Close(); } catch (IOException) { }
@@ -44,6 +44,28 @@ public sealed class HookCallTests
         Assert.Equal("", Request(Asked("apply_patch", """{"command":"*** Begin Patch"}"""))!.HelperId);
         Assert.NotNull(Request(Asked(input: """{"command":"x","description":null}""")));
         Assert.NotNull(Request(Asked(input: """{"command":"x"}""")));
+    }
+
+    [Theory]
+    [InlineData("Agent", false, true)]
+    [InlineData("Task", false, true)]
+    [InlineData("Bash", false, false)]
+    [InlineData("spawn_agent", true, true)]
+    [InlineData("Agent", true, false)]
+    public void A_helper_agent_is_held_back_only_by_a_no(string tool, bool isCodex, bool isOne)
+    {
+        using var asked = System.Text.Json.JsonDocument.Parse($$"""{"hook_event_name":"PreToolUse","session_id":"s-1","cwd":"C:\\x","permission_mode":"bypassPermissions","tool_name":"{{tool}}","tool_input":{"prompt":"Look"},"more":1}""");
+        var request = HookCall.RequestToStart(asked.RootElement, "0123456789abcdef", isCodex);
+        Assert.Equal(isOne, request is not null);
+        if (request is null) return;
+        var sent = HookCall.Write(request);
+        var got = HookCall.ReadRequest(sent)!;
+        Assert.Equal((true, isCodex ? Provider.ChatGpt : Provider.Claude, tool, "s-1", "Look"), (got.Holds, got.App, got.Tool, got.Session, got.Input.GetProperty("prompt").GetString()));
+        Assert.Null(HookCall.ReadRequest(System.Text.Encoding.UTF8.GetBytes(System.Text.Encoding.UTF8.GetString(sent).Replace(tool, "Bash"))));
+        // A yes would skip what they ask by themselves.
+        Assert.Null(HookCall.Decision(request, new(HookDecision.Allow)));
+        Assert.Null(HookCall.Decision(request, HookAnswer.None));
+        Assert.Equal("""{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Later"}}""", System.Text.Encoding.UTF8.GetString(HookCall.Decision(request, new(HookDecision.Deny, "Later"))!));
     }
 
     [Fact]

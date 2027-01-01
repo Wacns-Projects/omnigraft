@@ -37,7 +37,7 @@ public sealed class CommandAsksTests : IDisposable
         Assert.Equal(its.Property switch
         {
             "AlertBelow" => Settings.AlertChoices.Length, "RefreshEvery" => Settings.RefreshChoices.Length, "RedBelow" => Settings.RedChoices.Length, "AmberBelow" => Settings.AmberChoices.Length,
-            "UpdatesEvery" => Settings.UpdateChoices.Length, "QuietFrom" or "QuietTo" => 48, "WarnOfCost" => 5, _ => type.IsEnum ? Enum.GetValues(type).Length : 2,
+            "UpdatesEvery" => Settings.UpdateChoices.Length, "QuietFrom" or "QuietTo" => 48, "WarnOfCost" => 5, "HoldAgentsBelow" => Settings.HoldChoices.Length, _ => type.IsEnum ? Enum.GetValues(type).Length : 2,
         }, its.Values.Count);
     }
 

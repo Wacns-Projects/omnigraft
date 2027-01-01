@@ -122,8 +122,11 @@ msgstr ""
 
 #. It is a name.
 #: AccountPane.xaml
+#: AskAssistantDialog.xaml
 #: ChatsPage.xaml
 #: HandOverDialog.xaml
+#: LivePane.xaml
+#: OwnAgentDialog.xaml
 #: PlannedWorkDialog.xaml
 #: SubscriptionDialog.xaml
 #: TokensPage.xaml
@@ -277,7 +280,9 @@ msgstr ""
 #: AccountsPage.xaml
 #: BackupModel.cs
 #: ChatsPage.xaml
+#: CrewWindow.xaml
 #: HealthModel.cs
+#: LivePane.xaml
 #: PlannedModel.cs
 #: SecretsModel.cs
 msgid "Stop"
@@ -520,6 +525,10 @@ msgid "Open terminal as this account"
 msgstr ""
 
 #: AccountsPage.xaml.cs
+msgid "Open terminal in OmniGraft"
+msgstr ""
+
+#: AccountsPage.xaml.cs
 msgid "Open terminal in another folder…"
 msgstr ""
 
@@ -727,6 +736,7 @@ msgstr ""
 #. {0}: TokensModel.TokensOf(Sum)
 #: ActivityYear.cs
 #: LimitLook.cs
+#: LiveModel.cs
 #: Recap.cs
 #: TokenLines.cs
 #: TokensModel.Parts.cs
@@ -809,7 +819,9 @@ msgstr ""
 #. It is a button.
 #: AddToolDialog.xaml
 #: AnswersDialog.xaml
+#: AskAssistantDialog.xaml
 #: AskUsageDialog.xaml
+#: AssistantFilesDialog.xaml
 #: CachesDialog.xaml.cs
 #: CodeSettingsDialog.xaml
 #: CombineDialog.xaml
@@ -845,6 +857,7 @@ msgstr ""
 #: PricesDialog.xaml
 #: ProjectDialog.xaml
 #: ReportDialog.xaml
+#: SavedCommandsDialog.xaml
 #: SavingsDialog.xaml
 #: SetupDialog.xaml
 #: ShareDialog.xaml
@@ -894,8 +907,11 @@ msgstr ""
 #: BackgroundBox.xaml
 #: BackupBox.xaml
 #: BackupModel.cs
+#: BoardCardDialog.xaml
 #: CodeSettingsDialog.xaml
 #: DetailsDialog.xaml
+#: LivePane.xaml
+#: OwnAgentDialog.xaml
 #: PanelBox.xaml
 #: PlannedWorkDialog.xaml
 #: ProgramsBox.xaml
@@ -917,6 +933,7 @@ msgstr ""
 #: CombineDialog.xaml
 #: FolderDialog.xaml
 #: NameDialog.xaml
+#: OwnAgentDialog.xaml
 #: ProjectDetailsDialog.xaml
 #: ProxyDialog.xaml
 #: StartDialog.xaml
@@ -1107,6 +1124,7 @@ msgstr ""
 
 #: AgentsModel.cs
 #: AnswersDialog.xaml.cs
+#: AssistantFilesDialog.xaml.cs
 #: Awake.cs
 #: CommandsDialog.xaml.cs
 #: ComputersDialog.xaml.cs
@@ -1168,7 +1186,9 @@ msgid "Its window wasn’t found. It may run without one."
 msgstr ""
 
 #: AgentsModel.cs
+#: CrewModel.cs
 #: LeftModel.cs
+#: McpControl.cs
 #: PlannedModel.cs
 msgid "It was stopped."
 msgstr ""
@@ -1452,6 +1472,7 @@ msgstr ""
 #: AgentsPage.xaml
 #: AgentsPage.xaml.cs
 #: MenuPages.cs
+#: PaletteLines.cs
 #: SettingsBackup.cs
 #: SettingsPage.xaml
 msgid "Agents"
@@ -1460,6 +1481,16 @@ msgstr ""
 #. It is a button.
 #: AgentsPage.xaml
 msgid "Planned tasks…"
+msgstr ""
+
+#. It is a button.
+#: AgentsPage.xaml
+msgid "Terminals…"
+msgstr ""
+
+#. It is a button.
+#: AgentsPage.xaml
+msgid "Agents and board…"
 msgstr ""
 
 #. It is a name.
@@ -1522,6 +1553,11 @@ msgstr ""
 
 #. It is a name.
 #: AgentsPage.xaml
+msgid "What it says it did"
+msgstr ""
+
+#. It is a name.
+#: AgentsPage.xaml
 msgid "Message to this session"
 msgstr ""
 
@@ -1531,6 +1567,7 @@ msgstr ""
 
 #. It is a button.
 #: AgentsPage.xaml
+#: LiveModel.cs
 msgid "Send"
 msgstr ""
 
@@ -1628,12 +1665,24 @@ msgstr ""
 
 #. It is a name.
 #: AnswersDialog.xaml
+#: HelpersWindow.xaml
+#: ToolsModel.cs
+msgid "Helper agents"
+msgstr ""
+
+#. It is a name.
+#: AnswersDialog.xaml
+msgid "While a limit is below the level you chose in Settings, you can be asked before an agent starts a helper, which uses up the same limits. Without an answer in 30 seconds, the helper starts."
+msgstr ""
+
+#. It is a name.
+#: AnswersDialog.xaml
 msgid "What is changed"
 msgstr ""
 
 #. It is a name.
 #: AnswersDialog.xaml
-msgid "For each of the two, OmniGraft adds one entry (a hook) to the settings file of the account, and changes nothing else in it. Turning it off takes the entry out again. Claude Code still asks in its own window too, also while OmniGraft is closed."
+msgid "For each of the three, OmniGraft adds one entry (a hook) to the settings file of the account, and changes nothing else in it. Turning it off takes the entry out again. Claude Code still asks in its own window too, also while OmniGraft is closed."
 msgstr ""
 
 #. It is a name.
@@ -1677,12 +1726,12 @@ msgstr ""
 
 #. It is a name.
 #: AnswersDialog.xaml
-msgid "Its questions, plans, network access and other tools can only be answered in Codex."
+msgid "Its questions, plans, network access and other tools can only be answered in Codex. While a limit is low, you can also be asked before it starts a helper agent, and without an answer in 30 seconds that one starts."
 msgstr ""
 
 #. It is a name.
 #: AnswersDialog.xaml
-msgid "OmniGraft adds one entry to the file hooks.json of the account, and changes nothing else in it. Codex skips the entry until you trust it there, and OmniGraft never does that for you. Turning it off takes the entry out again."
+msgid "For each of the two, OmniGraft adds one entry to the file hooks.json of the account, and changes nothing else in it. Codex skips the entry until you trust it there, and OmniGraft never does that for you. Turning it off takes the entry out again."
 msgstr ""
 
 #. It is a name.
@@ -1707,6 +1756,15 @@ msgstr ""
 msgid "Let me write to its sessions here"
 msgstr ""
 
+#: AnswersDialog.xaml.cs
+msgid "Ask me before a helper agent starts while a limit is low"
+msgstr ""
+
+#. {0}: Whose
+#: AnswersDialog.xaml.cs
+msgid "Ask me before a helper agent of {0} starts while a limit is low"
+msgstr ""
+
 #. {0}: Whose
 #: AnswersDialog.xaml.cs
 msgid "Let me answer {0} here"
@@ -1720,6 +1778,11 @@ msgstr ""
 #. {0}: Name
 #: AnswersDialog.xaml.cs
 msgid "{0} of Codex"
+msgstr ""
+
+#. {0}: Whose
+#: AnswersDialog.xaml.cs
+msgid "Repair the entry of {0} for helper agents"
 msgstr ""
 
 #. {0}: Whose
@@ -1770,6 +1833,15 @@ msgstr ""
 msgid "On. Nothing was asked since OmniGraft started."
 msgstr ""
 
+#. {0}: Wording.Plain(least)
+#: AnswersDialog.xaml.cs
+msgid "On, when less than {0}% of a limit is left. For sessions that began after you turned it on."
+msgstr ""
+
+#: AnswersDialog.xaml.cs
+msgid "On, but nothing is asked until you choose a level in Settings, at “Ask before an agent starts helpers”."
+msgstr ""
+
 #. {0}: Wording.At(at, model.Now)
 #: AnswersDialog.xaml.cs
 msgid "Last asked {0}."
@@ -1788,19 +1860,22 @@ msgstr ""
 msgid "Added, but nothing is asked here while “Show conversations” is turned off in Settings, because OmniGraft then doesn’t look which session asks."
 msgstr ""
 
-#. {0}: entry
+#. {0}: page
+#. {1}: entry
 #: AnswersDialog.xaml.cs
-msgid "Added, but Codex skips it until you trust it. In Codex enter /hooks, open PermissionRequest and press t on “{0}”."
+msgid "Added, but Codex skips it until you trust it. In Codex enter /hooks, open {0} and press t on “{1}”."
 msgstr ""
 
-#. {0}: entry
+#. {0}: page
+#. {1}: entry
 #: AnswersDialog.xaml.cs
-msgid "Added, but it is switched off in Codex. There, enter /hooks, open PermissionRequest and press Space on “{0}”."
+msgid "Added, but it is switched off in Codex. There, enter /hooks, open {0} and press Space on “{1}”."
 msgstr ""
 
-#. {0}: entry
+#. {0}: page
+#. {1}: entry
 #: AnswersDialog.xaml.cs
-msgid "On, but only in sessions with a profile of Codex in which you trusted it. For the others, start Codex without a profile, enter /hooks, open PermissionRequest and press t on “{0}”."
+msgid "On, but only in sessions with a profile of Codex in which you trusted it. For the others, start Codex without a profile, enter /hooks, open {0} and press t on “{1}”."
 msgstr ""
 
 #: AnswersDialog.xaml.cs
@@ -1838,9 +1913,14 @@ msgstr ""
 msgid "A copy of the file as it is now is kept in OmniGraft’s folder until you turn this off."
 msgstr ""
 
-#. {0}: entry
+#. {0}: page
+#. {1}: entry
 #: AnswersDialog.xaml.cs
-msgid "Codex runs it only after you trust it: open Codex and choose Review hooks, or enter /hooks there, open PermissionRequest and press t on “{0}”. “Trust all” would also trust what other programs added."
+msgid "Codex runs it only after you trust it: open Codex and choose Review hooks, or enter /hooks there, open {0} and press t on “{1}”. “Trust all” would also trust what other programs added."
+msgstr ""
+
+#: AnswersDialog.xaml.cs
+msgid "Before the agent starts a helper, it then asks OmniGraft. Only while a limit is below the level in Settings does a window come up, and the agent waits up to 30 seconds for your answer. Without one, the helper starts."
 msgstr ""
 
 #: AnswersDialog.xaml.cs
@@ -2005,6 +2085,7 @@ msgstr ""
 
 #. It is a button.
 #: AppLinkDialog.xaml
+#: BoardCardDialog.xaml
 #: BrowserDialog.xaml
 #: BrowserSignIn.cs
 #: CachesDialog.xaml
@@ -2013,8 +2094,10 @@ msgstr ""
 #: EraseDialog.xaml
 #: FolderDialog.xaml
 #: KeysDialog.xaml.cs
+#: MemoryDialog.xaml
 #: MessageServiceDialog.xaml
 #: NameDialog.xaml
+#: OwnAgentDialog.xaml
 #: PlannedWorkDialog.xaml
 #: ProjectDetailsDialog.xaml
 #: ProxyDialog.xaml
@@ -2249,6 +2332,44 @@ msgstr ""
 msgid "Keep the main {0} open"
 msgstr ""
 
+#. It is a heading.
+#: AskAssistantDialog.xaml
+msgid "Ask an assistant"
+msgstr ""
+
+#: AskAssistantDialog.xaml
+msgid "Open a terminal"
+msgstr ""
+
+#: AskAssistantDialog.xaml
+msgid "Opens the assistant in a terminal and sends it this text"
+msgstr ""
+
+#. It is a name.
+#: AskAssistantDialog.xaml
+msgid "The assistant of one of your accounts looks into it in a terminal that you see. It asks there before it changes anything."
+msgstr ""
+
+#. It is a name.
+#: AskAssistantDialog.xaml
+msgid "It is for a server that I reach with ssh"
+msgstr ""
+
+#. It is a name.
+#: AskAssistantDialog.xaml
+#: CommandDialog.xaml
+msgid "What it is told"
+msgstr ""
+
+#. It is a name.
+#: AskAssistantDialog.xaml
+msgid "Nothing is sent before you open the terminal. Then this text goes at once to the company behind the assistant, or to the AI service that you chose for the account, and it uses the limits of the account. It may read without asking, and what you allowed for good in the app itself stays allowed."
+msgstr ""
+
+#: AskAssistantDialog.xaml.cs
+msgid "Opened a terminal. Answer the questions of the assistant there, and look here again when it is done."
+msgstr ""
+
 #. {0}: Shown
 #: AskModel.cs
 msgid "Sketch of {0}"
@@ -2270,6 +2391,11 @@ msgstr ""
 msgid "Claude has a plan"
 msgstr ""
 
+#. {0}: Who
+#: AskModel.cs
+msgid "{0} wants to start a helper agent"
+msgstr ""
+
 #: AskModel.cs
 msgid "Claude asks for permission"
 msgstr ""
@@ -2286,6 +2412,10 @@ msgstr ""
 msgid "This is what it wants to do:"
 msgstr ""
 
+#: AskModel.cs
+msgid "A helper uses up the same limits. This is its task:"
+msgstr ""
+
 #. {0}: Marked(request.Tool, 200)
 #: AskModel.cs
 msgid "It wants to use {0}:"
@@ -2298,6 +2428,7 @@ msgstr ""
 
 #. {0}: Marked(HiddenNames.Folder(request.Folder), 300)
 #: AskModel.cs
+#: LiveAsk.cs
 msgid "Folder: {0}"
 msgstr ""
 
@@ -2315,6 +2446,7 @@ msgid "Codex doesn’t say which folder the names belong to. It also doesn’t s
 msgstr ""
 
 #: AskModel.cs
+#: LiveAsk.cs
 msgid "Send answers"
 msgstr ""
 
@@ -2323,6 +2455,12 @@ msgid "Approve plan"
 msgstr ""
 
 #: AskModel.cs
+msgctxt "a helper agent"
+msgid "Start it"
+msgstr ""
+
+#: AskModel.cs
+#: LiveAsk.cs
 msgid "Allow once"
 msgstr ""
 
@@ -2331,6 +2469,12 @@ msgid "Keep planning"
 msgstr ""
 
 #: AskModel.cs
+msgctxt "a helper agent"
+msgid "Hold it back"
+msgstr ""
+
+#: AskModel.cs
+#: LiveAsk.cs
 msgid "Deny"
 msgstr ""
 
@@ -2367,14 +2511,26 @@ msgid "This window closes now. Codex asks after that."
 msgstr ""
 
 #: AskModel.cs
+msgid "The helper starts by itself in 1 second."
+msgid_plural "The helper starts by itself in {count} seconds."
+msgstr[0] ""
+msgstr[1] ""
+
+#: AskModel.cs
+msgid "The helper starts by itself now."
+msgstr ""
+
+#: AskModel.cs
 msgid "Sent. If Codex still asks, answer there."
 msgstr ""
 
 #: AskModel.cs
+#: LiveAsk.cs
 msgid "Scroll through all of it first."
 msgstr ""
 
 #: AskModel.cs
+#: LiveAsk.cs
 msgid "Answer each question first."
 msgstr ""
 
@@ -2425,13 +2581,28 @@ msgid "Reason, in Codex’s own words"
 msgstr ""
 
 #: AskModel.cs
+#: ChatModel.cs
+msgctxt "of a helper agent"
+msgid "Task"
+msgstr ""
+
+#: AskModel.cs
+msgid "Kind of helper"
+msgstr ""
+
+#: AskModel.cs
 msgctxt "what the agent wants to do"
 msgid "Plan"
 msgstr ""
 
 #. {0}: Marked(string.Join(Phrase.Comma, secrets), 300)
 #: AskModel.cs
+#: LiveAsk.cs
 msgid "Names a file that can hold secrets: {0}"
+msgstr ""
+
+#: AskModel.cs
+msgid "Your answer counts for this session for 10 minutes."
 msgstr ""
 
 #: AskModel.cs
@@ -2547,8 +2718,10 @@ msgstr ""
 #: DictationBox.xaml
 #: DictationsDialog.xaml
 #: ExportAccountsDialog.xaml
+#: LivePane.xaml
 #: ReportDialog.xaml
 #: StatusLineDialog.xaml
+#: TerminalsWindow.xaml.cs
 msgid "Copy"
 msgstr ""
 
@@ -2559,11 +2732,16 @@ msgstr ""
 
 #. It is a name.
 #: AskUsageDialog.xaml
-msgid "A connected assistant can then also see which sessions are open and whether they wait, open and close accounts, choose the preferred one, and ask an agent of another account, which can only read. Names, states and answers go to its maker."
+msgid "A connected assistant can then also see which sessions are open and whether they wait, open and close accounts, choose the preferred one, and ask an agent of another account or one of your own agents. Names, states and answers go to its maker."
 msgstr ""
 
 #: AskUsageDialog.xaml
 msgid "Let connected assistants control OmniGraft"
+msgstr ""
+
+#: AskUsageDialog.xaml
+#: SettingsBackup.cs
+msgid "Let agents that are asked change files"
 msgstr ""
 
 #. It is a name.
@@ -2635,6 +2813,14 @@ msgid "Off. They can only read."
 msgstr ""
 
 #: AskUsageDialog.xaml.cs
+msgid "On. An agent that is asked can change files when the task needs it."
+msgstr ""
+
+#: AskUsageDialog.xaml.cs
+msgid "Off. An agent that is asked only reads."
+msgstr ""
+
+#: AskUsageDialog.xaml.cs
 msgid "Off. They can’t read your conversations."
 msgstr ""
 
@@ -2680,6 +2866,182 @@ msgid_plural "{count} more questions wait after this one."
 msgstr[0] ""
 msgstr[1] ""
 
+#. It is a heading.
+#: AssistantFilesDialog.xaml
+msgid "Files and memory of other assistants"
+msgstr ""
+
+#. It is a button.
+#: AssistantFilesDialog.xaml
+msgid "Show the earlier text"
+msgstr ""
+
+#: AssistantFilesDialog.xaml
+msgid "The text from before it was last saved here"
+msgstr ""
+
+#. It is a button.
+#: AssistantFilesDialog.xaml
+#: AssistantFilesDialog.xaml.cs
+#: BoardCardDialog.xaml
+#: CodeSettingsDialog.xaml
+#: DetailsDialog.xaml
+#: LoginFileDialog.xaml
+#: MemoryDialog.xaml
+#: MessageServiceDialog.xaml
+#: MetricsDialog.xaml
+#: NameDialog.xaml.cs
+#: OwnAgentDialog.xaml
+#: OwnFiguresDialog.xaml
+#: PlannedWorkDialog.xaml
+#: ProjectDetailsDialog.xaml
+#: ProjectDialog.xaml
+#: ProxyDialog.xaml
+#: ServiceDialog.xaml
+#: SetupDialog.xaml
+#: SeveralDialog.xaml
+#: ShortDialog.xaml
+#: StartDialog.xaml
+#: SubscriptionDialog.xaml
+#: SyncDialog.xaml.cs
+#: TokensPage.xaml
+#: ToolSetsDialog.xaml
+msgid "Save"
+msgstr ""
+
+#. It is a name.
+#: AssistantFilesDialog.xaml
+msgid "The texts that these assistants work with. OmniGraft opens nothing else of theirs, such as sign-ins or conversations. The text from before a change is kept in OmniGraft’s folder."
+msgstr ""
+
+#. It is a name.
+#: AssistantFilesDialog.xaml
+msgid "Assistant"
+msgstr ""
+
+#. It is a name.
+#: AssistantFilesDialog.xaml
+msgid "File"
+msgstr ""
+
+#: AssistantFilesDialog.xaml
+msgid "Text of the file"
+msgstr ""
+
+#. It is a name.
+#: AssistantFilesDialog.xaml
+msgid "What the file holds now"
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "how it works"
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "its character"
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "what it knows about you"
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "its name and look"
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "what it keeps in mind"
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "notes of a day"
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "a skill"
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "Your changes to this text aren’t saved. Leave it without saving them?"
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "The files couldn’t be looked for."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "No folder of OpenClaw or Hermes is here any more."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "Its files couldn’t be looked for."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "It has none of these files yet. It makes them itself."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+#: MainModel.Accounts.cs
+#: ServicesBox.xaml.cs
+msgid "The file couldn’t be read."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "Save mine over it"
+msgstr ""
+
+#. {0}: Numbers.Count(letters)
+#. {1}: Numbers.Count(its.Most)
+#: AssistantFilesDialog.xaml.cs
+msgid "{0} of {1} letters"
+msgstr ""
+
+#. {0}: Numbers.Count(letters)
+#. {1}: Numbers.Count(its.Most)
+#: AssistantFilesDialog.xaml.cs
+msgid "{0} of {1} letters, which is too long for Hermes unless you raised its limit"
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "A line with only § stands between two entries. An open chat is told of a change with its next message, and a new one begins with it."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "A change counts from the next new chat."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "A change counts from its next message."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "This is the text from before it was last saved here. It counts once you save it."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+#: ChatWindow.xaml.cs
+#: LimitWindow.xaml.cs
+#: OwnFiguresDialog.xaml.cs
+#: PlacesDialog.xaml.cs
+#: SharePictureDialog.xaml.cs
+#: SubscriptionsPage.xaml.cs
+#: TokenBudget.cs
+#: TokenHours.cs
+msgid "Saved."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+#: LimitWindow.xaml.cs
+#: MainModel.Resets.cs
+#: TokensPage.xaml.cs
+msgid "The file couldn’t be saved."
+msgstr ""
+
+#: AssistantFilesDialog.xaml.cs
+msgid "What it holds now stands below yours. Take over what you want to keep, then save yours over it."
+msgstr ""
+
 #. {0}: Wording.At(until, now())
 #: Awake.cs
 msgid "The PC stays awake until {0}."
@@ -2722,6 +3084,12 @@ msgstr ""
 
 #: Backend.CodeSettings.cs
 msgid "The demo only shows these."
+msgstr ""
+
+#: Backend.Crew.cs
+#: Backend.Planned.cs
+#: Backend.Services.cs
+msgid "The demo asks nobody. An answer would stand here."
 msgstr ""
 
 #: Backend.cs
@@ -2812,9 +3180,36 @@ msgstr ""
 msgid "It isn’t installed."
 msgstr ""
 
-#: Backend.Planned.cs
-#: Backend.Services.cs
-msgid "The demo asks nobody. An answer would stand here."
+#: Backend.Live.cs
+msgid "Large model"
+msgstr ""
+
+#: Backend.Live.cs
+msgid "For hard work"
+msgstr ""
+
+#: Backend.Live.cs
+msgid "Small model"
+msgstr ""
+
+#: Backend.Live.cs
+msgid "Faster, and uses less"
+msgstr ""
+
+#: Backend.Live.cs
+msgid "I’ll run the tests first, to see where it stands."
+msgstr ""
+
+#: Backend.Live.cs
+msgid "Allow changes for this conversation"
+msgstr ""
+
+#: Backend.Live.cs
+msgid "All right, I’ll leave it as it is."
+msgstr ""
+
+#: Backend.Live.cs
+msgid "The tax was added twice. It is fixed now."
 msgstr ""
 
 #: Backend.Projects.cs
@@ -2826,11 +3221,16 @@ msgstr ""
 
 #: Backend.Secrets.cs
 #: HealthModel.cs
+#: OtherAssistants.cs
 msgid "The file isn’t there any more."
 msgstr ""
 
 #: Backend.Short.cs
 msgid "There is no profile that this OmniGraft can change."
+msgstr ""
+
+#: Backend.Terminals.cs
+msgid "The demo runs nothing."
 msgstr ""
 
 #: Backend.Tools.cs
@@ -3347,6 +3747,7 @@ msgstr ""
 #: SameChats.cs
 #: SeveralWork.cs
 #: TokensModel.cs
+#: ToolsModel.cs
 #: Wording.cs
 msgid "{0} and {1}"
 msgstr ""
@@ -3598,6 +3999,125 @@ msgid_plural "{count} folders"
 msgstr[0] ""
 msgstr[1] ""
 
+#. It is a heading.
+#: BoardCardDialog.xaml
+#: PlannedWorkDialog.xaml
+msgid "What to do"
+msgstr ""
+
+#. It is a name.
+#: BoardCardDialog.xaml
+#: PlannedWorkDialog.xaml
+msgid "Text for the agent"
+msgstr ""
+
+#. It is a name.
+#: BoardCardDialog.xaml
+msgid "Name on the board, if you want one"
+msgstr ""
+
+#. It is a heading.
+#: BoardCardDialog.xaml
+#: LivePane.xaml
+#: PlannedWorkDialog.xaml
+msgid "Who and where"
+msgstr ""
+
+#. It is a name.
+#: BoardCardDialog.xaml
+msgid "Who does it"
+msgstr ""
+
+#. It is a name.
+#: BoardCardDialog.xaml
+#: HandOverDialog.xaml
+#: LivePane.xaml
+#: MetricsDialog.xaml
+#: OwnAgentDialog.xaml
+#: PlannedWorkDialog.xaml
+#: StartDialog.xaml
+msgid "Folder"
+msgstr ""
+
+#: BoardCardDialog.xaml
+#: LivePane.xaml
+#: OwnAgentDialog.xaml
+#: PlannedWorkDialog.xaml
+msgid "The agent can read what is in it"
+msgstr ""
+
+#: BoardCardDialog.xaml
+#: LivePane.xaml
+#: OwnAgentDialog.xaml
+#: PlannedWorkDialog.xaml
+msgid "Choose the folder"
+msgstr ""
+
+#. It is a name.
+#: BoardCardDialog.xaml
+#: OwnAgentDialog.xaml
+#: PlannedWorkDialog.xaml
+msgid "May change files in it"
+msgstr ""
+
+#. It is a name.
+#: BoardCardDialog.xaml
+msgid "In a copy of its own"
+msgstr ""
+
+#: BoardCardDialog.xaml
+msgid "Git makes a folder beside the project with a branch for it. What isn’t committed in the project isn’t in the copy"
+msgstr ""
+
+#. It is a name.
+#: BoardCardDialog.xaml
+#: OwnAgentDialog.xaml
+#: PlannedWorkDialog.xaml
+msgid "Stop after"
+msgstr ""
+
+#: BoardCardDialog.xaml
+#: OwnAgentDialog.xaml
+#: PlannedWorkDialog.xaml
+msgid "Ends an agent that isn’t done by then"
+msgstr ""
+
+#. It is a button.
+#: BoardCardDialog.xaml
+msgid "Save and start"
+msgstr ""
+
+#: BoardCardDialog.xaml.cs
+msgid "New task"
+msgstr ""
+
+#: BoardCardDialog.xaml.cs
+msgid "Edit task"
+msgstr ""
+
+#. {0}: HiddenNames.Own(a.Name)
+#: BoardCardDialog.xaml.cs
+msgid "Your agent {0}"
+msgstr ""
+
+#: BoardCardDialog.xaml.cs
+#: LivePane.xaml.cs
+#: OwnAgentDialog.xaml.cs
+#: PlannedWorkDialog.xaml.cs
+msgid "Folder for the agent"
+msgstr ""
+
+#: BoardCardDialog.xaml.cs
+msgid "Choose who does it."
+msgstr ""
+
+#: BoardCardDialog.xaml.cs
+#: LiveModel.cs
+#: OwnAgentDialog.xaml.cs
+#: PlannedWorkDialog.xaml.cs
+msgid "Choose the folder that the agent works in."
+msgstr ""
+
 #: BrowserDialog.xaml
 #: ExportAccountsDialog.xaml
 #: SettingLine.cs
@@ -3670,10 +4190,12 @@ msgstr ""
 #: ChatModel.cs
 #: HandOverModel.cs
 #: MainModel.Accounts.cs
+#: MainModel.Helpers.cs
 #: MainModel.Terminals.cs
 #: Rows.cs
 #: StoppedModel.cs
 #: StoppedSessions.cs
+#: TerminalsModel.cs
 msgid "The terminal couldn’t be opened."
 msgstr ""
 
@@ -3745,6 +4267,7 @@ msgid "Open {0} and type this code there. Only type it on that page, and give it
 msgstr ""
 
 #: BrowserSignIn.cs
+#: TerminalsWindow.xaml
 msgctxt "a button"
 msgid "Close"
 msgstr ""
@@ -3845,6 +4368,7 @@ msgid "Link copied. Open it in a browser on this PC, and don’t share it."
 msgstr ""
 
 #: BrowserSignIn.cs
+#: LiveModel.cs
 msgid "Starting…"
 msgstr ""
 
@@ -3970,8 +4494,14 @@ msgstr ""
 #: ChatExport.cs
 #: ChatModel.cs
 #: ChatWindow.xaml
+#: LivePane.xaml
 msgctxt "a step"
 msgid "Failed"
+msgstr ""
+
+#. {0}: Numbers.Count(Claims.Count)
+#: ChatModel.Claims.cs
+msgid "What it says it did ({0})…"
 msgstr ""
 
 #: ChatModel.cs
@@ -4172,6 +4702,7 @@ msgstr ""
 
 #: ChatModel.cs
 #: HandOverModel.cs
+#: LiveModel.cs
 msgid "Reading the conversation…"
 msgstr ""
 
@@ -4190,6 +4721,7 @@ msgid "OmniGraft can’t read this conversation. It may be from a newer version 
 msgstr ""
 
 #: ChatModel.cs
+#: LiveModel.cs
 msgid "This conversation couldn’t be read."
 msgstr ""
 
@@ -4209,11 +4741,6 @@ msgstr ""
 
 #: ChatModel.cs
 msgid "Codex saves the task of a helper agent encrypted, so it can’t be shown."
-msgstr ""
-
-#: ChatModel.cs
-msgctxt "of a helper agent"
-msgid "Task"
 msgstr ""
 
 #: ChatModel.cs
@@ -4563,6 +5090,7 @@ msgstr[1] ""
 
 #: ChatsModel.cs
 #: ChatsPage.xaml.cs
+#: CrewModel.cs
 #: SubscriptionText.cs
 msgid "and 1 more"
 msgid_plural "and {count} more"
@@ -5048,6 +5576,7 @@ msgid "Stopped at {0}."
 msgstr ""
 
 #: ChatsModel.cs
+#: LiveModel.cs
 #: StorageModel.cs
 msgid "Stopped."
 msgstr ""
@@ -5143,7 +5672,9 @@ msgstr ""
 msgid "More to do with the selected conversations"
 msgstr ""
 
+#. It is a name.
 #: ChatsPage.xaml
+#: LivePane.xaml
 #: TokensPage.xaml
 msgid "More"
 msgstr ""
@@ -5184,6 +5715,19 @@ msgstr ""
 #: ProjectsPage.xaml
 #: ToolsPage.xaml
 msgid "Refresh the list"
+msgstr ""
+
+#: ChatsPage.xaml
+msgid "Chat with an agent of one of your accounts here in OmniGraft"
+msgstr ""
+
+#: ChatsPage.xaml
+#: PaletteLines.cs
+msgid "New chat with an agent"
+msgstr ""
+
+#: ChatsPage.xaml
+msgid "New chat…"
 msgstr ""
 
 #: ChatsPage.xaml
@@ -5768,6 +6312,7 @@ msgid "Show file changes"
 msgstr ""
 
 #: ChatWindow.xaml
+#: LivePane.xaml.cs
 msgid "Pictures"
 msgstr ""
 
@@ -5826,6 +6371,19 @@ msgstr ""
 #: ChatWindow.xaml
 #: ChatWindow.xaml.cs
 msgid "Resume in a terminal"
+msgstr ""
+
+#. It is a button.
+#: ChatWindow.xaml
+msgid "Go on here"
+msgstr ""
+
+#: ChatWindow.xaml
+msgid "Goes on with this conversation in a chat in OmniGraft"
+msgstr ""
+
+#: ChatWindow.xaml
+msgid "Go on with it in OmniGraft"
 msgstr ""
 
 #: ChatWindow.xaml
@@ -5952,6 +6510,7 @@ msgid "Save as a web page, text or picture"
 msgstr ""
 
 #: ChatWindow.xaml
+#: LivePane.xaml
 msgid "Conversation"
 msgstr ""
 
@@ -6031,15 +6590,52 @@ msgstr ""
 msgid "Picture of the selected steps (*.png)"
 msgstr ""
 
-#: ChatWindow.xaml.cs
-#: LimitWindow.xaml.cs
-#: OwnFiguresDialog.xaml.cs
-#: PlacesDialog.xaml.cs
-#: SharePictureDialog.xaml.cs
-#: SubscriptionsPage.xaml.cs
-#: TokenBudget.cs
-#: TokenHours.cs
-msgid "Saved."
+#: ClaimLine.cs
+msgid "Compares its last reply with the commands since your last message. OmniGraft can’t tell whether it is true."
+msgstr ""
+
+#: ClaimLine.cs
+msgctxt "what an agent says"
+msgid "Tests pass"
+msgstr ""
+
+#: ClaimLine.cs
+msgctxt "what an agent says"
+msgid "The build works"
+msgstr ""
+
+#: ClaimLine.cs
+msgctxt "what an agent says"
+msgid "Changes are committed"
+msgstr ""
+
+#: ClaimLine.cs
+msgctxt "what an agent says"
+msgid "Changes are pushed"
+msgstr ""
+
+#: ClaimLine.cs
+msgid "Not seen in the commands"
+msgstr ""
+
+#: ClaimLine.cs
+msgctxt "a command"
+msgid "Failed"
+msgstr ""
+
+#: ClaimLine.cs
+msgctxt "a command"
+msgid "Ran"
+msgstr ""
+
+#. {0}: Line
+#: ClaimLine.cs
+msgid "{0}. Show the reply"
+msgstr ""
+
+#. {0}: Line
+#: ClaimLine.cs
+msgid "{0}. Show the command"
 msgstr ""
 
 #: ClaudeInstaller.cs
@@ -6282,30 +6878,6 @@ msgstr ""
 
 #: ClaudeSignIns.cs
 msgid "The app and the agy command can each have a sign-in. OmniGraft can’t tell which of them this one is."
-msgstr ""
-
-#. It is a button.
-#: CodeSettingsDialog.xaml
-#: DetailsDialog.xaml
-#: LoginFileDialog.xaml
-#: MessageServiceDialog.xaml
-#: MetricsDialog.xaml
-#: NameDialog.xaml.cs
-#: OwnFiguresDialog.xaml
-#: PlannedWorkDialog.xaml
-#: ProjectDetailsDialog.xaml
-#: ProjectDialog.xaml
-#: ProxyDialog.xaml
-#: ServiceDialog.xaml
-#: SetupDialog.xaml
-#: SeveralDialog.xaml
-#: ShortDialog.xaml
-#: StartDialog.xaml
-#: SubscriptionDialog.xaml
-#: SyncDialog.xaml.cs
-#: TokensPage.xaml
-#: ToolSetsDialog.xaml
-msgid "Save"
 msgstr ""
 
 #. It is a button.
@@ -6617,6 +7189,7 @@ msgstr ""
 #: CombineDialog.xaml
 #: CopyToolsDialog.xaml.cs
 #: OwnFiguresDialog.xaml
+#: SavedCommandsDialog.xaml
 msgid "Command"
 msgstr ""
 
@@ -6641,6 +7214,7 @@ msgstr ""
 
 #: CombineDialog.xaml
 #: CombineDialog.xaml.cs
+#: LivePane.xaml
 msgid "Earlier"
 msgstr ""
 
@@ -6653,10 +7227,12 @@ msgstr ""
 #: CombineDialog.xaml
 #: CombineDialog.xaml.cs
 #: CompareDialog.xaml
+#: CrewWindow.xaml
 #: LockBox.xaml
 #: PhoneDialog.xaml
 #: PlannedDialog.xaml
 #: RemoveDialog.xaml.cs
+#: SavedCommandsDialog.xaml
 #: StartDialog.xaml
 msgctxt "a button"
 msgid "Remove"
@@ -6740,11 +7316,6 @@ msgstr ""
 #. It is a button.
 #: CommandDialog.xaml
 msgid "Try it"
-msgstr ""
-
-#. It is a heading.
-#: CommandDialog.xaml
-msgid "What it is told"
 msgstr ""
 
 #: CommandDialog.xaml
@@ -6883,6 +7454,12 @@ msgstr ""
 #. It is a button.
 #: CommandsDialog.xaml
 msgid "Install…"
+msgstr ""
+
+#. It is a button.
+#: CommandsDialog.xaml
+#: HealthBox.xaml
+msgid "Ask an assistant…"
 msgstr ""
 
 #. It is a button.
@@ -7065,6 +7642,11 @@ msgstr ""
 
 #. {0}: Name
 #: CommandsDialog.xaml.cs
+msgid "Ask an assistant about {0}"
+msgstr ""
+
+#. {0}: Name
+#: CommandsDialog.xaml.cs
 msgid "Command that installs {0}"
 msgstr ""
 
@@ -7231,6 +7813,8 @@ msgstr ""
 
 #. It is a name.
 #: CompareDialog.xaml
+#: LivePane.xaml
+#: OwnAgentDialog.xaml
 msgid "Model"
 msgstr ""
 
@@ -7253,6 +7837,8 @@ msgstr ""
 
 #. {0}: Name
 #: CompareDialog.xaml.cs
+#: CrewModel.cs
+#: LiveModel.cs
 #: PlacesDialog.xaml.cs
 #: PlannedModel.cs
 #: RemoveDialog.xaml.cs
@@ -7434,6 +8020,444 @@ msgstr ""
 
 #: Covered.cs
 msgid "Show it anyway"
+msgstr ""
+
+#. {0}: its.Text
+#: CrewModel.cs
+msgid "Would like to remember: {0}"
+msgstr ""
+
+#. {0}: its.Text
+#: CrewModel.cs
+msgid "Suggests: {0}"
+msgstr ""
+
+#: CrewModel.cs
+msgid "Remember it"
+msgstr ""
+
+#: CrewModel.cs
+msgid "Put it on the board"
+msgstr ""
+
+#. {0}: its.Text
+#: CrewModel.cs
+msgid "Dismiss: {0}"
+msgstr ""
+
+#. It is a name.
+#: CrewModel.cs
+#: OwnAgentDialog.xaml
+msgid "Personal assistant"
+msgstr ""
+
+#: CrewModel.cs
+#: PlannedModel.cs
+msgid "a removed account"
+msgstr ""
+
+#: CrewModel.cs
+msgid "may change files"
+msgstr ""
+
+#: CrewModel.cs
+msgid "only reads"
+msgstr ""
+
+#: CrewModel.cs
+#: PlannedModel.cs
+msgid "Its account is gone. Choose another one under Edit."
+msgstr ""
+
+#: CrewModel.cs
+msgid "Works now…"
+msgstr ""
+
+#. {0}: PlannedText.At(last.At, now)
+#. {1}: PlannedText.Short(HiddenNames.Own(last.Asked))
+#: CrewModel.cs
+msgid "Last asked {0}: {1}"
+msgstr ""
+
+#: CrewModel.cs
+msgid "Not asked yet"
+msgstr ""
+
+#. {0}: Name
+#: CrewModel.cs
+msgid "Give {0} a task"
+msgstr ""
+
+#. {0}: Name
+#: CrewModel.cs
+msgid "Chat with {0}"
+msgstr ""
+
+#. {0}: Name
+#: CrewModel.cs
+#: MemoryDialog.xaml.cs
+msgid "What {0} remembers"
+msgstr ""
+
+#. {0}: Name
+#: CrewModel.cs
+#: PlannedModel.cs
+#: ServiceDialog.xaml.cs
+#: ServicesBox.xaml.cs
+#: SubscriptionDialog.xaml.cs
+#: SubscriptionText.cs
+msgid "Edit {0}"
+msgstr ""
+
+#. {0}: HiddenNames.Own(branch)
+#: CrewModel.cs
+msgid "In a copy, on the branch {0}"
+msgstr ""
+
+#: CrewModel.cs
+msgid "Works in a copy of its own"
+msgstr ""
+
+#: CrewModel.cs
+msgid "Its account or agent is gone. Choose another one under Edit."
+msgstr ""
+
+#. {0}: PlannedText.At(begun, now)
+#: CrewModel.cs
+msgid "Works since {0}"
+msgstr ""
+
+#: CrewModel.cs
+msgid "Didn’t work"
+msgstr ""
+
+#. {0}: PlannedText.At(begun, now)
+#: CrewModel.cs
+#: PlannedModel.cs
+msgid "Cut off, begun {0}"
+msgstr ""
+
+#. {0}: Title
+#: CrewModel.cs
+msgid "Start {0}"
+msgstr ""
+
+#. {0}: Title
+#: CrewModel.cs
+#: LeftModel.cs
+msgid "Stop {0}"
+msgstr ""
+
+#. {0}: Title
+#: CrewModel.cs
+msgid "Mark {0} as done"
+msgstr ""
+
+#. {0}: Title
+#: CrewModel.cs
+msgid "Put {0} back to do"
+msgstr ""
+
+#. {0}: Title
+#: CrewModel.cs
+msgid "Go on with {0} in a chat"
+msgstr ""
+
+#. {0}: Title
+#: CrewModel.cs
+msgid "Remove the copy of {0}"
+msgstr ""
+
+#: CrewModel.cs
+msgid "To do"
+msgstr ""
+
+#: CrewModel.cs
+msgid "At work"
+msgstr ""
+
+#: CrewModel.cs
+msgid "To look at"
+msgstr ""
+
+#: CrewModel.cs
+msgctxt "a column of tasks"
+msgid "Done"
+msgstr ""
+
+#: CrewModel.cs
+msgid "could change files"
+msgstr ""
+
+#: CrewModel.cs
+msgid "only read"
+msgstr ""
+
+#. {0}: PlannedText.At(its.At, now)
+#: CrewModel.cs
+#: PlannedModel.cs
+msgid "Done, begun {0}"
+msgstr ""
+
+#. {0}: PlannedText.At(its.At, now)
+#: CrewModel.cs
+#: PlannedModel.cs
+msgid "Didn’t work, begun {0}"
+msgstr ""
+
+#. {0}: PlannedText.At(its.At, now)
+#: CrewModel.cs
+msgid "Begun {0}, no end known yet"
+msgstr ""
+
+#: CrewModel.cs
+msgid "Your agents couldn’t be read."
+msgstr ""
+
+#: CrewModel.cs
+msgid "Your agents couldn’t be saved."
+msgstr ""
+
+#: CrewModel.cs
+msgid "The board couldn’t be read."
+msgstr ""
+
+#: CrewModel.cs
+msgid "The board couldn’t be saved."
+msgstr ""
+
+#: CrewModel.cs
+msgid "1 task on the board is at work"
+msgid_plural "{count} tasks on the board are at work"
+msgstr[0] ""
+msgstr[1] ""
+
+#: CrewModel.cs
+msgid "1 task on the board waits for you to look at it"
+msgid_plural "{count} tasks on the board wait for you to look at them"
+msgstr[0] ""
+msgstr[1] ""
+
+#: CrewModel.cs
+msgid "An assistant has 1 idea for you"
+msgid_plural "Your assistants have {count} ideas for you"
+msgstr[0] ""
+msgstr[1] ""
+
+#: CrewModel.cs
+msgid "Your own agents, and a board with tasks for them"
+msgstr ""
+
+#: CrewModel.cs
+msgid "What was asked couldn’t be read."
+msgstr ""
+
+#: CrewModel.cs
+#: PastNoticesDialog.xaml.cs
+msgid "The list couldn’t be cleared."
+msgstr ""
+
+#: CrewModel.cs
+#: OwnAgents.cs
+msgid "What the assistant remembers couldn’t be read."
+msgstr ""
+
+#: CrewModel.cs
+#: OwnAgents.cs
+msgid "What the assistant remembers couldn’t be saved."
+msgstr ""
+
+#: CrewModel.cs
+msgid "The board is full. Remove tasks that are done first."
+msgstr ""
+
+#: CrewModel.cs
+msgid "This task has a copy of another project. Remove that copy first, or make a new task."
+msgstr ""
+
+#: CrewModel.cs
+msgid "The copy couldn’t be looked at."
+msgstr ""
+
+#. {0}: HiddenNames.Folder(its.Copy ?? "")
+#. {1}: HiddenNames.Own(its.Branch ?? "")
+#: CrewModel.cs
+msgid "Remove the folder {0}? What was committed in it stays on the branch {1}. Git keeps the folder if something in it isn’t committed."
+msgstr ""
+
+#: CrewModel.cs
+msgid "The copy couldn’t be removed."
+msgstr ""
+
+#: CrewModel.cs
+msgid "Another task works in this folder now. Start this one when it is over, or give it a copy of its own."
+msgstr ""
+
+#: CrewModel.cs
+#: PlannedModel.cs
+msgid "It couldn’t be started."
+msgstr ""
+
+#: CrewModel.cs
+msgid "A task on your board is done"
+msgstr ""
+
+#: CrewModel.cs
+msgid "A task on your board didn’t work"
+msgstr ""
+
+#: CrewModel.cs
+msgid "Git leaves these out, so they are deleted with the folder:"
+msgstr ""
+
+#. It is a heading.
+#: CrewWindow.xaml
+msgid "Your agents and board - OmniGraft"
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+msgctxt "a button"
+msgid "Start"
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+msgid "Mark as done"
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+msgid "Go on in a chat"
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+msgid "Back to do"
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+#: PlannedDialog.xaml
+#: ServicesBox.xaml
+#: SubscriptionsPage.xaml
+msgid "Edit…"
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+msgid "Remove the copy…"
+msgstr ""
+
+#: CrewWindow.xaml
+msgid "Board"
+msgstr ""
+
+#: CrewWindow.xaml
+#: PlannedDialog.xaml
+msgid "New task…"
+msgstr ""
+
+#. It is a name.
+#: CrewWindow.xaml
+msgid "Write down what to do, and start it when you want. An agent then works without a window, and its answer waits here for you to look at."
+msgstr ""
+
+#. It is a name.
+#: CrewWindow.xaml
+msgid "Nothing here"
+msgstr ""
+
+#: CrewWindow.xaml
+msgid "Your agents"
+msgstr ""
+
+#: CrewWindow.xaml
+msgid "New agent…"
+msgstr ""
+
+#. It is a name.
+#: CrewWindow.xaml
+msgid "An agent is an account with a role, a folder and how free it is. A personal assistant also remembers what you let it remember, and can suggest what to do next. It never starts by itself."
+msgstr ""
+
+#. It is a name.
+#: CrewWindow.xaml
+msgid "You have no agents of your own yet."
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+#: MessageStrip.xaml
+msgid "Dismiss"
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+msgid "Give it a task…"
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+msgid "Chat…"
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+msgid "Memory…"
+msgstr ""
+
+#: CrewWindow.xaml
+msgid "Asked by assistants"
+msgstr ""
+
+#. It is a button.
+#: CrewWindow.xaml
+msgid "Clear the list…"
+msgstr ""
+
+#. It is a name.
+#: CrewWindow.xaml
+msgid "What an assistant that you connected gave to an agent of another account, and what came of it. Whether it may, and whether files may be changed, is under Settings, Agents, Asking about your usage."
+msgstr ""
+
+#. It is a name.
+#: CrewWindow.xaml
+msgid "No assistant has asked an agent yet."
+msgstr ""
+
+#: CrewWindow.xaml.cs
+msgid "This conversation wasn’t found. It may have been deleted."
+msgstr ""
+
+#: CrewWindow.xaml.cs
+msgid "Its conversation stays in the app."
+msgstr ""
+
+#: CrewWindow.xaml.cs
+msgid "Its conversation and its copy of the project stay."
+msgstr ""
+
+#: CrewWindow.xaml.cs
+msgid "What it remembers is deleted. Its conversations stay in the app."
+msgstr ""
+
+#: CrewWindow.xaml.cs
+msgid "Its conversations stay in the app."
+msgstr ""
+
+#: CrewWindow.xaml.cs
+msgid "Clear this list? The conversations stay in the apps."
+msgstr ""
+
+#. {0}: row.Title
+#: CrewWindow.xaml.cs
+msgid "Remove the task “{0}” from the board?"
+msgstr ""
+
+#. {0}: row.Name
+#: CrewWindow.xaml.cs
+msgid "Remove the agent “{0}”?"
 msgstr ""
 
 #: DailyText.cs
@@ -8103,6 +9127,7 @@ msgstr ""
 #. It is a button.
 #: DetailsDialog.xaml
 #: Dictation.cs
+#: LivePane.xaml
 #: RemoveDialog.xaml
 #: ShortDialog.xaml
 #: SyncBox.xaml
@@ -9618,14 +10643,6 @@ msgstr ""
 msgid "Where it goes on"
 msgstr ""
 
-#. It is a name.
-#: HandOverDialog.xaml
-#: MetricsDialog.xaml
-#: PlannedWorkDialog.xaml
-#: StartDialog.xaml
-msgid "Folder"
-msgstr ""
-
 #. It is a button.
 #: HandOverDialog.xaml
 msgid "Choose another folder…"
@@ -9885,6 +10902,11 @@ msgstr ""
 #. {0}: line.Name
 #: HealthBox.xaml.cs
 msgid "{0} is back in your Windows variables."
+msgstr ""
+
+#. {0}: Title
+#: HealthModel.cs
+msgid "Ask an assistant: {0}"
 msgstr ""
 
 #. {0}: Title
@@ -10266,16 +11288,12 @@ msgstr ""
 msgid "All helper agents of this conversation"
 msgstr ""
 
-#: HelpersWindow.xaml
-#: ToolsModel.cs
-msgid "Helper agents"
-msgstr ""
-
 #: HiddenNames.cs
 msgid "hidden name"
 msgstr ""
 
 #: HiddenNames.cs
+#: ToolHelp.cs
 msgid "hidden email"
 msgstr ""
 
@@ -10673,6 +11691,10 @@ msgstr ""
 
 #: HowTo.cs
 msgid "When the agent asks for something, a small window comes up, but not while you use the window of the session. Allow it or deny it there."
+msgstr ""
+
+#: HowTo.cs
+msgid "You can also be asked before an agent starts helpers while a limit is low. Choose the level in Settings, and tick it for the account."
 msgstr ""
 
 #: HowTo.cs
@@ -11284,11 +12306,6 @@ msgstr ""
 #: LeftModel.cs
 #: ShareDialog.xaml.cs
 msgid "Stopping…"
-msgstr ""
-
-#. {0}: Title
-#: LeftModel.cs
-msgid "Stop {0}"
 msgstr ""
 
 #. {0}: Wording.At(program.Id.Started, now)
@@ -12162,12 +13179,6 @@ msgstr ""
 msgid "There are no figures for this account now."
 msgstr ""
 
-#: LimitWindow.xaml.cs
-#: MainModel.Resets.cs
-#: TokensPage.xaml.cs
-msgid "The file couldn’t be saved."
-msgstr ""
-
 #. {0}: row.RealFullName
 #: LimitWindow.xaml.cs
 msgid "Clear the history of {0}?\n\nThis erases the past readings of all its limits, whoever was signed in. It can’t be undone."
@@ -12328,6 +13339,367 @@ msgstr[1] ""
 
 #: Listing.cs
 msgid "Some may use the same account."
+msgstr ""
+
+#: LiveAsk.cs
+#: LiveChat.Codex.cs
+msgid "Allow for this conversation"
+msgstr ""
+
+#. {0}: who
+#: LiveAsk.cs
+msgid "{0} has a question for you"
+msgstr ""
+
+#. {0}: who
+#: LiveAsk.cs
+msgid "{0} has a plan"
+msgstr ""
+
+#. {0}: who
+#: LiveAsk.cs
+msgid "{0} asks for permission"
+msgstr ""
+
+#: LiveAsk.cs
+msgid "What it says"
+msgstr ""
+
+#. {0}: AskModel.Marked(its.Tool, 200)
+#: LiveAsk.cs
+msgid "Tool: {0}"
+msgstr ""
+
+#. {0}: AskModel.Marked(its.Reason, 1000)
+#: LiveAsk.cs
+msgid "In the agent’s own words: {0}"
+msgstr ""
+
+#: LiveAsk.cs
+msgid "Asked by a helper agent of this conversation"
+msgstr ""
+
+#: LiveAsk.cs
+msgid "What should it do instead? (optional, goes along with Deny)"
+msgstr ""
+
+#: LiveAsk.cs
+msgid "This is too long to show here in full, so it can only be denied."
+msgstr ""
+
+#: LiveAsk.cs
+msgid "This question can’t be shown here in full, so it can only be denied."
+msgstr ""
+
+#: LiveAsk.cs
+msgid "What you wrote goes along with “Deny”. Clear it to allow this."
+msgstr ""
+
+#. {0}: ChatModel.OneLine(text, 60)
+#: LiveModel.cs
+msgid "Edit the waiting message: {0}"
+msgstr ""
+
+#. {0}: ChatModel.OneLine(text, 60)
+#: LiveModel.cs
+msgid "Remove the waiting message: {0}"
+msgstr ""
+
+#. {0}: ChatModel.OneLine(text, 60)
+#: LiveModel.cs
+msgid "Send it earlier: {0}"
+msgstr ""
+
+#: LiveModel.cs
+msgid "Ask before it changes or runs something"
+msgstr ""
+
+#: LiveModel.cs
+msgid "Change files in the folder, and ask for the rest"
+msgstr ""
+
+#: CodeSettings.cs
+#: LiveModel.cs
+#: StartOptions.cs
+msgid "Only read and plan"
+msgstr ""
+
+#. {0}: HiddenNames.Own(AgentName)
+#: LiveModel.cs
+msgid "With the role of your agent {0}"
+msgstr ""
+
+#: LiveModel.cs
+#: OwnAgentDialog.xaml.cs
+#: PlannedWorkDialog.xaml.cs
+msgid "Choose an account."
+msgstr ""
+
+#: LiveModel.cs
+msgid "Only the last step is shown here. Conversations has all of them."
+msgid_plural "Only the last {count} steps are shown here. Conversations has all of them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: LiveModel.cs
+msgid "The agent couldn’t be started."
+msgstr ""
+
+#. It is a name.
+#: LiveModel.cs
+#: LivePane.xaml
+#: LiveWindow.xaml
+msgid "New chat"
+msgstr ""
+
+#: LiveModel.cs
+msgid "Waits for your answer"
+msgstr ""
+
+#: LiveModel.cs
+msgid "Working…"
+msgstr ""
+
+#. {0}: Title
+#: LiveModel.cs
+#: TerminalsModel.cs
+msgid "Close {0}"
+msgstr ""
+
+#. {0}: filled.Tokens * 100 / filled.Room:0
+#: LiveModel.cs
+msgid "{0}% full"
+msgstr ""
+
+#: LiveModel.cs
+msgid "The agent couldn’t finish this."
+msgstr ""
+
+#: LiveModel.cs
+msgid "This couldn’t be chosen."
+msgstr ""
+
+#: LiveModel.cs
+msgid "1 more question after this one"
+msgid_plural "{count} more questions after this one"
+msgstr[0] ""
+msgstr[1] ""
+
+#: LiveModel.cs
+msgid "The answer couldn’t be sent."
+msgstr ""
+
+#: LiveModel.cs
+msgid "It didn’t need this answer any more."
+msgstr ""
+
+#: LiveModel.cs
+msgid "Held back, as the last turn wasn’t finished:"
+msgstr ""
+
+#: LiveModel.cs
+msgid "Sent once it is done:"
+msgstr ""
+
+#: LiveModel.cs
+msgid "Send after this"
+msgstr ""
+
+#: LiveModel.cs
+msgid "At most 1 picture fits in a message."
+msgid_plural "At most {count} pictures fit in a message."
+msgstr[0] ""
+msgstr[1] ""
+
+#: LiveModel.cs
+msgid "The message couldn’t be sent."
+msgstr ""
+
+#: LiveModel.cs
+msgid "Send or clear what is in the message box first."
+msgstr ""
+
+#: LiveModel.cs
+msgid "The agent couldn’t be stopped."
+msgstr ""
+
+#. {0}: (title.Length > 0 ? ChatModel.OneLine(title, 60) : Title)
+#: LiveModel.cs
+msgid "Copy of {0}"
+msgstr ""
+
+#. It is a name.
+#: LivePane.xaml
+msgid "The app’s own command works here, with its own sign-in and the limits of the account. Nothing is sent before your first message."
+msgstr ""
+
+#. It is a name.
+#: LivePane.xaml
+msgid "Trust this folder"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Its own hooks, MCP servers and CLAUDE.md then count too. Only for folders whose content you know"
+msgstr ""
+
+#. It is a heading.
+#: LivePane.xaml
+msgid "What it may do"
+msgstr ""
+
+#. It is a name.
+#: LivePane.xaml
+msgid "Without a question"
+msgstr ""
+
+#: LivePane.xaml
+msgid "What it may do without a question"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Start the chat"
+msgstr ""
+
+#. It is a heading.
+#: LivePane.xaml
+#: StartDialog.xaml
+msgid "Start"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Copy this conversation or read it whole"
+msgstr ""
+
+#: LivePane.xaml
+msgid "More to do with this conversation"
+msgstr ""
+
+#. It is a button.
+#: LivePane.xaml
+msgid "Go on in a copy"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Opens another tab with everything so far. This conversation stays as it is"
+msgstr ""
+
+#. It is a button.
+#: LivePane.xaml
+msgid "Show beside the other one"
+msgstr ""
+
+#: LivePane.xaml
+msgid "How much of what the model can keep in mind is used"
+msgstr ""
+
+#. It is a button.
+#: LivePane.xaml
+msgid "Send the next one"
+msgstr ""
+
+#. It is a button.
+#: LivePane.xaml
+#: ToolsModel.cs
+#: ToolsPage.xaml
+msgid "Edit"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Message to the agent"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Enter sends it, and Shift+Enter begins a new line. The arrow up brings back what you wrote before."
+msgstr ""
+
+#: LivePane.xaml
+msgid "Stops what the agent does now (Esc)"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Stop the agent"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Enter"
+msgstr ""
+
+#: LivePane.xaml
+msgid "The model of this chat"
+msgstr ""
+
+#: LivePane.xaml
+msgid "How much it thinks. More takes longer and uses more of the limits"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Thinking level"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Add a picture. You can also paste or drop one"
+msgstr ""
+
+#: LivePane.xaml
+msgid "Add a picture"
+msgstr ""
+
+#: LivePane.xaml
+msgid "What the agent asks for"
+msgstr ""
+
+#. It is a button.
+#: LivePane.xaml
+msgid "Quote in the message"
+msgstr ""
+
+#: LivePane.xaml.cs
+msgid "Pictures for the agent"
+msgstr ""
+
+#. It is a heading.
+#: LiveWindow.xaml
+msgid "Chats with agents - OmniGraft"
+msgstr ""
+
+#: LiveWindow.xaml
+msgid "New chat (Ctrl+T)"
+msgstr ""
+
+#: LiveWindow.xaml
+msgid "Two chats side by side"
+msgstr ""
+
+#: LiveWindow.xaml
+msgid "Open chats"
+msgstr ""
+
+#: LiveWindow.xaml
+msgid "Close (Ctrl+W)"
+msgstr ""
+
+#: LiveWindow.xaml.cs
+msgid "Go on with a conversation"
+msgstr ""
+
+#: LiveWindow.xaml.cs
+msgid "An agent is still at work, or a message isn’t sent yet. Closing stops it, and what you typed is lost."
+msgstr ""
+
+#: LiveWindow.xaml.cs
+msgid "Close the chats"
+msgstr ""
+
+#: LiveWindow.xaml.cs
+msgid "The agent is still at work, or a message isn’t sent yet. Closing stops it, and what you typed is lost."
+msgstr ""
+
+#: LiveWindow.xaml.cs
+msgid "Close the chat"
+msgstr ""
+
+#: LiveWindow.xaml.cs
+msgid "Go on here anyway?"
 msgstr ""
 
 #. It is a heading.
@@ -12784,11 +14156,6 @@ msgstr ""
 #: MainModel.Accounts.cs
 #: ShortDialog.xaml.cs
 msgid "{0} and “{1}”"
-msgstr ""
-
-#: MainModel.Accounts.cs
-#: ServicesBox.xaml.cs
-msgid "The file couldn’t be read."
 msgstr ""
 
 #: MainModel.Accounts.cs
@@ -13745,6 +15112,24 @@ msgstr ""
 msgid "The demo couldn’t be opened."
 msgstr ""
 
+#: MainModel.Helpers.cs
+msgid "The accounts couldn’t be looked through."
+msgstr ""
+
+#: MainModel.Helpers.cs
+msgid "No account can be asked now. It needs the command of Claude Code, Codex, Antigravity CLI or Grok Build on this PC, and an account of it."
+msgstr ""
+
+#. {0}: (low.Count > 0 ? string.Join(Phrase.Comma, low) : Phrase.Of("The account can’t …
+#. {1}: Wording.At(read, now())
+#: MainModel.Hold.cs
+msgid "{0}. Read {1}."
+msgstr ""
+
+#: MainModel.Hold.cs
+msgid "The account can’t be used now"
+msgstr ""
+
 #: MainModel.Internet.cs
 msgid "Paused now, because your settings couldn’t be read. Turn off Stay offline, under Internet, to go on."
 msgstr ""
@@ -13984,6 +15369,20 @@ msgstr[1] ""
 #. {0}: row.Name
 #: MainModel.KimiPage.cs
 msgid "Stop Kimi’s web page of “{0}”?"
+msgstr ""
+
+#: MainModel.KimiPage.cs
+msgid "1 terminal in OmniGraft is in use and ends with it."
+msgid_plural "{count} terminals in OmniGraft are in use and end with it."
+msgstr[0] ""
+msgstr[1] ""
+
+#: MainModel.KimiPage.cs
+msgid "What runs there is cut off."
+msgstr ""
+
+#: MainModel.Live.cs
+msgid "An agent is still at work in a chat, or a message isn’t sent yet. It is cut off, and what you typed is lost."
 msgstr ""
 
 #: MainModel.Log.cs
@@ -14318,6 +15717,10 @@ msgstr ""
 
 #: MainModel.Own.cs
 msgid "The file for monitoring systems couldn’t be written."
+msgstr ""
+
+#: MainModel.OwnTerminals.cs
+msgid "Opened a terminal in OmniGraft."
 msgstr ""
 
 #. {0}: key
@@ -15817,6 +17220,15 @@ msgstr ""
 msgid "Even use would be at {0}"
 msgstr ""
 
+#. It is a name.
+#: MemoryDialog.xaml
+msgid "The assistant gets this with each task, so it goes to the maker of its app. Change or delete what you like. The newest stands at the end, and only the last 6,000 letters are sent."
+msgstr ""
+
+#: MemoryDialog.xaml
+msgid "What it remembers"
+msgstr ""
+
 #. It is a heading.
 #: MenuPages.cs
 #: PaletteLines.cs
@@ -15994,11 +17406,6 @@ msgstr ""
 
 #: MessageServiceDialog.xaml.cs
 msgid "The saved topic is only for the server from before. Type it again."
-msgstr ""
-
-#. It is a button.
-#: MessageStrip.xaml
-msgid "Dismiss"
 msgstr ""
 
 #: MessageStrip.xaml
@@ -16266,6 +17673,7 @@ msgstr ""
 
 #. It is a button.
 #: NameDialog.xaml.cs
+#: SavedCommandsDialog.xaml.cs
 #: StartDialog.xaml
 msgctxt "a button"
 msgid "Add"
@@ -16525,6 +17933,67 @@ msgstr ""
 #. {0}: label
 #: OutPage.xaml.cs
 msgid "{0} is open in its own window."
+msgstr ""
+
+#. It is a heading.
+#: OwnAgentDialog.xaml
+msgid "Who it is"
+msgstr ""
+
+#. It is a name.
+#: OwnAgentDialog.xaml
+msgid "Role and instructions"
+msgstr ""
+
+#: OwnAgentDialog.xaml
+msgid "It gets what it remembers with each task, and can suggest what to remember or do. You decide about each"
+msgstr ""
+
+#. It is a heading.
+#: OwnAgentDialog.xaml
+msgid "How it works"
+msgstr ""
+
+#: OwnAgentDialog.xaml
+msgid "As the app calls it. Empty for the app’s own choice"
+msgstr ""
+
+#. It is a name.
+#: OwnAgentDialog.xaml
+msgid "How much it thinks"
+msgstr ""
+
+#: OwnAgentDialog.xaml.cs
+msgid "New agent"
+msgstr ""
+
+#: OwnAgentDialog.xaml.cs
+msgid "Edit agent"
+msgstr ""
+
+#: OwnAgentDialog.xaml.cs
+msgid "The app’s own choice"
+msgstr ""
+
+#: OwnAgentDialog.xaml.cs
+msgid "Little"
+msgstr ""
+
+#: CodeSettings.cs
+#: OwnAgentDialog.xaml.cs
+msgid "Medium"
+msgstr ""
+
+#: OwnAgentDialog.xaml.cs
+msgid "Much"
+msgstr ""
+
+#: OwnAgentDialog.xaml.cs
+msgid "Give it a name."
+msgstr ""
+
+#: OwnAgentDialog.xaml.cs
+msgid "Another agent of yours has this name."
 msgstr ""
 
 #. It is a heading.
@@ -16825,6 +18294,22 @@ msgctxt "words to search for"
 msgid "mini window edge panel keyboard"
 msgstr ""
 
+#. It is a heading.
+#: PaletteLines.cs
+#: TerminalsWindow.xaml
+#: TerminalsWindow.xaml.cs
+msgid "Terminals"
+msgstr ""
+
+#: PaletteLines.cs
+msgid "In a window of OmniGraft"
+msgstr ""
+
+#: PaletteLines.cs
+msgctxt "words to search for"
+msgid "console command line powershell shell side by side saved commands"
+msgstr ""
+
 #: PaletteLines.cs
 msgctxt "words to search for"
 msgid "stop microphone"
@@ -16902,6 +18387,20 @@ msgstr ""
 #: PaletteLines.cs
 msgctxt "words to search for"
 msgid "keys hotkeys help change"
+msgstr ""
+
+#: PaletteLines.cs
+msgctxt "words to search for"
+msgid "ask prompt talk message start claude codex"
+msgstr ""
+
+#: PaletteLines.cs
+msgid "Your agents and board"
+msgstr ""
+
+#: PaletteLines.cs
+msgctxt "words to search for"
+msgid "tasks cards kanban assistant roles memory own"
 msgstr ""
 
 #. It is a name.
@@ -17126,10 +18625,6 @@ msgstr ""
 
 #: PastNoticesDialog.xaml
 msgid "Enter shows what a notification is about"
-msgstr ""
-
-#: PastNoticesDialog.xaml.cs
-msgid "The list couldn’t be cleared."
 msgstr ""
 
 #: PastNoticesDialog.xaml.cs
@@ -17467,17 +18962,6 @@ msgstr ""
 msgid "Nothing is planned yet."
 msgstr ""
 
-#. It is a button.
-#: PlannedDialog.xaml
-#: ServicesBox.xaml
-#: SubscriptionsPage.xaml
-msgid "Edit…"
-msgstr ""
-
-#: PlannedDialog.xaml
-msgid "New task…"
-msgstr ""
-
 #. {0}: row.Name
 #: PlannedDialog.xaml.cs
 msgid "Remove the task “{0}”? Its conversations stay in the app."
@@ -17498,24 +18982,13 @@ msgstr ""
 msgid "Next: {0}"
 msgstr ""
 
-#. {0}: PlannedText.At(last, now)
 #: PlannedModel.cs
-msgid "Done, begun {0}"
-msgstr ""
-
-#. {0}: PlannedText.At(last, now)
-#: PlannedModel.cs
-msgid "Didn’t work, begun {0}"
+msgid "Waits for it to happen"
 msgstr ""
 
 #. {0}: PlannedText.At(last, now)
 #: PlannedModel.cs
 msgid "Left out {0}, as OmniGraft wasn’t running then"
-msgstr ""
-
-#. {0}: PlannedText.At(last, now)
-#: PlannedModel.cs
-msgid "Cut off, begun {0}"
 msgstr ""
 
 #. It is a button.
@@ -17535,13 +19008,22 @@ msgstr ""
 msgid "Run now"
 msgstr ""
 
-#. {0}: Name
+#. {0}: where
 #: PlannedModel.cs
-#: ServiceDialog.xaml.cs
-#: ServicesBox.xaml.cs
-#: SubscriptionDialog.xaml.cs
-#: SubscriptionText.cs
-msgid "Edit {0}"
+msgid "After a session in {0} is finished"
+msgstr ""
+
+#: PlannedModel.cs
+msgid "After any session is finished"
+msgstr ""
+
+#: PlannedModel.cs
+msgid "When the limit of this account is full again"
+msgstr ""
+
+#. {0}: where
+#: PlannedModel.cs
+msgid "After {0} changed"
 msgstr ""
 
 #. {0}: time
@@ -17594,15 +19076,13 @@ msgid "Next planned task: {0}"
 msgstr ""
 
 #: PlannedModel.cs
+msgid "1 task waits for something to happen"
+msgid_plural "{count} tasks wait for something to happen"
+msgstr[0] ""
+msgstr[1] ""
+
+#: PlannedModel.cs
 msgid "No task is planned"
-msgstr ""
-
-#: PlannedModel.cs
-msgid "a removed account"
-msgstr ""
-
-#: PlannedModel.cs
-msgid "Its account is gone. Choose another one under Edit."
 msgstr ""
 
 #: PlannedModel.cs
@@ -17622,25 +19102,11 @@ msgid "Another task of this account runs now. Start this one when it is over."
 msgstr ""
 
 #: PlannedModel.cs
-msgid "It couldn’t be started."
-msgstr ""
-
-#: PlannedModel.cs
 msgid "A planned task is done"
 msgstr ""
 
 #: PlannedModel.cs
 msgid "A planned task didn’t work"
-msgstr ""
-
-#. It is a heading.
-#: PlannedWorkDialog.xaml
-msgid "What to do"
-msgstr ""
-
-#. It is a name.
-#: PlannedWorkDialog.xaml
-msgid "Text for the agent"
 msgstr ""
 
 #. It is a name.
@@ -17650,25 +19116,30 @@ msgstr ""
 
 #. It is a heading.
 #: PlannedWorkDialog.xaml
-msgid "Who and where"
-msgstr ""
-
-#: PlannedWorkDialog.xaml
-msgid "The agent can read what is in it"
-msgstr ""
-
-#: PlannedWorkDialog.xaml
-msgid "Choose the folder"
+msgid "When"
 msgstr ""
 
 #. It is a name.
 #: PlannedWorkDialog.xaml
-msgid "May change files in it"
+msgid "Begins"
 msgstr ""
 
-#. It is a heading.
+#. It is a name.
 #: PlannedWorkDialog.xaml
-msgid "When"
+msgid "Watch"
+msgstr ""
+
+#: PlannedWorkDialog.xaml
+msgid "Choose what to watch"
+msgstr ""
+
+#. It is a name.
+#: PlannedWorkDialog.xaml
+msgid "At most each day"
+msgstr ""
+
+#: PlannedWorkDialog.xaml
+msgid "And never twice in a quarter of an hour"
 msgstr ""
 
 #. It is a name.
@@ -17686,15 +19157,6 @@ msgstr ""
 #: PlannedWorkDialog.xaml
 msgctxt "time of day"
 msgid "Time"
-msgstr ""
-
-#. It is a name.
-#: PlannedWorkDialog.xaml
-msgid "Stop after"
-msgstr ""
-
-#: PlannedWorkDialog.xaml
-msgid "Ends an agent that isn’t done by then"
 msgstr ""
 
 #: PlannedWorkDialog.xaml.cs
@@ -17722,6 +19184,29 @@ msgstr ""
 msgid "Every week"
 msgstr ""
 
+#: PlannedWorkDialog.xaml.cs
+msgid "At a time"
+msgstr ""
+
+#: PlannedWorkDialog.xaml.cs
+msgid "After a session is finished"
+msgstr ""
+
+#: PlannedWorkDialog.xaml.cs
+msgid "When the limit is full again"
+msgstr ""
+
+#: PlannedWorkDialog.xaml.cs
+msgid "After a file changed"
+msgstr ""
+
+#: PlannedWorkDialog.xaml.cs
+#: SecretsModel.cs
+msgid "1 time"
+msgid_plural "{count} times"
+msgstr[0] ""
+msgstr[1] ""
+
 #. {0}: Numbers.Count(m)
 #: PlannedWorkDialog.xaml.cs
 msgid "{0} minutes"
@@ -17740,15 +19225,27 @@ msgid "Otherwise it only reads. What your own rules in the app allow stays allow
 msgstr ""
 
 #: PlannedWorkDialog.xaml.cs
-msgid "Folder for the agent"
+msgid "A file, or a folder whose own files count. Not one that the agent writes itself"
 msgstr ""
 
 #: PlannedWorkDialog.xaml.cs
-msgid "Choose an account."
+msgid "The folder of the session. Empty for any. Sessions that OmniGraft began don’t count"
 msgstr ""
 
 #: PlannedWorkDialog.xaml.cs
-msgid "Choose the folder that the agent works in."
+msgid "Folder of the session"
+msgstr ""
+
+#: PlannedWorkDialog.xaml.cs
+msgid "File to watch"
+msgstr ""
+
+#: PlannedWorkDialog.xaml.cs
+msgid "Choose the file to watch."
+msgstr ""
+
+#: PlannedWorkDialog.xaml.cs
+msgid "The agent could change what it waits for, and would begin again each time. Choose something outside its folder, or don’t let it change files."
 msgstr ""
 
 #: PlannedWorkDialog.xaml.cs
@@ -19207,6 +20704,46 @@ msgid "To undo it, turn the switch off. It counts at once. What an assistant has
 msgstr ""
 
 #: RiskDialog.xaml.cs
+msgid "Agents will change files for other agents"
+msgstr ""
+
+#: RiskDialog.xaml.cs
+msgid "An assistant that you connect can give an agent of another account a task, and that agent then changes files in the folder without asking you."
+msgstr ""
+
+#: RiskDialog.xaml.cs
+msgid "What either of them reads can hold instructions from others, so a file or web page could bring them to change something else there. Keep a copy or use Git."
+msgstr ""
+
+#: RiskDialog.xaml.cs
+msgid "Your agents and board shows what was asked and what came of it."
+msgstr ""
+
+#: RiskDialog.xaml.cs
+msgid "To undo it, turn the switch off. It counts at once. What was changed stays changed."
+msgstr ""
+
+#: RiskDialog.xaml.cs
+msgid "An agent will work for you in OmniGraft"
+msgstr ""
+
+#: RiskDialog.xaml.cs
+msgid "The app’s own command does the work, with its own sign-in, and uses the limits of the account or your credits as in a terminal."
+msgstr ""
+
+#: RiskDialog.xaml.cs
+msgid "What you allow is done at once: files can be changed or deleted, and commands run. Read what it asks, and keep a copy or use Git in the folder."
+msgstr ""
+
+#: RiskDialog.xaml.cs
+msgid "The makers of the apps can have rules about using an account through another program. Look at them if it is an account of your company."
+msgstr ""
+
+#: RiskDialog.xaml.cs
+msgid "To undo it, close the chat. What an agent changed stays changed."
+msgstr ""
+
+#: RiskDialog.xaml.cs
 msgid "Your limits will be seen in your network"
 msgstr ""
 
@@ -19592,6 +21129,71 @@ msgid "Also signed in: {0}. Its limits aren’t read."
 msgstr ""
 
 #. It is a heading.
+#: SavedCommandsDialog.xaml
+#: TerminalsWindow.xaml
+msgid "Saved commands"
+msgstr ""
+
+#. It is a name.
+#: SavedCommandsDialog.xaml
+msgid "Choosing one types it into the terminal. Nothing runs until you press Enter. They are saved as plain text, so don’t put a password or key in one."
+msgstr ""
+
+#. It is a name.
+#: SavedCommandsDialog.xaml
+msgid "No command is saved yet."
+msgstr ""
+
+#. It is a button.
+#: SavedCommandsDialog.xaml
+msgctxt "a button"
+msgid "Edit"
+msgstr ""
+
+#. It is a name.
+#: SavedCommandsDialog.xaml
+msgid "Name (optional)"
+msgstr ""
+
+#. It is a button.
+#: SavedCommandsDialog.xaml
+msgid "Don’t change it"
+msgstr ""
+
+#. {0}: Called
+#: SavedCommandsDialog.xaml.cs
+msgid "Edit “{0}”"
+msgstr ""
+
+#. {0}: Called
+#: SavedCommandsDialog.xaml.cs
+msgid "Remove “{0}”"
+msgstr ""
+
+#. {0}: Called
+#: SavedCommandsDialog.xaml.cs
+msgid "Remove the saved command “{0}”?"
+msgstr ""
+
+#: SavedCommandsDialog.xaml.cs
+#: TerminalsWindow.xaml.cs
+msgid "The saved commands couldn’t be read."
+msgstr ""
+
+#: SavedCommandsDialog.xaml.cs
+msgid "New command"
+msgstr ""
+
+#: SavedCommandsDialog.xaml.cs
+msgid "Change this command"
+msgstr ""
+
+#: SavedCommandsDialog.xaml.cs
+msgctxt "a button"
+msgid "Save"
+msgstr ""
+
+#. It is a heading.
 #: SavingsDialog.xaml
 msgid "Speed and savings"
 msgstr ""
@@ -19803,12 +21405,6 @@ msgstr ""
 #: SecretsModel.cs
 msgid "Another version, {0}"
 msgstr ""
-
-#: SecretsModel.cs
-msgid "1 time"
-msgid_plural "{count} times"
-msgstr[0] ""
-msgstr[1] ""
 
 #: SecretsModel.cs
 msgctxt "where it was found"
@@ -21002,6 +22598,12 @@ msgstr ""
 
 #: SettingsBackup.cs
 msgid "Words to warn about"
+msgstr ""
+
+#. It is a name.
+#: SettingsBackup.cs
+#: SettingsPage.xaml
+msgid "Ask before an agent starts helpers"
 msgstr ""
 
 #: SettingsBackup.cs
@@ -22226,6 +23828,15 @@ msgstr ""
 
 #: SettingsPage.xaml
 msgid "Choose accounts to answer agents here"
+msgstr ""
+
+#. Nobody sees these: words that people may type to find a setting. Write those that they would type in your language.
+#: SettingsPage.xaml
+msgid "quota limit subagent hold back task"
+msgstr ""
+
+#: SettingsPage.xaml
+msgid "When less than this is left of a limit of its account, by the last known figures. Turn it on for the account too, under “Choose accounts…”. Without an answer in 30 seconds, the helper starts."
 msgstr ""
 
 #. It is a heading.
@@ -23817,11 +25428,6 @@ msgstr ""
 #: StartDialog.xaml
 msgctxt "who answers in a terminal"
 msgid "Uses"
-msgstr ""
-
-#. It is a heading.
-#: StartDialog.xaml
-msgid "Start"
 msgstr ""
 
 #: StartDialog.xaml
@@ -26138,6 +27744,10 @@ msgid "{0} isn’t on this PC any more. Choose another terminal under Settings >
 msgstr ""
 
 #: Terminals.cs
+msgid "PowerShell wasn’t found on this PC."
+msgstr ""
+
+#: Terminals.cs
 msgid "The Command Prompt can’t start a program from a folder with the name of a variable in it. Choose another terminal under Settings > Windows and updates."
 msgstr ""
 
@@ -26157,6 +27767,10 @@ msgstr ""
 msgid "The prompt in this link is too long for the Command Prompt. Choose another terminal under Settings > Windows and updates."
 msgstr ""
 
+#: Terminals.cs
+msgid "This text is too long for the Command Prompt. Make it shorter, or choose another terminal under Settings > Windows and updates."
+msgstr ""
+
 #. {0}: name
 #: Terminals.cs
 msgid "This OmniGraft was started with another {0} than the one saved in Windows, which Windows Terminal wouldn’t pass on. Choose another terminal under Settings > Windows and updates."
@@ -26164,6 +27778,155 @@ msgstr ""
 
 #: Terminals.cs
 msgid "No terminal was opened."
+msgstr ""
+
+#: TerminalsModel.cs
+msgctxt "a terminal"
+msgid "ended"
+msgstr ""
+
+#. {0}: Code
+#: TerminalsModel.cs
+msgctxt "a terminal"
+msgid "ended with code {0}"
+msgstr ""
+
+#: TerminalsModel.cs
+msgid "No terminal is open in OmniGraft"
+msgstr ""
+
+#: TerminalsModel.cs
+msgid "1 terminal is open in OmniGraft"
+msgid_plural "{count} terminals are open in OmniGraft"
+msgstr[0] ""
+msgstr[1] ""
+
+#. {0}: Numbers.Count(Most)
+#: TerminalsModel.cs
+msgid "{0} terminals are open already. Close one first."
+msgstr ""
+
+#: TerminalsModel.cs
+msgctxt "a place"
+msgid "first"
+msgstr ""
+
+#: TerminalsModel.cs
+msgctxt "a place"
+msgid "second"
+msgstr ""
+
+#: PseudoTerminal.cs
+#: TerminalsModel.cs
+msgid "The terminal couldn’t be started."
+msgstr ""
+
+#: TerminalsModel.cs
+msgid "That isn’t the address of a web page, so it wasn’t opened."
+msgstr ""
+
+#. {0}: link
+#: TerminalsModel.cs
+msgid "Open this page in your browser? A program in the terminal wrote its address.\n\n{0}"
+msgstr ""
+
+#: TerminalsModel.cs
+msgid "The copied text is too long for a terminal. Save it in a file instead."
+msgstr ""
+
+#: TerminalsModel.cs
+msgid "Paste 1 line?"
+msgid_plural "Paste {count} lines? This program may run each of them at once, except the last."
+msgstr[0] ""
+msgstr[1] ""
+
+#: TerminalsModel.cs
+msgid "Open a terminal first. The command is typed into it."
+msgstr ""
+
+#: TerminalsModel.cs
+msgid "What runs in it is cut off. Saved conversations stay, and so do programs with a window of their own."
+msgstr ""
+
+#: SavedCommands.cs
+#: TerminalsModel.cs
+msgid "The saved commands couldn’t be saved."
+msgstr ""
+
+#. {0}: tab.Name
+#: TerminalsModel.cs
+msgid "Close the terminal “{0}”?"
+msgstr ""
+
+#: TerminalsModel.cs
+msgid "Close this window? 1 terminal in it is in use."
+msgid_plural "Close this window? {count} terminals in it are in use."
+msgstr[0] ""
+msgstr[1] ""
+
+#: TerminalsModel.cs
+msgid "What runs in them is cut off. Saved conversations stay, and so do programs with a window of their own."
+msgstr ""
+
+#. It is a name.
+#: TerminalsWindow.xaml
+msgid "New terminal"
+msgstr ""
+
+#. It is a name.
+#: TerminalsWindow.xaml
+msgid "Two side by side"
+msgstr ""
+
+#: TerminalsWindow.xaml
+msgid "Shows this terminal and the next one beside each other"
+msgstr ""
+
+#: TerminalsWindow.xaml
+msgid "Open terminals"
+msgstr ""
+
+#. It is a button.
+#: TerminalsWindow.xaml
+msgid "Show the terminals again"
+msgstr ""
+
+#. It is a name.
+#: TerminalsWindow.xaml
+msgid "No terminal is open here."
+msgstr ""
+
+#. It is a name.
+#: TerminalsWindow.xaml
+msgid "Choose New terminal for PowerShell or for one of your accounts. Closing this window ends what runs in it, so for long work, open a separate terminal from the account’s menu instead."
+msgstr ""
+
+#: TerminalsWindow.xaml.cs
+msgid "The terminals couldn’t be shown."
+msgstr ""
+
+#: TerminalsWindow.xaml.cs
+msgid "The window that draws the terminals has stopped. What runs in them goes on."
+msgstr ""
+
+#: TerminalsWindow.xaml.cs
+msgid "Edit saved commands…"
+msgstr ""
+
+#: TerminalsWindow.xaml.cs
+msgid "Paste"
+msgstr ""
+
+#: TerminalsWindow.xaml.cs
+msgid "Select all"
+msgstr ""
+
+#: TerminalsWindow.xaml.cs
+msgid "The terminals in OmniGraft need Microsoft’s WebView2, which is missing on this PC."
+msgstr ""
+
+#: TerminalsWindow.xaml.cs
+msgid "“Open terminal as this account” in the menu of an account works without it."
 msgstr ""
 
 #. {0}: Kinds
@@ -27377,6 +29140,21 @@ msgstr ""
 msgid "Nothing found yet. Connected tools, skills, plugins, hooks and instructions that you add in Claude Code, Codex or another app show up here."
 msgstr ""
 
+#. {0}: OthersNames
+#: ToolsModel.cs
+msgid "Also on this PC: {0}"
+msgstr ""
+
+#. {0}: OthersNames
+#: ToolsModel.cs
+msgid "Files of {0}…"
+msgstr ""
+
+#. {0}: OthersNames
+#: ToolsModel.cs
+msgid "Files and memory of {0}"
+msgstr ""
+
 #: CodeSettings.cs
 #: ToolsModel.cs
 msgid "OmniGraft reads the accounts of the apps themselves and changes nothing in them. It changes only accounts that you added."
@@ -27415,12 +29193,6 @@ msgstr ""
 #: ToolsModel.cs
 #: ToolsPage.xaml
 msgid "Test"
-msgstr ""
-
-#. It is a button.
-#: ToolsModel.cs
-#: ToolsPage.xaml
-msgid "Edit"
 msgstr ""
 
 #: ToolsModel.More.cs
@@ -27486,6 +29258,10 @@ msgstr ""
 msgid "Opens its text in Notepad"
 msgstr ""
 
+#: ToolsPage.xaml.cs
+msgid "Their files and memory…"
+msgstr ""
+
 #. {0}: HiddenNames.Own(place.Tool.Name)
 #. {1}: place.Name
 #: ToolsPage.xaml.cs
@@ -27518,6 +29294,10 @@ msgstr ""
 
 #: ToolsPage.xaml.cs
 msgid "Saved sets…"
+msgstr ""
+
+#: ToolsPage.xaml.cs
+msgid "Files and memory of other assistants…"
 msgstr ""
 
 #. {0}: shown.Title
@@ -29124,20 +30904,26 @@ msgid "A message can have 1 to {0} letters."
 msgstr ""
 
 #: AgentRun.cs
+#: LiveChats.cs
+#: ToolHelp.cs
 msgid "This account is only for its limits."
 msgstr ""
 
 #: AgentRun.cs
+#: LiveChat.cs
 msgid "Write what the agent should do."
 msgstr ""
 
 #: AgentRun.cs
+#: LiveChat.cs
+#: ToolHelp.cs
 msgid "The text is too long. At most 1 letter fits."
 msgid_plural "The text is too long. At most {count} letters fit."
 msgstr[0] ""
 msgstr[1] ""
 
 #: AgentRun.cs
+#: ToolHelp.cs
 msgid "The text has signs in it that can’t be sent."
 msgstr ""
 
@@ -29150,12 +30936,18 @@ msgid "Without a window Kimi changes files and runs commands without asking, and
 msgstr ""
 
 #: AgentRun.cs
+#: LiveChats.cs
+msgid "The name of the model has signs in it that can’t be sent."
+msgstr ""
+
+#: AgentRun.cs
 msgid "An agent that was asked by OmniGraft can’t ask others."
 msgstr ""
 
 #. {0}: Path.GetFileName(exe)
 #. {1}: Providers.Label(account.Provider)
 #: AgentRun.cs
+#: ToolHelp.cs
 msgid "{0} is a script, which can’t be given a prompt safely. Install {1}’s command as a program."
 msgstr ""
 
@@ -29677,6 +31469,7 @@ msgstr ""
 
 #. {0}: Providers.Label(account.Provider)
 #: ChatResume.cs
+#: LiveChat.Acp.cs
 msgid "{0} can’t continue a conversation as a copy here."
 msgstr ""
 
@@ -29704,6 +31497,7 @@ msgid "The account of this conversation isn’t in OmniGraft any more, so it can
 msgstr ""
 
 #: ChatResume.cs
+#: LiveChats.cs
 msgid "The ID of this conversation can’t be used in a command."
 msgstr ""
 
@@ -30062,10 +31856,6 @@ msgid "Low"
 msgstr ""
 
 #: CodeSettings.cs
-msgid "Medium"
-msgstr ""
-
-#: CodeSettings.cs
 msgid "High"
 msgstr ""
 
@@ -30104,11 +31894,6 @@ msgstr ""
 #: CodeSettings.cs
 #: StartOptions.cs
 msgid "Ask before changes"
-msgstr ""
-
-#: CodeSettings.cs
-#: StartOptions.cs
-msgid "Only read and plan"
 msgstr ""
 
 #: CodeSettings.cs
@@ -32505,6 +34290,123 @@ msgstr ""
 msgid "The command {0} wasn’t found in Linux. Install it there first, as its maker describes."
 msgstr ""
 
+#. {0}: Label
+#: LiveChat.Acp.cs
+msgid "This version of {0}’s command talks in a way that OmniGraft doesn’t know."
+msgstr ""
+
+#. {0}: Label
+#. {1}: least
+#: LiveChat.Acp.cs
+msgid "{0}’s command is too old for this. Update it to {1} or later."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.Acp.cs
+msgid "{0} can’t go on with a conversation here."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.Acp.cs
+msgid "{0} isn’t signed in with this account. Sign in first."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.Acp.cs
+msgid "{0} began no conversation."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.Acp.cs
+msgid "{0} can’t be told to only read here."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.Acp.cs
+msgid "{0} is set up to ask for nothing, and can’t be told otherwise here. Change that in its own settings first."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.Acp.cs
+msgid "{0} doesn’t say in a way that OmniGraft knows whether it asks before it does something, so nothing was started."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.Acp.cs
+msgid "{0} refused this."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.Acp.cs
+msgid "{0} stopped because its answer became too long."
+msgstr ""
+
+#: LiveChat.Claude.cs
+msgid "Claude’s command is a script here, which can’t be given instructions safely. Install it as a program."
+msgstr ""
+
+#. {0}: AgentRun.LastLine(response.Field("error").Text() ?? "")
+#: LiveChat.Claude.cs
+msgid "Claude said no: {0}"
+msgstr ""
+
+#. {0}: NameOf(more)
+#: LiveChat.Claude.cs
+msgid "Allow for this conversation: {0}"
+msgstr ""
+
+#. {0}: Path.GetFileName(file)
+#: LiveChat.Claude.cs
+msgid "{0} isn’t a picture that can be sent."
+msgstr ""
+
+#. {0}: Path.GetFileName(file)
+#: LiveChat.Claude.cs
+msgid "{0} is too large to send."
+msgstr ""
+
+#. {0}: Path.GetFileName(file)
+#: LiveChat.Claude.cs
+msgid "{0} can’t be read."
+msgstr ""
+
+#: LiveChat.Codex.cs
+msgid "Codex began no conversation."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.cs
+msgid "{0} didn’t answer in time, and was closed."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.cs
+msgid "{0} ended. Check in a terminal that this account is signed in."
+msgstr ""
+
+#. {0}: Label
+#: LiveChat.cs
+msgid "{0} is still at work."
+msgstr ""
+
+#: LiveChat.Rpc.cs
+msgid "The command refused this."
+msgstr ""
+
+#: LiveChats.cs
+msgid "This belongs to no account here."
+msgstr ""
+
+#: LiveChats.cs
+msgid "The instructions are too long. At most 1 letter fits."
+msgid_plural "The instructions are too long. At most {count} letters fit."
+msgstr[0] ""
+msgstr[1] ""
+
+#: LiveWire.cs
+msgid "The command sent more at once than can be read."
+msgstr ""
+
 #: LocalProxy.cs
 msgid "Only an http proxy works for an account, as the commands know no other. Most proxy programs offer one too."
 msgstr ""
@@ -32621,6 +34523,10 @@ msgstr ""
 #. {0}: account.Name
 #: LoginUse.cs
 msgid "OmniGraft can’t write in the folder of “{0}”, so its login can’t be changed."
+msgstr ""
+
+#: McpControl.cs
+msgid "It couldn’t be started, or wasn’t done in 10 minutes."
 msgstr ""
 
 #: McpSetup.cs
@@ -32821,6 +34727,61 @@ msgstr ""
 msgid "Grok noted that it is open. Close it there first."
 msgstr ""
 
+#: OtherAssistants.cs
+msgid "The file was changed meanwhile, probably by the assistant itself. Nothing was saved."
+msgstr ""
+
+#: OtherAssistants.cs
+msgid "Its folder is on the network, where OmniGraft doesn’t look."
+msgstr ""
+
+#. {0}: place
+#: OtherAssistants.cs
+msgid "{0} isn’t there."
+msgstr ""
+
+#: OtherAssistants.cs
+msgid "Windows couldn’t read its folder."
+msgstr ""
+
+#: OtherAssistants.cs
+msgid "OmniGraft can’t tell from openclaw.json where its files are."
+msgstr ""
+
+#: OtherAssistants.cs
+msgid "OmniGraft doesn’t open this file."
+msgstr ""
+
+#: OtherAssistants.cs
+msgid "This is a link to another file, which OmniGraft doesn’t open."
+msgstr ""
+
+#: OtherAssistants.cs
+msgid "The file is too large to be shown here."
+msgstr ""
+
+#: OtherAssistants.cs
+msgid "The file isn’t plain text, so it can’t be shown here."
+msgstr ""
+
+#: OtherAssistants.cs
+msgid "The text has signs in it that can’t be saved."
+msgstr ""
+
+#: OtherAssistants.cs
+msgid "It is 1 letter too long for Hermes. Nothing was saved."
+msgid_plural "It is {count} letters too long for Hermes. Nothing was saved."
+msgstr[0] ""
+msgstr[1] ""
+
+#: OtherAssistants.cs
+msgid "The text is too long to be saved."
+msgstr ""
+
+#: OtherAssistants.cs
+msgid "Hermes is saving its memory now. Nothing was saved. Try again in a moment."
+msgstr ""
+
 #. {0}: Place
 #: OtherPcs.cs
 msgid "{0} can’t be read. It says where your other computers are, so fix it or move it aside."
@@ -32871,6 +34832,12 @@ msgstr ""
 #: OtherSignIns.cs
 msgid "No sign-in of Claude, Codex or Grok Bot was found there. Choose the .claude or .codex folder itself, or the folder with the data of the Claude app or of Grok Bot."
 msgstr ""
+
+#: OwnAgents.cs
+msgid "This is too much to remember. At most 1 letter fits."
+msgid_plural "This is too much to remember. At most {count} letters fit."
+msgstr[0] ""
+msgstr[1] ""
 
 #: OwnBrowser.cs
 msgid "the Google Account page"
@@ -33064,6 +35031,10 @@ msgstr ""
 msgid "{0} is tied to “{1}” by now, so nothing was changed."
 msgstr ""
 
+#: PseudoTerminal.cs
+msgid "A terminal in OmniGraft needs Windows 10 version 1809 or newer."
+msgstr ""
+
 #: PublicAddress.cs
 msgid "speed.cloudflare.com can’t be reached now."
 msgstr ""
@@ -33251,6 +35222,16 @@ msgstr[1] ""
 
 #: SameChats.cs
 msgid "Don’t continue the same conversation in both: parts of it can be lost."
+msgstr ""
+
+#. {0}: Place
+#: SavedCommands.cs
+msgid "{0} can’t be read, so there are no saved commands. Fix it or move it aside."
+msgstr ""
+
+#. {0}: MessageNumbers.Count(Most)
+#: SavedCommands.cs
+msgid "There can be {0} saved commands at most."
 msgstr ""
 
 #. {0}: Company
@@ -34112,6 +36093,61 @@ msgstr ""
 msgid "It is too large."
 msgstr ""
 
+#. {0}: Apps.ProgramName(account.Provider)
+#: ToolHelp.cs
+msgid "{0} can’t be told to ask before each change, so it isn’t used for this."
+msgstr ""
+
+#: ToolHelp.cs
+msgid "Write what the assistant should do."
+msgstr ""
+
+#: ToolHelp.cs
+msgid "Begin with a word, and write a whole sentence."
+msgstr ""
+
+#: ToolHelp.cs
+msgid "The text for the assistant was damaged on its way, so nothing was started."
+msgstr ""
+
+#: ToolHelp.cs
+msgid "I reach the server with ssh. Ask me for its name, and use the ssh of this PC with my own settings. Don’t open, copy or change my ssh keys, and ask me before each command on the server."
+msgstr ""
+
+#: ToolHelp.cs
+msgid "Ask me before you install, change or delete anything. Don’t open or show files with sign-ins, keys or passwords."
+msgstr ""
+
+#: ToolHelp.cs
+msgid "OmniGraft’s health check found a problem on this Windows PC."
+msgstr ""
+
+#: ToolHelp.cs
+msgid "Find out why, tell me in plain words, and propose the smallest repair."
+msgstr ""
+
+#. {0}: name
+#. {1}: program
+#: ToolHelp.cs
+msgid "The command {0} of {1} is missing on a server of mine, or doesn’t work there."
+msgstr ""
+
+#. {0}: maker
+#: ToolHelp.cs
+msgid "Look whether it is there and only missing from the PATH. If it isn’t there, propose how to install it in the way that {0} describes for that system."
+msgstr ""
+
+#. {0}: name
+#. {1}: program
+#: ToolHelp.cs
+msgid "The command {0} of {1} wasn’t found on this Windows PC."
+msgstr ""
+
+#. {0}: maker
+#: ToolHelp.cs
+msgid "Look whether it is installed and only missing from the PATH. If it isn’t installed, propose this command of {0}, which installs it:"
+msgstr ""
+
 #: ToolSets.cs
 msgid "Give the set a name."
 msgstr ""
@@ -34737,6 +36773,45 @@ msgid "A task was scheduled in it. Grok starts it by itself, without a message f
 msgid_plural "{count} tasks were scheduled in it. Grok starts them by itself, without a message from you, when it is due."
 msgstr[0] ""
 msgstr[1] ""
+
+#: WorkCopy.cs
+msgid "This folder isn’t in a Git project, so there can be no copy of it."
+msgstr ""
+
+#: WorkCopy.cs
+msgid "A project that is a whole drive can’t be copied."
+msgstr ""
+
+#: WorkCopy.cs
+msgid "This folder isn’t a copy that OmniGraft made."
+msgstr ""
+
+#: WorkCopy.cs
+msgid "Git isn’t installed, and a copy of a project needs it. It is at https://git-scm.com"
+msgstr ""
+
+#: WorkCopy.cs
+msgid "Git didn’t start."
+msgstr ""
+
+#. {0}: why
+#: WorkCopy.cs
+msgid "Git said: {0}"
+msgstr ""
+
+#: WorkCopy.cs
+msgid "Git wasn’t done in the time it had, and was stopped."
+msgstr ""
+
+#. {0}: Place
+#: WorkList.cs
+msgid "{0} can’t be read. Fix it or move it aside."
+msgstr ""
+
+#. {0}: Place
+#: WorkList.cs
+msgid "{0} couldn’t be saved."
+msgstr ""
 
 #. {0}: name
 #: Wsl.cs

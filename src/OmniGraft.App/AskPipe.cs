@@ -8,7 +8,7 @@ namespace OmniGraft.App;
 /// <summary>A question, and the open session it comes from. IsOfApp: that runs in the Claude app.</summary>
 internal sealed record Asked(HookRequest Request, int Process, bool IsOfApp)
 {
-    /// Only for Codex: when it stops waiting and asks by itself.
+    /// For Codex, and for helper agents: when it stops waiting and goes on by itself.
     public DateTimeOffset? Until { get; init; }
     /// What became of the person's answer: "" when Codex got it, otherwise why it didn't, in words.
     public Task<string> Outcome { get; init; } = Task.FromResult("");
@@ -100,7 +100,7 @@ internal sealed class AskPipe : IDisposable
                 // Says nothing more, so this ends when the command does.
                 var ended = EndOfAsync(pipe, gone);
                 var answer = HookAnswer.None;
-                try { answer = request.App == Provider.ChatGpt ? await AskCodexAsync(pipe, request, until, outcome, gone) : await AskAsync(pipe, request, gone); }
+                try { answer = request.Holds ? await HoldAsync(pipe, request, until, gone) : request.App == Provider.ChatGpt ? await AskCodexAsync(pipe, request, until, outcome, gone) : await AskAsync(pipe, request, gone); }
                 catch (OperationCanceledException) { }
                 using var last = new CancellationTokenSource(Patience);
                 await HookCall.SendAsync(pipe, HookCall.Write(answer), last.Token);
@@ -136,6 +136,12 @@ internal sealed class AskPipe : IDisposable
         // Answered there meanwhile. Claude Code would ignore this one, and it can't be meant for the next question.
         return gone.IsCancellationRequested || Now() != session ? HookAnswer.None : answer;
     }
+
+    /// Before a helper agent starts. Without an answer in time it does, so nothing has to be sure here but who asks.
+    private async Task<HookAnswer> HoldAsync(NamedPipeServerStream pipe, HookRequest request, DateTimeOffset until, CancellationTokenSource gone) =>
+        HookCall.CallerOf(pipe, helper) is var (process, started) && await homeOf(request) is { } home
+            // One that isn't known could be of the Claude app.
+            ? await ask(new(request, process, request.App == Provider.Claude && ClaudeSession.Of(home, process, started)?.IsOfApp != false) { Until = until }, gone.Token) : HookAnswer.None;
 
     private async Task<HookAnswer> AskCodexAsync(NamedPipeServerStream pipe, HookRequest request, DateTimeOffset until, TaskCompletionSource<string> outcome, CancellationTokenSource gone)
     {

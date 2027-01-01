@@ -74,7 +74,7 @@ internal sealed partial class MainModel : Observable
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
         Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = TakesDictationKey, WhyOffline = () => WhyOffline, HasIcon = () => ShowsTrayIcon, Now = this.now, MayKeep = () => backup?.IsErasing != true, MayTrim = () => !Settings.AreNotOwn };
         StartKeys();
-        Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
+        Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token) { LowOf = LowOf };
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now, IsMuted = a => Mutes(a.Home.Provider), IsQuiet = () => Quiet.IsOn, UnseenBefore = Settings.Finished };
         AgentAlerts.OnScreenChanged += () => { Changed(nameof(OnScreen)); Changed(nameof(OnScreenText)); };
         Faults = new(backend, Groups, () => Settings.ShowFaults && !IsOffline, this.now, quitting.Token);
@@ -105,7 +105,7 @@ internal sealed partial class MainModel : Observable
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
     }, its => its.IsAtWork);
     /// Its dialog can be closed while a program that was left running is being stopped, or sessions are being opened.
-    public AgentsModel Agents() => Watched(new AgentsModel(backend, () => Counted, now, quitting.Token) { Stopped = Stopped(), Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages, WithAsked = Asks.WithAsked, WhyNotSay = backend is DemoBackend demo ? demo.WhyNotSay : Asks.WhyNotSay, Say = async (agent, text) => backend is DemoBackend ? await backend.SendMessageAsync(agent, text) : await Asks.SayAsync(agent, text) }, its => its.Left.IsBusy || its.Stopped.IsBusy);
+    public AgentsModel Agents() => Watched(new AgentsModel(backend, () => Counted, now, quitting.Token) { InTerminal = GoToTerminal, Stopped = Stopped(), Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages, WithAsked = Asks.WithAsked, WhyNotSay = backend is DemoBackend demo ? demo.WhyNotSay : Asks.WhyNotSay, Say = async (agent, text) => backend is DemoBackend ? await backend.SendMessageAsync(agent, text) : await Asks.SayAsync(agent, text) }, its => its.Left.IsBusy || its.Stopped.IsBusy);
     private readonly AgentMessages messages = new();
     public Awake Awake { get; }
     public NoticeSound Sound { get; }
@@ -251,6 +251,7 @@ internal sealed partial class MainModel : Observable
     /// Brings forward the window of a session.
     public async Task<bool> GoToAsync(Agent agent, bool guesses = true)
     {
+        if (GoToTerminal(agent)) return true;
         try { return await Task.Run(() => backend.ShowSession(agent, guesses)); }
         catch (Exception e) when (e is not OutOfMemoryException) { return false; }
     }
@@ -462,7 +463,7 @@ internal sealed partial class MainModel : Observable
         + (Settings.AreNotOwn ? " " + Phrase.Of("What you change now is added to yours as soon as the file can be read. To use yours again, quit OmniGraft and open it again.") : "");
 
     /// What is still to be saved is, unless that takes long. Nothing in there waits for this thread.
-    public void Quit() { if (Settings.HasUnsaved) SaveSettings(); else if (backup?.IsAtWork != true) Sync.Made(); quitting.Cancel(); saves.Done.Wait(SavesAtMost); }
+    public void Quit() { ownTerminals?.End(); if (Settings.HasUnsaved) SaveSettings(); else if (backup?.IsAtWork != true) Sync.Made(); quitting.Cancel(); saves.Done.Wait(SavesAtMost); }
     internal static readonly TimeSpan SavesAtMost = TimeSpan.FromSeconds(3);
 
     /// Reads the list of accounts again and fits the rows to it.

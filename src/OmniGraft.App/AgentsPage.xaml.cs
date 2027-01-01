@@ -16,14 +16,48 @@ internal partial class AgentsPage : AppPage
 
     public Action<Chat, string, StepPlace?> OpenChat { get; init; } = (_, _, _) => { };
 
+    public Action OpenTerminals { get; init; } = () => { };
+    private void ShowTerminals(object sender, RoutedEventArgs e) => OpenTerminals();
+    /// How many are open in OmniGraft.
+    public TerminalsModel? OwnTerminals
+    {
+        init
+        {
+            if (value is not { } its) return;
+            TerminalsButton.Visibility = Visibility.Visible;
+            Explain(TerminalsButton, its, nameof(TerminalsModel.Line));
+        }
+    }
+
+    /// What is there now, for the pointer and for a screen reader.
+    private static void Explain(Button button, object model, string line)
+    {
+        foreach (var to in new[] { ToolTipProperty, System.Windows.Automation.AutomationProperties.HelpTextProperty }) button.SetBinding(to, new System.Windows.Data.Binding(line) { Source = model, Mode = System.Windows.Data.BindingMode.OneWay });
+    }
+
     public Action OpenPlanned { get; init; } = () => { };
     private void ShowPlanned(object sender, RoutedEventArgs e) => OpenPlanned();
     /// What is planned next.
+    public Action OpenCrew { get; init; } = () => { };
+    private void ShowCrew(object sender, RoutedEventArgs e) => OpenCrew();
+    /// The line that leads to the person's own agents and the board.
+    public CrewModel? Crew
+    {
+        init
+        {
+            if (value is not { } its) { CrewButton.Visibility = Visibility.Collapsed; return; }
+            Explain(CrewButton, its, nameof(CrewModel.Line));
+            CrewText.DataContext = its;
+            Loaded += async (_, _) => await its.LoadAsync();
+        }
+    }
+
     public PlannedModel? Planned
     {
         init
         {
-            if (value is not { } its) { PlannedPart.Visibility = Visibility.Collapsed; return; }
+            if (value is not { } its) { PlannedButton.Visibility = PlannedText.Visibility = Visibility.Collapsed; return; }
+            Explain(PlannedButton, its, nameof(PlannedModel.Line));
             PlannedText.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(PlannedModel.Line)) { Source = its, Mode = System.Windows.Data.BindingMode.OneWay });
         }
     }
@@ -115,6 +149,7 @@ internal partial class AgentsPage : AppPage
         // Its row says it too.
         PlaceText.Visibility = isShort && !IsBeside ? Visibility.Collapsed : Visibility.Visible;
         FitLeft(isShort, !IsBeside && shows, height < 760);
+        FitMore(isShort && !IsBeside && shows ? MoreThere : MoreHere);
         // Before the part around it can go. One who is choosing there isn't interrupted, as long as it stays where it is seen.
         var awake = width < 560 && shows ? AwakeThere : AwakeHere;
         if (awake == AwakeHere || !AwakeBox.IsDropDownOpen) Move(AwakePart, awake, 16);
@@ -134,6 +169,19 @@ internal partial class AgentsPage : AppPage
         AwakeBox.MinWidth = Math.Clamp(width - 48, 0, 150);
         Move(NoteText, model.EmptyText.Length > 0 ? NoteEmpty : !IsBeside && shows ? NoteThere : NoteHere, 12);
         NoteHere.Visibility = NoteHere.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void FitMore(Panel to)
+    {
+        if (MorePart.Parent == to) return;
+        var focused = MorePart.IsKeyboardFocusWithin ? Keyboard.FocusedElement : null;
+        ((Panel)MorePart.Parent).Children.Remove(MorePart);
+        to.Children.Add(MorePart);
+        MorePart.Margin = to == MoreThere ? new(0, 16, 0, 0) : new(26, 0, 24, 12);
+        if (focused is null) return;
+        Pane.Visibility = Visibility.Visible;
+        UpdateLayout();
+        focused.Focus();
     }
 
     /// Where there is little room, the button says it alone, and the list keeps the room above the chosen session.
@@ -336,6 +384,12 @@ internal partial class AgentsPage : AppPage
     }
 
     private async void Open(object sender, RoutedEventArgs e) { if (await model.ChatAsync() is { } chat && IsLoaded) OpenChat(chat, "", null); }
+
+    private async void OpenClaim(object sender, RoutedEventArgs e)
+    {
+        var place = ((ClaimLine)((FrameworkContentElement)sender).DataContext).Place;
+        if (await model.ChatAsync() is { } chat && IsLoaded) OpenChat(chat, "", place);
+    }
 
     private void OpenRow(object sender, MouseButtonEventArgs e)
     {

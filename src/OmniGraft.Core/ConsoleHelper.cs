@@ -16,7 +16,9 @@ public sealed class ConsoleHelper(string program) : IDisposable
 {
     /// What the helper is started with.
     public const string Command = "consoles";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(3), Unused = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan Unused = TimeSpan.FromMinutes(1);
+    /// A PC with much to do needs longer for the first answer.
+    internal TimeSpan Patience { get; init; } = TimeSpan.FromSeconds(3);
     private const string Nothing = "-", NoConsole = "none", Pipes = "pipes ";
 
     /// The one this program uses, if it has one.

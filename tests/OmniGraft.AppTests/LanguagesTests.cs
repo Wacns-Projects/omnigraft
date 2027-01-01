@@ -28,10 +28,10 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     }
 
     /// What is done, in tests/OmniGraft.AppTests/Areas, one file for each area. A line is the name of a source file without its ending. "category: Look" is a part of the page of settings,
-    /// and "no: Glyph" a name inside the program, which nobody sees. Lines that begin with # are notes.
+    /// and "no: Glyph" a name inside the program, which nobody sees, with \n for the next line. Lines that begin with # are notes.
     private static readonly string[] Lines = [.. Directory.GetFiles(Path.Combine(TextsInCode.Source(), "..", "tests", "OmniGraft.AppTests", "Areas"), "*.txt").SelectMany(File.ReadAllLines).Where(l => l.Length > 0 && l[0] != '#')];
     private static IEnumerable<string> Marked(string mark) => Lines.Where(l => l.StartsWith(mark)).Select(l => l[mark.Length..]);
-    private static readonly HashSet<string> Areas = [.. Lines.Where(l => !l.StartsWith("no: ") && !l.StartsWith("category: "))], CategoriesDone = [.. Marked("category: ")], NoTexts = [.. Marked("no: ")];
+    private static readonly HashSet<string> Areas = [.. Lines.Where(l => !l.StartsWith("no: ") && !l.StartsWith("category: "))], CategoriesDone = [.. Marked("category: ")], NoTexts = [.. Marked("no: "), .. Marked("no: ").Select(l => l.Replace("\\n", "\n"))];
 
     private static (List<TextsInCode.Text> Known, List<TextsInCode.Text> Loose) Texts()
     {
@@ -58,7 +58,7 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
 
     [Fact]
     public void The_areas_that_are_done_have_no_text_that_nobody_can_translate() =>
-        None(Texts().Loose.Where(t => !NoTexts.Contains(t.Its)).Select(t => $"{t.File}: {t.Its}"));
+        None(Texts().Loose.Where(t => !NoTexts.Contains(t.Its.ReplaceLineEndings("\n")) && !NoTexts.Contains(t.Its)).Select(t => $"{t.File}: {t.Its}"));
 
     /// What the template has: all that goes through Phrase or Dress, and what Phrase itself puts between the things of a list.
     internal static List<TextsInCode.Text> Translatable() => [new("Phrases.cs", ", "), .. Texts().Known];
@@ -363,7 +363,7 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     public void A_text_that_stands_for_two_kinds_of_things_has_been_decided_on()
     {
         // “Restore” over a card and on a button are two words in many languages. Those here are the same thing in both places.
-        string[] same = ["Agents", "Compare models", "Keyboard shortcuts", "Models", "Projects", "Usage"];
+        string[] same = ["Agents", "Compare models", "Keyboard shortcuts", "Models", "Projects", "Saved commands", "Usage"];
         static List<IGrouping<string, TextsInCode.Text>> InTwo(IEnumerable<TextsInCode.Text> known) => known.Where(t => t.Kind.Length > 0 && !t.Its.EndsWith(']')).GroupBy(t => t.Its.Replace("_", "")).Where(g => g.Select(t => t.Kind).Distinct().Count() > 1 && g.Key.Count(c => c == ' ') < 2).ToList();
         var its = new List<TextsInCode.Text>();
         TextsInCode.ReadXaml(XElement.Parse("<X><SettingCard Heading='Restore' /><Button Content='_Restore' /><TextBlock Text='Show' /><Button Content='Show' xmlns:l='app' l:Languages.About='a button' /></X>"), "", its, [], _ => false);

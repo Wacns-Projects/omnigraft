@@ -56,6 +56,8 @@ internal partial class MainWindow : Window
     {
         this.model = model;
         Confirm = question => QuestionBox.Asks(this, question, image: MessageBoxImage.Question);
+        MakeTerminals = () => new(model);
+        model.ShowTerminals = ShowTerminals;
         ComeForward = () => { if (!IsVisible) Show(); Bring(this); };
         DataContext = model;
         KeyTip.SetKeys(this, model.Keys);
@@ -94,7 +96,7 @@ internal partial class MainWindow : Window
         };
         Menu.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; GoTo((MenuDrag.LineAt(e.OriginalSource)?.DataContext as MenuPlace)?.Place ?? at); } };
         KeyDown += (_, e) => PageKey(Page, e);
-        Closed += (_, _) => { model.NamesChanged -= NamesChanged; CloseOuts(); foreach (var page in pages.Values) page.Close(); CloseReaders(); };
+        Closed += (_, _) => { model.NamesChanged -= NamesChanged; CloseOuts(); foreach (var page in pages.Values) page.Close(); CloseReaders(); live?.End(); crew?.Close(); };
         Go(Place.Accounts);
     }
 
@@ -347,8 +349,8 @@ internal partial class MainWindow : Window
                 OpenMetrics = () => new MetricsDialog(GetWindow(pages[Place.Usage]) ?? this, model).ShowDialog(),
                 OpenCodeSettings = (from, its) => { if (model.AllRows.FirstOrDefault(r => r.Account.Provider == its.Provider && r.Account.DataDir == its.DataDir) is { } row && CodeSettings.Has(row.Account)) new CodeSettingsDialog(from, model, row).ShowDialog(); },
                 OpenSubscriptions = () => { if (IsOut(Place.Usage) && !IsOut(Place.Subscriptions)) ComeForward(); GoTo(Place.Subscriptions); } },
-            Place.Conversations => new ChatsPage(model.Chats()) { OpenChat = OpenChat },
-            Place.Agents => new AgentsPage(model.Agents()) { Planned = model.Planned, OpenPlanned = () => new PlannedDialog(GetWindow(pages[Place.Agents]) ?? this, model).ShowDialog(), OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage, OpenLeft = left => new LeftDialog(model, left) { Owner = GetWindow(pages[Place.Agents]) ?? this }.ShowDialog(),
+            Place.Conversations => new ChatsPage(model.Chats()) { OpenChat = OpenChat, StartChat = () => StartChat() },
+            Place.Agents => new AgentsPage(model.Agents()) { OwnTerminals = model.OwnTerminals, OpenTerminals = AskForTerminals, Planned = model.Planned, Crew = model.Crew, OpenCrew = () => ShowCrew(), OpenPlanned = () => new PlannedDialog(GetWindow(pages[Place.Agents]) ?? this, model).ShowDialog(), OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage, OpenLeft = left => new LeftDialog(model, left) { Owner = GetWindow(pages[Place.Agents]) ?? this }.ShowDialog(),
                 OpenStopped = stopped => new StoppedDialog(model, stopped) { Owner = GetWindow(pages[Place.Agents]) ?? this }.ShowDialog() },
             Place.Subscriptions => new SubscriptionsPage(model),
             Place.Tools => new ToolsPage(model),
@@ -441,7 +443,7 @@ internal partial class MainWindow : Window
     internal Window? OpenDialog()
     {
         static IEnumerable<Window> Under(Window window) => window.OwnedWindows.Cast<Window>().SelectMany(o => Under(o).Append(o));
-        return ComponentDispatcher.IsThreadModal ? readers.Values.Concat<Window>(outs.Values).Append(this).SelectMany(Under).FirstOrDefault(w => w.IsVisible && IsWindowEnabled(new WindowInteropHelper(w).Handle)) : null;
+        return ComponentDispatcher.IsThreadModal ? readers.Values.Concat<Window>(outs.Values).Append(this).Concat(live is null ? [] : [live]).Concat(crew is null ? [] : [crew]).Concat(terminals is null ? [] : [terminals]).SelectMany(Under).FirstOrDefault(w => w.IsVisible && IsWindowEnabled(new WindowInteropHelper(w).Handle)) : null;
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -460,7 +462,7 @@ internal partial class MainWindow : Window
             // Its record was moved, such as when Codex archives it, and the window would look for it in the old place.
             open.Close();
         }
-        var reader = new ChatWindow(model.Conversation(chat, words, place)) { OpenChat = OpenChat };
+        var reader = new ChatWindow(model.Conversation(chat, words, place)) { OpenChat = OpenChat, GoOn = GoOnHere };
         KeyTip.SetKeys(reader, model.Keys);
         // Or it would open behind this one.
         WindowFamily.Follow(reader, model);
@@ -471,6 +473,50 @@ internal partial class MainWindow : Window
         reader.Show();
         Bring(reader);
     }
+
+    private LiveWindow? live;
+    internal LiveWindow? Live => live;
+
+    /// The window with the chats that are held here. What was open in it the last time comes back with it.
+    internal async Task<LiveWindow> ShowLiveAsync()
+    {
+        if (live is { } open) { Bring(open); return open; }
+        var its = live = new LiveWindow(model.Live) { Accepts = owner => RiskDialog.Accepts(owner, model, Risk.Chat) };
+        KeyTip.SetKeys(its, model.Keys);
+        WindowFamily.Follow(its, model);
+        FollowZoomKeys(its);
+        its.Closed += (_, _) => { if (live == its) live = null; };
+        OnScreen.Centre(its, outs.Values.FirstOrDefault(o => o.IsActive) ?? (Window)this);
+        its.Show();
+        Bring(its);
+        await model.Live.RestoreAsync();
+        return its;
+    }
+    internal async void StartChat(string folder = "", Account? account = null) { await ShowLiveAsync(); if (live is not null) model.Live.New(folder, account); }
+    internal async Task ChatWithAsync(OwnAgent agent)
+    {
+        await model.Crew.LoadAsync();
+        if (model.AllRows.FirstOrDefault(r => MainModel.LinkTo(r) == agent.Account) is not { } home) return;
+        await ShowLiveAsync();
+        if (live is not null) await model.Live.NewAsync(agent, home);
+    }
+
+    private CrewWindow? crew;
+    internal CrewWindow? Crew => crew;
+    /// The board and the person's own agents.
+    internal void ShowCrew(CrewPart part = CrewPart.Board)
+    {
+        if (crew is { } open) { open.Show(part); Bring(open); return; }
+        var its = crew = new CrewWindow(model, part) { Chat = agent => _ = ChatWithAsync(agent), GoOn = GoOnHere };
+        KeyTip.SetKeys(its, model.Keys);
+        WindowFamily.Follow(its, model);
+        FollowZoomKeys(its);
+        its.Closed += (_, _) => { if (crew == its) crew = null; };
+        OnScreen.Centre(its, outs.Values.FirstOrDefault(o => o.IsActive) ?? (Window)this);
+        its.Show();
+        Bring(its);
+    }
+    private async void GoOnHere(Chat chat) { await ShowLiveAsync(); if (live is not null) await model.Live.TakeUpAsync(chat); }
 
     /// Turned off in Settings, so nothing of a conversation stays on screen.
     private void CloseChats()
@@ -485,6 +531,8 @@ internal partial class MainWindow : Window
             page.Close();
         }
         CloseReaders();
+        live?.Close();
+        crew?.Close();
     }
 
     /// The pages write their names anew. Hiding also closes or covers what is open over any window, as that can be a real name in a box.
@@ -498,13 +546,21 @@ internal partial class MainWindow : Window
             QuestionBox.CloseAll();
             Covered.CloseOver(all);
             foreach (var reader in readers.Values.ToList()) Covered.Close(reader);
+            if (live is not null) Covered.Close(live);
+            if (crew is not null) Covered.Close(crew);
+            if (terminals is not null) Covered.Close(terminals);
         }
         else
         {
             foreach (var reader in readers.Values) Covered.Show(reader);
+            if (live is not null) Covered.Show(live);
+            if (crew is not null) Covered.Show(crew);
+            if (terminals is not null) Covered.Show(terminals);
             Covered.ShowOver(all);
         }
         foreach (var page in pages.Values) page.NamesChanged();
+        if (live is not null) model.Live.NamesChanged();
+        model.Crew.NamesChanged();
     }
 
 }

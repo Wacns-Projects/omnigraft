@@ -260,11 +260,12 @@ internal static class Program
                 e.Handled = true;
                 app.Shutdown(1);
             };
-            app.Dispatcher.BeginInvoke(async () =>
+            // As an action, or what goes wrong in it is never heard of and the program waits for ever.
+            app.Dispatcher.BeginInvoke((Action)(async () =>
             {
                 await Screenshot.Take(model, Path.GetFullPath(picture), options.View, options.Size);
                 app.Shutdown();
-            });
+            }));
             return app.Run();
         }
         // Not in the Startup event: on a busy PC, Windows can deliver what the Application queued while the

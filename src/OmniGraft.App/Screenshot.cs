@@ -48,6 +48,15 @@ internal static class Screenshot
         return model;
     }
 
+    private static AskModel DemoHold()
+    {
+        using var read = System.Text.Json.JsonDocument.Parse("""{"description":"Look for slow pages","prompt":"Open each page of the shop, measure how long it takes until it can be used, and list the five slowest with the reason.","subagent_type":"Explore"}""");
+        var now = DateTimeOffset.Now;
+        var model = AskModel.OfHelper(new("", "", "Agent", read.RootElement.Clone(), @"C:\Projects\shop", "", "default", "", "") { Holds = true }, () => "work", $"5-hour: 8% left. Read {Wording.At(now.AddMinutes(-4), now)}.", now.AddSeconds(24), () => now);
+        model.Unlock();
+        return model;
+    }
+
     private static AskModel DemoAsk(string tool, string input)
     {
         using var read = System.Text.Json.JsonDocument.Parse(input);
@@ -188,18 +197,18 @@ internal static class Screenshot
         if (view is "account-grok-bot") { await model.WatchAsync(DemoBackend.GrokBotFolder); await model.RefreshAsync(); }
         if (view is "many-tag") model.Tag = "Berlin";
         if (view is "many-sorted") model.Sort = SortBy.LeastLeft;
-        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-grok-bot" or "account-both" or "account-terminal-gone" or "kimi-page" => Shown(new(model), Place.Accounts), "settings" or "settings-unread" => Shown(new(model), Place.Settings), "settings-search" => Searched(new(model), "sound"), "settings-nothing" => Searched(new(model), "printer"), "settings-found" => Searched(new(model), "dark", go: true), "window-settings" => ShownAt(new(model), p => p.WindowsAndUpdates), "window-no-icon" or "internet" or "internet-offline" or "internet-tested" or "internet-failed" or "internet-ways" or "internet-wrong" or "words-no-icon" or "name-no-icon" or "help-offline" or "dictation-offer" => RunsExample.At(model, view), "proxy" or "proxy-saved" or "proxy-lost" or "proxy-wrong" => RunsExample.Proxy(model, view), "start-offer" or "start-offered" => RunsExample.Offer(model), "sync" or "sync-start" or "sync-setup" or "sync-damaged" or "sync-on" or "sync-off" or "sync-back" => await SyncExample.At(model, view), "start-blocked" => ShownAt(new(Starting(model)), p => p.WindowsAndUpdates), "help" => ShownAt(new(model), p => p.Help), "health" or "health-fine" or "health-offline" or "health-running" or "health-stopped" or "health-step" or "health-removed" => await CheckedAsync(ShownAt(new(model), p => p.Help), model, view), "report" or "report-issue" or "report-log" => await Reported(new(model), view), "licence" => LegalWindow.Licence(), "credits" => LegalWindow.Credits(), "own-files" => new CachesDialog(CachesDialog.Own, StorageModel.OwnLines(DemoBackend.OwnFiles)), "window-key-taken" => KeyTaken(new(model), model), "palette" or "palette-typed" or "palette-account" or "palette-names" or "palette-nothing" => Asked(new MainWindow(model), view), "keys" => more.Contains("rings") ? EdgeWindow.ExampleKeys(model) : new KeysDialog(model), "keys-choosing" or "keys-taken" or "keys-original" => ChoosingKey(new(model), view, model), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" or "tab-missing" or "tab-other" or "tab-found" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "short" or "short-path" or "short-none" or "short-problem" or "short-other" or "short-missing" => new ShortDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
+        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-grok-bot" or "account-both" or "account-terminal-gone" or "kimi-page" => Shown(new(model), Place.Accounts), "settings" or "settings-unread" => Shown(new(model), Place.Settings), "settings-search" => Searched(new(model), "sound"), "settings-nothing" => Searched(new(model), "printer"), "settings-found" => Searched(new(model), "dark", go: true), "window-settings" => ShownAt(new(model), p => p.WindowsAndUpdates), "window-no-icon" or "internet" or "internet-offline" or "internet-tested" or "internet-failed" or "internet-ways" or "internet-wrong" or "words-no-icon" or "name-no-icon" or "help-offline" or "dictation-offer" => RunsExample.At(model, view), "proxy" or "proxy-saved" or "proxy-lost" or "proxy-wrong" => RunsExample.Proxy(model, view), "start-offer" or "start-offered" => RunsExample.Offer(model), "sync" or "sync-start" or "sync-setup" or "sync-damaged" or "sync-on" or "sync-off" or "sync-back" => await SyncExample.At(model, view), "start-blocked" => ShownAt(new(Starting(model)), p => p.WindowsAndUpdates), "help" => ShownAt(new(model), p => p.Help), "health" or "health-fine" or "health-offline" or "health-running" or "health-stopped" or "health-step" or "health-removed" => await CheckedAsync(ShownAt(new(model), p => p.Help), model, view), "report" or "report-issue" or "report-log" => await Reported(new(model), view), "licence" => LegalWindow.Licence(), "credits" => LegalWindow.Credits(), "own-files" => new CachesDialog(CachesDialog.Own, StorageModel.OwnLines(DemoBackend.OwnFiles)), "window-key-taken" => KeyTaken(new(model), model), "live" or "live-new" or "live-waiting" or "live-done" or "live-two" => await LiveOf(model, view), "risk-chat" => RiskDialog.Example(null, Risk.Chat), "palette" or "palette-typed" or "palette-account" or "palette-names" or "palette-nothing" => Asked(new MainWindow(model), view), "keys" => more.Contains("rings") ? EdgeWindow.ExampleKeys(model) : new KeysDialog(model), "keys-choosing" or "keys-taken" or "keys-original" => ChoosingKey(new(model), view, model), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" or "tab-missing" or "tab-other" or "tab-found" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "short" or "short-path" or "short-none" or "short-problem" or "short-other" or "short-missing" => new ShortDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
             "start-options-warning" or "start-options-wrong" or "start-options-pasted" => Typed(new(null, model, model.Rows.First(r => r.OpensApart)), view), "alert-levels" => new LevelsDialog(model), "widgets" or "widget-accounts" or "widget-limits" or "widget-figure" or "widget-past" => WidgetsDialog.Example(model, view), "alert-service" or "alert-service-saved" or "alert-service-telegram" or "alert-service-wrong" or "alert-service-tested" => MessageServiceDialog.Example(model, view), "link-settings" => ShownAt(new(Linked(model)), p => p.AccountsAndFiles), "chatgpt-link" => new AppLinkDialog(model, LinkApp.ChatGpt, [new() { Provider = Provider.ChatGpt, Name = "work", DataDir = "work" }]), "antigravity-link" => new AppLinkDialog(model, LinkApp.Antigravity, [new() { Provider = Provider.Antigravity, Name = "work", DataDir = "work" }]), "claude-code-link" => new AppLinkDialog(model, LinkApp.ClaudeCode, [.. model.Rows.Where(r => r is { Provider: Provider.Claude, IsExtra: true }).Select(r => r.Account)]), "claude-link" => new AppLinkDialog(model, LinkApp.Claude, [.. model.Rows.Where(r => r is { Provider: Provider.Claude, IsExtra: true }).Select(r => r.Account)]), "alert-command" => new CommandDialog(model),
             "how-to" or "how-to-open" or "how-to-demo" => ShownAt(new(model), p => p.HowTo), "info" or "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "claude-settings" => ShownAt(new(model), p => p.AccountsAndFiles), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-menu" or "tray-menu-own" => new TrayMenuDialog(view == "tray-menu" ? model : OwnMenu(model)), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "storage-own" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(CachesDialog.Caches, DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "backup" or "backup-end" or "backup-done" or "backup-blocked" => ShownAt(new(await BackupShown(model, view)), p => p.BackupAndReset), "backup-restore" => await Restoring(model, more.Contains("kept")), "backup-undo" => new RestoreDialog(model.Backup, (await model.Backup.LookAtUndoAsync())!, false), "backup-reset" => new RestoreDialog(model.Backup, await model.Backup.LookAtResetAsync()), "backup-erase" => new EraseDialog((await model.Backup.LookAtEraseAsync())!), "edge" => EdgeWindow.Example(model, more), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation-words-own" or "dictation-hidden" => OwnWordsOf(model, view), "past-dictations" or "past-dictations-empty" => PastOf(model, view), "dictation-key-used" => KeyUsed(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
             "online" => new OnlineWindow(model, model.Rows.First(r => r.IsExtra && r.Provider == Provider.Claude), _ => { }),
-            "tools" => Shown(new(model), Place.Tools), "projects" => Shown(new(model), Place.Projects), "project-details" => await ProjectOf(model), "copy-tools" => await CopyToolsOf(model), "add-tool" => await AddToolOf(model), "code-settings" => new CodeSettingsDialog(null, model, model.AllRows.First(r => r.Provider == Provider.Claude && ToolShelf.CanChange(r.Account))), "code-settings-codex" => new CodeSettingsDialog(null, model, model.AllRows.First(r => r.Provider == Provider.ChatGpt && CodeSettings.Has(r.Account))), "add-hook" => await AddToolOf(model, ToolKind.Hook), "skill-finder" or "skill-finder-files" or "skill-update" or "combine" or "tool-sets" => await MoreToolsOf(model, view), "services" => ShownAt(new(model), p => p.Services), "service" or "service-new" or "service-more" or "service-from" or "service-compare" => await ServiceOf(model, view), "service-choice" => await Choosing(model),
+            "tools" => Shown(new(model), Place.Tools), "projects" => Shown(new(model), Place.Projects), "project-details" => await ProjectOf(model), "copy-tools" => await CopyToolsOf(model), "add-tool" => await AddToolOf(model), "code-settings" => new CodeSettingsDialog(null, model, model.AllRows.First(r => r.Provider == Provider.Claude && ToolShelf.CanChange(r.Account))), "code-settings-codex" => new CodeSettingsDialog(null, model, model.AllRows.First(r => r.Provider == Provider.ChatGpt && CodeSettings.Has(r.Account))), "add-hook" => await AddToolOf(model, ToolKind.Hook), "skill-finder" or "skill-finder-files" or "skill-update" or "combine" or "tool-sets" => await MoreToolsOf(model, view), "assistant-files" or "assistant-files-hermes" or "assistant-files-changed" => await AssistantFilesDialog.At(view, model), "ask-assistant" => await AskingOf(model), "services" => ShownAt(new(model), p => p.Services), "service" or "service-new" or "service-more" or "service-from" or "service-compare" => await ServiceOf(model, view), "service-choice" => await Choosing(model),
             "service-desktop" => new DesktopServiceDialog(null, model, (await model.ServicesAsync()).Services[0]), "code-settings-antigravity" => new CodeSettingsDialog(null, model, model.AllRows.First(r => r.Provider == Provider.Antigravity && CodeSettings.Has(r.Account))),
             "savings" => new SavingsDialog(null, await Counted(model.Tokens()), (_, _) => { }), "metrics" => new MetricsDialog(null, model), "own-figures" => await OwnOf(model, r => r.Provider == Provider.Kimi), "own-command" => await OwnOf(model, r => r.Account.Provider == Provider.Claude && r.Name == "work"),
-            "computers" => new ComputersDialog(null, model), "phone" => await PhoneOf(model), "phone-off" => new PhoneDialog(null, model), "planned" => await PlannedOf(model), "planned-new" => new PlannedWorkDialog(null, model, null), "risk" => RiskDialog.Example(null, Risk.Unattended),
+            "computers" => new ComputersDialog(null, model), "phone" => await PhoneOf(model), "phone-off" => new PhoneDialog(null, model), "crew" or "crew-empty" or "crew-agents" or "crew-agent" or "crew-memory" or "crew-task" => await CrewOf(model, view), "planned" => await PlannedOf(model), "terminals" or "terminals-two" => await TerminalsOf(model, view), "terminals-empty" => new TerminalsWindow(model), "saved-commands" => new SavedCommandsDialog(null, model.OwnTerminals), "planned-new" => new PlannedWorkDialog(null, model, null), "planned-event" => new PlannedWorkDialog(null, model, new(Guid.NewGuid(), "Look over the work", MainModel.LinkTo(model.Rows.First(r => r.IsExtra)), @"C:\Projects\website", "Look over what was changed and say what could go wrong.", model.TimeNow.ToLocalTime().DateTime, Repeats.Once) { After = new(WorkEvent.SessionDone, @"C:\Projects\website") }), "risk" => RiskDialog.Example(null, Risk.Unattended),
             "remote-control" => new TerminalFolderDialog(null, model, model.AllRows.First(r => r.Provider == Provider.Claude), forRemote: true),
             "setup" => new SetupDialog(null, model, model.Rows.First(r => model.SetupSources(r).Count > 0)), "google-project" => new ProjectDialog(null, model, model.Rows.First(r => r.Provider == Provider.Antigravity)), "login-file" => new LoginFileDialog(null, model, model.Rows.First(r => r.Provider == Provider.ChatGpt)), "storage-service" => new StorageServiceDialog(model.Sync), "storage-service-s3" => new StorageServiceDialog(model.Sync) { KindBox = { SelectedIndex = 1 } }, "start-options-agy" => new StartDialog(null, model, model.Rows.First(r => r.Provider == Provider.Antigravity)),  "share" or "shares" => new ShareDialog(null, model, model.Rows.First(r => r.Name == "studio")), "several-details" => new SeveralDialog(null, model, [.. model.Rows.Where(r => r.IsExtra)]), "many-details" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Tags.Count > 4)), "details" or "details-broken" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Note?.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
-            "tokens" or "tokens-plans" or "tokens-limits" or "tokens-resets" or "tokens-look" or "tokens-look-chats" or "tokens-look-none" or "tokens-look-change" or "tokens-look-early" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "own-folder" => FolderDialog.Example(model, "", null), "own-folder-found" => FolderDialog.Example(model, "client", @"D:\Work\kimi for a client"), "browser-signin" or "code-signin" or "claude-signin" or "kimi-signin" or "grok-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "add-kimi" => NameDialog.AddTo(Provider.Kimi, model), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat(more.Contains("newer"))), "hand-over" or "hand-over-end" => HandOverDialog.At(view, await Read(DemoChat(false))), "helpers" => new HelpersWindow(DemoHelpers()), "past-map" => new PastMapWindow(new ChatsModel(new DemoBackend(), new DemoBackend().Accounts, () => DateTimeOffset.Now, default).PastMap()), "files" or "files-many" or "files-other" or "files-odd" => new MadeFilesWindow(DemoMade(view)), "secrets" or "secrets-found" or "secrets-looking" or "secrets-none" or "secrets-failed" or "secrets-harmless" => new SecretsWindow(new ChatsModel(new DemoBackend() { SecretsView = view }, new DemoBackend().Accounts, () => DateTimeOffset.Now, default).Secrets()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
+            "tokens" or "tokens-plans" or "tokens-limits" or "tokens-resets" or "tokens-look" or "tokens-look-chats" or "tokens-look-none" or "tokens-look-change" or "tokens-look-early" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "own-folder" => FolderDialog.Example(model, "", null), "own-folder-found" => FolderDialog.Example(model, "client", @"D:\Work\kimi for a client"), "browser-signin" or "code-signin" or "claude-signin" or "kimi-signin" or "grok-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "add-kimi" => NameDialog.AddTo(Provider.Kimi, model), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat(more.Contains("newer"))), "hand-over" or "hand-over-end" => HandOverDialog.At(view, await Read(DemoChat(false))), "helpers" => new HelpersWindow(DemoHelpers()), "past-map" => new PastMapWindow(new ChatsModel(new DemoBackend(), new DemoBackend().Accounts, () => DateTimeOffset.Now, default).PastMap()), "files" or "files-many" or "files-other" or "files-odd" => new MadeFilesWindow(DemoMade(view)), "secrets" or "secrets-found" or "secrets-looking" or "secrets-none" or "secrets-failed" or "secrets-harmless" => new SecretsWindow(new ChatsModel(new DemoBackend() { SecretsView = view }, new DemoBackend().Accounts, () => DateTimeOffset.Now, default).Secrets()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-hold" => new AskWindow(DemoHold(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             "status-line" or "status-line-space" or "status-line-end" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, IsDefault: true })), "status-line-other" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, Name: "work" })),
             "status-line-ours" => new StatusLineDialog(null, model, model.Rows.First(r => r.Name == "studio")), "status-line-agy" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.Antigravity)), "status-line-codex" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.ChatGpt)),
             "left" or "left-stopped" or "left-empty" => await LeftOf(model, view), "stopped" or "stopped-chosen" or "stopped-opened" or "stopped-empty" => await StoppedOf(model, view),
@@ -301,6 +310,8 @@ internal static class Screenshot
         if (size is not null) scroller = null;
         // The window counts by itself.
         while (page?.DataContext is TokensModel { CanCount: false } or ChatsModel { Rows.Count: 0 } or AgentsModel { Rows.Count: 0 }) await Task.Delay(50);
+        // One that has finished, with what it says it did.
+        if (more.Contains("finished") && page?.DataContext is AgentsModel agents) { agents.Selected = agents.Rows.First(r => r.Agent.State == AgentState.Idle); await agents.ClaimsRead; }
         // Tall enough for the whole list, so nothing is cut off.
         for (var i = 0; i < 3; i++)
         {
@@ -319,6 +330,16 @@ internal static class Screenshot
             storage.StoragePart.OwnCard.BringIntoView();
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         }
+        if (window is TerminalsWindow terminals && view != "terminals-empty")
+        {
+            await terminals.Started;
+            for (var i = 0; i < 100 && model.OwnTerminals.Tabs.Any(t => (t == model.OwnTerminals.Left || t == model.OwnTerminals.Right) && !t.IsRunning); i++) await Task.Delay(100);
+            await Task.Delay(1000);
+            await terminals.HoldStillAsync();
+            // Nobody is there to answer whether it may close.
+            model.OwnTerminals.IsEnding = true;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        }
         await RunsExample.ShowAsync(model, view);
         await SyncExample.ShowAsync();
         // Windows makes no window higher than the screen.
@@ -331,7 +352,7 @@ internal static class Screenshot
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         Picture.Save(Picture.Render(root, new(root.ActualWidth * TextSize.Scale, root.ActualHeight * TextSize.Scale), Sharpness), path);
-        window.Close();
+        if (window is LiveWindow held) held.End(); else window.Close();
     }
 
     /// How a person can have set up the panel by the clock and the menu.
@@ -369,6 +390,13 @@ internal static class Screenshot
         await its.ReadAsync();
         var dialog = new AddToolDialog(null, its);
         dialog.Choose(kind);
+        return dialog;
+    }
+    private static async Task<Window> AskingOf(MainModel model)
+    {
+        var dialog = new AskAssistantDialog(null, model, ToolHelp.PromptForMissing(Provider.Kimi, onServer: false), ToolHelp.PromptForMissing(Provider.Kimi, onServer: true));
+        await dialog.Shown;
+        dialog.AccountBox.SelectedIndex = 0;
         return dialog;
     }
     private static async Task<Window> MoreToolsOf(MainModel model, string view)
@@ -426,6 +454,70 @@ internal static class Screenshot
         await model.TurnPhonePageAsync(true);
         return new PhoneDialog(null, model);
     }
+    /// A picture is taken as the person sees it, and its window is never the one in front.
+    private static LiveWindow InFront(LiveWindow its) { its.LeftPane.IsInFront = its.RightPane.IsInFront = () => true; return its; }
+    /// The chats: before one begins, at work with a question, done, and two side by side.
+    private static async Task<Window> LiveOf(MainModel model, string view)
+    {
+        var desk = model.Live;
+        var its = desk.New(@"C:\Projects\website")!;
+        if (view is "live-new") return InFront(new(desk));
+        async Task Heard(LiveModel of) { for (var i = 0; i < 50 && !of.HasAsk; i++) await Task.Delay(20); }
+        its.TrustsFolder = true;
+        await its.BeginAsync();
+        its.Draft = "The total in the checkout is too high. Find out why and fix it.";
+        await its.SendAsync();
+        await Heard(its);
+        if (view is "live-waiting") { its.Draft = "Then add a test for it."; await its.SendAsync(); }
+        if (view is not ("live-done" or "live-two")) return InFront(new(desk));
+        foreach (var button in its.Ask!.Buttons) button.Look();
+        its.Ask.Unlock();
+        its.Ask.SeenAll();
+        await its.AnswerAsync(its.Ask.Buttons[0]);
+        await Task.Delay(100);
+        if (view is "live-done") return InFront(new(desk));
+        var other = desk.New(@"C:\Projects\notes", model.Rows.First(r => r.Provider == Provider.ChatGpt && LiveChats.WhyNot(r.Account) is null).Account)!;
+        await other.BeginAsync();
+        other.Draft = "Look for links that no longer work.";
+        await other.SendAsync();
+        await Heard(other);
+        desk.Split(other);
+        desk.Show(its);
+        desk.Split(other);
+        return InFront(new(desk));
+    }
+    private static async Task<Window> CrewOf(MainModel model, string view)
+    {
+        var homes = model.Rows.Where(r => r.IsExtra).ToList();
+        var (one, two) = (MainModel.LinkTo(homes[0]), MainModel.LinkTo(homes[1]));
+        var (site, notes) = (@"C:\Projects\website", @"C:\Projects\notes");
+        var crew = model.Crew;
+        if (view is "crew-empty") return new CrewWindow(model);
+        await crew.LoadAsync();
+        var tester = new OwnAgent(Guid.NewGuid(), "Tester", one, site, "You only look for mistakes and say where they are. You never change anything.");
+        var helper = new OwnAgent(Guid.NewGuid(), "Secretary", two, notes, "You keep my notes in order.") { IsAssistant = true, MayChange = true, Ideas = [new(Guid.NewGuid(), true, "Meetings are on Tuesdays"), new(Guid.NewGuid(), false, "Sort the notes of December")] };
+        await crew.SaveAgentAsync(tester);
+        await crew.SaveAgentAsync(helper);
+        await crew.SaveMemoryAsync(helper, string.Join("\n", "- Prefers short lists", "- The folder “old” is not needed any more", ""));
+        if (view is "crew-agent") return new OwnAgentDialog(null, model, helper);
+        if (view is "crew-memory") return new MemoryDialog(null, model, helper);
+        if (view is "crew-task") return new BoardCardDialog(null, model, null);
+        BoardCard Of(string title, string text, CardState state) => new(Guid.NewGuid(), title, text, one, site) { State = state, Begun = model.TimeNow.AddMinutes(-40), Ended = state > CardState.Working ? PlannedEnd.Done : PlannedEnd.None, Said = state > CardState.Working ? "The total counted the discount twice. I corrected that and added a test for it." : "" };
+        await crew.SaveCardAsync(Of("Look for links that no longer work", "Look for links that no longer work.", CardState.ToDo) with { Agent = tester.Id });
+        await crew.SaveCardAsync(Of("", "Write a short text for the page about us.", CardState.ToDo) with { MayChange = true, WantsCopy = true });
+        await crew.SaveCardAsync(Of("Fix the total in the checkout", "Fix the total.", CardState.ToReview) with { MayChange = true, WantsCopy = true, Copy = @"C:\Projects\website-copies\fix-the-total-3f2a", Branch = "omnigraft/fix-the-total-3f2a", Session = "made-up" });
+        await crew.SaveCardAsync(Of("Sum up last week", "Sum up last week.", CardState.Done));
+        await crew.SaveCardAsync(Of("Check the texts for typing mistakes", "Check the texts.", CardState.Working));
+        return new CrewWindow(model, view is "crew-agents" ? CrewPart.Agents : CrewPart.Board);
+    }
+    private static async Task<Window> TerminalsOf(MainModel model, string view)
+    {
+        await model.OwnTerminals.OpenAsync(model.Rows.First(r => r.OpensApart && r.Provider == Provider.Claude).Account);
+        await model.OwnTerminals.OpenAsync(null);
+        if (view == "terminals-two") model.OwnTerminals.SwitchSplit();
+        return new TerminalsWindow(model);
+    }
+
     private static async Task<Window> PlannedOf(MainModel model)
     {
         var (its, day) = (MainModel.LinkTo(model.Rows.First(r => r.IsExtra)), DateTime.Today.AddDays(1));

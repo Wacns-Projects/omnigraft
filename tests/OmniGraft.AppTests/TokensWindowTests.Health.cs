@@ -14,6 +14,9 @@ public sealed partial class TokensWindowTests
     internal static readonly HealthFinding WrongClock = new(HealthLevel.NeedsYou, "The clock isn't right", "Sign-ins can fail.", new(HealthPlace.Clock, "Open date and time", "Open the settings.")),
         SavedKey = new(HealthLevel.WorthKnowing, "Windows has ANTHROPIC_API_KEY saved for you", "It can be used.", new(HealthPlace.Variables, "Open variables", "Search.")), AllFine = new(HealthLevel.Fine, "There is enough space on the disk");
 
+    /// Each finding also has the button that asks an assistant about it.
+    internal static bool IsAsk(Button button) => AutomationProperties.GetName(button).StartsWith("Ask an assistant: ");
+
     internal static async Task Wait(Func<bool> until) { for (var i = 0; !until(); i++) { Assert.True(i < 500); await Task.Delay(10); } }
 
     [Fact]
@@ -39,9 +42,9 @@ public sealed partial class TokensWindowTests
         Assert.Contains("Needs you: The clock isn’t right.", Assert.Single(told));
         Assert.Contains(Inside<TextBlock>(health.WorthCard), t => t.Text == "Windows has ANTHROPIC_API_KEY saved for you");
         // Two buttons can say the same, so each tells what it is about.
-        Assert.Equal("Open variables: Windows has ANTHROPIC_API_KEY saved for you", AutomationProperties.GetName(Inside<Button>(health.WorthCard).Single(b => b.IsVisible)));
+        Assert.Equal("Open variables: Windows has ANTHROPIC_API_KEY saved for you", AutomationProperties.GetName(Inside<Button>(health.WorthCard).Single(b => b.IsVisible && !IsAsk(b))));
         Assert.Empty(backend.Shown);
-        Press(Inside<Button>(health.NeedsCard).Single(b => b.IsVisible));
+        Press(Inside<Button>(health.NeedsCard).Single(b => b.IsVisible && !IsAsk(b)));
         await Wait(() => backend.Shown.Count > 0);
         Assert.Equal(["Clock"], backend.Shown);
         window.Close();
@@ -85,7 +88,7 @@ public sealed partial class TokensWindowTests
         await Idle(window);
         var card = page.HelpPart.HealthPart.WorthCard;
         Assert.Contains(Inside<TextBlock>(card), t => t.IsVisible && t.Text == tell);
-        Assert.DoesNotContain(Inside<Button>(card), b => b.IsVisible);
+        Assert.DoesNotContain(Inside<Button>(card), b => b.IsVisible && !IsAsk(b));
         window.Close();
     });
 
@@ -111,7 +114,7 @@ public sealed partial class TokensWindowTests
         var (window, page, model) = await SettingsOf(backend, p => p.Help);
         await model.Health.CheckOrStopAsync();
         await Idle(window);
-        Press(Inside<Button>(page.HelpPart.HealthPart.NeedsCard).Single(b => b.IsVisible));
+        Press(Inside<Button>(page.HelpPart.HealthPart.NeedsCard).Single(b => b.IsVisible && !IsAsk(b)));
         Assert.Equal(page.Storage, page.Category);
         Assert.Empty(backend.Shown);
         window.Close();

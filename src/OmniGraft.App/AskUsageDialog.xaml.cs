@@ -59,7 +59,8 @@ internal partial class AskUsageDialog : Window
         {
             field = value;
             ControlPart.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
-            ControlSwitch.IsChecked = value?.ControlByPrograms == true;
+            ControlSwitch.IsChecked = ChangeSwitch.IsEnabled = value?.ControlByPrograms == true;
+            ChangeSwitch.IsChecked = value?.ChangesByPrograms == true;
             MemorySwitch.IsChecked = value?.MemoryForPrograms == true;
         }
     }
@@ -68,8 +69,17 @@ internal partial class AskUsageDialog : Window
     {
         if (Model is not { } model) return;
         var on = ControlSwitch.IsChecked == true && RiskDialog.Accepts(this, model, Risk.Control);
-        ControlSwitch.IsChecked = model.ControlByPrograms = on;
+        ControlSwitch.IsChecked = ChangeSwitch.IsEnabled = model.ControlByPrograms = on;
+        if (!on) { ChangeSwitch.IsChecked = model.ChangesByPrograms = false; ChangeText.Text = ""; }
         ControlText.Text = on ? Phrase.Of("On. In Claude Code, open /mcp and choose Reconnect. Open other apps again.") : Phrase.Of("Off. They can only read.");
+    }
+
+    private void ChangeClick(object sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model) return;
+        var on = ChangeSwitch.IsChecked == true && RiskDialog.Accepts(this, model, Risk.Change);
+        ChangeSwitch.IsChecked = model.ChangesByPrograms = on;
+        ChangeText.Text = on ? Phrase.Of("On. An agent that is asked can change files when the task needs it.") : Phrase.Of("Off. An agent that is asked only reads.");
     }
 
     private void MemoryClick(object sender, RoutedEventArgs e)

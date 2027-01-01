@@ -12,7 +12,7 @@ internal enum Theme { System, Light, Dark }
 internal sealed partial class Settings
 {
     internal static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-    public static readonly int[] AlertChoices = [0, 5, 10, 20];
+    public static readonly int[] AlertChoices = [0, 5, 10, 20], HoldChoices = [0, 10, 20, 30, 50];
     public const string LowestLimit = "lowest";
     public const int OnlyByHand = 0, WhenShown = -1;
     public static readonly int[] RefreshChoices = [5, 10, 15, 30, 60, WhenShown, OnlyByHand];
@@ -93,6 +93,8 @@ internal sealed partial class Settings
     public bool WarnOfRunaways { get; set; }
     /// Dollars an hour, 0 for never.
     public int WarnOfCost { get; set; }
+    /// What has to be left for a helper agent to start without a question, in percent. 0 for never.
+    public int HoldAgentsBelow { get; set; }
     /// One on each line.
     public string WarnOfWords { get; set; } = "";
     /// The sound of notifications about agents: "" for that of Windows, Silent, or the path of a .wav file.
@@ -253,8 +255,12 @@ internal sealed partial class Settings
     public List<string> StartAnswered { get; set; } = [];
     /// Which warnings before something risky were accepted, on this PC only.
     public List<string> AcceptedRisks { get; set; } = [];
+    /// The conversations that were held here when the chat window closed. Only where they are, and nothing of what was said.
+    public List<OpenTalk> OpenTalks { get; set; } = [];
     /// Whether an assistant that is connected may also open and close accounts and ask agents. The name is in McpControl too.
     public bool ControlByPrograms { get; set; }
+    /// Whether an agent that they ask may also change files. The name is in McpControl too.
+    public bool ChangesByPrograms { get; set; }
     /// Whether it may also search past conversations. The name is in McpMemory too.
     public bool MemoryForPrograms { get; set; }
     /// Whether devices that were added may see the limits in the same network.
@@ -304,6 +310,7 @@ internal sealed partial class Settings
             catch (Exception e) when (e is JsonException or InvalidOperationException) { }
         if (saved.ContainsKey(nameof(Offline)) && saved[nameof(Offline)] is null) settings.LeaveOffline();
         if (!AlertChoices.Contains(settings.AlertBelow)) settings.AlertBelow = 10;
+        if (!HoldChoices.Contains(settings.HoldAgentsBelow)) settings.HoldAgentsBelow = 0;
         if (!RefreshChoices.Contains(settings.RefreshEvery)) settings.RefreshEvery = 10;
         if (!RedChoices.Contains(settings.RedBelow)) settings.RedBelow = 10;
         if (!AmberChoices.Contains(settings.AmberBelow)) settings.AmberBelow = 30;
@@ -318,7 +325,9 @@ internal sealed partial class Settings
         settings.Installing ??= "";
         settings.AcceptedRisks = (settings.AcceptedRisks ?? []).Where(r => r is { Length: > 0 }).Distinct().ToList();
         // A backup from another PC doesn't turn it on where nobody read the warning.
+        settings.OpenTalks = (settings.OpenTalks ?? []).Where(t => t is { Account.Key.Length: > 0, Id.Length: > 0, Folder: not null } && Enum.IsDefined(t.Mode)).DistinctBy(t => (t.Account, t.Id)).Take(LiveDesk.MostTabs).ToList();
         settings.ControlByPrograms &= settings.AcceptedRisks.Contains($"{Risk.Control}");
+        settings.ChangesByPrograms &= settings.ControlByPrograms && settings.AcceptedRisks.Contains($"{Risk.Change}");
         settings.MemoryForPrograms &= settings.AcceptedRisks.Contains($"{Risk.Memory}");
         settings.PhonePage &= settings.AcceptedRisks.Contains($"{Risk.Phone}");
         settings.StartAnswered = (settings.StartAnswered ?? []).Where(f => f is { Length: > 0 }).Distinct().ToList();

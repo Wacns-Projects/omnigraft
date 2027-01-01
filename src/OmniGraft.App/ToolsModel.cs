@@ -123,6 +123,15 @@ internal sealed partial class ToolsModel(MainModel main) : Observable
         ? Phrase.Of("Nothing found yet. Connected tools, skills, plugins, hooks and instructions that you add in Claude Code, Codex or another app show up here.")
         : Phrase.Of("Nothing fits. Change the search or the choices above.");
 
+    /// Assistants without an account that have a folder on this PC.
+    private IReadOnlyList<OtherAssistant> others = [];
+    public bool HasOthers => others.Count > 0;
+    private string OthersNames => others.Count == 2 ? Phrase.Of($"{OtherAssistants.NameOf(others[0])} and {OtherAssistants.NameOf(others[1])}") : string.Concat(others.Select(OtherAssistants.NameOf));
+    public string OthersText => HasOthers ? Phrase.Of($"Also on this PC: {OthersNames}") : "";
+    /// Where there is no room for the line before it.
+    public string OthersButton => HasOthers ? Phrase.Of($"_Files of {OthersNames}…") : "";
+    public string OthersSpoken => HasOthers ? Phrase.Of($"Files and memory of {OthersNames}") : "";
+
     public bool CanCopy => CopySources.Count > 0;
     /// Those with something that another account could get.
     public IReadOnlyList<AccountRow> CopySources => [.. found.Where(f => CopyTargets(f.Row).Count > 0 && f.List.Tools.Any(t => (t.Kind is ToolKind.Server or ToolKind.Skill or ToolKind.Command or ToolKind.Agent || t.Kind == ToolKind.Hook && t.Key.Length > 0) && !t.IsShared)).Select(f => f.Row)];
@@ -154,8 +163,9 @@ internal sealed partial class ToolsModel(MainModel main) : Observable
         IReadOnlyList<(AccountRow Row, ToolList List)> now;
         try { now = await main.ReadToolsAsync(); Problem = ""; }
         catch (Exception e) when (e is not OutOfMemoryException) { now = found; Problem = App.Problem.Describe(e, Phrase.Of("The tools and skills couldn’t be read.")); }
+        var here = await main.OtherAssistantsAsync();
         if (its != reading) return;
-        (found, hasRead) = (now, true);
+        (found, hasRead, others) = (now, true, here);
         Relist();
     }
 

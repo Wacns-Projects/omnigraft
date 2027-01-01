@@ -89,6 +89,8 @@ internal static class Help
               --folder <folder>              Where it works. This folder if you don't say
               --edit                         Let it change files there. Otherwise it only reads. Kimi can't be told to only
                                              read, and then also runs commands without asking
+              --model <model>                The model that answers, by the name that the app itself uses
+              --thinking <level>             How long it thinks first, such as high. Only Claude, ChatGPT and Grok have this
               --minutes <minutes>            Stop it after this long, 30 if you don't say
               --json                         With whether it worked, the ID of the conversation and how long it took
           project [--json]                   Show which folders are tied to which accounts

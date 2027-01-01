@@ -1,0 +1,41 @@
+<Window x:Class="OmniGraft.App.AssistantFilesDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="Files and memory of other assistants" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary Source="Cards.xaml" />
+  </Window.Resources>
+  <DockPanel x:Name="Root" Background="Transparent">
+    <StackPanel DockPanel.Dock="Bottom" Margin="24,12,24,24">
+      <TextBlock x:Name="Status" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,12" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Assertive" />
+      <WrapPanel HorizontalAlignment="Right">
+        <Button x:Name="EarlierButton" Content="Show the _earlier text" Click="ShowEarlier" Margin="0,2,8,2" Visibility="Collapsed" ToolTip="The text from before it was last saved here" />
+        <Button x:Name="Accept" Click="SaveClick" IsEnabled="False" Style="{DynamicResource AccentButtonStyle}" MinWidth="96" Margin="0,2,8,2">
+          <AccessText Text="_Save" />
+        </Button>
+        <Button x:Name="CloseButton" Content="Close" IsCancel="True" MinWidth="96" Margin="0,2" />
+      </WrapPanel>
+    </StackPanel>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="24,16,24,0">
+        <TextBlock Style="{StaticResource Quiet}" Text="The texts that these assistants work with. OmniGraft opens nothing else of theirs, such as sign-ins or conversations. The text from before a change is kept in OmniGraft’s folder." />
+        <StackPanel x:Name="AssistantPart" Visibility="Collapsed">
+          <Label Content="_Assistant" Target="{Binding ElementName=AssistantBox}" Padding="0" Margin="0,16,0,4" />
+          <ComboBox x:Name="AssistantBox" SelectionChanged="AssistantChosen" HorizontalAlignment="Stretch" AutomationProperties.Name="Assistant" />
+        </StackPanel>
+        <StackPanel x:Name="FilePart" Visibility="Collapsed">
+          <Label Content="_File" Target="{Binding ElementName=FilesBox}" Padding="0" Margin="0,12,0,4" />
+          <ComboBox x:Name="FilesBox" SelectionChanged="FileChosen" HorizontalAlignment="Stretch" MaxDropDownHeight="360" AutomationProperties.Name="File" />
+          <TextBox x:Name="Words" AcceptsReturn="True" TextWrapping="Wrap" MinLines="8" MaxLines="16" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" SpellCheck.IsEnabled="False" TextChanged="Typed" Margin="0,12,0,0" AutomationProperties.Name="Text of the file" />
+          <TextBlock x:Name="CountText" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
+          <TextBlock x:Name="NoteText" Style="{StaticResource Quiet}" Margin="0,4,0,0" />
+        </StackPanel>
+        <StackPanel x:Name="NowPart" Visibility="Collapsed">
+          <Label Content="What the file holds _now" Target="{Binding ElementName=NowBox}" Padding="0" Margin="0,16,0,4" />
+          <TextBox x:Name="NowBox" IsReadOnly="True" IsReadOnlyCaretVisible="True" AcceptsReturn="True" TextWrapping="Wrap" MinLines="4" MaxLines="10" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono, Consolas" AutomationProperties.Name="What the file holds now" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

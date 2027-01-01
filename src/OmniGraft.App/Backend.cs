@@ -862,6 +862,9 @@ internal static class CommandTool
 
     internal static string Temporary(Provider app) => Plain("temp", Providers.Key(app));
 
+    /// The text is one word of plain signs there.
+    internal static string Ask(Account account, string prompt) => Plain(ToolHelp.Command, Providers.Key(account.Provider), account.Name, ToolHelp.Written(prompt));
+
     internal static string Login(Account account, string? region = null) =>
         Plain(["login", Providers.Key(account.Provider), account.Name, .. region is null ? Array.Empty<string>() : ["--region", region]]);
 

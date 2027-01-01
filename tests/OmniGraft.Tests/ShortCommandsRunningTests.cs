@@ -185,7 +185,7 @@ public sealed class ShortCommandsRunningTests : IDisposable
     }
 
     [Theory]
-    [InlineData("run", true)] [InlineData("Resume", true)] [InlineData("login", true)] [InlineData("linux", true)] [InlineData("ask", true)] [InlineData("temp", true)] [InlineData("mcp", false)] [InlineData("screen", false)] [InlineData("", false)]
+    [InlineData("run", true)] [InlineData("Resume", true)] [InlineData("login", true)] [InlineData("linux", true)] [InlineData("ask", true)] [InlineData("temp", true)] [InlineData("repair-tool", true)] [InlineData("mcp", false)] [InlineData("screen", false)] [InlineData("", false)]
     public void OnlySessionsRunFromTheirOwnFolder(string word, bool starts) => Assert.Equal(starts, SessionProgram.Starts(word.Length == 0 ? [] : [word, "claude"]));
 
     [Fact]

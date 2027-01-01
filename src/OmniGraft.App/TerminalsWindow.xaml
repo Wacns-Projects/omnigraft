@@ -1,0 +1,78 @@
+<Window x:Class="OmniGraft.App.TerminalsWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="Terminals" Icon="Assets/OmniGraft.ico" WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Cards.xaml" /></ResourceDictionary.MergedDictionaries>
+      <!-- A button that is on has the accent colour, on which the usual colour is hard to read. -->
+      <Style x:Key="OnText" TargetType="TextBlock">
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="OnGlyph" TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+    </ResourceDictionary>
+  </Window.Resources>
+  <DockPanel x:Name="Root" Background="Transparent">
+    <!-- Only this grows by a transform. The page gets a larger font, so that its letters stay sharp. -->
+    <StackPanel x:Name="Strip" DockPanel.Dock="Top" Margin="12,10,12,8">
+      <WrapPanel>
+        <Button x:Name="NewButton" Click="ShowNew" Margin="0,0,8,4" AutomationProperties.Name="New terminal">
+          <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" VerticalAlignment="Center" Margin="0,0,8,0" /><TextBlock Text="New terminal" /></StackPanel>
+        </Button>
+        <Button x:Name="CommandsButton" Click="ShowCommands" Margin="0,0,8,4" AutomationProperties.Name="Saved commands">
+          <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE728;" Style="{StaticResource Glyph}" VerticalAlignment="Center" Margin="0,0,8,0" /><TextBlock Text="Saved commands" /></StackPanel>
+        </Button>
+        <ToggleButton x:Name="SplitButton" Click="SwitchSplit" Margin="0,0,8,4" AutomationProperties.Name="Two side by side" ToolTip="Shows this terminal and the next one beside each other">
+          <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE89A;" Style="{StaticResource OnGlyph}" VerticalAlignment="Center" Margin="0,0,8,0" /><TextBlock Text="Two side by side" Style="{StaticResource OnText}" /></StackPanel>
+        </ToggleButton>
+      </WrapPanel>
+      <ListBox x:Name="List" Background="Transparent" BorderThickness="0" Padding="0" Margin="0,2,0,0" SelectionChanged="Chosen" PreviewMouseLeftButtonUp="Clicked" KeyDown="ListKey" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Open terminals">
+        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+        <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+            <Setter Property="ToolTip" Value="{Binding Label}" />
+            <Setter Property="Padding" Value="12,4,4,4" />
+            <Setter Property="Margin" Value="0,0,4,2" />
+          </Style>
+        </ListBox.ItemContainerStyle>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <DockPanel MaxWidth="280">
+              <!-- With the keyboard, Delete does it. -->
+              <Button DockPanel.Dock="Right" Click="CloseOne" Focusable="False" Background="Transparent" BorderThickness="0" Padding="6" Margin="6,0,0,0" ToolTip="{local:Said Close, 'a button'}" AutomationProperties.Name="{Binding CloseName}">
+                <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" FontSize="10" />
+              </Button>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <WrapPanel x:Name="ProblemPart" Margin="0,6,0,0" Visibility="Collapsed">
+        <TextBlock x:Name="ProblemText" local:Messages.SaysAgain="True" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Assertive" />
+        <Button x:Name="AgainButton" Content="Show the terminals again" Click="ShowAgain" Visibility="Collapsed" />
+      </WrapPanel>
+    </StackPanel>
+    <Grid>
+      <Border x:Name="Site" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" />
+      <ScrollViewer x:Name="EmptyPart" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel x:Name="EmptyText" Margin="24" MaxWidth="460" VerticalAlignment="Center">
+          <TextBlock Text="No terminal is open here." Style="{StaticResource PaneSubheading}" TextWrapping="Wrap" />
+          <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Text="Choose New terminal for PowerShell or for one of your accounts. Closing this window ends what runs in it, so for long work, open a separate terminal from the account’s menu instead." />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</Window>

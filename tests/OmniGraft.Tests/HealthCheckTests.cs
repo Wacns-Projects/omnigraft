@@ -148,6 +148,8 @@ public sealed class HealthCheckTests : IDisposable
         Assert.Equal(("Your organisation's settings for Claude Code have ANTHROPIC_BASE_URL and apiKeyHelper", HealthPlace.ByHand, 0), (found.Title, found.Step!.Place, found.Accounts.Count));
         Assert.DoesNotContain(Secret, found.ToString());
         Assert.StartsWith("Claude Code can use apiKeyHelper instead", found.Meaning);
+        // So the window offers no assistant there.
+        Assert.True(found.IsNearKeys);
         // What is sent to one account, as Claude Code keeps it.
         temp.File("""{ "env": { "CLAUDE_CODE_USE_VERTEX": "1" } }""", "work", "home", "remote-settings.json");
         found = Assert.Single(await Wrong(pc with { OfOrganisation = () => ([], []) }));

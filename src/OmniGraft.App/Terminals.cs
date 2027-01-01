@@ -37,6 +37,19 @@ internal static class Terminals
     public static TerminalApp Chosen(string key, IReadOnlyList<TerminalApp> found) => found.FirstOrDefault(t => t.Key == key)
         ?? throw new GraftException(Phrase.Of($"{NameOf(key)} isn’t on this PC any more. Choose another terminal under Settings > Windows and updates."));
 
+    /// For a terminal that OmniGraft shows itself. The newer one if it is there. The one from the Store is only a link, which Windows follows by itself.
+    public static ProcessStartInfo PowerShell(IReadOnlyList<TerminalApp> found, string folder) =>
+        (found.FirstOrDefault(t => t.Key == Newer) ?? found.FirstOrDefault(t => t.Key == Older)) is { } its ? Inside(new(its.Exe) { WorkingDirectory = folder, ArgumentList = { "-NoLogo" } })
+            : throw new GraftException(Phrase.Of("PowerShell wasn’t found on this PC."));
+
+    /// A program could take the variables of the terminal that OmniGraft itself was started from for those of this one.
+    internal static ProcessStartInfo Inside(ProcessStartInfo plan)
+    {
+        plan.UseShellExecute = false;
+        foreach (var name in new[] { "WT_SESSION", "WT_PROFILE_ID", "TERM_PROGRAM", "TERM_PROGRAM_VERSION" }) plan.Environment.Remove(name);
+        return plan;
+    }
+
     public static ProcessStartInfo Line(TerminalApp terminal, string tool, string run, string folder) => terminal.Key switch
     {
         Usual => ForCmd(terminal.Exe, tool, run, folder),
@@ -108,6 +121,18 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
         catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { }
     }
 
+    /// For a terminal that OmniGraft shows itself: our command alone, with no shell around it. It gets our variables, so no folder is lost on the way.
+    public ProcessStartInfo Plan(Account account, string? folder = null)
+    {
+        var there = folder ?? Starts.Look(account).Folder;
+        var isOwn = there.Length == 0 && folder is null;
+        if (!isOwn) Check(there);
+        Check([account]);
+        var plan = new ProcessStartInfo(tool(account)) { WorkingDirectory = isOwn ? Home : there };
+        foreach (var word in CommandTool.Run(account, [], null).Split(' ')) plan.ArgumentList.Add(word);
+        return Terminals.Inside(plan);
+    }
+
     /// The app's own remote control, which runs in that terminal.
     public void OpenRemote(Account account, string folder) => Open(tool(account), CommandTool.Run(account, AppParts.RemoteControl(account.Provider), null), folder, account);
 
@@ -115,10 +140,24 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
     public void Open(Account account, TerminalLink link)
     {
         var run = CommandTool.Run(account, link);
-        // It would cut the line, and the prompt with it.
-        const int most = 7500;
-        if (Key == Terminals.Usual && run.Length > most) throw new GraftException(Phrase.Of("The prompt in this link is too long for the Command Prompt. Choose another terminal under Settings > Windows and updates."));
+        if (Key == Terminals.Usual && run.Length > MostForCmd) throw new GraftException(Phrase.Of("The prompt in this link is too long for the Command Prompt. Choose another terminal under Settings > Windows and updates."));
         Open(tool(account), run, link.FolderFor(account), account);
+    }
+
+    /// It would cut a longer line, and the prompt with it.
+    private const int MostForCmd = 7500;
+    /// The command of an app that can be given a prompt, or why there is none.
+    public Func<Provider, string> Program { get; init; } = ToolHelp.ProgramOf;
+
+    /// With a text about a tool, which the assistant gets at once, and the level that asks before changes. Nothing of what the person chose for the account’s terminals goes along.
+    public void AskAbout(Account account, string prompt)
+    {
+        if (ToolHelp.WhyNot(account, prompt) is { } why) throw new GraftException(why);
+        // Said here rather than in a terminal.
+        _ = Program(account.Provider);
+        var run = CommandTool.Ask(account, prompt);
+        if (Key == Terminals.Usual && run.Length > MostForCmd) throw new GraftException(Phrase.Of("This text is too long for the Command Prompt. Make it shorter, or choose another terminal under Settings > Windows and updates."));
+        Open(tool(account), run, null, account);
     }
 
     /// No account, so there is none that could be refused.
@@ -161,13 +200,16 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
     /// Without a folder in the person's own one, which isn't judged: Windows says where it is, and nobody chose it here.
     private void Open(string program, string run, string? folder, params Account[] whose)
     {
-        if (folder is not null && StartFolder.Problem(folder) is { } problem) throw new GraftException($"{problem} {Phrase.Of("No terminal was opened.")}");
-        // Otherwise only the terminal would say it.
-        foreach (var account in whose) { store.RefuseToOpen(account); Refuse(account); }
+        if (folder is not null) Check(folder);
+        Check(whose);
         var terminal = Terminals.Chosen(Key, Find());
         // The command would silently use another account than the one shown here.
         if (terminal.Key == Terminals.Windows && whose.Select(a => Launcher.LostHome(a, Ours, SavedInWindows)).FirstOrDefault(n => n is not null) is { } name)
             throw new GraftException(Phrase.Of($"This OmniGraft was started with another {name} than the one saved in Windows, which Windows Terminal wouldn’t pass on. Choose another terminal under Settings > Windows and updates."));
         Start(Terminals.Line(terminal, program, run, folder ?? Home));
     }
+
+    private static void Check(string folder) { if (StartFolder.Problem(folder) is { } problem) throw new GraftException($"{problem} {Phrase.Of("No terminal was opened.")}"); }
+    /// Otherwise only the terminal would say it.
+    private void Check(Account[] whose) { foreach (var account in whose) { store.RefuseToOpen(account); Refuse(account); } }
 }

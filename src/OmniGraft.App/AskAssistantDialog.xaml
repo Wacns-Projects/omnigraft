@@ -1,0 +1,34 @@
+<Window x:Class="OmniGraft.App.AskAssistantDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="Ask an assistant" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary Source="Cards.xaml" />
+  </Window.Resources>
+  <DockPanel x:Name="Root" Background="Transparent">
+    <StackPanel DockPanel.Dock="Bottom" Margin="24,12,24,24">
+      <TextBlock x:Name="Status" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,12" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Assertive" />
+      <WrapPanel HorizontalAlignment="Right">
+        <Button x:Name="Accept" Click="OpenClick" Style="{DynamicResource AccentButtonStyle}" Margin="0,2,8,2" AutomationProperties.Name="Open a terminal" AutomationProperties.HelpText="Opens the assistant in a terminal and sends it this text">
+          <AccessText Text="_Open a terminal" />
+        </Button>
+        <Button x:Name="CloseButton" Content="Close" IsCancel="True" MinWidth="96" Margin="0,2" />
+      </WrapPanel>
+    </StackPanel>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="24,16,24,0">
+        <TextBlock Text="The assistant of one of your accounts looks into it in a terminal that you see. It asks there before it changes anything." TextWrapping="Wrap" />
+        <Label Content="_Account" Target="{Binding ElementName=AccountBox}" Padding="0" Margin="0,16,0,4" />
+        <ComboBox x:Name="AccountBox" DisplayMemberPath="FullName" SelectionChanged="Chosen" HorizontalAlignment="Stretch" AutomationProperties.Name="Account" />
+        <TextBlock x:Name="NobodyText" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Polite" />
+        <CheckBox x:Name="ServerBox" Checked="ServerChanged" Unchecked="ServerChanged" Margin="0,12,0,0" Visibility="Collapsed" AutomationProperties.Name="It is for a server that I reach with ssh">
+          <TextBlock Text="It is for a server that I reach with ssh" TextWrapping="Wrap" />
+        </CheckBox>
+        <Label Content="_What it is told" Target="{Binding ElementName=PromptBox}" Padding="0" Margin="0,16,0,4" />
+        <TextBox x:Name="PromptBox" AcceptsReturn="True" TextWrapping="Wrap" MinLines="6" MaxLines="14" MaxLength="4000" VerticalScrollBarVisibility="Auto" TextChanged="Typed" AutomationProperties.Name="What it is told" />
+        <TextBlock Style="{StaticResource Quiet}" Margin="0,8,0,0" Text="Nothing is sent before you open the terminal. Then this text goes at once to the company behind the assistant, or to the AI service that you chose for the account, and it uses the limits of the account. It may read without asking, and what you allowed for good in the app itself stays allowed." />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

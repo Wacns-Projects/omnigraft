@@ -7,7 +7,7 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-internal enum AskKind { Permission, Questions, Plan }
+internal enum AskKind { Permission, Questions, Plan, Hold }
 
 /// <summary>One part of what is asked for, as it is shown.</summary>
 internal sealed record AskField(string Name, string Text)
@@ -85,12 +85,12 @@ internal sealed class AskModel : Observable
 
     public AskKind Kind { get; }
     public Provider App => request.App;
-    private bool IsCodex => request.App == Provider.ChatGpt;
-    private string Who => IsCodex ? "Codex" : "Claude";
-    public string Title => IsCodex ? Phrase.Of("Codex asks for permission") : Kind switch { AskKind.Questions => Phrase.Of("Claude has a question for you"), AskKind.Plan => Phrase.Of("Claude has a plan"), _ => Phrase.Of("Claude asks for permission") };
-    public string Heading => IsCodex ? request.Tool == "Bash" ? Phrase.Of("It wants to run this command:") : Phrase.Of("It wants to change files with this patch:") : Kind switch { AskKind.Questions => "", AskKind.Plan => Phrase.Of("This is what it wants to do:"), _ => Phrase.Of($"It wants to use {Marked(request.Tool, 200)}:") };
+    private bool IsCodex => request.App == Provider.ChatGpt && Kind != AskKind.Hold;
+    private string Who => request.App == Provider.ChatGpt ? "Codex" : "Claude";
+    public string Title => IsCodex ? Phrase.Of("Codex asks for permission") : Kind switch { AskKind.Questions => Phrase.Of("Claude has a question for you"), AskKind.Plan => Phrase.Of("Claude has a plan"), AskKind.Hold => Phrase.Of($"{Who} wants to start a helper agent"), _ => Phrase.Of("Claude asks for permission") };
+    public string Heading => IsCodex ? request.Tool == "Bash" ? Phrase.Of("It wants to run this command:") : Phrase.Of("It wants to change files with this patch:") : Kind switch { AskKind.Questions => "", AskKind.Plan => Phrase.Of("This is what it wants to do:"), AskKind.Hold => Phrase.Of("A helper uses up the same limits. This is its task:"), _ => Phrase.Of($"It wants to use {Marked(request.Tool, 200)}:") };
     /// For a screen reader, because the window takes no focus that would make it read the title.
-    public string Spoken => string.Join(" ", new[] { Title + ".", AccountLine + ".", Heading }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(" ", new[] { Title + ".", AccountLine + ".", LowLine, Heading }.Where(t => t.Length > 0));
     /// Beside what the agent wrote, and never mixed with it.
     public string AccountLine => Phrase.Of($"Account: {Marked(account(), 100)}");
     /// That of the session, and nothing says that the command runs there.
@@ -101,6 +101,8 @@ internal sealed class AskModel : Observable
     public string HelperLine { get; }
     public string ServerLine { get; }
     public string SecretLine { get; }
+    /// Which limits are low. Only before a helper agent starts.
+    public string LowLine { get; } = "";
     /// What Codex doesn't tell. Its own question can say more.
     public string UnknownLine => !IsCodex ? "" : request.Tool == "Bash"
         ? Phrase.Of("Codex doesn’t say in which folder or shell this runs. It also doesn’t say whether it runs outside the sandbox, with network access or with more folders, so assume that it does.")
@@ -111,14 +113,18 @@ internal sealed class AskModel : Observable
     public bool IsPlan => Kind == AskKind.Plan;
     public bool IsTooLong { get; }
 
-    public string AllowText => Kind switch { AskKind.Questions => Phrase.Of("Send answers"), AskKind.Plan => Phrase.Of("Approve plan"), _ => Phrase.Of("Allow once") };
-    public string DenyText => Kind == AskKind.Plan ? Phrase.Of("Keep planning") : Phrase.Of("Deny");
+    public string AllowText => Kind switch { AskKind.Questions => Phrase.Of("Send answers"), AskKind.Plan => Phrase.Of("Approve plan"), AskKind.Hold => Phrase.Of("Start it", "a helper agent"), _ => Phrase.Of("Allow once") };
+    public string DenyText => Kind switch { AskKind.Plan => Phrase.Of("Keep planning"), AskKind.Hold => Phrase.Of("Hold it back", "a helper agent"), _ => Phrase.Of("Deny") };
+    /// There is no question elsewhere to go back to.
+    public bool HasBack => Kind != AskKind.Hold;
     public string BackText => Phrase.Of($"Answer in {Who}");
     public string BackTip => IsCodex ? Phrase.Of("Closes this window. Codex then asks in its own") : Phrase.Of("Closes this window. Claude goes on asking in its own");
     public string ScrollerName => Phrase.Of($"What {Who} asks for");
     /// Moves on with each second, so it is never read out by itself.
-    public string Footer => !IsCodex ? Phrase.Of("You can also answer in its own window. The first answer counts.") : IsAnswered ? ""
+    public string Footer => Kind == AskKind.Hold ? $"{Waits} {Phrase.Of("Your answer counts for this session for 10 minutes.")}" : !IsCodex ? Phrase.Of("You can also answer in its own window. The first answer counts.") : IsAnswered ? ""
         : until is { } end && (int)Math.Ceiling((end - now()).TotalSeconds) is var left and > 0 ? Phrase.Count(left, $"This window closes in 1 second. Codex asks after that.", $"This window closes in {Numbers.Count(left):count} seconds. Codex asks after that.") : Phrase.Of("This window closes now. Codex asks after that.");
+    private string Waits => until is { } end && (int)Math.Ceiling((end - now()).TotalSeconds) is var left and > 0
+        ? Phrase.Count(left, $"The helper starts by itself in 1 second.", $"The helper starts by itself in {Numbers.Count(left):count} seconds.") : Phrase.Of("The helper starts by itself now.");
     public bool HasCountdown => until is not null;
     public void Tick() => Changed(nameof(Footer));
     /// When it came.
@@ -159,7 +165,7 @@ internal sealed class AskModel : Observable
         Changed(nameof(SeveralLine));
     }
 
-    private AskModel(HookRequest request, AskKind kind, Func<string> account, string chat, DateTimeOffset? until, Func<DateTimeOffset>? now)
+    private AskModel(HookRequest request, AskKind kind, Func<string> account, string chat, DateTimeOffset? until, Func<DateTimeOffset>? now, string low = "")
     {
         (this.request, Kind, this.account, this.chat, this.until, this.now) = (request, kind, account, chat, until, now ?? (() => DateTimeOffset.Now));
         Began = this.now();
@@ -169,12 +175,24 @@ internal sealed class AskModel : Observable
         if (kind == AskKind.Questions) Questions = Read(request.Input, () => { Changed(nameof(CanAllow)); Changed(nameof(Hint)); })!;
         else if (IsCodex) Fields = [new(request.Tool == "Bash" ? Phrase.Of("Command", "what the agent wants to run") : Phrase.Of("Patch", "what the agent wants to run"), request.Input.GetProperty("command").GetString()!),
             .. request.Input.TryGetProperty("description", out var reason) && reason.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(reason.GetString()) ? new[] { new AskField(Phrase.Of("Reason, in Codex’s own words"), reason.GetString()!) } : []];
+        else if (kind == AskKind.Hold)
+        {
+            // Only to tell which one it is. Nothing here gets any rights, so the start is enough.
+            string Said(params string[] names) => names.Select(n => request.Input.TryGetProperty(n, out var its) && its.ValueKind == JsonValueKind.String ? its.GetString()!.Trim() : "").FirstOrDefault(t => t.Length > 0) ?? "";
+            var (task, about, type) = (Said("prompt", "message"), Said("description"), Said("subagent_type", "agent_type"));
+            Fields = new AskField[] { new(Phrase.Of("Task", "of a helper agent"), string.Join("\n", new[] { about, ChatModel.Start(task, LongestTask) + (task.Length > LongestTask ? "…" : "") }.Where(t => t.Length > 0))), new(Phrase.Of("Kind of helper"), ChatModel.Start(type, 100)) }.Where(f => f.Text.Length > 0).ToList();
+            (LowLine, isSeen) = (low, true);
+        }
         else Fields = kind == AskKind.Plan ? [new(Phrase.Of("Plan", "what the agent wants to do"), request.Input.GetProperty("plan").GetString()!)] : request.Input.EnumerateObject().Select(p => new AskField(p.Name, p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString()! : Written(p.Value))).ToList();
         IsTooLong = Fields.Sum(f => (long)f.Text.Length) > Longest;
         var secrets = kind == AskKind.Permission && !IsTooLong ? Fields.SelectMany(f => AgentGuard.SecretsIn(f.Text)).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).ToList() : [];
         SecretLine = secrets.Count > 0 ? Phrase.Of($"Names a file that can hold secrets: {Marked(string.Join(Phrase.Comma, secrets), 300)}") : "";
         Fields = IsTooLong ? [] : Fields.Select(f => new AskField(Marked(f.Name, 100), Marked(f.Text))).ToList();
     }
+
+    private const int LongestTask = 300;
+    /// Before a helper agent starts, with what is low.
+    public static AskModel OfHelper(HookRequest request, Func<string> account, string low, DateTimeOffset? until = null, Func<DateTimeOffset>? now = null) => new(request, AskKind.Hold, account, "", until, now, low);
 
     /// Null when it is nothing that can be shown and answered faithfully here.
     public static AskModel? Of(HookRequest request, Func<string> account, string chat = "", DateTimeOffset? until = null, Func<DateTimeOffset>? now = null) => request.Tool switch
@@ -185,7 +203,7 @@ internal sealed class AskModel : Observable
         _ => new(request, AskKind.Permission, account, chat, until, now),
     };
 
-    private static List<AskQuestion>? Read(JsonElement input, Action changed)
+    internal static List<AskQuestion>? Read(JsonElement input, Action changed)
     {
         static string? Text(JsonElement of, string name) => of.ValueKind == JsonValueKind.Object && of.TryGetProperty(name, out var its) && its.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(its.GetString()) ? its.GetString() : null;
         if (!input.TryGetProperty("questions", out var all) || all.ValueKind != JsonValueKind.Array || all.GetArrayLength() is 0 or > 10) return null;
@@ -202,7 +220,7 @@ internal sealed class AskModel : Observable
     }
 
     private static readonly JsonSerializerOptions Spread = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-    private static string Written(JsonElement value) => JsonSerializer.Serialize(value, Spread);
+    internal static string Written(JsonElement value) => JsonSerializer.Serialize(value, Spread);
 
     /// A click that was meant for something else can't answer.
     public void Unlock() { isUnlocked = true; Changed(""); }
@@ -221,7 +239,7 @@ internal sealed class AskModel : Observable
     public void Deny()
     {
         if (!CanDeny || !HasDeny) return;
-        Finish(new(HookDecision.Deny, Kind != AskKind.Plan ? "" : HasFeedback ? $"The user wants to keep planning, and wrote in OmniGraft: {feedback.Trim()}" : "The user wants to keep planning."));
+        Finish(new(HookDecision.Deny, Kind == AskKind.Hold ? "Little of this account's limits is left, so the user held this helper agent back in OmniGraft. Start no other one for now. Do the work yourself in small steps, or stop and tell the user what is still open." : Kind != AskKind.Plan ? "" : HasFeedback ? $"The user wants to keep planning, and wrote in OmniGraft: {feedback.Trim()}" : "The user wants to keep planning."));
     }
 
     /// Claude Code goes on asking by itself.
