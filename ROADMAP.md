@@ -110,16 +110,18 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.8 | The app itself, your accounts and closer looks | Done |
 | 0.8.1 | Early parts of 0.9, and one lasting download link | Done |
 | 0.9 | Tools, providers and remote access | Done |
-| 0.10 | Usage windows and resets | 21 |
-| 0.11 | Switching the usual login | 11 |
-| 0.12 | Sharing usage between accounts | 19 |
-| 0.13 | Subscriptions in other tools | 9 |
-| 0.14 | More services and deeper figures | 22 |
-| 0.15 | Chatting and working with agents | 15 |
-| 0.16 | Files, Git and safe places to work | 11 |
-| 0.17 | A gateway for other models and tools | 16 |
-| 0.18 | Phone, browser and servers | 16 |
-| 0.19 | Desktop extras | 12 |
+| 0.10 | Fuller sets and deeper figures | 15 |
+| 0.11 | Chatting and working with agents | 15 |
+| 0.12 | Files, Git and safe places to work | 9 |
+| 0.13 | A gateway for other models and tools | 15 |
+| 0.14 | Phone, browser and servers | 14 |
+| 0.15 | Desktop extras | 11 |
+| 0.16 | More services and their limits | 15 |
+| 0.17 | Usage windows and resets | 6 |
+| 0.18 | Switching the usual login | 11 |
+| 0.19 | Sharing usage between accounts | 19 |
+| 0.20 | Subscriptions in other tools | 9 |
+| 0.21 | Waiting for something else | 13 |
 | – | Parked | 8 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
@@ -910,14 +912,147 @@ Ideas from tools for Kimi and Grok. They are planned for every app that allows t
 - [x] **Combine usage from several computers**: Adds up the last 30 days of your computers, through a shared folder or ssh.
 - [x] **Send events to a web address or n8n**: Tells another service when a limit is low or an agent waits or has finished.
 
-## About versions 0.10 to 0.13
+## About versions 0.10 to 0.15
 
-These features may break a provider’s terms, or put an account at risk of being limited or closed. They combine or rotate
-accounts, send messages by themselves to manage limits, use a subscription outside its own app, or replace the login of
-the usual account. Every one will be off by default, say what it risks before you turn it on, and be easy to undo.
+Most of these go beyond managing accounts, and several are as large as an app of their own. They come first because
+most of them wait for nobody. What turns out to need a decision, a key or somebody else moves to 0.16 or later. Anything that opens the PC to the network, sends data out, reads
+private content or runs other people’s code will be off by default and say so first. OmniGraft stays without a server or
+statistics unless you turn such a feature on.
+
+## 0.10: Fuller sets and deeper figures
+
+### Tools, skills and sets
+
+- [ ] **Skills from the internet**: Finds skills on the internet, adds them after you have seen them, and updates them.
+- [ ] **Update official plugins**: Updates the plugins of an app from the list of its tools.
+- [ ] **Combine prompts**: Puts several saved prompts together into one.
+- [ ] **Sets with tools, skills and prompts** *(partly there)*: Saved sets hold settings and permission rules so far.
+
+### Figures
+
+- [ ] **Reply speed**: Shows how fast replies came.
+- [ ] **Cost by helper agent, branch, task or tool** *(partly there)*: Splits cost by sub-agent, Git branch, pull request, kind of work or tool. The tokens of each helper agent are already shown in its conversation.
+- [ ] **Saving tips and model comparison**: Compares how well models work, lists waste and changes settings to save.
+- [ ] **Figures from your own scripts**: Shows numbers that a script of yours returns beside the limits.
+- [ ] **Figures for monitoring systems**: Writes limits and tokens in the form that Prometheus and similar programs read.
+- [ ] **Guessed limits and predicted resets**: Uses a limit the person guesses, or another website's guess about when Codex limits will be reset early.
+- [ ] **Own limit on hours** *(partly there)*: Reminds you when the hours you set for yourself are used up. A monthly budget is already there.
+- [ ] **Memory and processor use per session**: Shows how much of the PC each agent or account uses.
+- [ ] **Search past work as a memory**: Builds a searchable memory of all past conversations, with topics and a map, and offers it to other assistants.
+
+### Accounts
+
+- [ ] **Temporary session**: Starts a session that leaves no login, history or files on this PC when it ends.
+- [ ] **Use an account only on a certain network**: Opens an account only while the network or VPN you chose is on.
+
+## 0.11: Chatting and working with agents
+
+- [ ] **Chat with agents inside the app**: Runs Claude Code, Codex and other agents, or models by key, in the tool's own chat window.
+- [ ] **Better message box** *(partly there)*: Queues several messages, edits, quotes and branches them, and adds screenshots, commands and past prompts. Adding files, and taking back a message that waits for Codex, are already there.
+- [ ] **Choose model and thinking level per chat**: Picks which model answers a conversation and how long it thinks.
+- [ ] **Create and run your own agents**: Makes reusable agents with their own instructions and model, runs them and keeps a history.
+- [ ] **Let one agent hand work to another**: One agent gives part of its work to another, for example from Claude to Codex.
+- [ ] **Personal assistants that act on their own**: Long-lived helpers with a personality and memory that suggest, plan and check work.
+- [ ] **Task board for agents**: Turns work into cards that agents carry out, with scheduling, review and separate copies of the code.
+- [ ] **Agents that start after an event**: Runs prompts or ready-made agents when something happens.
+- [ ] **Built-in terminal**: Shows terminals inside the tool, side by side, with saved commands.
+- [ ] **Tabs and split views for conversations** *(partly there)*: Shows several conversations as tabs or side by side in one window, and opens them again at the next start. Windows of their own for pages and conversations, and the Ctrl+K command box, are already there.
+- [ ] **OpenClaw and Hermes files and memory**: Edits the workspace, memory and settings of the OpenClaw and Hermes assistants.
+- [ ] **AI assistant that installs and repairs tools**: An AI runs commands to install or fix tools on this PC or on a server.
+- [ ] **Answer Antigravity from outside the app**: Shows permissions and questions of sessions that OmniGraft started itself. Antigravity offers no way to do it for the others.
+- [ ] **Hold back new agents when quota is short**: Warns before an agent starts more helpers than the limit has room for.
+- [ ] **Check what an agent says it did**: Compares statements such as “the tests pass” with the commands that were really run.
+
+## 0.12: Files, Git and safe places to work
+
+- [ ] **File explorer, editor and previews**: Browses and edits project files, compares changes and previews documents inside the tool.
+- [ ] **Go back to an earlier state of the work**: Saves points in a session and restores files or the conversation to one of them.
+- [ ] **Git client**: Saves, sends, fetches and combines code versions from inside the tool.
+- [ ] **Separate copy of a project for each session**: Creates and removes extra working copies of a project (Git worktrees) so sessions do not disturb each other.
+- [ ] **Issues, pull requests and checks**: Shows and acts on GitHub, GitLab and similar work items, and can start agents from them.
+- [ ] **Built-in browser for agents**: Gives agents a browser you can watch, with pages beside the chat and a profile for each account.
+- [ ] **Let agents control the desktop**: Lets an agent see and use windows you share, with a button that stops it at once.
+- [ ] **Run the apps in a virtual machine**: Puts Claude and the other apps in a separate Linux computer inside your PC.
+- [ ] **Plugins for the tool itself**: Lets people add features to the tool with add-ons, scripts or companion apps.
+
+## 0.13: A gateway for other models and tools
+
+- [ ] **Local router between an app and its provider**: A small program on your PC passes requests on, so the provider can change without restarting the app.
+- [ ] **Several providers in one tool at once**: Shows models from many providers in one list and sends each to the right service.
+- [ ] **Same thinking level and instructions for every request**: Sets thinking effort, speed or extra instructions that are added to all requests.
+- [ ] **Images, voice and web search through a gateway**: Adds picture making, speech, image reading or web search for tools connected to the gateway.
+- [ ] **Translate, repair and shorten requests**: Converts requests between providers' formats, fixes common errors and trims long conversations.
+- [ ] **Hide personal data and secrets in requests**: Replaces names, keys and other private details before a request leaves your PC.
+- [ ] **Gateway address, port, limits and background running**: Sets where the gateway listens, whether the home network can reach it, its waiting times, and keeps it running.
+- [ ] **Connect other tools to the gateway, and undo it**: Changes the settings of tools such as Claude Code or Codex to use the gateway, and puts them back later.
+- [ ] **Gateway logs, statistics and alerts**: Records the requests passing through, with speed, cost, errors, export and clean-up.
+- [ ] **Show usage from someone's account hub**: Lists the accounts and limits held by a separate pooling program, without changing them.
+- [ ] **Access keys for people and programs**: Creates keys for using the gateway, with expiry, spending limits and allowed models.
+- [ ] **Download and run local AI models**: Finds, downloads and runs AI models on your own computer.
+- [ ] **Built-in proxy or VPN engine**: Installs a proxy program, imports server lists and controls which route traffic takes.
+- [ ] **Network card, private DNS and leak blocking**: Chooses the network adapter, protects name lookups and blocks traffic if the chosen route is down.
+- [ ] **Accept proxies with bad certificates**: Turns off the security check for a proxy you choose, after a warning that others could then read your logins.
+
+## 0.14: Phone, browser and servers
+
+- [ ] **Phone companion**: Follow running work on a phone, answer questions and approve actions. It builds on seeing usage on the phone and pairing devices from 0.9.
+- [ ] **View the app in a web browser**: Shows the dashboard as a local web page instead of a window.
+- [ ] **Use the app from a browser on another device**: Opens the interface in a browser on a phone or another computer in your home network.
+- [ ] **Reach your PC away from home**: Connects your phone or browser through a relay server or a private network such as Tailscale.
+- [ ] **Public internet address for the gateway**: Makes the local gateway reachable from anywhere through a Cloudflare tunnel.
+- [ ] **Conversations on other computers**: Shows sessions that run on a server or another computer over a secure connection.
+- [ ] **Work with several computers or servers in one window**: Switches the app between this PC, remote servers and hosted ones.
+- [ ] **Set up AI tools on a remote server**: Installs or runs the working environment on a Linux server over a secure connection.
+- [ ] **Run it as a server**: Installs the tool on a server or in Docker, without a desktop.
+- [ ] **Password and address rules for the web page**: Protects the tool's web page with a password, a second code or a list of allowed addresses.
+- [ ] **Members, roles and shared credit**: Gives several people their own sign-in, rights and spending on one shared server.
+- [ ] **Agents in Telegram, WhatsApp and similar**: Sends results and permission questions to a chat app, where you can reply.
+- [ ] **Send work results to a team dashboard**: Shares what you did with an organisation's dashboard.
+- [ ] **Limits on small extra screens**: Shows limits on a Stream Deck, a small display or an old phone.
+
+## 0.15: Desktop extras
+
+- [ ] **Usage in the Mac notch or Linux bars**: Shows usage around a Mac camera notch, in Linux bars or in home automation.
+- [ ] **Animated desktop pet**: A small character lives on the desktop, changes clothes and reacts to work or the state of the PC.
+- [ ] **Focus timer and to-dos in the panel**: Adds a work timer and tasks from to-do apps beside the limits.
+- [ ] **Mail, messages, music and money**: Small panels for mail, WhatsApp, music, crypto balances and online services.
+- [ ] **Voice assistant, call notes and reading aloud**: Answers spoken requests, reads replies aloud, and records calls to write a summary.
+- [ ] **Dictation with another speech service**: Speech becomes text through a service you choose.
+- [ ] **Clipboard and screenshot history**: Keeps recent copied text and screenshots to use again.
+- [ ] **Password and two-step code vault**: Stores passwords, two-step codes and recovery details beside each account.
+- [ ] **Small games and translator**: Built-in games and a tool that translates or explains selected text.
+- [ ] **News and announcements**: Shows messages from the maker, AI news, model comparisons, model retirement dates or links to other apps' changes.
+- [ ] **Change the look or language of the official apps**: Alters the Codex or Antigravity app itself, such as its skin, or a language that it doesn't offer. Their own settings came with 0.7 and 0.9.
+
+## About versions 0.16 to 0.21
+
+These wait for a decision of the maker, or for something outside OmniGraft. Those in 0.16 ask a service something new with your
+sign-in or a key, read private places of an app, or change a file that also says what an app trusts.
+
+Those in 0.17 to 0.20 may break a provider’s terms, or put an account at risk of being limited or closed. They combine or
+rotate accounts, send messages by themselves to manage limits, use a subscription outside its own app, or replace the login
+of the usual account. Every one will be off by default, say what it risks before you turn it on, and be easy to undo.
 Dictation through a Claude account, which is parked, would follow the same rules.
 
-## 0.10: Usage windows and resets
+## 0.16: More services and their limits
+
+- [ ] **The services' own usage breakdowns**: Shows figures the service keeps, such as the weekly share per Claude product or lifetime Codex tokens.
+- [ ] **Limits from the apps' own records or running app** *(partly there)*: Uses figures that Claude, ChatGPT or Antigravity saved on the PC, or asks the running Antigravity app, when the normal reading fails. Grok's limit is already read from its own records.
+- [ ] **Whether a plan renews**: Reads from the service whether a subscription renews and when.
+- [ ] **Accounts for other AI services**: Keep accounts for Copilot, Cursor, Kiro, Qoder, GitLab and similar services, including their sign-ins and regions.
+- [ ] **Limits of other AI apps**: Shows limits or use of Copilot, Cursor, Gemini, local models and many others.
+- [ ] **Company, team and API spending**: Shows company spend against its cap, and API costs read with an administrator key.
+- [ ] **Team seat history**: Keeps a record of who holds the seats in a ChatGPT Team.
+- [ ] **Daily check-ins and rewards**: Claims daily rewards from other AI services.
+- [ ] **Limits inside the official apps or an editor** *(partly there)*: Shows limits inside the Codex or Antigravity window, or in a code editor. The status line in the terminal and asking an assistant are already there.
+- [ ] **Balance checked against counted cost**: Compares how far a prepaid balance fell with the cost counted on this PC, and estimates the days left.
+- [ ] **Images and videos of Grok**: Shows how much is left for images and videos.
+- [ ] **Save what Grok Bot keeps**: Exports the conversations and settings of Grok Bot.
+- [ ] **Move conversations between Kimi Work and Kimi Code**: Copies a conversation with its folder from one Kimi app to the other.
+- [ ] **Change connected tools of Codex and Grok** *(partly there)*: They are only shown so far, as their file also holds what the app trusts.
+- [ ] **Change the settings of Codex** *(partly there)*: They are only shown so far, for the same reason.
+
+## 0.17: Usage windows and resets
 
 - [ ] **Read limits with a tiny request**: Sends a one-word message to learn the limits when the normal reading fails.
 - [ ] **Start a 5-hour window by hand**: Sends one short message so the 5-hour clock starts now.
@@ -926,30 +1061,7 @@ Dictation through a Claude account, which is parked, would follow the same rules
 - [ ] **Use saved resets automatically**: Spends saved resets by itself before they expire or when usage is low, and keeps a log.
 - [ ] **Keep the prompt cache warm**: Sends small messages for one chosen conversation, with a time limit, so that its cached text is kept.
 
-### Left from 0.9
-
-- [ ] **Skills from the internet**: Finds skills on the internet, adds them after you have seen them, and updates them.
-- [ ] **Update official plugins**: Updates the plugins of an app from the list of its tools.
-- [ ] **Combine prompts**: Puts several saved prompts together into one.
-- [ ] **Sets with tools, skills and prompts** *(partly there)*: Saved sets hold settings and permission rules so far.
-- [ ] **Change connected tools of Codex and Grok** *(partly there)*: They are only shown so far, as their file also holds what the app trusts.
-- [ ] **Change the settings of Codex** *(partly there)*: They are only shown so far, for the same reason.
-
-### Waiting for something else
-
-Most of these wait for something outside OmniGraft, such as a certificate, a review or an official way into another app.
-
-- [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
-- [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
-- [ ] **Signed installer**: Windows then knows who made OmniGraft and warns less. So far the installer isn’t signed.
-- [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts. The code of the Kimi app shows that a data folder of its own also gives a copy its own sign-in, but that all copies share helper programs, two fixed ports, some folders and the links that open Kimi, and that one copy can stop the helper of another. A trial with two accounts has to show that both stay signed in through a restart and an update, that a sign-in by link reaches the right copy, and whose account the shared helpers use.
-- [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
-- [ ] **More for conversations of Kimi and Grok** *(partly there)*: Takes them to another PC, and copies those of Grok to another account. Grok writes the ID of a conversation into many files and can have it at xAI too, and in those of Kimi it isn’t certain which lines give rights that must not go along.
-- [ ] **Answer Kimi and Grok from here**: Answers a question or a permission and sends a message, once the apps have an official way into a session that is open. So far a second program is refused or would write to the same conversation, and a hook can only watch or would need a change in the app’s settings.
-- [ ] **Kimi’s own web page for the sign-in you already have**: The same for the account `default`. Kimi’s desktop app and editors use that sign-in too, and OmniGraft can’t tell yet whether one of them is open.
-- [ ] **Trust score of your address**: Shows beside your public address how services rate it, once there is a source that can be trusted with it.
-
-## 0.11: Switching the usual login
+## 0.18: Switching the usual login
 
 - [ ] **Switch the usual ChatGPT/Codex account**: One click, a name or the tray changes the account your normal Codex app and command are signed in to.
 - [ ] **Switch the usual Claude account**: Changes the account your normal Claude Code, or Claude Desktop, is signed in to.
@@ -963,7 +1075,7 @@ Most of these wait for something outside OmniGraft, such as a certificate, a rev
 - [ ] **Import accounts in bulk** *(partly there)*: Loads ready-made login packs that other tools made. A file that OmniGraft saved can already bring many accounts at once.
 - [ ] **Copy a login to a remote computer**: Sends the chosen account's login to servers you connect to.
 
-## 0.12: Sharing usage between accounts
+## 0.19: Sharing usage between accounts
 
 - [ ] **Account that has no app window** *(partly there)*: Signs in an account only for reading usage or lending it to others, with a login that lasts a year.
 - [ ] **Other accounts answer in the Claude app**: When one account nears its limit, other accounts you listed answer in the same Claude Code conversation.
@@ -985,7 +1097,7 @@ Most of these wait for something outside OmniGraft, such as a certificate, a rev
 - [ ] **Choose the account for the next conversation**: Picks once which account will answer the next new conversation in an open app.
 - [ ] **Continue a conversation on another account** *(partly there)*: Hands a running conversation to a different account, by hand or when a limit is reached. An old one of Claude or ChatGPT can already go on in another account.
 
-## 0.13: Subscriptions in other tools
+## 0.20: Subscriptions in other tools
 
 - [ ] **Share logins with other tools**: Hands your saved logins to other coding tools or proxies such as OpenCode, or keeps them in step.
 - [ ] **Chat on a subscription in another app**: Uses a signed-in Claude, ChatGPT or Antigravity plan to answer general chat in a different app.
@@ -997,120 +1109,22 @@ Most of these wait for something outside OmniGraft, such as a certificate, a rev
 - [ ] **Alternate route to ChatGPT**: Sends requests through a different, experimental ChatGPT path.
 - [ ] **Raise a built-in limit in Claude Desktop**: Changes a fixed length limit inside the Claude app, with a copy of the original to go back to.
 
-## About versions 0.14 to 0.19
+## 0.21: Waiting for something else
 
-These go beyond managing accounts, and several are as large as an app of their own. They come after everything above.
-Anything that opens the PC to the network, sends data out, reads private content or runs other people’s code will be off
-by default and say so first. OmniGraft stays without a server or statistics unless you turn such a feature on.
+These need something from outside OmniGraft, such as a certificate, a review, a partner, a server or an official way into another app.
 
-## 0.14: More services and deeper figures
-
-- [ ] **The services' own usage breakdowns**: Shows figures the service keeps, such as the weekly share per Claude product or lifetime Codex tokens.
-- [ ] **Reply speed**: Shows how fast replies came.
-- [ ] **Limits from the apps' own records or running app** *(partly there)*: Uses figures that Claude, ChatGPT or Antigravity saved on the PC, or asks the running Antigravity app, when the normal reading fails. Grok's limit is already read from its own records.
-- [ ] **Whether a plan renews**: Reads from the service whether a subscription renews and when.
-- [ ] **Accounts for other AI services**: Keep accounts for Copilot, Cursor, Kiro, Qoder, GitLab and similar services, including their sign-ins and regions.
-- [ ] **Limits of other AI apps**: Shows limits or use of Copilot, Cursor, Gemini, local models and many others.
-- [ ] **Figures from your own scripts**: Shows numbers that a script of yours returns beside the limits.
-- [ ] **Company, team and API spending**: Shows company spend against its cap, and API costs read with an administrator key.
-- [ ] **Team seat history**: Keeps a record of who holds the seats in a ChatGPT Team.
-- [ ] **Guessed limits and predicted resets**: Uses a limit the person guesses, or another website's guess about when Codex limits will be reset early.
-- [ ] **Daily check-ins and rewards**: Claims daily rewards from other AI services.
-- [ ] **Cost by helper agent, branch, task or tool** *(partly there)*: Splits cost by sub-agent, Git branch, pull request, kind of work or tool. The tokens of each helper agent are already shown in its conversation.
-- [ ] **Saving tips and model comparison**: Compares how well models work, lists waste and changes settings to save.
-- [ ] **Limits inside the official apps or an editor** *(partly there)*: Shows limits inside the Codex or Antigravity window, or in a code editor. The status line in the terminal and asking an assistant are already there.
-- [ ] **Search past work as a memory**: Builds a searchable memory of all past conversations, with topics and a map, and offers it to other assistants.
-- [ ] **Memory and processor use per session**: Shows how much of the PC each agent or account uses.
-- [ ] **Own limit on hours** *(partly there)*: Reminds you when the hours you set for yourself are used up. A monthly budget is already there.
-- [ ] **Balance checked against counted cost**: Compares how far a prepaid balance fell with the cost counted on this PC, and estimates the days left.
-- [ ] **Figures for monitoring systems**: Writes limits and tokens in the form that Prometheus and similar programs read.
-- [ ] **Images and videos of Grok**: Shows how much is left for images and videos.
-- [ ] **Save what Grok Bot keeps**: Exports the conversations and settings of Grok Bot.
-- [ ] **Move conversations between Kimi Work and Kimi Code**: Copies a conversation with its folder from one Kimi app to the other.
-
-## 0.15: Chatting and working with agents
-
-- [ ] **Chat with agents inside the app**: Runs Claude Code, Codex and other agents, or models by key, in the tool's own chat window.
-- [ ] **Better message box** *(partly there)*: Queues several messages, edits, quotes and branches them, and adds screenshots, commands and past prompts. Adding files, and taking back a message that waits for Codex, are already there.
-- [ ] **Choose model and thinking level per chat**: Picks which model answers a conversation and how long it thinks.
-- [ ] **Create and run your own agents**: Makes reusable agents with their own instructions and model, runs them and keeps a history.
-- [ ] **Let one agent hand work to another**: One agent gives part of its work to another, for example from Claude to Codex.
-- [ ] **Personal assistants that act on their own**: Long-lived helpers with a personality and memory that suggest, plan and check work.
-- [ ] **Task board for agents**: Turns work into cards that agents carry out, with scheduling, review and separate copies of the code.
-- [ ] **Agents that start after an event**: Runs prompts or ready-made agents when something happens.
-- [ ] **Built-in terminal**: Shows terminals inside the tool, side by side, with saved commands.
-- [ ] **Tabs and split views for conversations** *(partly there)*: Shows several conversations as tabs or side by side in one window, and opens them again at the next start. Windows of their own for pages and conversations, and the Ctrl+K command box, are already there.
-- [ ] **OpenClaw and Hermes files and memory**: Edits the workspace, memory and settings of the OpenClaw and Hermes assistants.
-- [ ] **AI assistant that installs and repairs tools**: An AI runs commands to install or fix tools on this PC or on a server.
-- [ ] **Answer Antigravity from outside the app**: Shows permissions and questions of sessions that OmniGraft started itself. Antigravity offers no way to do it for the others.
-- [ ] **Hold back new agents when quota is short**: Warns before an agent starts more helpers than the limit has room for.
-- [ ] **Check what an agent says it did**: Compares statements such as “the tests pass” with the commands that were really run.
-
-## 0.16: Files, Git and safe places to work
-
-- [ ] **File explorer, editor and previews**: Browses and edits project files, compares changes and previews documents inside the tool.
-- [ ] **Go back to an earlier state of the work**: Saves points in a session and restores files or the conversation to one of them.
-- [ ] **Git client**: Saves, sends, fetches and combines code versions from inside the tool.
-- [ ] **Separate copy of a project for each session**: Creates and removes extra working copies of a project (Git worktrees) so sessions do not disturb each other.
-- [ ] **Issues, pull requests and checks**: Shows and acts on GitHub, GitLab and similar work items, and can start agents from them.
-- [ ] **Built-in browser for agents**: Gives agents a browser you can watch, with pages beside the chat and a profile for each account.
-- [ ] **Let agents control the desktop**: Lets an agent see and use windows you share, with a button that stops it at once.
-- [ ] **Run the apps in a virtual machine**: Puts Claude and the other apps in a separate Linux computer inside your PC.
-- [ ] **Plugins for the tool itself**: Lets people add features to the tool with add-ons, scripts or companion apps.
-- [ ] **Temporary session**: Starts a session that leaves no login, history or files on this PC when it ends.
-- [ ] **Use an account only on a certain network**: Opens an account only while the network or VPN you chose is on.
-
-## 0.17: A gateway for other models and tools
-
-- [ ] **Local router between an app and its provider**: A small program on your PC passes requests on, so the provider can change without restarting the app.
-- [ ] **Several providers in one tool at once**: Shows models from many providers in one list and sends each to the right service.
-- [ ] **Same thinking level and instructions for every request**: Sets thinking effort, speed or extra instructions that are added to all requests.
-- [ ] **Images, voice and web search through a gateway**: Adds picture making, speech, image reading or web search for tools connected to the gateway.
-- [ ] **Translate, repair and shorten requests**: Converts requests between providers' formats, fixes common errors and trims long conversations.
-- [ ] **Hide personal data and secrets in requests**: Replaces names, keys and other private details before a request leaves your PC.
-- [ ] **Gateway address, port, limits and background running**: Sets where the gateway listens, whether the home network can reach it, its waiting times, and keeps it running.
-- [ ] **Connect other tools to the gateway, and undo it**: Changes the settings of tools such as Claude Code or Codex to use the gateway, and puts them back later.
-- [ ] **Gateway logs, statistics and alerts**: Records the requests passing through, with speed, cost, errors, export and clean-up.
-- [ ] **Show usage from someone's account hub**: Lists the accounts and limits held by a separate pooling program, without changing them.
-- [ ] **Access keys for people and programs**: Creates keys for using the gateway, with expiry, spending limits and allowed models.
-- [ ] **Download and run local AI models**: Finds, downloads and runs AI models on your own computer.
+- [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
+- [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
+- [ ] **Signed installer**: Windows then knows who made OmniGraft and warns less. So far the installer isn’t signed.
+- [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts. The code of the Kimi app shows that a data folder of its own also gives a copy its own sign-in, but that all copies share helper programs, two fixed ports, some folders and the links that open Kimi, and that one copy can stop the helper of another. A trial with two accounts has to show that both stay signed in through a restart and an update, that a sign-in by link reaches the right copy, and whose account the shared helpers use.
+- [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
+- [ ] **More for conversations of Kimi and Grok** *(partly there)*: Takes them to another PC, and copies those of Grok to another account. Grok writes the ID of a conversation into many files and can have it at xAI too, and in those of Kimi it isn’t certain which lines give rights that must not go along.
+- [ ] **Answer Kimi and Grok from here**: Answers a question or a permission and sends a message, once the apps have an official way into a session that is open. So far a second program is refused or would write to the same conversation, and a hook can only watch or would need a change in the app’s settings.
+- [ ] **Kimi’s own web page for the sign-in you already have**: The same for the account `default`. Kimi’s desktop app and editors use that sign-in too, and OmniGraft can’t tell yet whether one of them is open.
+- [ ] **Trust score of your address**: Shows beside your public address how services rate it, once there is a source that can be trusted with it.
 - [ ] **Resellers, relay directories and sponsor services**: Offers partner companies that resell AI access, or lists free models and relay services.
-- [ ] **Built-in proxy or VPN engine**: Installs a proxy program, imports server lists and controls which route traffic takes.
-- [ ] **Network card, private DNS and leak blocking**: Chooses the network adapter, protects name lookups and blocks traffic if the chosen route is down.
-- [ ] **Accept proxies with bad certificates**: Turns off the security check for a proxy you choose, after a warning that others could then read your logins.
-
-## 0.18: Phone, browser and servers
-
-- [ ] **Phone companion**: Follow running work on a phone, answer questions and approve actions. It builds on seeing usage on the phone and pairing devices from 0.9.
-- [ ] **View the app in a web browser**: Shows the dashboard as a local web page instead of a window.
-- [ ] **Use the app from a browser on another device**: Opens the interface in a browser on a phone or another computer in your home network.
-- [ ] **Reach your PC away from home**: Connects your phone or browser through a relay server or a private network such as Tailscale.
-- [ ] **Public internet address for the gateway**: Makes the local gateway reachable from anywhere through a Cloudflare tunnel.
-- [ ] **Conversations on other computers**: Shows sessions that run on a server or another computer over a secure connection.
-- [ ] **Work with several computers or servers in one window**: Switches the app between this PC, remote servers and hosted ones.
-- [ ] **Set up AI tools on a remote server**: Installs or runs the working environment on a Linux server over a secure connection.
-- [ ] **Run it as a server**: Installs the tool on a server or in Docker, without a desktop.
 - [ ] **Paid cloud that runs agents for you**: A monthly service keeps agents working while your computer is off.
-- [ ] **Password and address rules for the web page**: Protects the tool's web page with a password, a second code or a list of allowed addresses.
-- [ ] **Members, roles and shared credit**: Gives several people their own sign-in, rights and spending on one shared server.
-- [ ] **Agents in Telegram, WhatsApp and similar**: Sends results and permission questions to a chat app, where you can reply.
-- [ ] **Send work results to a team dashboard**: Shares what you did with an organisation's dashboard.
 - [ ] **Share usage with others**: Publishes figures on a leaderboard, badge, chat status or team page.
-- [ ] **Limits on small extra screens**: Shows limits on a Stream Deck, a small display or an old phone.
-
-## 0.19: Desktop extras
-
-- [ ] **Usage in the Mac notch or Linux bars**: Shows usage around a Mac camera notch, in Linux bars or in home automation.
-- [ ] **Animated desktop pet**: A small character lives on the desktop, changes clothes and reacts to work or the state of the PC.
-- [ ] **Focus timer and to-dos in the panel**: Adds a work timer and tasks from to-do apps beside the limits.
-- [ ] **Mail, messages, music and money**: Small panels for mail, WhatsApp, music, crypto balances and online services.
-- [ ] **Voice assistant, call notes and reading aloud**: Answers spoken requests, reads replies aloud, and records calls to write a summary.
-- [ ] **Dictation with another speech service**: Speech becomes text through a service you choose.
-- [ ] **Clipboard and screenshot history**: Keeps recent copied text and screenshots to use again.
-- [ ] **Password and two-step code vault**: Stores passwords, two-step codes and recovery details beside each account.
-- [ ] **Small games and translator**: Built-in games and a tool that translates or explains selected text.
-- [ ] **News and announcements**: Shows messages from the maker, AI news, model comparisons, model retirement dates or links to other apps' changes.
-- [ ] **Change the look or language of the official apps**: Alters the Codex or Antigravity app itself, such as its skin, or a language that it doesn't offer. Their own settings are planned in 0.7 and 0.9.
 - [ ] **Usage statistics sent to the maker, with a switch**: Sends anonymous statistics only if you turn it on. Off by default.
 
 ## Parked
