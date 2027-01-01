@@ -63,6 +63,36 @@ public sealed class HookFileCodexTests : IDisposable
         Assert.Equal((":permission_request:0:0", "sha256:b3d61c5407acfbf4310b03057d3ecaf7239de89b84c169427880df5ab7633584"), new HookText(bytes, "hooks.json", Instance, "fedcba9876543210", HookKind.Ask, true).Trusted);
     }
 
+    /// The same for the one about helper agents.
+    [Fact]
+    public void TheEntryForHelpersIsFrozenAndStandsBesideTheOther()
+    {
+        var bytes = HookText.With(null, "hooks.json", Program, Instance, "fedcba9876543210", HookKind.Hold, true).Bytes;
+        var handler = JsonDocument.Parse(bytes).RootElement.GetProperty("hooks").GetProperty("PreToolUse")[0];
+        Assert.Equal("^spawn_agent$", handler.GetProperty("matcher").GetString());
+        Assert.Equal("""{"type":"command","command":"& 'C:\\Some place\\cli\\omnigraft.exe' hook hold codex 0123456789abcdef fedcba9876543210","timeout":40,"statusMessage":"Looking in OmniGraft whether enough of the limits is left"}""",
+            JsonSerializer.Serialize(handler.GetProperty("hooks")[0], new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        var (place, hash) = new HookText(bytes, "hooks.json", Instance, "fedcba9876543210", HookKind.Hold, true).Trusted!.Value;
+        Assert.Equal(":pre_tool_use:0:0", place);
+        Assert.NotEqual(CodexConfig.HashOf("^spawn_agent$", "a", 40, "b"), CodexConfig.HashOf("^spawn_agent$", "a", 40, "b", "pre_tool_use"));
+
+        hook.Add(account);
+        var alone = Text;
+        hook.Add(account, HookKind.Hold);
+        Assert.Equal((HookState.On, HookState.On), (hook.Look(account).State, hook.Look(account, HookKind.Hold).State));
+        Config(Trust(Hash()));
+        Assert.Equal((HookTrust.Trusted, HookTrust.NeedsReview), (hook.Look(account).Trust, hook.Look(account, HookKind.Hold).Trust));
+        hook.Remove(account, HookKind.Hold);
+        Assert.Equal(alone, Text);
+        // The first made the file, and the last takes it away.
+        hook.Add(account, HookKind.Hold);
+        hook.Remove(account);
+        Assert.Equal(HookState.On, hook.Look(account, HookKind.Hold).State);
+        hook.Remove(account, HookKind.Hold);
+        Assert.False(File.Exists(Settings));
+        Assert.Empty(Kept);
+    }
+
     [Fact]
     public void TheHashIsTheOneThatCodexCounts()
     {

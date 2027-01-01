@@ -61,7 +61,7 @@ public sealed class McpControlTests : IDisposable
         // Only in a terminal.
         Assert.Contains("must be one of", await Refused("open_account", """{"app":"kimi","account":"moon"}"""));
         Assert.True(Tools.Single(t => t.Name == "close_account").Describe()["annotations"]!["destructiveHint"]!.GetValue<bool>());
-        Assert.All(Tools.Where(t => t.Name != "get_sessions"), t => Assert.False(t.Describe()["annotations"]!["readOnlyHint"]!.GetValue<bool>()));
+        Assert.All(Tools.Where(t => t.Name is not ("get_sessions" or "get_own_agents")), t => Assert.False(t.Describe()["annotations"]!["readOnlyHint"]!.GetValue<bool>()));
     }
 
     [Fact]
@@ -78,6 +78,38 @@ public sealed class McpControlTests : IDisposable
         answers = (1, "");
         Assert.Contains("couldn't be started", await Refused("ask_agent", Ask(root, "Hello")));
         Assert.Equal(2, ran.Count);
+    }
+
+    [Fact]
+    public async Task Files_are_changed_only_after_both_warnings_and_what_was_asked_is_noted()
+    {
+        Allow();
+        answers = (0, """{"done":true,"text":"Changed it"}""");
+        var ask = JsonSerializer.Serialize(new { app = "claude", account = "work", folder = root, prompt = "Fix it", may_change = "yes" });
+        Assert.Contains("doesn't allow", await Refused("ask_agent", ask));
+        Assert.Empty(ran);
+        Set("""{"ControlByPrograms":true,"ChangesByPrograms":true,"AcceptedRisks":["Control","Change"]}""");
+        await Do("ask_agent", ask);
+        Assert.Equal($"ask|claude|work|--folder|{root}|--edit|--minutes|10|--json", Assert.Single(ran).Command);
+        var noted = Assert.Single(new AskedWorks(root).Load());
+        Assert.Equal(("Fix it", true, PlannedEnd.Done, "Changed it"), (noted.Asked, noted.MayChange, noted.Ended, noted.Said));
+    }
+
+    [Fact]
+    public async Task An_own_agent_is_asked_with_its_role_and_an_assistant_is_not_shown()
+    {
+        Allow();
+        var home = store.Saved().Single(a => a.Name == "work");
+        var its = new OwnAgent(Guid.NewGuid(), "Tester", new(Figures.KeyOf(home), home.Created), root, "You only test.") { MayChange = true, Model = "small" };
+        new OwnAgents(root).Save([its, its with { Id = Guid.NewGuid(), Name = "Secretary", IsAssistant = true }]);
+        var shown = Assert.Single((await Do("get_own_agents")).GetProperty("agents").EnumerateArray());
+        Assert.Equal(("Tester", false), (shown.GetProperty("name").GetString(), shown.GetProperty("may_change").GetBoolean()));
+        answers = (0, """{"done":true,"text":"Fine"}""");
+        await Do("ask_own_agent", """{"agent":"tester","prompt":"Look at it"}""");
+        Assert.Equal($"ask|claude|work|--folder|{root}|--model|small|--minutes|10|--json", ran[0].Command);
+        Assert.Contains("You only test.", ran[0].Input);
+        Assert.EndsWith("Look at it", ran[0].Input);
+        Assert.Contains("no such agent", await Refused("ask_own_agent", """{"agent":"Secretary","prompt":"x"}"""));
     }
 
     [Fact]

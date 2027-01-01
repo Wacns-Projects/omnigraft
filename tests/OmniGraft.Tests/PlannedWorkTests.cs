@@ -15,15 +15,15 @@ public sealed class PlannedWorkTests
     public void Each_kind_of_repeat_finds_its_next_time()
     {
         var nine = new DateTime(2027, 1, 1, 9, 0, 0);
-        Assert.Equal(At(1, 9), Of(Repeats.Once, nine).After(At(1, 8), Berlin));
-        Assert.Null(Of(Repeats.Once, nine).After(At(1, 9), Berlin));
-        Assert.Equal(At(2, 9), Of(Repeats.Daily, nine).After(At(1, 10), Berlin));
-        Assert.Equal(At(4, 9), Of(Repeats.Workdays, nine).After(At(1, 10), Berlin));
-        Assert.Equal(At(8, 9), Of(Repeats.Weekly, nine).After(At(1, 9), Berlin));
+        Assert.Equal(At(1, 9), Of(Repeats.Once, nine).NextAfter(At(1, 8), Berlin));
+        Assert.Null(Of(Repeats.Once, nine).NextAfter(At(1, 9), Berlin));
+        Assert.Equal(At(2, 9), Of(Repeats.Daily, nine).NextAfter(At(1, 10), Berlin));
+        Assert.Equal(At(4, 9), Of(Repeats.Workdays, nine).NextAfter(At(1, 10), Berlin));
+        Assert.Equal(At(8, 9), Of(Repeats.Weekly, nine).NextAfter(At(1, 9), Berlin));
         // It doesn't begin before its first day.
-        Assert.Equal(At(1, 9), Of(Repeats.Daily, nine).After(At(1, 9).AddDays(-10), Berlin));
+        Assert.Equal(At(1, 9), Of(Repeats.Daily, nine).NextAfter(At(1, 9).AddDays(-10), Berlin));
         // On 28 March 2027 there is no half past two.
-        Assert.Equal(new DateTime(2027, 3, 28, 3, 30, 0), Of(Repeats.Daily, new(2027, 3, 1, 2, 30, 0)).After(At(27, 12, 3), Berlin)!.Value.DateTime);
+        Assert.Equal(new DateTime(2027, 3, 28, 3, 30, 0), Of(Repeats.Daily, new(2027, 3, 1, 2, 30, 0)).NextAfter(At(27, 12, 3), Berlin)!.Value.DateTime);
     }
 
     [Fact]

@@ -26,6 +26,8 @@ public sealed record HealthFinding(HealthLevel Level, string Title, string Meani
     public IReadOnlyList<string> Removable { get; init; } = [];
     /// The folders of its accounts can be closed to other Windows users.
     public bool CanClose { get; init; }
+    /// Whoever looks into it can come across a key or a login, so no assistant is asked about it.
+    public bool IsNearKeys { get; init; }
 }
 
 /// <summary>Findings are sorted, the most important first. Done is less than Total only when it was stopped.</summary>
@@ -335,7 +337,7 @@ public static class HealthCheck
         yield return new(HealthLevel.WorthKnowing, Phrase.Of("Other Windows users of this PC can read saved logins"),
             Phrase.Count(open.Count, $"The folder of 1 account is open to everybody who can sign in to this PC. Whoever copies the login can use the account.",
                 $"The folders of {MessageNumbers.Count(open.Count):count} accounts are open to everybody who can sign in to this PC. Whoever copies a login can use that account."),
-            new(HealthPlace.ByHand, "", Phrase.Of("Open OmniGraft, choose Settings > Help and about > Check now, and then Protect."))) { Accounts = open, CanClose = true };
+            new(HealthPlace.ByHand, "", Phrase.Of("Open OmniGraft, choose Settings > Help and about > Check now, and then Protect."))) { Accounts = open, CanClose = true, IsNearKeys = true };
     }
 
     internal static IEnumerable<HealthFinding> Space(HealthSources from)
@@ -366,7 +368,7 @@ public static class HealthCheck
         }
         var (hasClaude, leftOut) = (Uses(from, Provider.Claude), false);
         if (hasClaude) found.AddRange([.. InSettings(from, out leftOut), .. OfOrganisation(from)]);
-        if (found.Count > 0) return found;
+        if (found.Count > 0) return found.Select(f => f with { IsNearKeys = true });
         // Only what was looked at.
         var their = And(unused);
         var none = unused.Count == 0

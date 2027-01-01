@@ -174,6 +174,12 @@ internal static class DemoChats
             if (i is 1 or 3 && WasSplit(chat)) steps[^1] = steps[^1] with { After = "2" };
             Add(StepKind.Command, i % 2 == 0 ? @"src\cart.test.ts" : "git diff --stat", i % 2 == 0 ? "Read" : "Bash", $"r{i}");
             Add(StepKind.Result, i % 2 == 0 ? "test('takes a discount off once', () => { … })" : " src/cart.ts | 2 +-\n 1 file changed", "", $"r{i}");
+            if (i == 5)
+            {
+                Add(StepKind.Command, "npm test", "Bash", "t5");
+                Add(StepKind.Result, "161 passed", "", "t5");
+                Add(StepKind.Reply, "All 161 tests pass, and the changes are committed.");
+            }
             Add(StepKind.Reply, i % 2 == 0 ? "Done. The new test uses 10% and a voucher of 5.00 together." : "Done. Amounts are rounded at the very end, so that small differences don’t add up.");
             if (i == 2) Add(StepKind.Note, "The cart took the discount off twice. That is fixed, with a test. Still open: rounding.", "Shortened here");
         }

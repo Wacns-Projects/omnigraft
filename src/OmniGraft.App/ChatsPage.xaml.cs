@@ -23,6 +23,8 @@ internal partial class ChatsPage : AppPage
 
     /// Shows a conversation. With a place, it was found there by these words; otherwise they are empty.
     public Action<Chat, string, StepPlace?> OpenChat { get; init; } = (_, _, _) => { };
+    public Action StartChat { get; init; } = () => { };
+    private void StartNew(object sender, RoutedEventArgs e) => StartChat();
 
     public ChatsPage(ChatsModel model)
     {
@@ -83,6 +85,7 @@ internal partial class ChatsPage : AppPage
         TitleRow.Margin = isShort ? new(24, 8, 24, 6) : new(24, 18, 24, 14);
         TitleText.FontSize = isTiny ? 18 : 24;
         ImportArrow.Visibility = isTiny ? Visibility.Collapsed : Visibility.Visible;
+        NewWord.Visibility = width < 760 ? Visibility.Collapsed : Visibility.Visible;
         Footer.Padding = isShort ? new(24, 6, 24, 6) : new(24, 12, 24, 12);
         // The search gets a line of its own. With hardly any height it takes the place of the title, which the menu shows too.
         var isAlone = IsNarrow && isShort && !isTiny;

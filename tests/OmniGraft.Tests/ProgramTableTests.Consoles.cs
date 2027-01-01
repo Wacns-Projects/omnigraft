@@ -78,7 +78,7 @@ public sealed partial class ProgramTableTests
     [Fact]
     public void Only_a_program_that_no_window_and_no_tab_shows_is_unseen()
     {
-        using var consoles = new ConsoleHelper(Path.Combine(AppContext.BaseDirectory, "omnigraft.exe"));
+        using var consoles = new ConsoleHelper(Path.Combine(AppContext.BaseDirectory, "omnigraft.exe")) { Patience = TimeSpan.FromSeconds(20) };
         var its = new ProgramTable(consoles);
         const string line = "ping -n 60 127.0.0.1";
         using var hidden = Start("ping", "-n", "60", "127.0.0.1");

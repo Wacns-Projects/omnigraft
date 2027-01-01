@@ -90,6 +90,7 @@
                   <TextBox Text="{Binding InstallLine, Mode=OneTime}" Style="{StaticResource Line}" AutomationProperties.Name="{Binding InstallSpoken}" />
                   <WrapPanel Margin="0,4,0,0">
                     <Button x:Name="InstallButton" Content="{local:Said Install…}" Click="Install" IsEnabled="{Binding IsFree}" Margin="0,2,8,2" AutomationProperties.Name="{Binding InstallButtonSpoken}" />
+                    <Button x:Name="AskButton" Content="{local:Said 'Ask an assistant…'}" Click="Ask" IsEnabled="{Binding IsFree}" Margin="0,2,8,2" AutomationProperties.Name="{Binding AskSpoken}" />
                     <Button x:Name="CopyInstall" Content="{local:Said Copy, 'a button'}" Click="CopyInstallLine" Margin="0,2,8,2" AutomationProperties.Name="{Binding CopyInstallSpoken}" />
                     <Button x:Name="PageButton" Content="{local:Said 'Open its page'}" Click="ShowPage" Margin="0,2,12,2" AutomationProperties.Name="{Binding PageSpoken}" />
                     <TextBlock x:Name="InstallAnswer" Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" />

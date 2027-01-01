@@ -18,11 +18,12 @@
                 <TextBlock Text="{Binding Beside}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Beside, Converter={StaticResource HasText}}" />
                 <TextBlock Text="{Binding About}" Style="{StaticResource Quiet}" Margin="0,2,0,0" Visibility="{Binding About, Converter={StaticResource HasText}}" />
               </StackPanel>
-              <WrapPanel VerticalAlignment="Center">
-                <Button Content="{local:Said Remove…}" Click="Remove" MinWidth="104" Margin="0,0,8,4" Visibility="{Binding CanRemove, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RemoveSpoken}" />
-                <Button Content="{local:Said Protect…}" Click="Protect" MinWidth="104" Visibility="{Binding CanClose, Converter={StaticResource Shown}}" />
-                <Button Content="{Binding Button}" Click="Go" MinWidth="104" Visibility="{Binding HasButton, Converter={StaticResource Shown}}"
+              <WrapPanel VerticalAlignment="Center" Margin="0,0,-8,0">
+                <Button Content="{local:Said Remove…}" Click="Remove" MinWidth="104" Margin="0,2,8,2" Visibility="{Binding CanRemove, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RemoveSpoken}" />
+                <Button Content="{local:Said Protect…}" Click="Protect" MinWidth="104" Margin="0,2,8,2" Visibility="{Binding CanClose, Converter={StaticResource Shown}}" />
+                <Button Content="{Binding Button}" Click="Go" MinWidth="104" Margin="0,2,8,2" Visibility="{Binding HasButton, Converter={StaticResource Shown}}"
                         AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding Help}" />
+                <Button Content="{local:Said 'Ask an assistant…'}" Click="Ask" MinWidth="104" Margin="0,2,8,2" Visibility="{Binding CanAsk, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding AskSpoken}" />
               </WrapPanel>
             </local:BesideOrBelow>
             <TextBlock x:Name="LineAnswer" Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />

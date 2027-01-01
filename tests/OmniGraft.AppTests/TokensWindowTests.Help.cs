@@ -234,7 +234,7 @@ public sealed partial class TokensWindowTests
     public void The_credits_name_everything_that_the_notices_do()
     {
         var parts = LegalText.Credits();
-        Assert.Equal(["Claude Graft", "Codex Account Switcher", "Velopack", "ZstdSharp and Zstandard", "Microsoft Edge WebView2", "Whisper.net and whisper.cpp", "Microsoft Visual C++ Runtime", ".NET", "NuGet packages"], parts.Where(p => p.Part == LegalPart.Heading).Select(p => p.Text));
+        Assert.Equal(["Claude Graft", "Codex Account Switcher", "Velopack", "ZstdSharp and Zstandard", "Microsoft Edge WebView2", "xterm.js", "Whisper.net and whisper.cpp", "Microsoft Visual C++ Runtime", ".NET", "NuGet packages"], parts.Where(p => p.Part == LegalPart.Heading).Select(p => p.Text));
         Assert.Contains((LegalPart.Terms, "Copyright (c) 2026 Aaditya Vitthal More"), parts);
         Assert.Contains(parts, p => p.Part == LegalPart.Item && p.Text.StartsWith("Velopack, version "));
         Assert.DoesNotContain(parts, p => p.Text.Contains("```") || p.Text.Contains('|') || p.Text.Contains("]("));

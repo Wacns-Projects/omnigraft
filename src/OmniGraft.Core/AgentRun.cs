@@ -29,7 +29,25 @@ public static class AgentRun
     /// The others have to be given it with their start.
     internal static bool ReadsPrompt(Provider app) => app is Provider.Claude or Provider.ChatGpt;
 
-    internal static IReadOnlyList<string> Arguments(Provider app, string prompt, bool mayChange) => app switch
+    /// The model and how much it thinks, where the command has options for them.
+    public sealed record With(string Model = "", string Thinking = "");
+    private static bool IsName(string name) => name.Length is > 0 and <= 200 && char.IsAsciiLetterOrDigit(name[0]) && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or '/' or ':' or '[' or ']');
+    public static bool HasModel(Provider app) => app != Provider.Antigravity;
+    public static bool HasThinking(Provider app) => app is Provider.Claude or Provider.ChatGpt or Provider.Grok;
+
+    internal static IReadOnlyList<string> Arguments(Provider app, string prompt, bool mayChange, With? with = null)
+    {
+        var all = Arguments(app, prompt, mayChange);
+        if (with is null) return all;
+        if (with.Model.Length > 0 && !IsName(with.Model) || with.Thinking.Length > 0 && !IsName(with.Thinking)) throw new GraftException(Phrase.Of("The name of the model has signs in it that can’t be sent."));
+        var more = new List<string>();
+        if (with.Model.Length > 0 && HasModel(app)) more.AddRange(["--model", with.Model]);
+        if (with.Thinking.Length > 0 && HasThinking(app)) more.AddRange(app == Provider.ChatGpt ? ["--config", $"model_reasoning_effort={with.Thinking}"] : ["--effort", with.Thinking]);
+        // After “exec” for Codex, whose last word says where the prompt is.
+        return app == Provider.ChatGpt ? [all[0], .. more, .. all.Skip(1)] : [.. more, .. all];
+    }
+
+    private static IReadOnlyList<string> Arguments(Provider app, string prompt, bool mayChange) => app switch
     {
         // What would need a permission is refused then, as nobody is there to give it. What the person allowed for good, or the folder brings along, counts without a question, so only what reads is there at all.
         Provider.Claude => ["--print", "--output-format", "json", "--permission-mode", .. mayChange ? new[] { "acceptEdits" } : ["default", "--tools", "Read,Glob,Grep", "--strict-mcp-config", "--setting-sources", "user"]],
@@ -43,7 +61,7 @@ public static class AgentRun
     };
 
     /// <param name="starts">The service of the account goes along with it.</param>
-    public static async Task<AgentAnswer> RunAsync(Account account, string prompt, string folder, bool mayChange, AccountStarts starts, TimeSpan timeout, CancellationToken cancel, string? service = null)
+    public static async Task<AgentAnswer> RunAsync(Account account, string prompt, string folder, bool mayChange, AccountStarts starts, TimeSpan timeout, CancellationToken cancel, string? service = null, With? with = null)
     {
         account.RefuseIfOnlyRead();
         if (Environment.GetEnvironmentVariable(McpControl.Asked) is { Length: > 0 }) throw new GraftException(Phrase.Of("An agent that was asked by OmniGraft can’t ask others."));
@@ -51,14 +69,14 @@ public static class AgentRun
         if (StartFolder.Problem(folder) is { } wrong) throw new GraftException(wrong);
         var exe = Apps.Cli(account.Provider);
         // What stands between quotation marks there can still be read as a command by Windows' old command line.
-        if (!ReadsPrompt(account.Provider) && Path.GetExtension(exe).ToLowerInvariant() is ".cmd" or ".bat")
+        if (!ReadsPrompt(account.Provider) && !ToolHelp.TakesPrompt(exe))
             throw new GraftException(Phrase.Of($"{Path.GetFileName(exe)} is a script, which can’t be given a prompt safely. Install {Providers.Label(account.Provider)}’s command as a program."));
         var store = new AccountStore(AccountStore.DefaultRoot);
         Launcher.Prepare(account, store);
         ChatShares.BeforeOpening(store, account);
         SetupShare.BeforeOpening(store, account);
         using var login = LoginUse.Share(account);
-        var start = Launcher.StartInfo(LocalProxy.With(Launcher.TerminalPlan(account, exe, Arguments(account.Provider, prompt, mayChange), starts, _ => { }, service, folder), account, starts));
+        var start = Launcher.StartInfo(LocalProxy.With(Launcher.TerminalPlan(account, exe, Arguments(account.Provider, prompt, mayChange, with), starts, _ => { }, service, folder), account, starts));
         store.RefuseToOpen(account);
         start.WorkingDirectory = folder;
         start.Environment[McpControl.Asked] = "1";

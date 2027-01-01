@@ -122,6 +122,23 @@ public sealed class HookFileTests : IDisposable
         Assert.Empty(Kept);
     }
 
+    [Theory]
+    [InlineData(HookKind.Ask, HookKind.Say, HookKind.Hold)]
+    [InlineData(HookKind.Hold, HookKind.Ask, HookKind.Say)]
+    [InlineData(HookKind.Say, HookKind.Hold, HookKind.Ask)]
+    [InlineData(HookKind.Hold, HookKind.Say, HookKind.Ask)]
+    public void ThreeKindsOfEntriesLeaveNothingBehind(HookKind first, HookKind second, HookKind third)
+    {
+        foreach (var text in new[] { null, "{\n  \"model\": \"x\"\n}\n", "{\"hooks\": { }}" })
+        {
+            if (text is null) File.Delete(Settings); else Save(text);
+            foreach (var kind in Enum.GetValues<HookKind>()) hook.Add(account, kind);
+            Assert.All(Enum.GetValues<HookKind>(), k => Assert.Equal(HookState.On, hook.Look(account, k).State));
+            foreach (var kind in new[] { first, second, third }) hook.Remove(account, kind);
+            Assert.Equal(text, File.Exists(Settings) ? File.ReadAllText(Settings) : null);
+        }
+    }
+
     [Fact]
     public void TheEntryForMessagesStaysBesideTheSession()
     {

@@ -54,6 +54,11 @@ internal partial class ToolsPage : AppPage
         FilterButton.Visibility = IsNarrow || isShort ? Visibility.Visible : Visibility.Collapsed;
         AccountPart.Visibility = KindPart.Visibility = IsNarrow && FilterButton.IsChecked != true && !model.IsFiltered ? Visibility.Collapsed : Visibility.Visible;
         Boxes.Visibility = isShort && FilterButton.IsChecked != true && !model.IsFiltered && model.Search.Length == 0 && model.HasSelected && !SearchBox.IsKeyboardFocusWithin ? Visibility.Collapsed : Visibility.Visible;
+        // In a low window the list needs the room, and the menu of Add has it instead.
+        OthersPart.Visibility = model.HasOthers && (!isShort && (!IsNarrow || height >= 600) || FilterButton.IsChecked == true) ? Visibility.Visible : Visibility.Collapsed;
+        OthersText.Visibility = IsNarrow ? Visibility.Collapsed : Visibility.Visible;
+        OthersButton.Content = IsNarrow ? model.OthersButton : Phrase.Of("Their _files and memory…");
+        DockPanel.SetDock(OthersButton, IsNarrow ? Dock.Left : Dock.Right);
         SearchBox.Width = Math.Clamp(width - 100, 90, 190);
         (Header.Margin, TitleText.FontSize) = isShort ? (new Thickness(24, 8, 24, 6), 18) : (new Thickness(24, 18, 24, 14), 24);
         // Under the title when they don't fit beside it.
@@ -144,8 +149,13 @@ internal partial class ToolsPage : AppPage
         Item(Phrase.Of("Several _commands as one…"), () => new CombineDialog(Host, model), model.Combiners.Count > 0);
         menu.Items.Add(new Separator());
         Item(Phrase.Of("Sa_ved sets…"), () => new ToolSetsDialog(Host, model));
+        if (!model.HasOthers || OthersPart.Visibility == Visibility.Visible) return menu;
+        var others = new MenuItem { Header = Phrase.Of("_Files and memory of other assistants…") };
+        others.Click += ShowOthers;
+        menu.Items.Add(others);
         return menu;
     }
+    private void ShowOthers(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) OpenDialog(new AssistantFilesDialog(Host, model.Main)); }
     private void CopyMissing(object sender, RoutedEventArgs e)
     {
         var sources = model.CopySources;

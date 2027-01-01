@@ -18,7 +18,7 @@ internal partial class MainWindow
     /// The one rule for all that a restart could lose here: null for text that isn't saved, a message that a new start wouldn't say again, another window of ours, and for a page that says so.
     private Dictionary<string, LeftPage>? PagesNow()
     {
-        if (outs.Count > 0 || readers.Count > 0 || TypedText.IsIn(this) || OnlyHere.In(this).Any()) return null;
+        if (outs.Count > 0 || readers.Count > 0 || live is not null || crew is not null || TypedText.IsIn(this) || OnlyHere.In(this).Any()) return null;
         var all = new Dictionary<string, LeftPage>(left);
         foreach (var (place, page) in pages)
         {

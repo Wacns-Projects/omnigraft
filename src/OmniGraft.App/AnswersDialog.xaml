@@ -38,9 +38,12 @@
             <TextBlock Text="Writing to sessions" Style="{StaticResource Part}" Margin="0" />
             <TextBlock TextWrapping="Wrap"
                        Text="You can also write to sessions that are open in a terminal, under Agents. Claude is told that such a message comes from another session." />
+            <TextBlock Text="Helper agents" Style="{StaticResource Part}" />
+            <TextBlock TextWrapping="Wrap"
+                       Text="While a limit is below the level you chose in Settings, you can be asked before an agent starts a helper, which uses up the same limits. Without an answer in 30 seconds, the helper starts." />
             <TextBlock Text="What is changed" Style="{StaticResource Part}" />
             <TextBlock TextWrapping="Wrap"
-                       Text="For each of the two, OmniGraft adds one entry (a hook) to the settings file of the account, and changes nothing else in it. Turning it off takes the entry out again. Claude Code still asks in its own window too, also while OmniGraft is closed." />
+                       Text="For each of the three, OmniGraft adds one entry (a hook) to the settings file of the account, and changes nothing else in it. Turning it off takes the entry out again. Claude Code still asks in its own window too, also while OmniGraft is closed." />
             <TextBlock Text="Which sessions" Style="{StaticResource Part}" />
             <TextBlock TextWrapping="Wrap" Text="Turning this on is for sessions that begin afterwards. To write to one that is open already, or was open while OmniGraft updated itself, close it and resume it first. You aren’t asked here while you use the window of the session." />
           </StackPanel>
@@ -53,10 +56,10 @@
         <Expander x:Name="CodexMore" Header="How it works, and what it changes" Margin="0,12,0,0" AutomationProperties.Name="How it works with Codex, and what it changes">
           <StackPanel>
             <TextBlock Text="What is asked here" Style="{StaticResource Part}" Margin="0" />
-            <TextBlock TextWrapping="Wrap" Text="Its questions, plans, network access and other tools can only be answered in Codex." />
+            <TextBlock TextWrapping="Wrap" Text="Its questions, plans, network access and other tools can only be answered in Codex. While a limit is low, you can also be asked before it starts a helper agent, and without an answer in 30 seconds that one starts." />
             <TextBlock Text="What is changed" Style="{StaticResource Part}" />
             <TextBlock TextWrapping="Wrap"
-                       Text="OmniGraft adds one entry to the file hooks.json of the account, and changes nothing else in it. Codex skips the entry until you trust it there, and OmniGraft never does that for you. Turning it off takes the entry out again." />
+                       Text="For each of the two, OmniGraft adds one entry to the file hooks.json of the account, and changes nothing else in it. Codex skips the entry until you trust it there, and OmniGraft never does that for you. Turning it off takes the entry out again." />
             <TextBlock Text="Which sessions" Style="{StaticResource Part}" />
             <TextBlock TextWrapping="Wrap" Text="This is only for sessions that a terminal shows, not for the ChatGPT app. You aren’t asked here while you use the window of the session, or when an automatic reviewer decides in it." />
           </StackPanel>

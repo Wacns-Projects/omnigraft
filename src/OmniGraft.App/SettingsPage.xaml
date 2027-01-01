@@ -481,6 +481,16 @@
                          Note="Allow or deny what Claude Code and Codex ask for in a window of OmniGraft, and send messages to sessions of Claude Code. Off until you turn it on for an account.">
               <Button x:Name="AnswersButton" Content="Choose accounts…" Click="ShowAnswers" AutomationProperties.Name="Choose accounts to answer agents here" />
             </local:SettingLine>
+            <local:SettingLine Text="Ask before an agent starts helpers" Words="quota limit subagent hold back task"
+                         Note="When less than this is left of a limit of its account, by the last known figures. Turn it on for the account too, under “Choose accounts…”. Without an answer in 30 seconds, the helper starts.">
+              <ComboBox x:Name="HoldChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding HoldAgentsBelow}">
+                <ComboBoxItem Content="Never"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 10% left"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 20% left"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 30% left"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 50% left"><ComboBoxItem.Tag><sys:Int32>50</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Asking about your usage">
             <local:SettingLine Text="Let Claude or Codex look up your usage"

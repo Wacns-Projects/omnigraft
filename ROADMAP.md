@@ -111,8 +111,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.8.1 | Early parts of 0.9, and one lasting download link | Done |
 | 0.9 | Tools, providers and remote access | Done |
 | 0.10 | Fuller sets and deeper figures | Done |
-| 0.11 | Chatting and working with agents | 15 |
-| 0.12 | Files, Git and safe places to work | 9 |
+| 0.11 | Chatting and working with agents | Done |
+| 0.12 | Files, Git and safe places to work | 10 |
 | 0.13 | A gateway for other models and tools | 15 |
 | 0.14 | Phone, browser and servers | 14 |
 | 0.15 | Desktop extras | 12 |
@@ -121,7 +121,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.18 | Switching the usual login | 11 |
 | 0.19 | Sharing usage between accounts | 19 |
 | 0.20 | Subscriptions in other tools | 9 |
-| 0.21 | Waiting for something else | 15 |
+| 0.21 | Waiting for something else | 17 |
 | – | Parked | 8 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
@@ -947,21 +947,32 @@ statistics unless you turn such a feature on.
 
 ## 0.11: Chatting and working with agents
 
-- [ ] **Chat with agents inside the app**: Runs Claude Code, Codex and other agents, or models by key, in the tool's own chat window.
-- [ ] **Better message box** *(partly there)*: Queues several messages, edits, quotes and branches them, and adds screenshots, commands and past prompts. Adding files, and taking back a message that waits for Codex, are already there.
-- [ ] **Choose model and thinking level per chat**: Picks which model answers a conversation and how long it thinks.
-- [ ] **Create and run your own agents**: Makes reusable agents with their own instructions and model, runs them and keeps a history.
-- [ ] **Let one agent hand work to another**: One agent gives part of its work to another, for example from Claude to Codex.
-- [ ] **Personal assistants that act on their own**: Long-lived helpers with a personality and memory that suggest, plan and check work.
-- [ ] **Task board for agents**: Turns work into cards that agents carry out, with scheduling, review and separate copies of the code.
-- [ ] **Agents that start after an event**: Runs prompts or ready-made agents when something happens.
-- [ ] **Built-in terminal**: Shows terminals inside the tool, side by side, with saved commands.
-- [ ] **Tabs and split views for conversations** *(partly there)*: Shows several conversations as tabs or side by side in one window, and opens them again at the next start. Windows of their own for pages and conversations, and the Ctrl+K command box, are already there.
-- [ ] **OpenClaw and Hermes files and memory**: Edits the workspace, memory and settings of the OpenClaw and Hermes assistants.
-- [ ] **AI assistant that installs and repairs tools**: An AI runs commands to install or fix tools on this PC or on a server.
-- [ ] **Answer Antigravity from outside the app**: Shows permissions and questions of sessions that OmniGraft started itself. Antigravity offers no way to do it for the others.
-- [ ] **Hold back new agents when quota is short**: Warns before an agent starts more helpers than the limit has room for.
-- [ ] **Check what an agent says it did**: Compares statements such as “the tests pass” with the commands that were really run.
+### Chats
+
+- [x] **Chat with agents inside the app**: Runs Claude Code, Codex, Kimi, Grok and Antigravity in OmniGraft’s own chat window, through their own commands and with the sign-in of the account.
+- [x] **Better message box**: Queues several messages that you can change or move, quotes an answer, goes on in a copy, and adds pictures, commands and past prompts.
+- [x] **Choose model and thinking level per chat**: Picks which model answers a conversation and how long it thinks, as far as the app’s command offers it.
+- [x] **Tabs and split views for conversations**: Shows several chats as tabs or two side by side in one window, and opens them again at the next start.
+- [x] **Answer Antigravity from outside the app**: Shows permissions and questions of sessions that OmniGraft started itself. Antigravity offers no way to do it for the others.
+
+### Your own agents
+
+- [x] **Create and run your own agents**: Makes reusable agents with their own instructions and model, runs them and keeps a history.
+- [x] **Let one agent hand work to another**: A connected assistant can give work to your own agents and to agents of other accounts, and everything is listed.
+- [x] **Personal assistants**: Long-lived helpers with a role and a memory you can read. They suggest what to remember or do next, and nothing happens before you agree.
+- [x] **Task board for agents**: Turns work into cards that agents carry out, with review and a separate copy of the code for each.
+- [x] **Agents that start after an event**: Runs a planned task after a session is finished, when a limit is full again, or after a file changed.
+
+### Terminals, files and help
+
+- [x] **Built-in terminal**: Shows terminals inside OmniGraft, in tabs or two side by side, with saved commands.
+- [x] **OpenClaw and Hermes files and memory**: Shows and edits the instructions, memory and skills of these two assistants, if they are on the PC.
+- [x] **AI assistant that installs and repairs tools**: Asks Claude Code, Codex, Antigravity or Grok in a terminal about a finding of the health check or a missing command, on this PC or on a server. It asks before it changes anything.
+
+### Keeping an eye on agents
+
+- [x] **Hold back new agents when quota is short**: Asks you before an agent of Claude Code or Codex starts a helper while less of a limit is left than you chose.
+- [x] **Check what an agent says it did**: Compares statements such as “the tests pass” with the commands that were really run.
 
 ## 0.12: Files, Git and safe places to work
 
@@ -974,6 +985,7 @@ statistics unless you turn such a feature on.
 - [ ] **Let agents control the desktop**: Lets an agent see and use windows you share, with a button that stops it at once.
 - [ ] **Run the apps in a virtual machine**: Puts Claude and the other apps in a separate Linux computer inside your PC.
 - [ ] **Plugins for the tool itself**: Lets people add features to the tool with add-ons, scripts or companion apps.
+- [ ] **More files of OpenClaw and Hermes** *(partly there)*: Makes files that aren’t there yet, edits their settings, and shows the folders of several OpenClaw agents.
 
 ## 0.13: A gateway for other models and tools
 
@@ -1122,6 +1134,8 @@ These need something from outside OmniGraft, such as a certificate, a review, a 
 - [ ] **More for conversations of Kimi and Grok** *(partly there)*: Takes them to another PC, and copies those of Grok to another account. Grok writes the ID of a conversation into many files and can have it at xAI too, and in those of Kimi it isn’t certain which lines give rights that must not go along.
 - [ ] **Answer Kimi and Grok from here**: Answers a question or a permission and sends a message, once the apps have an official way into a session that is open. So far a second program is refused or would write to the same conversation, and a hook can only watch or would need a change in the app’s settings.
 - [ ] **Kimi’s own web page for the sign-in you already have**: The same for the account `default`. Kimi’s desktop app and editors use that sign-in too, and OmniGraft can’t tell yet whether one of them is open.
+- [ ] **Hold back helpers of Antigravity, Kimi and Grok**: Asks before they start helper agents on a low limit, once their makers say how another program can do it.
+- [ ] **Kimi as the assistant that repairs tools**: Once Kimi Code can be told to ask before each change.
 - [ ] **Trust score of your address**: Shows beside your public address how services rate it, once there is a source that can be trusted with it.
 - [ ] **Predicted resets**: Shows a guess about when Codex limits will be reset early, once there is a public source for it that can be trusted. OpenAI gives no dates.
 - [ ] **Cost by kind of work**: Splits cost by planning, writing, testing and the like, once the records of the apps tell it.

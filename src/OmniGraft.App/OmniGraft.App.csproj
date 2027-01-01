@@ -18,6 +18,8 @@
     <Using Remove="System.Drawing" />
     <Using Include="System.IO" />
     <Resource Include="Assets\OmniGraft.ico" />
+    <!-- Draws the terminals. WebView2 reads it from the folder of the program. What is in lib is described in THIRD-PARTY-NOTICES.md. -->
+    <Content Include="TerminalPage\**" CopyToOutputDirectory="PreserveNewest" />
     <!-- Shown as "What's new". -->
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />

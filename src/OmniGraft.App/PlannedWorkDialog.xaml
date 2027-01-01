@@ -35,13 +35,27 @@
           </local:SettingLine>
         </local:SettingCard>
         <local:SettingCard Heading="When">
-          <local:SettingLine Text="_Repeat" Control="{Binding ElementName=RepeatChoice}">
+          <local:SettingLine Text="_Begins" Control="{Binding ElementName=StartChoice}">
+            <ComboBox x:Name="StartChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="StartChosen" />
+          </local:SettingLine>
+          <local:SettingLine x:Name="WhatLine" Text="_Watch" Control="{Binding ElementName=WhatBox}">
+            <local:SettingLine.Below>
+              <DockPanel Margin="0,6,0,0">
+                <Button DockPanel.Dock="Right" Content="Ch_oose…" Click="ChooseWhat" Margin="8,0,0,0" AutomationProperties.Name="Choose what to watch" />
+                <TextBox x:Name="WhatBox" MaxLength="1000" AutomationProperties.Name="Watch" />
+              </DockPanel>
+            </local:SettingLine.Below>
+          </local:SettingLine>
+          <local:SettingLine x:Name="MostLine" Text="At _most each day" Note="And never twice in a quarter of an hour" Control="{Binding ElementName=MostChoice}">
+            <ComboBox x:Name="MostChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedValuePath="Key" />
+          </local:SettingLine>
+          <local:SettingLine x:Name="RepeatLine" Text="_Repeat" Control="{Binding ElementName=RepeatChoice}">
             <ComboBox x:Name="RepeatChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedValuePath="Key" />
           </local:SettingLine>
-          <local:SettingLine Text="First _day" Control="{Binding ElementName=DayPicker}">
+          <local:SettingLine x:Name="DayLine" Text="First _day" Control="{Binding ElementName=DayPicker}">
             <DatePicker x:Name="DayPicker" MinWidth="140" AutomationProperties.Name="First day" />
           </local:SettingLine>
-          <local:SettingLine Text="T_ime" local:Languages.About="time of day" Control="{Binding ElementName=TimeBox}">
+          <local:SettingLine x:Name="TimeLine" Text="T_ime" local:Languages.About="time of day" Control="{Binding ElementName=TimeBox}">
             <TextBox x:Name="TimeBox" MaxLength="12" MinWidth="90" />
           </local:SettingLine>
           <local:SettingLine Text="_Stop after" Note="Ends an agent that isn’t done by then" Control="{Binding ElementName=MinutesChoice}">

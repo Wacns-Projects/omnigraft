@@ -188,7 +188,7 @@ letters, digits, `-` and `_`.
 | `omnigraft mcp --setup` | Shows how Claude or Codex can look up your limits, tokens and costs when you ask them, and control OmniGraft if you allow it |
 | `omnigraft service` | Shows the API services you added. `omnigraft service claude work openrouter` lets the command of an account use one instead of its sign-in, and `--off` goes back |
 | `omnigraft with <service> <app> [<name>]` | The same as `run`, with that service for this one session |
-| `omnigraft ask claude work --text "…"` | Gives the agent of an account one prompt without a window and prints its answer. It only reads, unless you add `--edit`. Add `--json` for other programs |
+| `omnigraft ask claude work --text "…"` | Gives the agent of an account one prompt without a window and prints its answer. It only reads, unless you add `--edit`. `--model` and `--thinking` choose how it answers. Add `--json` for other programs |
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
 | `omnigraft metrics` | Prints limits and token counts in the form that Prometheus and similar programs read |
@@ -323,7 +323,13 @@ letters, digits, `-` and `_`.
 - Be told when one waits or finishes, or does something you want to know of, such as opening a file with keys.
 - Allow, deny or answer what Claude Code asks in a small window, without going to its own. Off until you turn it on.
 - Send a message to a session of Codex or Claude Code that is open in a terminal. Drop a file on the session to hand it over. For Claude Code all of this is off until you turn it on.
-- Give an agent a prompt at a time you choose, once or repeatedly.
+- Chat with Claude Code, Codex, Kimi, Grok or Antigravity in OmniGraft itself, in tabs or two side by side.
+- See whether the commands of an agent show what it says it did, and be asked before it starts helpers on a low limit.
+- Work in terminals inside OmniGraft, in tabs or two side by side, with saved commands.
+- Let an assistant look into a problem or a missing command, in a terminal where it asks before changes.
+- Read and change the instructions and memory of OpenClaw and Hermes.
+- Make agents of your own with a role, and a board with tasks for them. Each can work in a copy of the project.
+- Give an agent a prompt at a time you choose, once or repeatedly, or after something happens.
 - Keep the PC awake while they work.
 
 **Dictation** (new, off until you turn it on)

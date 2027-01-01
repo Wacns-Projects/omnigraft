@@ -59,9 +59,9 @@ internal sealed class CodexConfig
     private static Dictionary<string, object>? Table(Dictionary<string, object>? from, string name) => from?.GetValueOrDefault(name) as Dictionary<string, object>;
 
     /// As Codex 0.163 does it: over JSON without spaces, with its names in order. Any other text means another one, and that the person has to trust it again.
-    public static string HashOf(string matcher, string command, int timeout, string message)
+    public static string HashOf(string matcher, string command, int timeout, string message, string on = "permission_request")
     {
-        var json = $$"""{"event_name":"permission_request","hooks":[{"async":false,"command":{{Quoted(command)}},"statusMessage":{{Quoted(message)}},"timeout":{{timeout}},"type":"command"}],"matcher":{{Quoted(matcher)}}}""";
+        var json = $$"""{"event_name":"{{on}}","hooks":[{"async":false,"command":{{Quoted(command)}},"statusMessage":{{Quoted(message)}},"timeout":{{timeout}},"type":"command"}],"matcher":{{Quoted(matcher)}}}""";
         return "sha256:" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
     }
 

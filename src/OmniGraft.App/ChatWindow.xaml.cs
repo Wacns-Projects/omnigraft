@@ -403,6 +403,9 @@ internal partial class ChatWindow : Window
     internal Func<string, bool> Confirm { get; set; }
 
     private async void Resume(object sender, RoutedEventArgs e) => Say(await model.ResumeAsync(Confirm), steps: false);
+    /// A chat of our own with it. The main window has those.
+    public Action<Chat> GoOn { get; init; } = _ => { };
+    private void GoOnHere(object sender, RoutedEventArgs e) => GoOn(model.Chat);
     private async void ResumeAsLister(object sender, RoutedEventArgs e) => Say(await model.ResumeAsync(Confirm, asLister: true), steps: false);
     private async void ResumeCopy(object sender, RoutedEventArgs e) => Say(await model.ResumeCopyAsync(), steps: false);
     private async void ResumeElsewhere(object sender, RoutedEventArgs e) { if (ChooseFolder() is { } folder) Say(await model.ResumeAsync(Confirm, folder), steps: false); }

@@ -43,7 +43,7 @@ public sealed partial class TokensWindowTests
     [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern bool SetKeyboardState(byte[] keys);
 
     /// On a thread with windows, which xUnit doesn't have.
-    internal static void OnWindowThread(Func<Task> action, string? culture = null, int minutes = 1)
+    internal static void OnWindowThread(Func<Task> action, string? culture = null, int minutes = 1, bool isSeen = false)
     {
         Exception? problem = null;
         var done = new ManualResetEventSlim();
@@ -54,7 +54,7 @@ public sealed partial class TokensWindowTests
             {
                 // Before its first window, after which a thread can't move any more. .NET makes one of its own when a thread begins as STA, so it becomes that here.
                 // A page of WebView2 is drawn by a program of its own, which can't reach the hidden desktop. Only GitHub's PC shows it.
-                var isSeen = Environment.GetEnvironmentVariable("OMNIGRAFT_TRIAL") == "online" && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
+                isSeen = (isSeen || Environment.GetEnvironmentVariable("OMNIGRAFT_TRIAL") == "online") && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
                 if (!isSeen && (Hidden.Value == 0 || !SetThreadDesktop(Hidden.Value))) throw new System.ComponentModel.Win32Exception();
                 Thread.CurrentThread.SetApartmentState(ApartmentState.Unknown);
                 Thread.CurrentThread.SetApartmentState(ApartmentState.STA);

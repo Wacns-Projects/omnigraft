@@ -64,7 +64,7 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal(lines.Sum(l => Regex.Match(l, @"^ {2,6}\S.*?(?= {2,}\S|$)") is { Success: true } m ? Regex.Matches(m.Value, @"--[a-z][a-z-]*").Count : 0),
             Forms.Sum(f => f.Options.Count) + Forms.Count(f => f.Command.StartsWith("--")));
         // A new kind of place needs a thought in Completion.After: whether something can be offered there.
-        string[] known = ["", "app", "name", "other", "removed", "old", "new", "file", "folder", "tags", "text", "word", "id", "link", "percent", "limit", "minutes", "date", "model", "setting", "value", "region", "number", "service"];
+        string[] known = ["", "app", "name", "other", "removed", "old", "new", "file", "folder", "tags", "text", "word", "id", "link", "percent", "limit", "minutes", "date", "model", "setting", "value", "region", "number", "service", "level"];
         Assert.Empty(Forms.SelectMany(f => f.Slots.Select(s => s.Kind).Concat(f.Options.Select(o => o.Kind ?? ""))).Except(known));
     }
 

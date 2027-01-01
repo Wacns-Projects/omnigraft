@@ -64,6 +64,10 @@ foreach ($file in $needed) {
 foreach ($exe in 'OmniGraft.exe', 'cli/omnigraft.exe') {
     if (-not (Test-Path (Join-Path $publish $exe))) { throw "$exe was not published." }
 }
+# Without one of these every terminal in OmniGraft would stay empty.
+foreach ($file in 'index.html', 'terminal.js', 'lib/xterm.js', 'lib/xterm.css', 'lib/addon-fit.js', 'lib/addon-web-links.js') {
+    if (-not (Test-Path (Join-Path $publish "TerminalPage/$file"))) { throw "TerminalPage/$file was not published." }
+}
 
 Copy-Item (Join-Path $root 'LICENSE'), (Join-Path $root 'THIRD-PARTY-NOTICES.md') $publish
 

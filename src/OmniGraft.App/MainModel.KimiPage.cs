@@ -67,15 +67,18 @@ internal sealed partial class MainModel
     private static string WhatEnds => Phrase.Of("What Kimi is still doing there is cut off, and its tabs in the browser stop working. The conversations stay.");
 
     /// Quitting then has a question of its own, and one is enough.
-    public bool AsksToEndPages => WithPage.Any();
+    public bool AsksToEndPages => WithPage.Any() || ownTerminals?.InUse > 0;
 
     /// Before OmniGraft ends because the person wants it to. True when nothing is lost by it or they agree.
     public bool MayEndPages(string why)
     {
         var all = WithPage.ToList();
-        if (all.Count == 0) return true;
+        var terminals = ownTerminals?.InUse ?? 0;
+        if (all.Count == 0 && terminals == 0) return true;
+        var cut = terminals == 0 ? "" : $"{Phrase.Count(terminals, $"1 terminal in OmniGraft is in use and ends with it.", $"{Numbers.Count(terminals):count} terminals in OmniGraft are in use and end with it.")} {Phrase.Of("What runs there is cut off.")}";
+        if (all.Count == 0) return AgreesTo($"{why}\n\n{cut}");
         var ends = all.Count == 1 ? Phrase.Of($"Kimi’s web page of “{all[0].Name}” is on and ends with OmniGraft.")
             : Phrase.Count(all.Count, $"Kimi’s web page of 1 account is on and ends with OmniGraft.", $"Kimi’s web pages of {Numbers.Count(all.Count):count} accounts are on and end with OmniGraft.");
-        return AgreesTo($"{why}\n\n{ends} {WhatEnds}");
+        return AgreesTo($"{why}\n\n{ends} {WhatEnds}{(cut.Length > 0 ? "\n\n" + cut : "")}");
     }
 }

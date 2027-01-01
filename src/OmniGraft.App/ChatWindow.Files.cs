@@ -20,8 +20,9 @@ internal partial class ChatWindow
     /// Beside the name of the conversation, or under it where that would leave too little room for the name.
     private void PlaceButtons()
     {
-        var isWide = Root.ActualWidth >= (model.FilesText.Length > 0 && model.HelpersText.Length > 0 ? 680 : 480);
+        var many = new[] { model.ClaimsText, model.FilesText, model.HelpersText }.Count(t => t.Length > 0);
+        var isWide = Root.ActualWidth >= (many switch { 3 => 900, 2 => 680, _ => 480 });
         DockPanel.SetDock(AboutButtons, isWide ? Dock.Right : Dock.Bottom);
-        AboutButtons.Margin = isWide ? new(16, 0, 0, 0) : new(0, 0, 0, model.FilesText.Length + model.HelpersText.Length > 0 ? 6 : 0);
+        AboutButtons.Margin = isWide ? new(16, 0, 0, 0) : new(0, 0, 0, many > 0 ? 6 : 0);
     }
 }

@@ -108,12 +108,13 @@ internal sealed partial class FakeBackend : IBackend
     public Dictionary<string, HookLook> SayHooks { get; } = [];
     /// Those of accounts of ChatGPT, whose names can be the same.
     public Dictionary<string, HookLook> CodexHooks { get; } = [];
+    public Dictionary<(Provider, string), HookLook> HoldHooks { get; } = [];
     private Dictionary<string, HookLook> HooksOf(Account account, HookKind kind) => account.Provider == Provider.ChatGpt ? CodexHooks : kind == HookKind.Ask ? Hooks : SayHooks;
     public Exception? HookProblem { get; set; }
     public string HookProgram => Environment.ProcessPath!;
     public IReadOnlyList<SentName> NamesSent() => SentNames.Of(Accounts());
-    public HookLook HookOf(Account account, HookKind kind) => HooksOf(account, kind).GetValueOrDefault(account.Name) ?? new(HookState.Off);
-    public void SetHook(Account account, HookKind kind, bool on) { if (HookProblem is { } e) throw e; HooksOf(account, kind)[account.Name] = new(on ? HookState.On : HookState.Off) { Trust = on && account.Provider == Provider.ChatGpt ? HookTrust.NeedsReview : null }; }
+    public HookLook HookOf(Account account, HookKind kind) => kind == HookKind.Hold ? HoldHooks.GetValueOrDefault((account.Provider, account.Name)) ?? new(HookState.Off) : HooksOf(account, kind).GetValueOrDefault(account.Name) ?? new(HookState.Off);
+    public void SetHook(Account account, HookKind kind, bool on) { if (HookProblem is { } e) throw e; var look = new HookLook(on ? HookState.On : HookState.Off) { Trust = on && account.Provider == Provider.ChatGpt ? HookTrust.NeedsReview : null }; if (kind == HookKind.Hold) HoldHooks[(account.Provider, account.Name)] = look; else HooksOf(account, kind)[account.Name] = look; }
     public string HookLines(Account account, HookKind kind) => "{ entry }";
     public IDisposable KeepAwake() { if (AwakeProblem is { } e) throw e; Awake++; return new Ends(() => Awake--); }
     private sealed class Ends(Action end) : IDisposable { public void Dispose() => end(); }

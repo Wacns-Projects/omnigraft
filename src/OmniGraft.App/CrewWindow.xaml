@@ -1,0 +1,136 @@
+<Window x:Class="OmniGraft.App.CrewWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="Your agents and board - OmniGraft" Icon="Assets/OmniGraft.ico">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="SettingStyles.xaml" />
+        <ResourceDictionary Source="Cards.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <DataTemplate x:Key="BoardTask">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="12,10">
+          <StackPanel>
+            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding About}" Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Where}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Visibility="{Binding Where, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding State}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding State, Converter={StaticResource HasText}}" />
+            <TextBox Text="{Binding Said, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0" AutomationProperties.Name="{Binding Title}" Visibility="{Binding Said, Converter={StaticResource HasText}}" />
+            <WrapPanel Margin="0,6,0,0">
+                            <Button Content="{local:Said Start, 'a button'}" Click="StartClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding StartName}" Visibility="{Binding CanStart, Converter={StaticResource Shown}}" />
+                            <Button Content="{local:Said Stop}" Click="StopClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding StopName}" Visibility="{Binding CanStop, Converter={StaticResource Shown}}" />
+                            <Button Content="{local:Said 'Mark as done'}" Click="DoneClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding DoneName}" Visibility="{Binding CanFinish, Converter={StaticResource Shown}}" />
+                            <Button Content="{local:Said 'Go on in a chat'}" Click="GoOnClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding GoOnName}" Visibility="{Binding CanGoOn, Converter={StaticResource Shown}}" />
+                            <Button Content="{local:Said 'Back to do'}" Click="AgainClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding AgainName}" Visibility="{Binding CanRepeat, Converter={StaticResource Shown}}" />
+                            <Button Content="{local:Said Edit…}" Click="EditCardClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding EditName}" Visibility="{Binding CanStart, Converter={StaticResource Shown}}" />
+                            <Button Content="{local:Said 'Remove the copy…'}" Click="CopyClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding CopyName}" Visibility="{Binding HasCopy, Converter={StaticResource Shown}}" />
+                            <Button Content="{local:Said Remove, 'a button'}" Click="RemoveCardClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding RemoveName}" Visibility="{Binding IsFree, Converter={StaticResource Shown}}" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Window.Resources>
+  <DockPanel x:Name="Root" Background="Transparent">
+    <TextBlock x:Name="ProblemText" DockPanel.Dock="Bottom" Margin="24,8,24,16" local:Messages.SaysAgain="True" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
+    <TabControl x:Name="Parts" Margin="16,12,16,0" SelectionChanged="PartChosen">
+      <TabItem x:Name="BoardPart" Header="Board">
+        <DockPanel Margin="8,12,8,0">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button x:Name="NewCard" DockPanel.Dock="Right" Click="NewCardClick" VerticalAlignment="Top" Margin="16,0,0,0" Style="{DynamicResource AccentButtonStyle}" AutomationProperties.Name="New task…"><AccessText Text="_New task…" /></Button>
+            <TextBlock Style="{StaticResource Quiet}" TextWrapping="Wrap" Text="Write down what to do, and start it when you want. An agent then works without a window, and its answer waits here for you to look at." />
+          </DockPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <ItemsControl x:Name="BoardColumns" ItemsSource="{Binding Columns}" Focusable="False">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" VerticalAlignment="Top" Loaded="GridLoaded" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="0,0,12,16">
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource GroupHeading}" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock Text="{local:Said 'Nothing here'}" Style="{StaticResource Quiet}" Visibility="{Binding IsEmpty, Converter={StaticResource Shown}}" />
+                    <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource BoardTask}" Focusable="False" AutomationProperties.Name="{Binding Name}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+      <TabItem x:Name="AgentsPart" Header="Your agents">
+        <DockPanel Margin="8,12,8,0">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button x:Name="NewAgent" DockPanel.Dock="Right" Click="NewAgentClick" VerticalAlignment="Top" Margin="16,0,0,0" Style="{DynamicResource AccentButtonStyle}" AutomationProperties.Name="New agent…"><AccessText Text="New _agent…" /></Button>
+            <TextBlock Style="{StaticResource Quiet}" TextWrapping="Wrap" Text="An agent is an account with a role, a folder and how free it is. A personal assistant also remembers what you let it remember, and can suggest what to do next. It never starts by itself." />
+          </DockPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+              <TextBlock x:Name="NoAgents" Text="You have no agents of your own yet." TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding Agents}" Focusable="False" AutomationProperties.Name="Your agents">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="16,12">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding About}" Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Role}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Role, Converter={StaticResource HasText}}" />
+                        <TextBlock Text="{Binding State}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        <ItemsControl ItemsSource="{Binding Ideas}" Focusable="False">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <StackPanel Margin="0,8,0,0">
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                                <WrapPanel Margin="0,4,0,0">
+                                  <Button Content="{Binding YesText}" Click="YesClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding YesName}" />
+                                  <Button Content="{local:Said Dismiss}" Click="NoClick" Margin="0,2" AutomationProperties.Name="{Binding NoName}" />
+                                </WrapPanel>
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <WrapPanel Margin="0,8,0,0">
+                          <Button Content="{local:Said 'Give it a task…'}" Click="TaskClick" IsEnabled="{Binding CanWork}" Margin="0,2,8,2" AutomationProperties.Name="{Binding TaskName}" />
+                          <Button Content="{local:Said Chat…}" Click="ChatClick" IsEnabled="{Binding CanChat}" Margin="0,2,8,2" AutomationProperties.Name="{Binding ChatName}" />
+                          <Button Content="{local:Said Memory…}" Click="MemoryClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding MemoryName}" Visibility="{Binding IsAssistant, Converter={StaticResource Shown}}" />
+                          <Button Content="{local:Said Edit…}" Click="EditAgentClick" Margin="0,2,8,2" AutomationProperties.Name="{Binding EditName}" />
+                          <Button Content="{local:Said Remove, 'a button'}" Click="RemoveAgentClick" IsEnabled="{Binding IsFree}" Margin="0,2" AutomationProperties.Name="{Binding RemoveName}" />
+                        </WrapPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+      <TabItem x:Name="AskedPart" Header="Asked by assistants">
+        <DockPanel Margin="8,12,8,0">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button x:Name="ClearButton" DockPanel.Dock="Right" Content="Clear the list…" Click="ClearClick" VerticalAlignment="Top" Margin="16,0,0,0" IsEnabled="{Binding HasAsked}" />
+            <TextBlock Style="{StaticResource Quiet}" TextWrapping="Wrap" Text="What an assistant that you connected gave to an agent of another account, and what came of it. Whether it may, and whether files may be changed, is under Settings, Agents, Asking about your usage." />
+          </DockPanel>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+              <TextBlock x:Name="NoAsked" Text="No assistant has asked an agent yet." TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding Asked}" Focusable="False" AutomationProperties.Name="Asked by assistants">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="16,12">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding About}" Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding State}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        <TextBox Text="{Binding Said, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="130" VerticalScrollBarVisibility="Auto" Margin="0,6,0,0" AutomationProperties.Name="{Binding Title}" Visibility="{Binding Said, Converter={StaticResource HasText}}" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

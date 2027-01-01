@@ -14,7 +14,7 @@ internal static partial class OwnFiles
     public static readonly IReadOnlyList<string> Places = ["", "tokens", "history", "checks", "backups"];
 
     /// What the person made or chose. The health check looks whether each can be read.
-    internal static readonly string[] Lists = ["accounts.json", "settings.json", "starts.json", "subscriptions.json", "conversations.json", HarmlessSecrets.FileName, "marks.json", "projects.json", ProjectNotes.FileName, SettingSets.FileName, ApiServices.FileName, PlannedWorks.FileName, OtherPcs.FileName, Phones.FileName, SkillOrigins.FileName, OwnFigures.FileName, Metrics.FileName, "tags.json", "tokens.json", "sync.json", "defaults.json", "terminal.json", "short-commands.json", NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects];
+    internal static readonly string[] Lists = ["accounts.json", "settings.json", "starts.json", "subscriptions.json", "conversations.json", HarmlessSecrets.FileName, "marks.json", "projects.json", ProjectNotes.FileName, SettingSets.FileName, ApiServices.FileName, PlannedWorks.FileName, OwnAgents.FileName, TaskBoard.FileName, AskedWorks.FileName, SavedCommands.FileName, OtherPcs.FileName, Phones.FileName, SkillOrigins.FileName, OwnFigures.FileName, Metrics.FileName, "tags.json", "tokens.json", "sync.json", "defaults.json", "terminal.json", "short-commands.json", NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects];
 
     /// Of a file with these names below OmniGraft's folder. What isn't known is Other, and stays.
     public static OwnKind KindOf(string[] names, DateTime writtenUtc, DateTime nowUtc)
@@ -37,7 +37,7 @@ internal static partial class OwnFiles
         return names[0].ToLowerInvariant() switch
         {
             "kept" => OwnKind.Kept, "deleted" => OwnKind.Deleted, "exports" => OwnKind.Exports, "tokens" or "history" => OwnKind.Counts,
-            "hooks" => OwnKind.Backups, "backups" or AccountPictures.FolderName or ToolSets.FolderName => OwnKind.Lists, "speech" => OwnKind.Speech, "profiles" => OwnKind.Unmatched, _ => OwnKind.Other,
+            "hooks" => OwnKind.Backups, "backups" or AccountPictures.FolderName or ToolSets.FolderName or AssistantMemory.FolderName or OtherAssistants.BackupName => OwnKind.Lists, "speech" => OwnKind.Speech, "profiles" => OwnKind.Unmatched, _ => OwnKind.Other,
         };
     }
 

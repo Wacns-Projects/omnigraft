@@ -2,6 +2,40 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.11.0
+
+**Chats with agents**
+
+- **New chat…** on the page Conversations: talk to Claude Code, Codex, Kimi, Grok or Antigravity in OmniGraft itself, with the sign-in and limits of the account you choose. You decide what the agent may do without asking, and answer everything else above the message box.
+- Chats are **tabs**, two of them side by side if you like, and come back the next time. **Go on here** takes up an older conversation.
+- Write while the agent works: messages wait their turn, and you can change, move or remove them. Add pictures, quote an answer, or go on in a copy.
+- Choose the **model and how much it thinks** for each chat.
+
+**Your own agents**
+
+- **Agents and board…** on the page Agents: make an agent with a role, an account, a folder and a model, give it tasks or chat with it.
+- A **personal assistant** has a memory that you can read and change. It suggests what to remember or do next, and nothing happens before you agree.
+- A **board** holds tasks until you start them, and shows what came of each. A task can work in a copy of the project that Git makes, with a branch of its own.
+- **Planned tasks** can also begin after a session is finished, when a limit is full again, or after a file changed.
+- A connected assistant can ask **your own agents**, and agents of other accounts may change files if you allow that too. Everything that was asked is listed.
+- `omnigraft ask` has `--model` and `--thinking`.
+
+**Terminals in OmniGraft**
+
+- Open an account or PowerShell in a terminal inside OmniGraft, with tabs and two side by side: **Open terminal in OmniGraft** in an account’s menu, or **Agents > Terminals…**.
+- Save commands you need often. Choosing one types it, and you send it.
+- Pasting several lines asks first, and closing asks while something is still at work.
+
+**Keeping an eye on agents**
+
+- **What it says it did** compares a finished reply with the commands: whether tests, a build, a commit or a push were really run. It stands beside a finished session and in the conversation, and reads English only.
+- **Be asked before a helper agent starts** while little of a limit is left, for Claude Code and Codex. Choose the level under **Settings > Agents**, and the accounts with **Choose accounts…**. Without an answer in 30 seconds the helper starts.
+
+**Tools**
+
+- **Ask an assistant…** about a problem that the health check found or a command that is missing. You read and change the text first, then Claude Code, Codex, Antigravity or Grok looks into it in a terminal and asks before it changes anything. It can also be for a server that you reach with ssh.
+- **Files of OpenClaw and Hermes:** if one of these assistants is on your PC, **Tools and skills** shows and saves its instructions, memory and skills. The text from before stays in OmniGraft.
+
 ## 0.10.0
 
 **Tools and skills**

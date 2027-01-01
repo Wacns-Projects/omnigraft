@@ -42,6 +42,12 @@ internal partial class HealthBox : UserControl
         TellAnswer(line);
     }
 
+    /// Replaced by tests.
+    internal Action<Window> OpenDialog { get; set; } = dialog => dialog.ShowDialog();
+    /// The page that holds this has the model of the whole window.
+    internal MainModel? Main { get; set; }
+    private void Ask(object sender, RoutedEventArgs e) { if (Main is { } main) OpenDialog(new AskAssistantDialog(Window.GetWindow(this), main, ((HealthLine)((FrameworkElement)sender).DataContext).Prompt)); }
+
     private async void Remove(object sender, RoutedEventArgs e)
     {
         var line = (HealthLine)((FrameworkElement)sender).DataContext;

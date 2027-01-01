@@ -67,6 +67,23 @@ public sealed class AskPipeTests : IDisposable
         Assert.Equal(("deny", "Not n\u00f6w"), (decision.GetProperty("behavior").GetString(), decision.GetProperty("message").GetString()));
     }
 
+    [Theory]
+    [InlineData("claude", "Agent")]
+    [InlineData("codex", "spawn_agent")]
+    public async Task A_helper_agent_is_held_back_while_its_session_works(string app, string tool)
+    {
+        Session("busy");
+        Asked? got = null;
+        using var pipe = Pipe((r, _) => { got = r; return Task.FromResult(new HookAnswer(HookDecision.Deny, "Later")); });
+        await Ready();
+        using var output = new MemoryStream();
+        var asked = Asked(tool, "{\"prompt\":\"Look\"}").Replace("PermissionRequest", "PreToolUse");
+        await HookCall.RunAsync(["hold", app, instance, HomeId], new MemoryStream(Encoding.UTF8.GetBytes(asked)), output, Me, Wait).WaitAsync(Wait * 2);
+        Assert.Equal("""{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Later"}}""", Encoding.UTF8.GetString(output.ToArray()));
+        Assert.Equal((true, false, tool), (got!.Request.Holds, got.IsOfApp, got.Request.Tool));
+        Assert.NotNull(got.Until);
+    }
+
     [Fact]
     public void Where_the_conversation_is_kept_stays_with_the_command()
     {

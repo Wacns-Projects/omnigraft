@@ -31,6 +31,13 @@ does not change the apps, and it does not copy sign-ins between accounts.
       skill-origins.json                  where skills from the internet came from, only if you added one
       services.json                       API services, their keys encrypted, only if you added one
       planned.json                        planned tasks and the beginning of their last answer, only if you planned one
+      own-agents.json                     your own agents, their last runs and ideas, only if you made one
+      assistants\                         what each personal assistant remembers, as a text file you can read
+      board.json                          the tasks on your board and the beginning of each answer, only if you added one
+      assistant-files\                    the last 10 texts of each file of OpenClaw or Hermes that you changed in OmniGraft, only if you did
+      saved-commands.json                 commands you saved for the terminals in OmniGraft, only if you did
+      terminal-page\                       what WebView2 keeps for drawing those terminals, and none of what is written in them
+      asked.json                          what connected assistants gave to agents, at most 100, only if one did
       own-figures.json                    limits you guessed and commands of your own, only if you added any
       metrics.json                        the folder of the file for monitoring systems, only if you chose one
       computers.json                      where your other computers are, only if you set them up
@@ -919,6 +926,12 @@ Two findings have a button that changes something, after a question:
 - **Remove…** takes a key out of your own Windows variables. Its value waits in `removed-keys.json`, encrypted for your Windows user, and **Put back** under **Removed keys** brings it back. Variables for everybody on the PC, and those a company sets up, have no such button.
 - **Protect…** leaves the folders of those accounts to your Windows user, the system and administrators. Rights that you gave to a single other user for that very folder stay, and so do those of ChatGPT's sandbox, except for the login itself. To undo it, change the rights in the folder's properties in Windows.
 
+**Ask an assistant…** beside a finding opens a terminal with Claude Code, Codex, Antigravity or Grok, which gets a text about it. The same is there for a missing command under **Commands**, also for a server that you reach with ssh.
+
+- **You see the text first** and can change it. Your user folder and email addresses are taken out of what OmniGraft proposes. Once you open the terminal, it goes to the company behind the assistant, or to the API service of the account, and uses the limits of the account.
+- **It asks before changes:** OmniGraft starts the app with the level that asks, and without the terminal options you saved. What you allowed for good in the app itself still counts, and reading needs no question. Findings about keys, sign-ins, variables and the proxy have no such button, as the assistant could read the value.
+- Kimi isn't offered, because it has no level that asks first.
+
 The checks run beside each other. One that takes over 15 seconds is given up, and the others are shown. `omnigraft doctor` ends with 1 when something needs you, also without a connection.
 
 ### The log for problems
@@ -1314,6 +1327,9 @@ names again.
   - Nothing of the same name is replaced. The sets are in `tool-sets`, and in no backup or sync.
 - **Update…** of a plugin runs the app's own command with the account: for Claude `claude plugin marketplace update` and `claude plugin update`, for Grok `grok plugin update`. It asks you first, as a plugin can bring programs along. It also works while the account is open, as the app’s own command makes the change, and counts from the next session. If the command has a question of its own, it ends without a change, and you can answer it in a terminal. Codex, Kimi and Antigravity have no command for this that OmniGraft could use.
 - **Removing:** files and folders go to the Recycle Bin. A connected tool can be put back while the page is open and no other change was made.
+- **Files of OpenClaw and Hermes:** if the folder of one of them is on the PC, a line above the list opens its texts: instructions, character, memory, notes of each day and skills. OmniGraft opens only files with the names it knows, follows no links, and never opens sign-ins, `.env` files or conversations. Of `openclaw.json` it reads one thing, the place of the workspace.
+  - **Saving** first looks whether the file is still the one you saw. If the assistant changed it meanwhile, nothing is saved and both texts are shown. The text from before goes to `assistant-files`, and the last 10 of each file are kept.
+  - **Hermes** takes only so many letters into its memory. OmniGraft counts them and waits while Hermes itself saves. A limit that you changed in its `config.yaml` isn't known.
 - **A hook** is a command that the app runs by itself, for example when the assistant has answered. It runs with your rights and without a question, so add only a command you know. OmniGraft writes it and never runs it. There are examples to start from. Codex runs a new hook only once you have trusted it with `/hooks`, and OmniGraft doesn't do that for you. The hooks that OmniGraft made for itself are switched in **Settings**.
 - **Test** starts a connected tool with your rights, or calls its address with its keys, as the app does in each session. It asks what the tool offers and ends it again after a minute at most. OmniGraft uses none of what is offered.
 
@@ -2376,6 +2392,51 @@ with a signed-in account, in Windows Terminal or next to the ChatGPT app.
 - It is stopped after the time you set. The beginning of the answer is kept in `planned.json`, and the whole conversation is in the app.
 - An update that installs by itself waits for a task that runs or is about to.
 - `omnigraft ask <app> <name>` does the same at once, for scripts. The prompt comes from `--text` or the input, and `--json` also gives the ID of the conversation.
+
+- **Begins** can also be something that happens: a session is finished, the first limit of the account is full again, or a file changed and was then left alone for a few seconds. OmniGraft looks about every 15 seconds. There is at least a quarter of an hour between two runs and a most for each day that you choose. Sessions that OmniGraft itself began don't count, so one task can't set off the next without end.
+
+### Chats with agents
+
+**Conversations > New chat…** opens a window in which you talk to Claude Code, Codex, Kimi, Grok or Antigravity. OmniGraft starts the app's own command without a window and talks to it the way its maker provides for other programs: the streaming JSON of Claude Code, the app server of Codex, and the Agent Client Protocol of the other three. The sign-in, the limits and the place of the conversation are those of the account, and the conversation is in the app's own list too.
+
+- Nothing starts before **Start**, and nothing is sent before your first message.
+- You choose what the agent may do without asking: nothing that changes or runs something, changing files in the folder, or only reading. Every other question stands above the message box with all it is about. Its buttons work after a second, and only once you have seen everything. A question that is too long to show, or that OmniGraft doesn't understand, can only be refused.
+- Claude Code takes along hooks, servers and instructions of the folder only if you say that you trust it.
+- Messages that you send while the agent works wait their turn. You can change, move or remove them. After an error or a stop they wait until you say so.
+- A question can be answered a second after you can see it, and only while the window is in front.
+- Grok begins each chat in its asking mode, also when its own settings or those of the project say that it asks for nothing. Single rules in those settings still count, and it never asks before it only reads. Another app that says it asks for nothing, and can't be told otherwise, isn't started.
+- Model and thinking level are those that the command itself offers.
+- At most 12 chats are open, two of them side by side. What was open comes back with the window, and no command starts before you write again.
+- Closing the window stops what is at work, after asking. An update of OmniGraft waits for it.
+- Pasted pictures are kept in the temporary folder of Windows until OmniGraft starts the next time.
+- **Go on here** in a conversation takes it up in this window. If it seems to be open elsewhere, OmniGraft asks first.
+
+Allow, refuse, stop, changing the model and taking a conversation up again were tried with the real commands of Claude Code, Codex and Kimi and a made-up server for the answers. Grok and Antigravity were tried only up to their sign-in.
+
+### Your own agents and the board
+
+**Agents > Agents and board…** has three parts.
+
+- **Board:** a task has a text, a folder and who does it. It starts when you press **Start**, runs the app's own command without a window as planned tasks do, and then waits under **To look at**. Two tasks never work in the same folder at once if one of them may change files.
+- **In a copy of its own** asks Git for a folder beside the project (`<project>-copies`) with a branch `omnigraft/<name>`. What isn't committed in the project isn't in it. Nothing is merged for you. **Remove the copy…** leaves the branch, and Git refuses while something in the copy isn't committed. What Git leaves out, such as built files, goes with the folder, so OmniGraft names it before you agree.
+- **Your agents:** an account with a role, a folder, a model and how free it is. The role goes along as text before each task, because only some apps have a setting for it.
+- A **personal assistant** also gets what it remembers, a text that you can read and change. It can suggest something to remember or to do, at most five each time. Nothing is remembered or done before you agree, and it never starts by itself.
+- **Asked by assistants** lists what a connected assistant gave to an agent of another account, and what came of it. It can also ask your own agents, but sees no personal assistant. Agents that are asked only read, unless you turn on **Let agents that are asked change files** too. An agent that was asked can't ask another one.
+
+### Terminals in OmniGraft
+
+- A terminal runs through ConPTY, the part of Windows that is made for it, with the same command and folder as **Open terminal as this account**. It is drawn by [xterm.js](https://xtermjs.org/) in Microsoft’s WebView2. That page comes with OmniGraft and may load nothing from the internet.
+- What a program writes can’t reach your clipboard. Links open only after a question, and only web addresses. Control characters are taken out of what you paste, and several lines ask first unless the program of an account says that it can handle them. PowerShell always asks.
+- Saved commands are typed and never sent. OmniGraft keeps nothing of what is written in a terminal.
+- Closing a tab or the window ends the programs in it, and asks first while an agent or another program is at work. Saved conversations stay. Updates that install themselves wait until no terminal is open.
+
+### What an agent says it did, and helpers on a low limit
+
+- **What it says it did** reads only the saved conversation: the last reply, and the commands since your last message. For tests, a build, a commit and a push it says *Ran*, *Failed* or *Not seen in the commands*, and leads to the step. It knows English only and says nothing when it isn't sure. It can't tell whether a statement is true.
+- **Before a helper agent starts:** for the accounts you tick, an entry in the hooks of Claude Code (`settings.json`) or Codex (`hooks.json`, which Codex asks you to trust once) tells OmniGraft that a helper is about to start. OmniGraft uses the figures it read last and asks no service. Below your level it asks you. **Hold it back** refuses the helper and tells the agent why. Everything else leaves the decision to the app, so this never allows anything by itself.
+- Without an answer in 30 seconds the helper starts, as it does when OmniGraft is closed, or when the figures are unknown or older than six hours. It also starts at once while another question of OmniGraft is open. Your answer counts for that session for ten minutes.
+
+It wasn't tried with a real Claude Code or Codex. Codex has several tools that start helpers, and it may not ask for each of them.
 
 ### Remote control and proxy
 

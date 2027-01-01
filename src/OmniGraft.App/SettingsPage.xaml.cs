@@ -53,6 +53,7 @@ internal partial class SettingsPage : AppPage
         StartSearch();
         if (Languages.Ready.Count > 0) (LanguageCard.Visibility, LanguageChoice.ItemsSource) = (Visibility.Visible, Languages.Choices);
         HelpPart.HealthPart.Leads += Lead;
+        HelpPart.HealthPart.Main = model;
         HowToPart.Leads += Lead;
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>

@@ -82,7 +82,7 @@ internal sealed class AgentRow(Agent agent) : TalkRow
 }
 
 /// <summary>The sessions that are open now. It looks again every moment while its window is open, and keeps no list of them. Used from the UI thread only.</summary>
-internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>> accounts, Func<DateTimeOffset> now, CancellationToken quit) : Observable
+internal sealed partial class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>> accounts, Func<DateTimeOffset> now, CancellationToken quit) : Observable
 {
     private readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(quit);
     private bool looked;
@@ -207,6 +207,9 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         if (!first && counts != before) Told?.Invoke();
     }
 
+    /// Shows it when it runs in a terminal of OmniGraft.
+    public Func<Agent, bool> InTerminal { get; init; } = _ => false;
+
     public async Task GoAsync()
     {
         if (Selected?.Agent is not { } agent) return;
@@ -214,7 +217,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         if (!CanGo) { Problem = Phrase.Of("This session isn’t open any more, or has finished long ago."); return; }
         Problem = "";
         var shown = false;
-        try { shown = await Task.Run(() => backend.ShowSession(agent)); }
+        try { shown = InTerminal(agent) || await Task.Run(() => backend.ShowSession(agent)); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
         if (!shown) Problem = agent is { Process: 0, Home.Provider: Provider.ChatGpt } ? Phrase.Of("It isn’t known which window this session of Codex is in, and more than one is open or none was found.") : Phrase.Of("Its window wasn’t found. It may run without one.");
     }
@@ -351,6 +354,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     private void ShowChosen()
     {
         foreach (var name in new[] { nameof(CanGo), nameof(CanOpen), nameof(CanStop), nameof(NoMessages) }) Changed(name);
+        LookAtClaims();
         ShowMessage();
     }
     private void ShowMessage() { foreach (var name in new[] { nameof(CanWrite), nameof(HasMessages), nameof(Message), nameof(CanSend), nameof(MessageStatus), nameof(MessageNote), nameof(CanTakeBack) }) Changed(name); }

@@ -99,6 +99,7 @@ internal sealed class CommandPart(Provider app, bool hasOther = false) : Observa
     public string InstallLine => Commands.InstallLine(app);
     public string InstallButtonSpoken => Phrase.Of($"Install {Name}");
     public bool IsFree { get => isFree; set => Set(ref isFree, value); }
+    public string AskSpoken => Phrase.Of($"Ask an assistant about {Name}");
     public string InstallSpoken => Phrase.Of($"Command that installs {Name}");
     public string CopyInstallSpoken => Phrase.Of($"Copy the command that installs {Name}");
     public string PageSpoken => Phrase.Of($"Open {Commands.Maker(app)}’s page about {Name}");
@@ -255,6 +256,13 @@ internal partial class CommandsDialog : Window
         var hadKeyboard = FocusManager.GetFocusedElement(this) == button;
         if (!part.IsFree || !Confirm(InstallQuestion(part.App))) return;
         FollowInstall(part, model.InstallCommandAsync(part.App), hadKeyboard);
+    }
+
+    internal Action<Window> OpenDialog { get; set; } = dialog => dialog.ShowDialog();
+    private void Ask(object sender, RoutedEventArgs e)
+    {
+        var app = ((CommandPart)((FrameworkElement)sender).DataContext).App;
+        OpenDialog(new AskAssistantDialog(this, model, ToolHelp.PromptForMissing(app, onServer: false), ToolHelp.PromptForMissing(app, onServer: true)));
     }
 
     /// Shows an installation that runs, and what is here afterwards.

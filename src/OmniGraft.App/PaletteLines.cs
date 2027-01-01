@@ -99,6 +99,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
         if (model.ShowsList) yield return new(new("\uE787", Phrase.Of("When limits reset"), Phrase.Of("Usage and cost"), () => (window.GoTo(Place.Usage) as TokensPage)?.ShowResets()), Phrase.Of("calendar ics renew renewal reset time line dates subscription plan when", "words to search for"));
         yield return new(new("\uE737", Phrase.Of("Mini window"), Phrase.Of(model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen"), () => model.ShowMini = !model.ShowMini) { IsAnywhere = true }, Phrase.Of("small show hide", "words to search for"));
         if (model.GoToRings is { } go) yield return new(new("\uE765", Phrase.Of("Go to the rings"), Phrase.Of("At the edge of the screen. Escape goes back"), () => { window.AwaitNothing(); go(); }) { IsAnywhere = true }, Phrase.Of("mini window edge panel keyboard", "words to search for"));
+        yield return new(new("\uE756", Phrase.Of("Terminals"), Phrase.Of("In a window of OmniGraft"), window.AskForTerminals) { IsAnywhere = true }, Phrase.Of("console command line powershell shell side by side saved commands", "words to search for"));
         if (model.Dictation.CanCancel) yield return new(new("\uE711", Phrase.Of("Cancel dictation"), Phrase.Of("Dictation"), model.Dictation.Cancel), Phrase.Of("stop microphone", "words to search for"));
         if (model.Dictation.HasWords) yield return new(new("\uE8C8", Phrase.Of("Copy dictated words"), Phrase.Of("Dictation"), model.Dictation.CopyWords), Phrase.Of("clipboard speech", "words to search for"));
         if (model.Dictation.KeepsPast) yield return new(new("\uE720", Phrase.Of("Past dictations"), Phrase.Of("Dictation"), () => DictationsDialog.Open(window, model.Dictation)), Phrase.Of("history earlier spoken words copy statistics", "words to search for"));
@@ -111,6 +112,8 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
         yield return new(new("\uE765", Phrase.Of("Keyboard shortcuts"), app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), Phrase.Of("keys hotkeys help change", "words to search for"));
         if (window.Reachable.Any(p => p is { Place: Place.Conversations, IsReady: true }))
         {
+            yield return new(new("\uE8BD", Phrase.Of("New chat with an agent"), Phrase.Of("Conversations"), () => window.StartChat()), Phrase.Of("ask prompt talk message start claude codex", "words to search for"));
+            yield return new(new("\uE716", Phrase.Of("Your agents and board"), Phrase.Of("Agents"), () => window.ShowCrew()), Phrase.Of("tasks cards kanban assistant roles memory own", "words to search for"));
             yield return new(new("\uE707", Phrase.Of("Map of past work"), Phrase.Of("What each project was about"), () => (window.GoTo(Place.Conversations) as ChatsPage)?.ShowMap()), Phrase.Of("topics projects memory overview history", "words to search for"));
             yield return new(new("\uE72E", Phrase.Of("Look for keys and passwords in conversations"), Phrase.Of("On this PC alone"), () => (window.GoTo(Place.Conversations) as ChatsPage)?.LookForSecrets()), Phrase.Of("secrets tokens leaked find scan credentials safety", "words to search for"));
         }

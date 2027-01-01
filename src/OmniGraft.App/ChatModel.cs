@@ -91,7 +91,7 @@ internal sealed class StepRow : Observable
         };
     }
 
-    public ChatStep Step { get; }
+    public ChatStep Step { get; private set; }
     public ChatStep? Result { get; private set; }
     /// Its place among all steps, also the hidden ones.
     public int Number { get; }
@@ -110,6 +110,15 @@ internal sealed class StepRow : Observable
     {
         Result = result;
         if (result.Text.Length > 0) Texts = [.. Texts, new(result)];
+    }
+
+    /// A conversation that is held now tells more of the same step as it goes on. What was opened stays open.
+    public void Renew(ChatStep its)
+    {
+        if (its.Kind == StepKind.Result && Step.Kind != StepKind.Result) Result = its; else Step = its;
+        Texts = [.. new[] { Step, Result }.OfType<ChatStep>().Where(s => s.Text.Length > 0).Select(s => new StepText(s))];
+        if (IsOpen) foreach (var text in Texts) text.Open(text.Step.Text, "");
+        Changed("");
     }
 
     /// The helper agents this step started.
@@ -340,6 +349,7 @@ internal sealed partial class ChatModel : Observable
             {
                 var read = backend.ReadChat(Chat, progress, closed.Token);
                 var (made, found) = Join(read.Steps);
+                Claims = ClaimLine.Of(read);
                 return (read, made, found);
             });
             if (closed.IsCancellationRequested) return;
@@ -865,6 +875,7 @@ internal sealed partial class ChatModel : Observable
     public bool IsResumeRefused { get; private set => Set(ref field, value); }
     public bool CanResume { get; private set => Set(ref field, value); }
     public bool CanResumeCopy { get; private set => Set(ref field, value); }
+    public bool CanGoOnHere { get; private set => Set(ref field, value); }
     public bool CanResumeElsewhere { get; private set => Set(ref field, value); }
     /// For a conversation in the Claude app of an account that doesn't hold it. Otherwise "".
     public string ListerText => Chat.ListedBy is { } other ? Phrase.Of($"Resume as {HiddenNames.Name(other).Replace("_", "__")}") : "";
@@ -877,6 +888,7 @@ internal sealed partial class ChatModel : Observable
         if (closed.IsCancellationRequested) return;
         CanResume = found.Refusal is null;
         IsResumeRefused = !CanResume;
+        CanGoOnHere = CanResume && LiveChats.WhyNot(Chat.Home) is null;
         CanResumeCopy = CanResume && ChatResume.CanCopy(Chat.Home.Provider);
         CanResumeElsewhere = ChatResume.CanMove(Chat.Home.Provider) && (CanResume || found.NeedsFolder);
         ResumeText = found.Refusal is { } refusal ? HiddenNames.Said(refusal, Phrase.Of("This conversation can’t be continued now."))

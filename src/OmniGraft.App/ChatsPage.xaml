@@ -136,6 +136,9 @@
           <Button x:Name="RefreshButton" Command="local:AppCommands.Refresh" Margin="0,0,8,0" local:KeyTip.For="Refresh" local:KeyTip.Text="Look for new conversations" local:KeyTip.Also="Alt+R" AutomationProperties.AccessKey="Alt+R" AutomationProperties.Name="Refresh the list">
             <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" />
           </Button>
+          <Button x:Name="NewButton" Click="StartNew" Margin="0,0,8,0" ToolTip="Chat with an agent of one of your accounts here in OmniGraft" AutomationProperties.Name="New chat with an agent">
+            <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" local:AppFont.Beside="14" VerticalAlignment="Center" /><AccessText x:Name="NewWord" Style="{StaticResource ButtonWord}" Text="_New chat…" Margin="8,0,0,0" /></StackPanel>
+          </Button>
           <Button x:Name="ExportsButton" Click="ShowExports" IsEnabled="{Binding CanChangeExports}" ToolTip="Read your chats on claude.ai or chatgpt.com from the file they send when you ask for your data, or add conversations from another PC" AutomationProperties.Name="Import conversations">
             <StackPanel Orientation="Horizontal"><AccessText Style="{StaticResource ButtonWord}" Text="_Import" /><TextBlock x:Name="ImportArrow" Style="{StaticResource MenuArrow}" /></StackPanel>
           </Button>

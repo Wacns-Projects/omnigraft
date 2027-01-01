@@ -93,6 +93,10 @@
         </DockPanel>
       </WrapPanel>
       <TextBlock x:Name="ProblemText" DockPanel.Dock="Top" local:Messages.SaysAgain="True" Text="{Binding Problem}" TextWrapping="Wrap" Margin="24,0,24,8" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
+      <DockPanel x:Name="OthersPart" DockPanel.Dock="Top" Margin="26,0,24,8">
+        <Button x:Name="OthersButton" DockPanel.Dock="Right" Click="ShowOthers" FontSize="12" Padding="8,3" VerticalAlignment="Center" HorizontalAlignment="Left" AutomationProperties.Name="{Binding OthersSpoken}" />
+        <TextBlock x:Name="OthersText" Text="{Binding OthersText}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,0" />
+      </DockPanel>
       <TextBlock x:Name="StatusText" local:Messages.SaysAgain="True" DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource Quiet}" Margin="26,0,24,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Status, Converter={StaticResource HasText}}" />
       <Grid>
         <!-- Straight in this panel, because only a list with an end makes just the rows that are on screen. -->

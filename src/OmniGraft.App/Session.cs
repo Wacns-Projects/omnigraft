@@ -32,6 +32,7 @@ internal sealed class Session
         (this.app, this.model) = (app, model);
         window = new MainWindow(model) { Quit = QuitIfAgreed, ComeForward = Show };
         if (model.Scene is not null) DemoProcess.WhenAsked(() => app.Dispatcher.BeginInvoke(Quit));
+        if (model.Scene is null) _ = Task.Run(PastedPictures.Clear);
         model.Lock.ShowMain = Show;
         model.Lock.Start();
         System.Windows.Input.InputManager.Current.PreProcessInput += (_, e) => { if (e.StagingItem.Input is System.Windows.Input.KeyEventArgs or System.Windows.Input.MouseEventArgs && IsUse(e.StagingItem.Input)) model.Lock.LastUse = DateTime.UtcNow; };
@@ -61,7 +62,7 @@ internal sealed class Session
         Every(TimeSpan.FromMinutes(1), () => { model.UsageKey.TryAgain(); model.OpenKey.TryAgain(); return Task.CompletedTask; });
         app.Exit += (_, _) => { key.Dispose(); opens.Dispose(); };
         app.Exit += (_, _) => { model.Reopening.Quits(); model.UnnameWindows(); model.Quit(); model.AgentAlerts.Close(); tray.Dispose(); accounts.Dispose(); model.CloseDemo(); };
-        app.SessionEnding += (_, _) => { quitting = true; model.Reopening.WindowsEnds(); keeper.Remember(); foreach (var its in model.Followers) its.Stop(); SignOut.Wait(window, model.Backup); };
+        app.SessionEnding += (_, _) => { quitting = true; model.OwnTerminals.IsEnding = true; model.Reopening.WindowsEnds(); keeper.Remember(); foreach (var its in model.Followers) its.Stop(); SignOut.Wait(window, model.Backup); };
         app.DispatcherUnhandledException += (_, e) =>
         {
             e.Handled = true;
@@ -120,6 +121,10 @@ internal sealed class Session
         model.Planned.Ended += (title, text, home) =>
         {
             if (model.MayTellOfWork(title, text, home)) tray.Tell(title, text, model.Settings.AgentSound, () => ShowFor(Place.Agents), Undetailed.Agent);
+        };
+        model.Crew.Ended += (title, text, home) =>
+        {
+            if (model.MayTellOfWork(title, text, home)) tray.Tell(title, text, model.Settings.AgentSound, () => { ShowFor(Place.Agents); window.ShowCrew(); }, Undetailed.Agent);
         };
         // Before the list of accounts is there, each task would seem to have lost its own.
         Every(TimeSpan.FromSeconds(15), () => model.ShowsList ? model.Planned.LookAsync() : Task.CompletedTask);
@@ -344,7 +349,11 @@ internal sealed class Session
     private System.Drawing.Point mouse = System.Windows.Forms.Cursor.Position;
 
     /// A question can't be seen while it is locked, so the window to unlock it comes first.
-    private void QuitIfAgreed() { if (model.Lock.IsLocked && model.AsksToEndPages) { Show(); return; }  if (!ends && model.MayEndPages(Phrase.Of("Quit OmniGraft?"))) Quit(); }
+    private void QuitIfAgreed()
+    {
+        if (model.Lock.IsLocked && (model.AsksToEndPages || model.Live.IsAtWork)) { Show(); return; }
+        if (!ends && model.MayEndChats(Phrase.Of("Quit OmniGraft?")) && model.MayEndPages(Phrase.Of("Quit OmniGraft?"))) Quit();
+    }
 
     private async void Quit()
     {
@@ -354,6 +363,7 @@ internal sealed class Session
         if (model.Scene is null) await model.QuitWhenDoneAsync();
         model.LookWhoIsBack();
         quitting = true;
+        model.OwnTerminals.IsEnding = true;
         if (Program.StartsAgain) Program.StartAgain();
         app.Shutdown();
     }

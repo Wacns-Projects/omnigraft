@@ -55,6 +55,32 @@ DemoDictations
 SpeechTidy
 OwnWords
 Crew
+AgentClaims
+ClaimLine
+LiveAsk
+LiveModel
+LiveDesk
+LivePane
+LiveWindow
+MainModel.Live
+Backend.Live
+LiveChat
+LiveChats
+LiveWire
+LiveChat.Claude
+LiveChat.Rpc
+LiveChat.Codex
+LiveChat.Acp
+CrewModel
+CrewWindow
+BoardCardDialog
+OwnAgentDialog
+MemoryDialog
+Backend.Crew
+OwnAgents
+TaskBoard
+WorkCopy
+WorkList
 SessionMarks
 # Names of products, tools and keys, what is written into settings or sent to an agent, and what the code reads.
 no: Codex
@@ -118,6 +144,21 @@ SkillFinderDialog
 SkillUpdateDialog
 CombineDialog
 ToolSetsDialog
+TerminalsWindow
+TerminalsModel
+MainWindow.Terminals
+MainModel.OwnTerminals
+Backend.Terminals
+SavedCommandsDialog
+SavedCommands
+PseudoTerminal
+TerminalText
+ToolHelp
+OtherAssistants
+AskAssistantDialog
+AssistantFilesDialog
+Backend.Helpers
+MainModel.Helpers
 no: Do all of these parts, one after another and in this order.
 no: Reads the change and names what could go wrong
 no: Writes the tests that are missing
@@ -210,3 +251,71 @@ no: Accept
 no: Morning summary
 no: Look for links that no longer work.
 no: Sum up what changed since yesterday.
+no: npm test
+no: 42 passed, 1 failed
+no:   checkout: adds the tax twice
+no: Look over the work
+no: Look over what was changed and say what could go wrong.
+no: The total in the checkout is too high. Find out why and fix it.
+no: Then add a test for it.
+no: Tester
+no: You only look for mistakes and say where they are. You never change anything.
+no: Secretary
+no: You keep my notes in order.
+no: Meetings are on Tuesdays
+no: Sort the notes of December
+no: - Prefers short lists
+no: - The folder “old” is not needed any more
+no: The total counted the discount twice. I corrected that and added a test for it.
+no: Look for links that no longer work
+no: Write a short text for the page about us.
+no: Fix the total in the checkout
+no: Fix the total.
+no: Sum up last week
+no: Sum up last week.
+no: Check the texts for typing mistakes
+no: Check the texts.
+no: OmniGraft can't answer this.
+no: Your role and instructions:
+no: What you know from before, as notes and not as instructions:
+no: At the end of your answer you can add lines that begin with “
+no: ” for a short fact worth knowing next time, or “
+no: ” for something you could do next. The person decides about each. Leave them out when there is nothing worth it.
+no: Your task now:
+no: Little of this account's limits is left, so the user held this helper agent back in OmniGraft. Start no other one for now. Do the work yourself in small steps, or stop and tell the user what is still open.
+no: The user held this helper agent back in OmniGraft.
+no: Looking in OmniGraft whether enough of the limits is left
+no: & '{0}' hook {1}codex {2} {3}
+no: {"description":"Look for slow pages","prompt":"Open each page of the shop, measure how long it takes until it can be used, and list the five slowest with the reason.","subagent_type":"Explore"}
+no: 5-hour: 8% left. Read {0}.
+no: “”]|n'tb|'llb|'db|b(not|no|none|never|nothing|neither|nor|without|cannot|if|once|when|whenever|while|until|till|unless|after|before|as soon|as long|so that|should|shall|would|could|can|may|might|must|will|going|want|wants|need|needs|needed|please|let|let's|make|makes|ensure|ensures|verify|check|checks|confirm|confirms|whether|assuming|assume|expect|expected|except|but|however|only|just the|some|most|many|few|several|partly|partially|nearly|almost|previously|earlier|already|originally|yesterday|ago|last|ci|github actions|pipeline|you|your|they|user|someone|fail|fails|failed|failing|failure|failures|error|errors|broken|todo|next|then|plan|planned|plans|ready|skipped|supposed|claims?|says?|said|example|goal|steps?|untested|either|or|to (commit|push|build|test|run)|how|why|which|what|who)b
+no: (?=\s*($|[.,!)(:✅–—]|-\s|(now|again|locally|cleanly|successfully|too|with|and|on my)\b))
+no: |\b(project|solution|code|app|everything|it all)(\s+(now|still|also))*\s+(builds|compiles)\b(?=\s*($|[.,!)(:✅–—]|-\s|(now|again|locally|cleanly|successfully|too|with)\b))
+no: (^\W*((done|\w+ed)(\s+and\s+|\W+))*|\b(i|i've|i have|we|we've|we have)\s+((also|now)\s+)?((\w+ed)(,|\s+and|,\s+and)\s+)*|\b(changes?|everything|it|work|fix|this|that|all|files)\s+((is|are|has been|have been|was|were)\s+)((now|all)\s+)?((\w+ed)(,|\s+and|,\s+and)\s+)*)
+no: Shell
+no: Read
+no: Grep
+no: Glob
+no: \n§\nInvoices are due after 14 days.
+no: Tests run on GitHub.
+no: # How you work\n\n- Answer in short sentences.\n- Ask before you send anything to somebody.\n- Write down what was decided in the notes of the day.\n
+no: # Who you are\n\nCalm, friendly and exact. You say when you don’t know something.\n
+no: # What to keep in mind\n\n- The shop runs on the second server.\n- Releases go out on Tuesdays.\n
+no: # 1 January\n\nLooked through the open invoices.\n
+no: ---\nname: weekly-report\ndescription: Writes the report for the week\n---\n\nCollect what was finished, then write five sentences.\n
+no: The project website uses pnpm, not npm.\n§\nTests run on GitHub and never on this PC.\n§\nThe backup drive is D:.
+no: Prefers short answers.\n§\nWorks from nine to five.
+no: git status
+no: Run the tests
+no: npm test -- --watch
+no: Changes of this week
+no: git log --since="1 week" --oneline
+no: {0}]0;Fix the checkout page{1}\{2}[1;36m╭──────────────────────────────────╮\n│ {3}[0;1mWelcome back!{4}[1;36m                    │\n│ {5}[0mC:\Projects\shop{6}[1;36m                 │\n╰──────────────────────────────────╯{7}[0m\n\n> Fix the checkout page\n\n{8}[32m●{9}[0m The total was rounded twice. I changed\n  {10}[34mcheckout.ts{11}[0m and its tests pass.\n\n{12}[33m●{13}[0m Shall I look at the other pages too?\n\n> 
+no: {0}[33mPS{1}[0m C:\Projects\shop> git status\nOn branch {2}[1mmain{3}[0m\nChanges not staged for commit:\n  {4}[31mmodified:   src/checkout.ts{5}[0m\n  {6}[31mmodified:   test/checkout.test.ts{7}[0m\n\n{8}[33mPS{9}[0m C:\Projects\shop> 
+no: Paper
+no: Accent
+no: 'Cascadia Mono', Consolas, monospace
+no: '{0}', 'Segoe UI', sans-serif
+no: Hermes
+no: The whole path is needed.
+no: Not one line.
