@@ -27,6 +27,22 @@ public sealed class CodexSandboxTests : IDisposable
     }
 
     [Fact]
+    public void ASetupMadeInATemporaryHomeIsKeptBesideTheUsualOne()
+    {
+        static void Made(string home, int number, int minute) { SetUp(home, $"{{\"n\":{number}}}", minute); File.WriteAllText(Path.Combine(home, ".sandbox", "setup_marker.json"), "{}"); }
+        var (root, first, passing) = (Path.Combine(_root, "og"), Home("first"), Path.Combine(_root, "og", "temporary", "1", "home"));
+        Made(Usual, 1, 1);
+        Made(first, 2, 2);
+        Assert.Equal(first, CodexSandbox.NewestHome(root, Usual));
+        Made(passing, 2, 2);
+        CodexSandbox.KeepSetup(passing, root, Usual);
+        Assert.Equal("{\"n\":2}", File.ReadAllText(Secret(first)));
+        Made(passing, 3, 3);
+        CodexSandbox.KeepSetup(passing, root, Usual);
+        Assert.Equal(("{\"n\":3}", "{\"n\":1}"), (File.ReadAllText(Secret(first)), File.ReadAllText(Secret(Usual))));
+    }
+
+    [Fact]
     public void ANewProfileGetsTheLatestSetupAndTheUsualOneIsLeftAlone()
     {
         SetUp(Usual, "old", 1);

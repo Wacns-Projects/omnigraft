@@ -106,14 +106,14 @@ public static class AgentRun
             }
     }
 
-    private static async Task<string> ReadAsync(StreamReader from)
+    internal static async Task<string> ReadAsync(StreamReader from)
     {
         var (all, part) = (new StringBuilder(), new char[16_384]);
         while (await from.ReadAsync(part) is > 0 and var count) if (all.Length < LongestAnswer) all.Append(part, 0, count);
         return all.ToString();
     }
 
-    private static string LastLine(string text)
+    internal static string LastLine(string text)
     {
         var line = string.Concat((text.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) ?? "").Where(c => !char.IsControl(c)));
         return line.Length > 500 ? line[..500] : line;

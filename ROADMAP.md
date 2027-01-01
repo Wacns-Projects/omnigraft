@@ -110,18 +110,18 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.8 | The app itself, your accounts and closer looks | Done |
 | 0.8.1 | Early parts of 0.9, and one lasting download link | Done |
 | 0.9 | Tools, providers and remote access | Done |
-| 0.10 | Fuller sets and deeper figures | 15 |
+| 0.10 | Fuller sets and deeper figures | Done |
 | 0.11 | Chatting and working with agents | 15 |
 | 0.12 | Files, Git and safe places to work | 9 |
 | 0.13 | A gateway for other models and tools | 15 |
 | 0.14 | Phone, browser and servers | 14 |
-| 0.15 | Desktop extras | 11 |
+| 0.15 | Desktop extras | 12 |
 | 0.16 | More services and their limits | 15 |
 | 0.17 | Usage windows and resets | 6 |
 | 0.18 | Switching the usual login | 11 |
 | 0.19 | Sharing usage between accounts | 19 |
 | 0.20 | Subscriptions in other tools | 9 |
-| 0.21 | Waiting for something else | 13 |
+| 0.21 | Waiting for something else | 15 |
 | – | Parked | 8 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
@@ -912,38 +912,38 @@ Ideas from tools for Kimi and Grok. They are planned for every app that allows t
 - [x] **Combine usage from several computers**: Adds up the last 30 days of your computers, through a shared folder or ssh.
 - [x] **Send events to a web address or n8n**: Tells another service when a limit is low or an agent waits or has finished.
 
-## About versions 0.10 to 0.15
+## 0.10: Fuller sets and deeper figures
+
+### Tools, skills and sets
+
+- [x] **Skills from the internet**: Finds skills in public repositories on GitHub, adds them after you have seen all their files, and updates them when you ask.
+- [x] **Update official plugins**: Updates plugins of Claude and Grok from the list of tools. Codex, Kimi and Antigravity have no command for it that OmniGraft could use.
+- [x] **Combine prompts**: Puts several slash commands together into one, in your order.
+- [x] **Sets with tools, skills and prompts**: Saves tools, skills, commands and helper agents under a name and gives them to other accounts. Connected tools that may have a key in them are left out.
+
+### Figures
+
+- [x] **Reply speed**: Shows how long replies took and how many tokens a second came, for each model of Claude Code and newer versions of Codex.
+- [x] **Cost by helper agent, branch, pull request or tool**: Splits cost where the records say it, and says how much they don’t tell.
+- [x] **Saving tips and model comparison**: Shows what the same tokens would have cost with another model, lists waste and leads to the setting.
+- [x] **Figures from your own scripts**: Shows numbers that a command of yours returns in the details of an account.
+- [x] **Figures for monitoring systems**: Writes limits and tokens into a file that Prometheus and similar programs read, or prints them.
+- [x] **Guessed limits**: Shows a limit you guess for an account that reports none, always marked as a guess.
+- [x] **Own limit on hours**: Tells you when the hours you set yourself for a day or a week are used up. It stops nothing.
+- [x] **Memory and processor use per session**: Shows how much of the PC each agent and account uses.
+- [x] **Search past work as a memory**: Shows a map of what your past conversations were about, and lets other assistants search them once you allowed it.
+
+### Accounts
+
+- [x] **Temporary session**: Starts a command in a terminal that leaves no login, history or files on this PC when it ends.
+- [x] **Use an account only on a certain network**: Opens an account only while the network or VPN you chose is on.
+
+## About versions 0.11 to 0.15
 
 Most of these go beyond managing accounts, and several are as large as an app of their own. They come first because
 most of them wait for nobody. What turns out to need a decision, a key or somebody else moves to 0.16 or later. Anything that opens the PC to the network, sends data out, reads
 private content or runs other people’s code will be off by default and say so first. OmniGraft stays without a server or
 statistics unless you turn such a feature on.
-
-## 0.10: Fuller sets and deeper figures
-
-### Tools, skills and sets
-
-- [ ] **Skills from the internet**: Finds skills on the internet, adds them after you have seen them, and updates them.
-- [ ] **Update official plugins**: Updates the plugins of an app from the list of its tools.
-- [ ] **Combine prompts**: Puts several saved prompts together into one.
-- [ ] **Sets with tools, skills and prompts** *(partly there)*: Saved sets hold settings and permission rules so far.
-
-### Figures
-
-- [ ] **Reply speed**: Shows how fast replies came.
-- [ ] **Cost by helper agent, branch, task or tool** *(partly there)*: Splits cost by sub-agent, Git branch, pull request, kind of work or tool. The tokens of each helper agent are already shown in its conversation.
-- [ ] **Saving tips and model comparison**: Compares how well models work, lists waste and changes settings to save.
-- [ ] **Figures from your own scripts**: Shows numbers that a script of yours returns beside the limits.
-- [ ] **Figures for monitoring systems**: Writes limits and tokens in the form that Prometheus and similar programs read.
-- [ ] **Guessed limits and predicted resets**: Uses a limit the person guesses, or another website's guess about when Codex limits will be reset early.
-- [ ] **Own limit on hours** *(partly there)*: Reminds you when the hours you set for yourself are used up. A monthly budget is already there.
-- [ ] **Memory and processor use per session**: Shows how much of the PC each agent or account uses.
-- [ ] **Search past work as a memory**: Builds a searchable memory of all past conversations, with topics and a map, and offers it to other assistants.
-
-### Accounts
-
-- [ ] **Temporary session**: Starts a session that leaves no login, history or files on this PC when it ends.
-- [ ] **Use an account only on a certain network**: Opens an account only while the network or VPN you chose is on.
 
 ## 0.11: Chatting and working with agents
 
@@ -1023,6 +1023,7 @@ statistics unless you turn such a feature on.
 - [ ] **Small games and translator**: Built-in games and a tool that translates or explains selected text.
 - [ ] **News and announcements**: Shows messages from the maker, AI news, model comparisons, model retirement dates or links to other apps' changes.
 - [ ] **Change the look or language of the official apps**: Alters the Codex or Antigravity app itself, such as its skin, or a language that it doesn't offer. Their own settings came with 0.7 and 0.9.
+- [ ] **One set for everything** *(partly there)*: Settings, permission rules, tools, skills and prompts in one set. So far there are two kinds of sets.
 
 ## About versions 0.16 to 0.21
 
@@ -1122,6 +1123,8 @@ These need something from outside OmniGraft, such as a certificate, a review, a 
 - [ ] **Answer Kimi and Grok from here**: Answers a question or a permission and sends a message, once the apps have an official way into a session that is open. So far a second program is refused or would write to the same conversation, and a hook can only watch or would need a change in the app’s settings.
 - [ ] **Kimi’s own web page for the sign-in you already have**: The same for the account `default`. Kimi’s desktop app and editors use that sign-in too, and OmniGraft can’t tell yet whether one of them is open.
 - [ ] **Trust score of your address**: Shows beside your public address how services rate it, once there is a source that can be trusted with it.
+- [ ] **Predicted resets**: Shows a guess about when Codex limits will be reset early, once there is a public source for it that can be trusted. OpenAI gives no dates.
+- [ ] **Cost by kind of work**: Splits cost by planning, writing, testing and the like, once the records of the apps tell it.
 - [ ] **Resellers, relay directories and sponsor services**: Offers partner companies that resell AI access, or lists free models and relay services.
 - [ ] **Paid cloud that runs agents for you**: A monthly service keeps agents working while your computer is off.
 - [ ] **Share usage with others**: Publishes figures on a leaderboard, badge, chat status or team page.

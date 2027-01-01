@@ -110,7 +110,10 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
         yield return new(new("\uE897", Phrase.Of("How to use OmniGraft"), app, () => window.ShowHelp(null)) { Keys = model.Keys.Text(KeyAction.Help) }, Phrase.Of("help guide manual instructions learn questions", "words to search for"));
         yield return new(new("\uE765", Phrase.Of("Keyboard shortcuts"), app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), Phrase.Of("keys hotkeys help change", "words to search for"));
         if (window.Reachable.Any(p => p is { Place: Place.Conversations, IsReady: true }))
+        {
+            yield return new(new("\uE707", Phrase.Of("Map of past work"), Phrase.Of("What each project was about"), () => (window.GoTo(Place.Conversations) as ChatsPage)?.ShowMap()), Phrase.Of("topics projects memory overview history", "words to search for"));
             yield return new(new("\uE72E", Phrase.Of("Look for keys and passwords in conversations"), Phrase.Of("On this PC alone"), () => (window.GoTo(Place.Conversations) as ChatsPage)?.LookForSecrets()), Phrase.Of("secrets tokens leaked find scan credentials safety", "words to search for"));
+        }
         if (window.Quit is { } quit) yield return new(new("\uE7E8", Phrase.Of("Quit OmniGraft…"), app, () => { if (model.AsksToEndPages || window.Confirm(QuitQuestion)) quit(); }) { IsLast = true }, Phrase.Of("exit close end stop", "words to search for"));
     }
 

@@ -423,6 +423,7 @@ internal sealed partial class ChatsModel : Observable
             away, unread, Unlisted,
         }.Where(t => t.Length > 0))) { Homes = accounts.Except(gone).ToList() };
     }
+    public PastMapModel PastMap() => new(backend, AllAsync, closed.Token);
     public SecretsModel Secrets() => new(backend, AllAsync, now, closed.Token);
     /// Not beside the answer of a search, which is about something else.
     public bool CanLookForSecrets => loaded && !loading && words.Count == 0 && view != Deleted && lists.Values.Any(l => l.Chats.Count > 0);

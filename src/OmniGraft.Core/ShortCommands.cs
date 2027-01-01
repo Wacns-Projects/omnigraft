@@ -530,6 +530,7 @@ public sealed class ShortCommands(AccountStore store)
         {
             Try(() => Refresh(program));
             Try(() => SessionProgram.Sweep(store.Root, program));
+            Try(() => TemporarySession.Sweep(store.Root));
             try { await Task.Delay(every, cancel).ConfigureAwait(false); }
             catch (OperationCanceledException) { }
         }
@@ -542,6 +543,7 @@ public sealed class ShortCommands(AccountStore store)
     {
         RemoveAll(program, onlyIts: false);
         Try(() => SessionProgram.Sweep(store.Root, null));
+        Try(() => TemporarySession.Sweep(store.Root));
     }
 
     /// The same in the folder that OmniGraft usually has, for one that is uninstalled with a folder of its own: before that was chosen, the installer may have made omnigraft known from there.

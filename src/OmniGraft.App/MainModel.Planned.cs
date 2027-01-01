@@ -19,6 +19,7 @@ internal sealed partial class MainModel
 
     /// Each call of an assistant looks it up in the file, so it counts at once.
     public bool ControlByPrograms { get => Settings.ControlByPrograms; set { if (Settings.ControlByPrograms != value) Choose(() => Settings.ControlByPrograms = value); } }
+    public bool MemoryForPrograms { get => Settings.MemoryForPrograms; set { if (Settings.MemoryForPrograms != value) Choose(() => Settings.MemoryForPrograms = value); } }
 
     public bool HasAccepted(Risk risk) => Settings.AcceptedRisks.Contains($"{risk}");
     public void Accept(Risk risk) { if (!HasAccepted(risk)) { Settings.AcceptedRisks = [.. Settings.AcceptedRisks, $"{risk}"]; SaveSettings(); } }

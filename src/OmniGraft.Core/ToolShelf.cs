@@ -25,6 +25,8 @@ public sealed record Tool(ToolKind Kind, string Name, string What, string Path)
     public string Does { get; init; } = "";
     /// It can hold a key somewhere, so it isn't copied without a word.
     public bool MayHoldKeys { get; init; }
+    /// The repository that OmniGraft got a skill from, such as owner/name. "" for all else.
+    public string From { get; init; } = "";
 }
 
 /// <summary>What was found for an account, and the files that couldn't be read.</summary>
@@ -67,7 +69,7 @@ public sealed partial class ToolShelf(string? sharedHome = null)
             try { part(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { unread.Add(HomeOf(account)); }
         }
-        return new([.. tools.OrderBy(t => t.Kind).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)], [.. unread.Distinct()]);
+        return new(WithOrigins([.. tools.OrderBy(t => t.Kind).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)], unread), [.. unread.Distinct()]);
     }
 
     // Connected tools
@@ -290,7 +292,7 @@ public sealed partial class ToolShelf(string? sharedHome = null)
 
     private static IEnumerable<string> FoldersIn(string folder) => !Directory.Exists(folder) ? [] : new DirectoryInfo(folder).EnumerateDirectories().Where(d => !d.Name.StartsWith('.')).Take(Most).Select(d => d.FullName);
 
-    private static string Short(string? text)
+    internal static string Short(string? text)
     {
         text = string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         return text.Length <= LongestText ? text : text[..(char.IsHighSurrogate(text[LongestText - 1]) ? LongestText - 1 : LongestText)] + "…";

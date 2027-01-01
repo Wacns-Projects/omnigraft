@@ -30,7 +30,7 @@ public static partial class Usage
     /// Also asked before the command of an app, which connects by itself.
     private static Task<UsageReport> ReadOnlineAsync(Account account, ReadGate gate, HttpClient http, CancellationToken cancel, IReadOnlyList<Account> all, Func<Account, bool> isOff)
     {
-        if (!AppParts.LimitsAreHere(account.Provider)) Internet.Require();
+        if (!AppParts.LimitsAreHere(account.Provider)) { Internet.Require(); AccountNetwork.Require(account, gate.Root); }
         return ReadAsync(account, gate, http, cancel, all, isOff: isOff);
     }
 
@@ -56,8 +56,8 @@ public static partial class Usage
         if (whose is not null && all is not null)
         {
             same = all.Where(a => a.Provider == account.Provider && a is not { LimitsOnly: true, Provider: Provider.ChatGpt } && SignIn.Read(a).Allowance == whose).ToList();
-            // One whose checks are off isn't used for another, but the minute is its own too.
-            account = gate.Choose(whose, account, same.Where(a => !a.Paused).ToList());
+            // One whose checks are off, or that is kept to another network, isn't used for another, but the minute is its own too.
+            account = gate.Choose(whose, account, same.Where(a => !a.Paused && AccountNetwork.Allows(a, gate.Root)).ToList());
         }
         // Its checks may have been turned off since the list was read, because its login is on another PC now. After this line nobody can move it.
         using var use = LoginUse.Share(account);
@@ -92,11 +92,12 @@ public static partial class Usage
     }
 
     /// Reads each account once, and gives the answer to every entry signed in to it.
-    public static async Task<IReadOnlyList<(Account Account, T Answer)>> OnceEachAsync<T>(IReadOnlyList<Account> accounts, Func<Account, Task<T>> read)
+    /// <param name="allows">Whether an entry may be used on the network of now. One that may not gets its own answer, and no other gets that.</param>
+    public static async Task<IReadOnlyList<(Account Account, T Answer)>> OnceEachAsync<T>(IReadOnlyList<Account> accounts, Func<Account, Task<T>> read, Func<Account, bool>? allows = null)
     {
         var shared = new Dictionary<string, Task<T>>();
         var answers = await Task.WhenAll(accounts.Select(a =>
-            SignIn.Read(a).Allowance is not { } whose ? read(a) : shared.TryGetValue(whose, out var same) ? same : shared[whose] = read(a)).ToList());
+            SignIn.Read(a).Allowance is not { } whose || allows?.Invoke(a) == false ? read(a) : shared.TryGetValue(whose, out var same) ? same : shared[whose] = read(a)).ToList());
         return accounts.Zip(answers).ToList();
     }
 

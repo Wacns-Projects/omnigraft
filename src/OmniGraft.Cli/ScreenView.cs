@@ -26,7 +26,7 @@ internal static class ScreenView
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
             limit.CancelAfter(TimeSpan.FromSeconds(60));
             return await OmniGraft.Core.Usage.ReadAsync(a, gate, Store().All(), limit.Token);
-        }, a => LastReading.Of(a, gate), () => DateTimeOffset.UtcNow);
+        }, a => LastReading.Of(a, gate), () => DateTimeOffset.UtcNow, a => AccountNetwork.Allows(a, root));
         var worker = new ScreenWorker(root, version, model.Title, launcher);
         // Both are begun on the thread that shows them, so that whatever began is known at the end.
         Task? reading = null;

@@ -16,6 +16,14 @@ internal sealed partial class MainModel
         return problem;
     }
 
+    /// What is wrong, or null.
+    public async Task<string?> OpenTemporaryAsync(Provider app, string folder)
+    {
+        try { await Task.Run(() => backend.OpenTemporary(app, folder)); return null; }
+        catch (Exception e) { return Problem.Describe(e, Phrase.Of("The terminal couldn’t be opened.")); }
+    }
+
+    public Task<IReadOnlyList<PcNetwork>> NetworksAsync() => Task.Run(backend.Networks);
     public Task<IReadOnlyList<string>> FindProxiesAsync() => backend.FindProxiesAsync(quitting.Token);
 
     /// Asked once, as installing Linux needs a restart.

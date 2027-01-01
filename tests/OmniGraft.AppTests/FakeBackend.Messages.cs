@@ -13,7 +13,7 @@ internal sealed partial class FakeBackend
     public Task SendToServiceAsync(MessageTarget target, string title, string text, MessageEvent about, CancellationToken cancel)
     {
         if (ServiceProblem is { } e) throw e;
-        lock (SentToService) { SentToService.Add((target, title, text)); SentAbout.Add(about); }
+        lock (SentToService) { SentAbout.Add(about); SentToService.Add((target, title, text)); }
         return ServiceTakes;
     }
 }

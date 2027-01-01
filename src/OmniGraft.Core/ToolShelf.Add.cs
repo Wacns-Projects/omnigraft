@@ -96,11 +96,16 @@ public sealed partial class ToolShelf
         var target = Path.Combine(SkillFolder(to), name);
         if (Path.Exists(target)) throw new GraftException(Has(name));
         SetupShare.CopyFolder(folder, target, whole: true);
+        // One that was here before may have been taken away by hand.
+        Origins?.Forget(target);
         return name;
     }
 
     /// A new one with its first lines, for the person to go on with. Instructions that are there already are handed back as they are.
-    public Tool Make(Account to, ToolKind kind, string name, string what)
+    public Tool Make(Account to, ToolKind kind, string name, string what) => Make(to, kind, name, what, "");
+
+    /// <param name="body">What a command says below its first lines.</param>
+    private Tool Make(Account to, ToolKind kind, string name, string what, string body)
     {
         if (!CanAdd(to, kind) || kind == ToolKind.Server) throw new GraftException(Phrase.Of("OmniGraft changes this only in accounts that you added."));
         RefuseBorrowed(to, kind);
@@ -119,7 +124,8 @@ public sealed partial class ToolShelf
         if (Path.Exists(tool.Path)) throw new GraftException(Has(name));
         // Written as in JSON, which YAML and TOML read the same way.
         var said = JsonSerializer.Serialize(what, Written);
-        Put(TextOf(tool)!, EndingOf(to, kind) == ".toml" ? $"name = \"{name}\"\ndescription = {said}\ndeveloper_instructions = \"\"\"\n\n\"\"\"\n" : $"---\n{(kind == ToolKind.Command ? "" : $"name: {name}\n")}description: {said}\n---\n\n");
+        Put(TextOf(tool)!, EndingOf(to, kind) == ".toml" ? $"name = \"{name}\"\ndescription = {said}\ndeveloper_instructions = \"\"\"\n\n\"\"\"\n" : $"---\n{(kind == ToolKind.Command ? "" : $"name: {name}\n")}description: {said}\n---\n\n{body}");
+        if (kind == ToolKind.Skill) Origins?.Forget(tool.Path);
         return tool;
     }
 

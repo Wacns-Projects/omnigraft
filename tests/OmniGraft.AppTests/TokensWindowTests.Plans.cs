@@ -122,6 +122,8 @@ public sealed partial class TokensWindowTests
         // The tests run without the theme, so the colour of the mark is theirs.
         var colour = new SolidColorBrush(Colors.Red);
         window.Resources["SubtleFillColorSecondaryBrush"] = colour;
+        // Which month is chosen at first depends on the day.
+        page.Months.SelectedIndex = 1;
         await Idle(window);
         var highest = Inside<TextBlock>(page.Months).Where(t => t.Text.StartsWith("Highest")).Select(t => PlaceIn(t, page.Months)).ToList();
         Assert.True(highest.Count >= 2);

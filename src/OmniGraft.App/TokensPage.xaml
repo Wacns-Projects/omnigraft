@@ -195,14 +195,16 @@
             </StackPanel>
           </Button>
           <!-- What is needed less often. -->
-          <Button x:Name="MoreButton" VerticalAlignment="Stretch" Click="ShowMore" Margin="8,0,0,0" ToolTip="More (Alt+M): a picture to share, prices, currency, other folders, starting over and erasing" AutomationProperties.Name="More">
+          <Button x:Name="MoreButton" VerticalAlignment="Stretch" Click="ShowMore" Margin="8,0,0,0" ToolTip="More (Alt+M): speed and savings, a picture to share, prices, currency, other folders, starting over and erasing" AutomationProperties.Name="More">
             <Button.ContextMenu>
               <ContextMenu Opened="ScaleMenu">
+                <MenuItem Header="_Speed and savings…" Click="ShowSavings" ToolTip="How fast the models were, where the cost went by helper, branch, pull request and tool, and what could cost less" />
                 <MenuItem Header="_Make a picture…" Click="MakePicture" IsEnabled="{Binding CanPicture}" ToolTip="A picture of your usage to share, without names, emails or projects" />
                 <MenuItem Header="_Prices and currency…" Click="ShowPrices" ToolTip="Correct a price, say which model a name stands for, or show costs in another currency" />
                 <MenuItem Header="Other _folders…" Click="ShowPlaces" ToolTip="Count the chats of other .claude and .codex folders on this PC too" />
                 <MenuItem Header="Other _computers…" Click="ShowComputers" ToolTip="Add up what all your computers used, and see their limits" />
                 <MenuItem Header="On your p_hone…" Click="ShowPhone" ToolTip="See your limits on a phone in the same network" />
+                <MenuItem Header="Moni_toring systems…" Click="ShowMetrics" ToolTip="Write your limits and token counts into a file that Prometheus and similar systems read" />
                 <MenuItem Header="Start _over…" Click="CountAgain" IsEnabled="{Binding CanRefresh}" ToolTip="Forgets the counts and makes them again" />
                 <MenuItem Header="_Erase and stop counting…" Click="Erase" IsEnabled="{Binding CanCount}" ToolTip="Deletes all token counts and counts nothing until you turn it on again" />
               </ContextMenu>
@@ -539,6 +541,25 @@
                   <CheckBox x:Name="BudgetBell" IsChecked="{Binding MonthBudget.Tells}" AutomationProperties.Name="Tell me when the budget is reached. For this, OmniGraft counts new chats once an hour while it runs.">
                     <AccessText Text="_Tell me when the budget is reached. For this, OmniGraft counts new chats once an hour while it runs." TextWrapping="Wrap" />
                   </CheckBox>
+                </StackPanel>
+              </Border>
+              <Border x:Name="HoursCard" Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock Text="Your own hours" Style="{StaticResource GroupHeading}" />
+                  <TextBlock Text="OmniGraft tells you when the hours you set here are used up. It never stops an app. Hours count from the times of replies on all accounts together, without breaks of more than 15 minutes. For this, it counts new chats every 15 minutes while it runs." Style="{StaticResource Quiet}" Margin="0,4,0,12" />
+                  <WrapPanel>
+                    <StackPanel Margin="0,0,12,8">
+                      <Label Target="{Binding ElementName=DayHoursBox}" Content="Hours a day" Padding="0,0,0,4" />
+                      <TextBox x:Name="DayHoursBox" Text="{Binding Hours.Day, UpdateSourceTrigger=PropertyChanged}" Width="100" MaxLength="10" KeyDown="HoursKey" AutomationProperties.Name="Hours a day" AutomationProperties.HelpText="Leave it empty for no limit" ToolTip="Leave it empty for no limit" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,8">
+                      <Label Target="{Binding ElementName=WeekHoursBox}" Content="Hours a week" Padding="0,0,0,4" />
+                      <TextBox x:Name="WeekHoursBox" Text="{Binding Hours.Week, UpdateSourceTrigger=PropertyChanged}" Width="100" MaxLength="10" KeyDown="HoursKey" AutomationProperties.Name="Hours a week" AutomationProperties.HelpText="Leave it empty for no limit" ToolTip="Leave it empty for no limit" />
+                    </StackPanel>
+                    <Button x:Name="HoursButton" Content="Save" Click="SaveHours" VerticalAlignment="Bottom" Margin="0,0,12,8" AutomationProperties.Name="Save the hours" />
+                    <TextBlock x:Name="HoursAnswer" Text="{Binding Hours.Answer}" TextWrapping="Wrap" VerticalAlignment="Bottom" Margin="0,0,0,13" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Hours.Answer, Converter={StaticResource HasText}}" />
+                  </WrapPanel>
+                  <TextBlock Text="{Binding HoursText}" TextWrapping="Wrap" Visibility="{Binding HoursText, Converter={StaticResource HasText}}" />
                 </StackPanel>
               </Border>
               <TextBlock Text="{Binding About}" Style="{StaticResource About}" />

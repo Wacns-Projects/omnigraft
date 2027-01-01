@@ -61,6 +61,10 @@
           <TextBlock TextWrapping="Wrap" Text="A connected assistant can then also see which sessions are open and whether they wait, open and close accounts, choose the preferred one, and ask an agent of another account, which can only read. Names, states and answers go to its maker." />
           <CheckBox x:Name="ControlSwitch" Click="ControlClick" Margin="0,8,0,0"><AccessText Text="Let connected assistants _control OmniGraft" TextWrapping="Wrap" /></CheckBox>
           <TextBlock x:Name="ControlText" local:Messages.SaysAgain="True" Style="{StaticResource Answer}" Margin="0,4,0,0" />
+          <TextBlock Text="Let it remember past work" Style="{StaticResource Step}" AutomationProperties.HeadingLevel="Level2" />
+          <TextBlock TextWrapping="Wrap" Text="A connected assistant can then search the past conversations of all your apps and accounts on this PC and read what was written there. That goes to its maker. OmniGraft hides keys and passwords that it knows, and what commands printed is never given." />
+          <CheckBox x:Name="MemorySwitch" Click="MemoryClick" Margin="0,8,0,0"><AccessText Text="Let connected assistants search _past work" TextWrapping="Wrap" /></CheckBox>
+          <TextBlock x:Name="MemoryText" local:Messages.SaysAgain="True" Style="{StaticResource Answer}" Margin="0,4,0,0" />
         </StackPanel>
         <TextBlock x:Name="Update" TextWrapping="Wrap" Margin="0,24,0,0" />
         <TextBlock x:Name="Note" Style="{StaticResource Quiet}" Margin="0,8,0,8" />

@@ -121,6 +121,14 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
         Open(tool(account), run, link.FolderFor(account), account);
     }
 
+    /// No account, so there is none that could be refused.
+    public void OpenTemporary(Provider app, string folder)
+    {
+        // Said here rather than in a terminal.
+        _ = Apps.Cli(app);
+        Open(tool(Account.Default(app)), CommandTool.Temporary(app), folder);
+    }
+
     public void SignIn(Account account, string? region = null) => Open(tool(account), CommandTool.Login(account, region), null, account);
 
     /// Said here rather than in a terminal.

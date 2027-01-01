@@ -2522,7 +2522,7 @@ public class AppTests
         Assert.EndsWith("$7.00", model.Highest);
         Assert.Equal("$7.00", Assert.Single(model.SinceReset, l => l.Name.Contains("work")).Price);
         Assert.Contains("$7.00", model.Year!.Single(d => d.Sum.Replies > 0).ToString());
-        Assert.EndsWith(",7,no\r\n", await model.ExportAsync());
+        Assert.EndsWith(",7,no,,,,,\r\n", await model.ExportAsync());
         Assert.Contains("with your change to 1 model", model.About);
         await model.OpenChatAsync($"Claude/{backend.Accounts().Single(a => a.Name == "work").DataDir}/a");
         Assert.Equal((true, "$7.00"), (model.InChat, Assert.Single(model.Lines).Price));
@@ -2540,7 +2540,7 @@ public class AppTests
         Assert.EndsWith("26.25 SAR", model.Highest);
         Assert.Equal("26.25 SAR", Assert.Single(model.SinceReset, l => l.Name.Contains("work")).Price);
         Assert.Contains("26.25 SAR", model.Year!.Single(d => d.Sum.Replies > 0).ToString());
-        Assert.EndsWith(",7,no\r\n", await model.ExportAsync());
+        Assert.EndsWith(",7,no,,,,,\r\n", await model.ExportAsync());
         Assert.Contains("shown in SAR at the rate you typed on 14 May 2030: 1 US dollar is 3.75 SAR.", model.About);
         Assert.DoesNotContain("$", $"{model.Change}{model.Price}{model.About}{string.Concat(model.Bars)}{string.Concat(model.Lines)}");
     }

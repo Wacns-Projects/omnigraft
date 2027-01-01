@@ -77,7 +77,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     private Layout layout;
     private bool unfolded, canMove = true;
     private AccountRow? listedAt;
-    private string sharedText = "";
+    private string sharedText = "", ownFigures = "";
     private string outlook = "", readWith = "", plan = "", paid = "", subscribed = "", opened = "", age = "";
 
     public Account Account { get => account; set { (account, tags) = (value, null); Changed(""); } }
@@ -281,10 +281,16 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     /// The entry for the same account that shows the limits in place of this one in the main window.
     public AccountRow? ListedAt { get => listedAt; set { if (listedAt != value) { listedAt = value; Changed(""); } } }
     /// Which other entries are signed in to the same account, when its limits are listed once.
+    /// A guessed limit and figures of the person's own command, one on each line. They always say that they are.
+    public string OwnFigures { get => HiddenNames.Own(ownFigures); set { if (ownFigures != value) { ownFigures = value; Changed(nameof(OwnFigures)); } } }
     public string SharedText { get => sharedText; set { if (sharedText != value) { sharedText = value; Changed(""); } } }
     /// More about whose the sign-ins are, for the details only.
     public string UsesText { get => usesText; set { if (usesText != value) { usesText = value; Changed(""); } } }
     private string usesText = "";
+    /// Why it wasn't read on this network, or null.
+    public Func<string>? AwayWords { get; set; }
+    /// What its open app needs of this PC, or "".
+    public string NeedsText { get; set { if (field != value) { field = value; Changed(nameof(NeedsText)); } } } = "";
     /// Set while the service is asked. Ends with what came of it, as ReadUsageAsync returns it.
     public Task<bool?>? Asking { get; set; }
 

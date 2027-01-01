@@ -17,8 +17,10 @@ public sealed record AccountStart
     public IReadOnlyList<StartVariable> Variables { get; init; } = [];
     /// The http proxy that the app and the command of the account go through, or "".
     public string Proxy { get; init; } = "";
+    /// The key of the only network the account is used on, or "" for any.
+    public string Network { get; init; } = "";
 
-    public bool IsEmpty => this is { Folder: "", Options: "", Level: "", Variables.Count: 0, Proxy: "" };
+    public bool IsEmpty => this is { Folder: "", Options: "", Level: "", Variables.Count: 0, Proxy: "", Network: "" };
 }
 
 /// <summary>What the person chose for the commands of their accounts, in starts.json. An older version would drop it from accounts.json with its next change.
@@ -26,7 +28,7 @@ public sealed record AccountStart
 public sealed class AccountStarts(string root)
 {
     private sealed record SavedVariable(string Name, string Secret);
-    private sealed record Entry(string App, string Account, DateTimeOffset Created, string Folder, string Options, string Level, IReadOnlyList<SavedVariable> Variables, string? Proxy = null);
+    private sealed record Entry(string App, string Account, DateTimeOffset Created, string Folder, string Options, string Level, IReadOnlyList<SavedVariable> Variables, string? Proxy = null, string? Network = null);
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     private string Place => Path.Combine(root, "starts.json");
@@ -66,7 +68,7 @@ public sealed class AccountStarts(string root)
     internal AccountStart Load(Account account) => Of(account, Reveal);
 
     private AccountStart Of(Account account, Func<SavedVariable, string?> value) => Read().FirstOrDefault(e => Is(e, account)) is not { } its ? new()
-        : new() { Folder = its.Folder, Options = its.Options, Level = its.Level, Proxy = its.Proxy ?? "", Variables = [.. its.Variables.Select(v => new StartVariable(v.Name, value(v)))] };
+        : new() { Folder = its.Folder, Options = its.Options, Level = its.Level, Proxy = its.Proxy ?? "", Network = its.Network ?? "", Variables = [.. its.Variables.Select(v => new StartVariable(v.Name, value(v)))] };
 
     /// A variable without a value keeps the one it has. A folder and a level that stay as they were aren't judged again: the drive can be away for now,
     /// and the level can be from a newer version.
@@ -78,6 +80,7 @@ public sealed class AccountStarts(string root)
         var level = start.Level == before?.Level && !StartOptions.IsKnown(account.Provider, start.Level) ? "" : start.Level;
         if (StartOptions.Of(account.Provider, start.Options, level).Problem is { } problem) throw new GraftException(problem);
         if (LocalProxy.Problem(start.Proxy) is { } odd) throw new GraftException(odd);
+        if (start.Network.Length > 0 && start.Network != before?.Network && AccountNetwork.NameOf(start.Network) is null) throw new GraftException(Phrase.Of("This isn’t a network."));
         if (start.Variables.Count > StartVariables.Most) throw new GraftException(Phrase.Count(StartVariables.Most, $"At most 1 variable fits.", $"At most {StartVariables.Most:count} variables fit."));
         if (start.Variables.DistinctBy(v => v.Name, StringComparer.OrdinalIgnoreCase).Count() < start.Variables.Count) throw new GraftException(Phrase.Of("Two variables have the same name."));
         var old = before?.Variables ?? [];
@@ -88,7 +91,7 @@ public sealed class AccountStarts(string root)
                 : old.FirstOrDefault(o => o.Name.Equals(v.Name, StringComparison.OrdinalIgnoreCase)) ?? throw new GraftException(Phrase.Of($"{v.Name} has no value yet."));
         }).ToList();
         all.RemoveAll(e => Is(e, account));
-        if (!start.IsEmpty) all.Add(new(Providers.Key(account.Provider), account.DataDir ?? "", account.Created, start.Folder, start.Options.Trim(), start.Level, variables, LocalProxy.Written(start.Proxy) is { Length: > 0 } proxy ? proxy : null));
+        if (!start.IsEmpty) all.Add(new(Providers.Key(account.Provider), account.DataDir ?? "", account.Created, start.Folder, start.Options.Trim(), start.Level, variables, LocalProxy.Written(start.Proxy) is { Length: > 0 } proxy ? proxy : null, start.Network.Length > 0 ? start.Network : null));
         Files.WriteAtomic(Place, JsonSerializer.SerializeToUtf8Bytes(all, Json), isPrivate: true);
     }
 

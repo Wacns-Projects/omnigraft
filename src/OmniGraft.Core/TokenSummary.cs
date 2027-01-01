@@ -38,11 +38,14 @@ public static class TokenExport
     /// One line for each reply, for a spreadsheet. The times are the PC's own. A new column goes last, as some read them by their place.
     public static string Csv(IEnumerable<(Account Account, TokenUse Use)> uses, PriceTable? own = null)
     {
-        var text = new StringBuilder("time,app,account,model,project,chat,input,cache_read,cache_write,output,cost_usd,is_at_least\r\n");
+        var text = new StringBuilder("time,app,account,model,project,chat,input,cache_read,cache_write,output,cost_usd,is_at_least,helper,branch,pull_request,tools,seconds\r\n");
         foreach (var (account, u) in uses.OrderBy(u => u.Use.At))
             text.AppendJoin(',', u.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), Providers.Label(account.Provider),
                 Cell(account.Name), Cell(u.Model), Cell(u.Project), Cell(u.Session), u.Input, u.CacheRead, u.CacheWrite + u.CacheWriteLong, u.Output,
-                Prices.Cost(u, own)?.ToString("0.######", CultureInfo.InvariantCulture), u.IsLow ? "yes" : "no").Append("\r\n");
+                Prices.Cost(u, own)?.ToString("0.######", CultureInfo.InvariantCulture), u.IsLow ? "yes" : "no",
+                // Empty where the record doesn't say it.
+                Cell(u.Details?.Helper ?? ""), Cell(u.Details?.Branch ?? ""), Cell(u.Pull ?? ""), Cell(u.Details?.Tools?.Replace('\n', ' ') ?? ""),
+                (u.Details?.Took / 1000.0)?.ToString("0.#", CultureInfo.InvariantCulture)).Append("\r\n");
         return text.ToString();
     }
 

@@ -64,6 +64,7 @@ internal sealed partial class MainModel
         return row.WaitUntil is { } end && end > at && !IsOffline ? () => Phrase.Of($"{app} asked OmniGraft to wait until {Wording.When(end, at)}.")
             : row.AtWork && AppParts.LimitsAreHere(row.Provider) ? () => Phrase.Of($"{app} hasn’t written anything newer.")
             : IsOffline ? () => Phrase.Of("Nothing was read.") + " " + WhyOffline
+            : row.AwayWords is { } away ? away
             : row.AtWork ? () => Phrase.Of("Not checked, so that Antigravity isn’t interrupted.") : () => Phrase.Of("Checked less than a minute ago. Try again shortly.");
     }
 
@@ -211,7 +212,7 @@ internal sealed partial class MainModel
             }
             asking = new(TaskCreationOptions.RunContinuationsAsynchronously);
             row.Asking = asking.Task;
-            (row.LastRead, row.HeldBack, row.AtWork, note) = (now(), false, false, row.NoteWords);
+            (row.LastRead, row.HeldBack, row.AtWork, row.AwayWords, note) = (now(), false, false, null, row.NoteWords);
             // Now, so that a restart doesn't ask again too soon.
             SaveFigures();
             if (row.Chosen.Count == 0) row.UsageNote = Phrase.Of("Reading usage…");
@@ -269,6 +270,15 @@ internal sealed partial class MainModel
             (row.LastTried, row.LastRead) = (tried, lastRead);
             row.SayNote(ChoseAnother() ? Nothing : note);
             LeaveOut(row);
+            return null;
+        }
+        // Nobody was asked, and the next look finds out whether its network is back.
+        catch (WrongNetworkException e) when (!ChoseAnother())
+        {
+            (row.LastTried, row.LastRead, row.HeldBack, row.AwayWords) = (tried, lastRead, true, () => e.Message);
+            row.ProblemWords = row.AwayWords;
+            ShowOlder(row, row.ProblemWords);
+            SaveFigures();
             return null;
         }
         catch (AtWorkException e) when (!ChoseAnother())

@@ -81,6 +81,59 @@ public sealed class BudgetTests
     }
 
     [Fact]
+    public async Task Hours_of_a_day_and_a_week_are_told_once_when_they_are_used_up()
+    {
+        var (model, backend, clock, told) = await Loaded(new() { Hours = new(1, 1.5) }, At(5, 14, 12));
+        // Every ten minutes from eleven on, at two accounts at once, which counts once.
+        backend.Tokens["work"] = [.. Enumerable.Range(0, 6).Select(i => Used(At(5, 14, 11, i * 10), 1))];
+        backend.Tokens["default"] = [Used(At(5, 14, 11, 5), 1)];
+        await model.WatchBudgetAsync();
+        Assert.Empty(told);
+        backend.Tokens["work"].Add(Used(At(5, 14, 12), 1));
+        clock.Now += TimeSpan.FromMinutes(14);
+        await model.WatchBudgetAsync();
+        Assert.Empty(told);
+        clock.Now += TimeSpan.FromMinutes(1);
+        await model.WatchBudgetAsync();
+        Assert.Equal("Your hours for today are used up: The time you set is 1 h. Nothing is stopped.", Assert.Single(told));
+        clock.Now += TimeSpan.FromMinutes(15);
+        await model.WatchBudgetAsync();
+        Assert.Single(told);
+        // The next day is a new one, and the week goes on.
+        backend.Tokens["work"].AddRange(Enumerable.Range(0, 5).Select(i => Used(At(5, 15, 9, i * 10), 1)));
+        clock.Now = At(5, 15, 10);
+        await model.WatchBudgetAsync();
+        Assert.StartsWith("Your hours for this week are used up", told[^1]);
+        Assert.Equal(2, told.Count);
+        clock.Now = At(5, 15, 11);
+        await model.WatchBudgetAsync();
+        Assert.Equal(2, told.Count);
+        Assert.Empty(backend.Reads);
+    }
+
+    [Fact]
+    public async Task Hours_are_typed_and_saved_beside_the_budget()
+    {
+        var (main, backend, _, _) = await Loaded(new(), At(5, 14));
+        var model = main.Tokens();
+        await model.CountAsync();
+        Assert.Equal("", model.HoursText);
+        model.Hours.Save();
+        Assert.Equal("Type the hours first.", model.Hours.Answer);
+        model.Hours.Day = "25";
+        model.Hours.Save();
+        Assert.Contains("up to 24", model.Hours.Answer);
+        Assert.Null(backend.Choices.Hours);
+        Assert.True(model.Hours.HasTyped);
+        (model.Hours.Day, model.Hours.Week) = ("7.5", "");
+        model.Hours.Save();
+        Assert.Equal((new OwnHours(7.5, null), "Saved.", false), (backend.Choices.Hours, model.Hours.Answer, model.Hours.HasTyped));
+        model.Hours.Day = "";
+        model.Hours.Save();
+        Assert.Equal((null, "The hours are removed."), (backend.Choices.Hours, model.Hours.Answer));
+    }
+
+    [Fact]
     public async Task A_budget_changed_during_the_count_is_the_one_that_is_told_about()
     {
         var (model, backend, clock, told) = await Loaded(Eighty, At(5, 14));

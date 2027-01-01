@@ -17,6 +17,8 @@ internal sealed record OpenAccount(Account Account, bool Hidden)
     public AppMain? Main { get; init; }
     /// When it is still the version before an update of the app.
     public OldRun? Old { get; init; }
+    /// What the app needs of this PC with all it started.
+    public ProgramUse? Use { get; init; }
 }
 
 /// <summary>Everything the window does outside itself, so --demo can replace it all.</summary>
@@ -164,6 +166,8 @@ internal partial interface IBackend
     void CreateShortcut(Account account);
     /// In the folder of the account, or in another one just this time.
     void OpenTerminal(Account account, string? folder = null);
+    /// A session of which nothing stays on this PC but its work in the folder.
+    void OpenTemporary(Provider app, string folder);
     /// Those that are on this PC.
     IReadOnlyList<TerminalApp> FindTerminals();
     /// The key of the one that is opened.
@@ -449,7 +453,8 @@ internal sealed partial class LiveBackend : IBackend
         var apps = accounts.Select(a => a.Provider).Distinct().ToDictionary(p => p, Apps.FindDesktop);
         var open = accounts.Select(a => (Account: a, Main: Running.FindEntry(a, processes, apps[a.Provider])!)).Where(a => a.Main is not null).ToList();
         foreach (var (account, main) in open) Taskbar.Dress(account, main.Id, Environment.ProcessPath!, AccountStore.DefaultRoot);
-        return open.Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Main.Id)) { Main = OpenApp.MainOf(a.Account.Provider, a.Main), Old = OldRun.Of(a.Main.Exe, apps[a.Account.Provider]!) }).ToList();
+        var uses = UsesOf([.. open.Select(a => a.Main.Id)]);
+        return open.Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Main.Id)) { Use = uses.GetValueOrDefault(a.Main.Id), Main = OpenApp.MainOf(a.Account.Provider, a.Main), Old = OldRun.Of(a.Main.Exe, apps[a.Account.Provider]!) }).ToList();
     }
 
     public IReadOnlyList<int> AppProcesses(Provider app) => OpenApp.Processes(app);
@@ -541,7 +546,7 @@ internal sealed partial class LiveBackend : IBackend
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => Reading.In(cancel, cancel => ChatSearch.FindIn(chat, words, cancel), isAsked: true);
 
     private readonly AgentWatch agents = new();
-    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => Reading.In(cancel, cancel => { lock (agents) return Noted(agents.Look(accounts, cancel)); });
+    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => Reading.In(cancel, cancel => { lock (agents) return Uses(Noted(agents.Look(accounts, cancel))); });
     public bool ShowSession(Agent agent, bool guesses) => SessionWindow.Show(agent, guesses);
     private readonly Lock guarding = new();
     private AgentGuard? guard;
@@ -630,6 +635,7 @@ internal sealed partial class LiveBackend : IBackend
 
     private TerminalOpener Opener => field ??= new(store, a => ToolIn(store, a)) { Refuse = account => Pages.RefuseIfOn(account) };
     public void OpenTerminal(Account account, string? folder = null) => Opener.Open(account, folder);
+    public void OpenTemporary(Provider app, string folder) => Opener.OpenTemporary(app, folder);
     public IReadOnlyList<TerminalApp> FindTerminals() => Terminals.Find();
     public string Terminal { get => Opener.Key; set => Opener.Key = value; }
     public IReadOnlyList<string> TerminalFolders() => Opener.Folders;
@@ -853,6 +859,8 @@ internal static class CommandTool
     internal static string InPowerShell(string tool, string run, string folder) => $"Set-Location -LiteralPath {Quoted(folder)} -ErrorAction Stop; & {Quoted(tool)} {run}";
 
     internal static string InLinux(Account account) => Plain("linux", Providers.Key(account.Provider), account.Name);
+
+    internal static string Temporary(Provider app) => Plain("temp", Providers.Key(app));
 
     internal static string Login(Account account, string? region = null) =>
         Plain(["login", Providers.Key(account.Provider), account.Name, .. region is null ? Array.Empty<string>() : ["--region", region]]);

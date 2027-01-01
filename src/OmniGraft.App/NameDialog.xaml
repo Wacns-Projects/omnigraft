@@ -24,6 +24,13 @@
           <Button x:Name="FromFolder" Content="{local:Said 'Use a f_older you have…'}" Click="FolderClick" Margin="0,12,8,0" Visibility="Collapsed" AutomationProperties.Name="{local:Said 'Use a folder you have'}" />
           <Button x:Name="FromFile" Content="Import from a _file…" Click="ImportClick" Margin="0,12,0,0" Visibility="Collapsed" AutomationProperties.Name="Import accounts from a file" />
         </WrapPanel>
+        <!-- No account comes of this one, so it stands apart. -->
+        <StackPanel x:Name="TemporaryPart" Margin="0,20,0,0" Visibility="Collapsed">
+          <TextBlock Text="Only for once" FontWeight="SemiBold" />
+          <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                     Text="A temporary session in a terminal needs no account here. You sign in there, and its sign-in, history and settings are deleted from this PC when it ends." />
+          <Button x:Name="TemporaryButton" Content="Start a _temporary session…" Click="TemporaryClick" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="Start a temporary session" />
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
     <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="24">

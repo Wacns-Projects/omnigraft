@@ -15,7 +15,8 @@ public static class Mcp
         var root = AccountStore.DefaultRoot;
         IReadOnlyList<McpTool> tools = new McpAnswers(root, () => DateTimeOffset.UtcNow, a => Apps.FindDesktop(a) is not null || Apps.FindCli(a) is not null, a => ServiceStatus.ReadAsync(a, CancellationToken.None)).Tools;
         // An agent that was asked through it gets only what reads.
-        var controls = McpControl.IsOn(root) && Environment.GetEnvironmentVariable(McpControl.Asked) is not { Length: > 0 };
+        var wasAsked = Environment.GetEnvironmentVariable(McpControl.Asked) is { Length: > 0 };
+        var (controls, remembers) = (McpControl.IsOn(root) && !wasAsked, McpMemory.IsOn(root) && !wasAsked);
         if (controls)
         {
             var watch = new AgentWatch();
@@ -25,7 +26,8 @@ public static class Mcp
                 return watch.Look(all, default);
             }, McpControl.RunAsync).Tools];
         }
-        var server = new McpServer(tools, controls ? McpAnswers.Instructions.Replace("These tools only read. ", "") + McpControl.Instructions : McpAnswers.Instructions);
+        if (remembers) tools = [.. tools, .. new McpMemory(root, () => [.. new AccountStore(root).All(), .. new Exports(root).All()], () => DateTimeOffset.UtcNow).Tools];
+        var server = new McpServer(tools, (controls ? McpAnswers.Instructions.Replace("These tools only read. ", "") + McpControl.Instructions : McpAnswers.Instructions) + (remembers ? McpMemory.Instructions : ""));
         // Not disposed, as the program ends with it.
         var ended = new CancellationTokenSource();
         try { ThreadPool.RegisterWaitForSingleObject(HookListen.EndOf(Environment.ProcessPath!), (_, _) => ended.Cancel(), null, Timeout.Infinite, true); }

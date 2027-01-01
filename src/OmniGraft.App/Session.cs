@@ -124,6 +124,7 @@ internal sealed class Session
         // Before the list of accounts is there, each task would seem to have lost its own.
         Every(TimeSpan.FromSeconds(15), () => model.ShowsList ? model.Planned.LookAsync() : Task.CompletedTask);
         Every(TimeSpan.FromMinutes(10), model.ShareUsageAsync);
+        Every(TimeSpan.FromSeconds(10), model.WatchOwnFiguresAsync);
         _ = model.StartPhonePageAsync();
         Every(() => Pace.Of(model.Settings).Agents, model.AgentAlerts.LookAsync);
         // A look takes longer than seeing that Claude Code changed something, which is worth one at once.

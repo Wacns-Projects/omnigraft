@@ -15,7 +15,8 @@ public sealed record TokenCount(IReadOnlyList<TokenUse> Uses, DateTimeOffset Who
 }
 
 /// <summary>Counts each account's tokens and remembers them, so that only what is new has to be read. The counts of
-/// a chat stay after the app deletes it. They are kept in the tokens folder: times, models, folder names and numbers.
+/// a chat stay after the app deletes it. They are kept in the tokens folder: times, models, folder names, numbers,
+/// and which helper, branch, pull request and tools a reply belongs to.
 /// With the store, nothing is written for an account that is in no list any more, whoever removed it.</summary>
 public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, AccountStore? store = null)
 {
@@ -30,8 +31,13 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     {
         /// The time of the file beside it that names the project, when that was last read. 0 when it wasn't there or couldn't be read. Only for Kimi and Grok.
         public long About { get; init; }
-        /// Counted before it was kept where a reply of Claude was made. The record is read once more for that, if it is still there.
-        public bool IsWithoutOrigin(Provider app) => app == Provider.Claude && Uses.Any(u => u.Use.Origin == UseOrigin.Unread);
+        /// Whether what the record says beside the counts was read, which is since 0.10.
+        public bool HasDetails { get; init; }
+        public List<(long At, string Pull)> Links { get; init; } = [];
+        /// The record is read once more for what an earlier version didn't keep, if it is still there. If not, its counts stay as they are.
+        public bool IsToReadAgain(Provider app) => IsWithoutOrigin(app) || app is Provider.Claude or Provider.ChatGpt && !HasDetails && Uses.Count > 0;
+        /// Counted before it was kept where a reply of Claude was made.
+        private bool IsWithoutOrigin(Provider app) => app == Provider.Claude && Uses.Any(u => u.Use.Origin == UseOrigin.Unread);
     }
 
     private sealed class Index
@@ -68,12 +74,12 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     }
 
     /// What was counted before, without looking for more.
-    public TokenCount Saved(Account account) => Result(Load(PathOf(account), VersionOf(account)));
+    public TokenCount Saved(Account account) => Result(account, Load(PathOf(account), VersionOf(account)));
 
     /// The same for somebody who may change nothing. A damaged file stays where it is, and null says that it, or one in use, can't be read.
     public TokenCount? Look(Account account)
     {
-        try { return Result(Load(PathOf(account), VersionOf(account), putAside: false)); }
+        try { return Result(account, Load(PathOf(account), VersionOf(account), putAside: false)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException) { return null; }
     }
 
@@ -130,7 +136,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             var use = LastUse(account, files.Select(f => f.File));
             if (use != index.LastUse) (index.LastUse, isUsed) = (use, true);
         }
-        var changed = files.Where(f => f.Size is not null && !(known.GetValueOrDefault(f.Key) is { } old && old.Size == f.Size && old.Changed == f.File.LastWriteTimeUtc.Ticks && old.Packed == f.Packed && !old.IsWithoutOrigin(account.Provider)))
+        var changed = files.Where(f => f.Size is not null && !(known.GetValueOrDefault(f.Key) is { } old && old.Size == f.Size && old.Changed == f.File.LastWriteTimeUtc.Ticks && old.Packed == f.Packed && !old.IsToReadAgain(account.Provider)))
             // The longest first, or one of them could be left to a single core at the end.
             .OrderByDescending(f => f.Size).ToList();
         if (changed.Count > 0)
@@ -162,7 +168,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             index.Counted = started;
             SaveFor(account, path, index);
         }
-        return Result(index);
+        return Result(account, index);
     }
 
     private static string AboutOf(Provider app, FileInfo record) => app == Provider.Kimi ? KimiTokens.AboutOf(record) : GrokTokens.AboutOf(record);
@@ -287,11 +293,11 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             // Claude and Kimi only add to a file, and each line there stands by itself.
             // It can also take the end back, and what follows is then not where it was.
             var onlyGrows = provider is Provider.Claude or Provider.Kimi;
-            var from = onlyGrows && old is not null && !old.IsWithoutOrigin(provider) && size >= old.Offset && Tail(stream, old.Offset) == old.Tail ? old.Offset : 0;
+            var from = onlyGrows && old is not null && !old.IsToReadAgain(provider) && size >= old.Offset && Tail(stream, old.Offset) == old.Tail ? old.Offset : 0;
             var got = TokenRecords.Read(provider, key, stream, from, folder is not null ? TokenRecords.ProjectOf(folder) : from > 0 || provider is Provider.Antigravity or Provider.Kimi ? old?.Project ?? "" : "", cancel);
             return new(size, changed, packed, got.Offset, onlyGrows ? Tail(stream, got.Offset) : 0, got.Project,
                 // The folder can be named later than the first replies.
-                from == 0 ? got.Uses : [.. got.Project == old!.Project ? old.Uses : old.Uses.Select(u => u with { Use = u.Use with { Project = got.Project } }), .. got.Uses]) { About = about };
+                from == 0 ? got.Uses : [.. got.Project == old!.Project ? old.Uses : old.Uses.Select(u => u with { Use = u.Use with { Project = got.Project } }), .. got.Uses]) { About = about, HasDetails = provider is Provider.Claude or Provider.ChatGpt, Links = from == 0 ? got.Links : [.. old!.Links, .. got.Links] };
         }
         // What was counted of it before still holds.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ZstdSharp.ZstdException) { return null; }
@@ -305,15 +311,23 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
         return TokenRecords.Hash(bytes.AsSpan(0, stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)));
     }
 
-    private static TokenCount Result(Index index) => new(Distinct(index.Files), index.Whole) { Counted = index.Counted, LastUse = index.LastUse };
+    private static TokenCount Result(Account account, Index index) => new(Distinct(account.Provider, index.Files), index.Whole) { Counted = index.Counted, LastUse = index.LastUse };
 
     /// A reply counts once, wherever and however often it was saved. A later copy can have the fuller count.
-    private static List<TokenUse> Distinct(Dictionary<string, Entry> known)
+    private static List<TokenUse> Distinct(Provider app, Dictionary<string, Entry> known)
     {
+        // A conversation can have several. What was done before one was made is counted for it, and what came after the last one for that.
+        var pulls = known.Where(k => k.Value.Links.Count > 0).GroupBy(k => TokenRecords.Session(k.Key), k => k.Value.Links).ToDictionary(g => g.Key, g => g.SelectMany(l => l).OrderBy(l => l.At).ToList());
+        string? PullOf(TokenUse use) => pulls.Count > 0 && pulls.TryGetValue(use.Session, out var all) ? all.FirstOrDefault(l => l.At >= use.At.UtcTicks, all[^1]).Pull : null;
         var uses = new Dictionary<ulong, TokenUse>();
         // In a fixed order, so that a reply found in two chats always belongs to the same one.
-        foreach (var (_, entry) in known.OrderBy(k => k.Key, StringComparer.Ordinal))
-            foreach (var (id, use) in entry.Uses)
+        foreach (var (key, entry) in known.OrderBy(k => k.Key, StringComparer.Ordinal))
+        {
+            // Its name says at least this, also of one that is gone.
+            var named = TokenRecords.HelperIn(app, key) is { } helper ? new UseDetails(helper, null, null, null) : null;
+            foreach (var (id, read) in entry.Uses)
+            {
+                var use = read.Details is null && named is not null ? read with { Details = named } : read;
                 if (!uses.TryGetValue(id, out var other)) uses[id] = use;
                 else
                 {
@@ -322,8 +336,12 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
                     if (use.Total > other.Total) uses[id] = use with { Session = other.Session, Project = other.Project, Origin = origin, Also = other.Also };
                     else if (origin != other.Origin) uses[id] = other with { Origin = origin };
                     if (isNew) uses[id] = uses[id] with { Also = other.Also is { } also ? $"{also}\n{use.Session}" : use.Session };
+                    var details = UseDetails.Join(other.Details, use.Details);
+                    if (!ReferenceEquals(details, uses[id].Details)) uses[id] = uses[id] with { Details = details };
                 }
-        return uses.Select(u => u.Value with { Id = u.Key }).OrderBy(u => u.At).ToList();
+            }
+        }
+        return uses.Select(u => u.Value with { Id = u.Key, Pull = PullOf(u.Value) }).OrderBy(u => u.At).ToList();
     }
 
     private const string Damaged = ".damaged";
@@ -364,6 +382,9 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
                 }
                 index.Files[key] = new(size, changed, packed, offset, tail, project, uses) { About = about };
             }
+            try { LoadDetails(reader, index); }
+            // The counts are good without them. They are read once more from the records that are still there.
+            catch (Exception e) when (e is IOException or IndexOutOfRangeException or ArgumentException or OverflowException or FormatException) { }
             return index;
         }
         // Damaged, or from a newer version: it is counted again, and the old one is put aside.
@@ -373,6 +394,63 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             File.Move(path, path + Damaged, overwrite: true);
             return new();
         }
+    }
+
+    /// Stands behind all else, where 0.9 and earlier don't look: they read the file as one of their own, and leave this out when they write it.
+    /// So the number of the version stays, and nobody loses the counts of a conversation that is gone.
+    private static readonly byte[] MarkOfDetails = "MORE"u8.ToArray();
+    private const int VersionOfDetails = 1;
+
+    private static void LoadDetails(BinaryReader reader, Index index)
+    {
+        if (!reader.ReadBytes(MarkOfDetails.Length).AsSpan().SequenceEqual(MarkOfDetails) || reader.ReadInt32() != VersionOfDetails) return;
+        var count = reader.ReadInt32();
+        if (count < 0 || count > reader.BaseStream.Length) throw new FormatException();
+        var words = new string[count];
+        for (var i = 0; i < count; i++) words[i] = reader.ReadString();
+        // 0 stands for what isn't known.
+        string? Word() => reader.Read7BitEncodedInt() is > 0 and var at ? words[at - 1] : null;
+        UseDetails? last = null;
+        for (var files = reader.ReadInt32(); files > 0; files--)
+        {
+            var key = reader.ReadString();
+            var links = new List<(long, string)>();
+            for (var left = reader.ReadInt32(); left > 0; left--) links.Add((reader.ReadInt64(), Word() ?? throw new FormatException()));
+            var all = new UseDetails[Math.Clamp(reader.ReadInt32(), 0, (int)reader.BaseStream.Length)];
+            for (var i = 0; i < all.Length; i++)
+            {
+                var its = new UseDetails(Word(), Word(), Word(), reader.Read7BitEncodedInt() is > 0 and var took ? took - 1 : null);
+                // The parts of a reply all say the same.
+                all[i] = last = its == last ? last : its;
+            }
+            if (index.Files.TryGetValue(key, out var entry) && entry.Uses.Count == all.Length)
+                index.Files[key] = entry with { HasDetails = true, Links = links, Uses = [.. entry.Uses.Select((u, i) => u with { Use = u.Use with { Details = all[i] } })] };
+        }
+    }
+
+    private static void SaveDetails(Stream file, Index index)
+    {
+        var words = new Dictionary<string, int>();
+        var body = new MemoryStream();
+        using (var writer = new BinaryWriter(body, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            void Word(string? word) => writer.Write7BitEncodedInt(word is null ? 0 : words.TryGetValue(word, out var at) ? at : words[word] = words.Count + 1);
+            var known = index.Files.Where(f => f.Value.HasDetails).ToList();
+            writer.Write(known.Count);
+            foreach (var (key, e) in known)
+            {
+                writer.Write(key); writer.Write(e.Links.Count);
+                foreach (var (at, pull) in e.Links) { writer.Write(at); Word(pull); }
+                writer.Write(e.Uses.Count);
+                foreach (var (_, u) in e.Uses) { Word(u.Details?.Helper); Word(u.Details?.Branch); Word(u.Details?.Tools); writer.Write7BitEncodedInt(u.Details?.Took + 1 ?? 0); }
+            }
+        }
+        using (var writer = new BinaryWriter(file, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(MarkOfDetails); writer.Write(VersionOfDetails); writer.Write(words.Count);
+            foreach (var word in words.Keys) writer.Write(word);
+        }
+        body.WriteTo(file);
     }
 
     private static void Save(string path, Index index, int version)
@@ -407,6 +485,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             foreach (var word in words.Keys) writer.Write(word);
         }
         body.WriteTo(file);
+        SaveDetails(file, index);
         Files.WriteAtomic(path, file.GetBuffer().AsSpan(0, (int)file.Length));
     }
 }

@@ -149,5 +149,9 @@ public sealed class SharedAccountTests : IDisposable
         var read = await Usage.OnceEachAsync(all, a => { asked.Add(a.Name); return Task.FromResult("read with " + a.Name); });
         Assert.Equal(["work", "own", "old"], asked);
         Assert.Equal([(all[0], "read with work"), (all[1], "read with own"), (all[2], "read with work"), (all[3], "read with old")], read);
+
+        // One that is kept to another network gets its own answer, and nobody else gets that.
+        var apart = await Usage.OnceEachAsync(all, a => Task.FromResult(a.Name), a => a.Name != "work");
+        Assert.Equal(["work", "own", "laptop", "old"], apart.Select(r => r.Answer));
     }
 }

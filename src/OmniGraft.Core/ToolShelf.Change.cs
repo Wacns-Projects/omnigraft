@@ -90,6 +90,7 @@ public sealed partial class ToolShelf
             // Only the link, or what it leads to would go.
             if (Files.IsLink(tool.Path)) { Directory.Delete(tool.Path); return null; }
             Recycle(tool.Path);
+            Origins?.Forget(tool.Path);
             return null;
         }
         if (tool.Kind is ToolKind.Command or ToolKind.Agent)
@@ -116,6 +117,7 @@ public sealed partial class ToolShelf
             if (Path.Exists(target)) throw new GraftException(Has(tool.Name));
             if (!Directory.Exists(tool.Path)) throw new GraftException(Phrase.Of("It isn’t there any more."));
             SetupShare.CopyFolder(tool.Path, target, whole: true);
+            Origins?.Copied(tool.Path, target);
             return;
         }
         if (tool.Kind is ToolKind.Command or ToolKind.Agent)

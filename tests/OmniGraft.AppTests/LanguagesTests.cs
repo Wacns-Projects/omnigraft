@@ -203,7 +203,7 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
         // The page isn't translated yet and does this itself later.
         Languages.Dress(page);
         var items = ((Button)page.FindName("MoreButton")).ContextMenu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(7, items.Count);
+        Assert.Equal(9, items.Count);
         Assert.All(items, i => Assert.True($"{i.Header}".StartsWith('[') && $"{i.ToolTip}".StartsWith('['), $"{i.Header}: {i.ToolTip}"));
         return Task.CompletedTask;
     });

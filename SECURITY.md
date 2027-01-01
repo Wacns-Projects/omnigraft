@@ -31,6 +31,7 @@ Only the latest version gets security fixes.
   `omnigraft status` also reads them, each time you run it, whatever is chosen there. If you let Claude or Codex look up your usage, they can have them read too, at most every 10 minutes
   for each session, and not while this is off.
   The health check under **Settings > Help and about** and `omnigraft doctor` ask the first two of these pages and the file for updates on GitHub each time you start them, whatever is chosen, to test the connection.
+- `api.github.com` and `raw.githubusercontent.com`, for skills, only when you look for one, open one or look for its newer version. GitHub gets the words you typed or the address of the skill. No sign-in and nothing else about you or your accounts is sent.
 - npm (`registry.npmjs.org`) and the public files of the makers that say which version of their command is out: `downloads.claude.ai`, `releases.openai.com`,
   `antigravity-cli-auto-updater-974169037036.us-central1.run.app` (Google), `code.kimi.ai` and `x.ai`. Only while **Settings > Windows and updates > Commands…** is open, for the commands you have, and at most
   once a day each. No sign-in and nothing about you, your accounts or your version is sent.
@@ -61,12 +62,15 @@ Windows user can fake such a question, or an answer to one. It could change the 
 
 **Settings > Agents > Asking about your usage** shows how to let Claude Code, the Claude app or Codex look up your limits, tokens and costs. It is off until you add it there yourself.
 **The assistant then sends what it reads to its maker**, Anthropic or OpenAI, also about accounts of the other one. It gets names of accounts and of folders you added to the counts, plans, percentages,
-times, models and sums. OmniGraft gives it no account ID, folder, project, conversation, note or sign-in, and it can't open, change or run anything. What makes an assistant ask, such as a text in a web page,
+times, models and sums. Unless you turn on one of the two switches below, OmniGraft gives it no account ID, folder, project, conversation, note or sign-in, and it can't open, change or run anything. What makes an assistant ask, such as a text in a web page,
 can't get more than that. A name you typed is given as it is, so don't put anything in it that they shouldn't know. A name that OmniGraft made from an email address, or that may
 have been made from one before 0.6.1, is given as a number until you rename the account. The window lists the names as they are sent.
 
 **Settings > Agents > Asking about your usage** also has a switch that lets a connected assistant control OmniGraft: see open sessions, open and close accounts, choose the preferred one, and give an agent of another account a prompt that can only read.
 It is off until you accept its warning. The assistant can be misled by what it reads, so connect only one that asks you before it uses a tool. It can't remove an account, sign in or change settings.
+
+A second switch there lets a connected assistant search your past work. It is off until you accept its warning. The assistant can then read what you and your assistants wrote in conversations of all five apps on this PC, and **its maker gets
+what it reads**, also from conversations with others. Secrets that OmniGraft recognises are masked, but it can't know all of them. Conversations you hid are left out, and so are names of your own home folders.
 
 **Planned tasks…** and `omnigraft ask` let an agent work without you, with your rights and the limits of the account. It only reads unless you allow changes. Kimi has no such mode and also runs commands then. What an agent reads can hold instructions of others.
 Planned tasks are in `.omnigraft\planned.json` as plain text, which a program running as your Windows user could change.

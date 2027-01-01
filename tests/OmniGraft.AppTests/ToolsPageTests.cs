@@ -88,7 +88,7 @@ public sealed partial class TokensWindowTests
         await Until(window, () => tools.Rows.Count > 0);
         await Settle(window);
         Assert.True(page.List.ActualHeight >= 60, $"{page.List.ActualHeight}");
-        foreach (var button in Inside<Button>(page.Pane).Append(page.CopyButton).Where(b => b.IsVisible))
+        foreach (var button in Inside<Button>(page.Pane).Append(page.CopyButton).Append(page.AddButton).Where(b => b.IsVisible))
         {
             var at = button.TransformToAncestor(page.Root).TransformBounds(new(button.RenderSize));
             Assert.True(at.Left >= 0 && at.Right <= page.Root.ActualWidth + 1, $"{button.Content}: {at}, {page.Root.ActualWidth}");

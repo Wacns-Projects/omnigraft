@@ -73,6 +73,7 @@ internal static class HowTos
             Phrase.Of("Open Conversations and type words you remember. Put words in quotes to keep them together."),
             Phrase.Of("To see fewer, choose one under Account. In a narrow window, choose the filter button first."),
             Phrase.Of("Open a conversation to read it."),
+            Phrase.Of("If you don’t remember any words, choose Map of past work above the list. It shows what each project was about."),
         ]) { Place = Place.Conversations },
         new(HelpPage.FindKeys, Work, Phrase.Of("Find keys left in conversations"), Phrase.Of("Keys and passwords that were pasted or printed there"), Phrase.Of("secret token leak credentials safety privacy"),
         [

@@ -33,6 +33,8 @@ public sealed record TokenChoices
     public Money? Budget { get; init; }
     /// Whether to say so when that is reached. Only then, and with a budget, are chats counted without being asked.
     public bool TellBudget { get; init; } = true;
+    /// Hours that the person set for a day and a week, or null. OmniGraft says when they are used up and stops nothing.
+    public OwnHours? Hours { get; init; }
     /// The person erased the counts, and nothing is counted until they turn it on again.
     public bool Off { get; init; }
     /// Folders to count beside those of the accounts.
@@ -61,7 +63,7 @@ public sealed record TokenChoices
             var saved = JsonSerializer.Deserialize<TokenChoices>(text, Json);
             if (saved is not { Prices: not null, SameAs: not null, Places: not null } || saved.Prices.Values.Any(p => p is not { IsUsable: true }) || saved.SameAs.Values.Any(n => n is null)
                 || !saved.Places.All(TokenPlaces.IsUsable) || saved.Currency is null || !IsCurrency(saved.Currency) || !FitsRate(saved.Rate)
-                || saved.Budget is { } budget && (budget.Currency is null || !IsCurrency(budget.Currency) || !FitsBudget(budget.Amount))) throw new JsonException();
+                || saved.Budget is { } budget && (budget.Currency is null || !IsCurrency(budget.Currency) || !FitsBudget(budget.Amount)) || saved.Hours is { IsUsable: false }) throw new JsonException();
             // It can be edited by hand.
             return saved with
             {

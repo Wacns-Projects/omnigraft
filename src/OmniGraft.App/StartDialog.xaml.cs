@@ -46,11 +46,22 @@ internal partial class StartDialog : Window
 
     private async Task ReadAsync()
     {
-        try { Fill(await model.StartOfAsync(row)); FillServices(await model.ServicesAsync()); }
+        try { var start = await model.StartOfAsync(row); await FillNetworksAsync(start.Network); Fill(start); FillServices(await model.ServicesAsync()); }
         catch (Exception e) { Fail(SaveProblem, Problem.Describe(e, Phrase.Of("The options couldn’t be read, so they can’t be changed now."))); return; }
         Parts.IsEnabled = Accept.IsEnabled = true;
         FolderBox.Focus();
         FolderBox.CaretIndex = FolderBox.Text.Length;
+    }
+
+    /// The one it is kept to is there too while it is off, or the choice would be lost with the next change. With a new name in Windows it is still the same.
+    private async Task FillNetworksAsync(string kept)
+    {
+        IReadOnlyList<PcNetwork> now = [];
+        try { now = await model.NetworksAsync(); }
+        catch (GraftException e) { NetworkLine.Note = e.Message; }
+        var all = now.Select(n => new Choice<string>(kept.Length > 0 && AccountNetwork.IsOn(kept, [n]) ? kept : n.Key, n.IsVpn ? Phrase.Of($"{n.Name} (VPN)") : n.Name)).Prepend(new("", Phrase.Of("Any network"))).ToList();
+        if (kept.Length > 0 && all.All(c => c.Key != kept)) all.Add(new(kept, Phrase.Of($"{AccountNetwork.NameOf(kept) ?? kept} (not connected now)")));
+        NetworkChoice.ItemsSource = all;
     }
 
     private string service = "";
@@ -82,6 +93,7 @@ internal partial class StartDialog : Window
     private void Fill(AccountStart start)
     {
         (FolderBox.Text, OptionsBox.Text, ProxyBox.Text) = (start.Folder, start.Options, start.Proxy);
+        NetworkChoice.SelectedValue = start.Network;
         folder = start.Folder;
         if (!StartOptions.IsKnown(App, start.Level))
         {
@@ -95,7 +107,7 @@ internal partial class StartDialog : Window
         ShowCommand();
     }
 
-    private AccountStart Chosen => new() { Folder = FolderBox.Text.Trim().Trim('"'), Options = OptionsBox.Text.Trim(), Level = LevelChoice.SelectedValue as string ?? "", Proxy = ProxyBox.Text.Trim(), Variables = [.. variables] };
+    private AccountStart Chosen => new() { Folder = FolderBox.Text.Trim().Trim('"'), Options = OptionsBox.Text.Trim(), Level = LevelChoice.SelectedValue as string ?? "", Proxy = ProxyBox.Text.Trim(), Network = NetworkChoice.SelectedValue as string ?? "", Variables = [.. variables] };
 
     private void FolderTyped(object sender, TextChangedEventArgs e) { FolderProblem.Visibility = Visibility.Collapsed; ShowCommand(); }
     private void Typed(object sender, RoutedEventArgs e)

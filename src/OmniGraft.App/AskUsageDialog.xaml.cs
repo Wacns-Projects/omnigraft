@@ -60,6 +60,7 @@ internal partial class AskUsageDialog : Window
             field = value;
             ControlPart.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
             ControlSwitch.IsChecked = value?.ControlByPrograms == true;
+            MemorySwitch.IsChecked = value?.MemoryForPrograms == true;
         }
     }
 
@@ -69,6 +70,14 @@ internal partial class AskUsageDialog : Window
         var on = ControlSwitch.IsChecked == true && RiskDialog.Accepts(this, model, Risk.Control);
         ControlSwitch.IsChecked = model.ControlByPrograms = on;
         ControlText.Text = on ? Phrase.Of("On. In Claude Code, open /mcp and choose Reconnect. Open other apps again.") : Phrase.Of("Off. They can only read.");
+    }
+
+    private void MemoryClick(object sender, RoutedEventArgs e)
+    {
+        if (Model is not { } model) return;
+        var on = MemorySwitch.IsChecked == true && RiskDialog.Accepts(this, model, Risk.Memory);
+        MemorySwitch.IsChecked = model.MemoryForPrograms = on;
+        MemoryText.Text = on ? Phrase.Of("On. In Claude Code, open /mcp and choose Reconnect. Open other apps again.") : Phrase.Of("Off. They can’t read your conversations.");
     }
 
     private static string TakeOut(string command) => Phrase.Of($"To take it out: {command}");

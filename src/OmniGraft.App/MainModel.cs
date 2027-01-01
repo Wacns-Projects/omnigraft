@@ -10,7 +10,7 @@ internal sealed partial class MainModel : Observable
     private static readonly TimeSpan ReadAtMostEvery = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ReadGivesUpAfter = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan OpenOnesEvery = TimeSpan.FromMinutes(3);
-    private static readonly TimeSpan CountsEvery = TimeSpan.FromHours(1);
+    private static readonly TimeSpan CountsEvery = TimeSpan.FromHours(1), CountsHoursEvery = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan LooksEvery = TimeSpan.FromMinutes(10);
     /// Older than this, figures are worth reading again when the window opens, and worth a word about their age.
     private static readonly TimeSpan StaysFresh = TimeSpan.FromMinutes(5), RefusedAsksEvery = TimeSpan.FromMinutes(30), GetsOld = TimeSpan.FromMinutes(15);
@@ -97,7 +97,7 @@ internal sealed partial class MainModel : Observable
     public Locking Lock { get; }
     public DateTimeOffset Now => now();
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
-    public TokensModel Tokens() => Watched(new TokensModel(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions.All, Subscriptions.Problem)) { Story = StoryAsync }, its => its.MonthBudget.HasTyped);
+    public TokensModel Tokens() => Watched(new TokensModel(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions.All, Subscriptions.Problem)) { Story = StoryAsync }, its => its.MonthBudget.HasTyped || its.Hours.HasTyped);
     /// The same for the list of conversations.
     public ChatsModel Chats() => Watched(new ChatsModel(backend, () => Counted, now, quitting.Token)
     {
@@ -577,6 +577,7 @@ internal sealed partial class MainModel : Observable
                 row.IsHidden = found?.Hidden == true;
                 row.IsOpen = found is not null;
                 row.Old = found?.Old;
+                row.NeedsText = found?.Use is { } use ? Phrase.Of($"The app and what it started: {Wording.Needs(use)}") : "";
             }
             NoteOpen();
             BringClosed();
@@ -662,20 +663,21 @@ internal sealed partial class MainModel : Observable
     private bool counting;
     private DateTimeOffset? lastCounted;
 
-    /// Counts new chats when the person wants to know that the budget is reached, and says so. Called every minute; counts once an hour, until it has said so.
+    /// Counts new chats when the person wants to know that the budget is reached or the hours are used up, and says so. Called every minute; counts once an hour, until it has said so, and more often for hours.
     /// Reads only files on this PC, never a limit.
     public async Task WatchBudgetAsync()
     {
-        if (counting || !ShowsList || lastCounted is { } last && (now() - last).Duration() < CountsEvery) return;
+        if (counting || !ShowsList || lastCounted is { } last && (now() - last).Duration() < CountsHoursEvery) return;
         counting = true;
         var cancel = quitting.Token;
         bool IsDue(TokenChoices choices) => choices is { Off: false, TellBudget: true, Budget: { } budget } && Budget.Compares(choices) && Settings.BudgetTold != Budget.Mark(budget, now().LocalDateTime);
+        IReadOnlyList<(string Mark, double Hours, bool IsDay)> HoursDue(TokenChoices choices) => choices is { Off: false, Hours: { } hours } ? [.. HoursMarks(hours, now().LocalDateTime).Where(h => !Settings.HoursTold.Split(' ').Contains(h.Mark))] : [];
         // The default account can't be removed, though its row goes when its app is missing, as during an update.
         bool IsListed(Account account) => account.IsPlace ? HasPlace(account) : account.IsDefault || AllRows.Any(r => r.Account.Provider == account.Provider && r.Account.DataDir == account.DataDir);
         try
         {
             var before = await Task.Run(backend.LoadTokenChoices, cancel);
-            if (!IsDue(before)) return;
+            if (HoursDue(before).Count == 0 && (!IsDue(before) || lastCounted is { } earlier && (now() - earlier).Duration() < CountsEvery)) return;
             lastCounted = now();
             var accounts = Counted.ToList();
             accounts.AddRange(await Task.Run(() => TokenPlaces.Accounts(before, accounts), cancel));
@@ -689,11 +691,12 @@ internal sealed partial class MainModel : Observable
             }
             // The first count can take minutes, and the budget may have been changed meanwhile.
             var time = now().LocalDateTime;
-            var (choices, state) = await Task.Run(() =>
+            var (choices, state, used) = await Task.Run(() =>
             {
                 var choices = backend.LoadTokenChoices();
-                return (choices, Budget.Of(counts, missing, time, new(choices)));
+                return (choices, Budget.Of(counts, missing, time, new(choices)), HoursUsed.Of(counts.SelectMany(c => c.Uses).Select(u => u.At), time, Wording.Dates.FirstDayOfWeek));
             }, cancel);
+            TellHours([.. HoursDue(choices).Where(h => (h.IsDay ? used.Day : used.Week).TotalHours >= h.Hours)], choices.Hours, time);
             if (state is not { Reached: true } || !IsDue(choices)) return;
             Settings.BudgetTold = Budget.Mark(choices.Budget!, time);
             SaveSettings();
@@ -702,5 +705,23 @@ internal sealed partial class MainModel : Observable
         // Usage and cost says what is wrong with a file, and the next look tries again.
         catch (Exception e) when (e is OperationCanceledException || TokenCounting.IsUnreadable(e)) { }
         finally { counting = false; }
+    }
+
+    private static IEnumerable<(string Mark, double Hours, bool IsDay)> HoursMarks(OwnHours hours, DateTime time)
+    {
+        static string On(DateTime day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        if (hours.Day is { } day) yield return (FormattableString.Invariant($"day:{On(time)}:{day}"), day, true);
+        if (hours.Week is { } week) yield return (FormattableString.Invariant($"week:{On(HoursUsed.FirstOfWeek(time, Wording.Dates.FirstDayOfWeek))}:{week}"), week, false);
+    }
+
+    private void TellHours(IReadOnlyList<(string Mark, double Hours, bool IsDay)> over, OwnHours? set, DateTime time)
+    {
+        if (over.Count == 0 || set is null) return;
+        // Those of other days are of no more use.
+        var still = HoursMarks(set, time).Select(h => h.Mark).ToList();
+        Settings.HoursTold = string.Join(' ', Settings.HoursTold.Split(' ').Where(still.Contains).Concat(over.Select(h => h.Mark)).Distinct());
+        SaveSettings();
+        foreach (var (_, hours, isDay) in over)
+            Tell(NoticeKind.Budget, Phrase.Of(isDay ? "Your hours for today are used up" : "Your hours for this week are used up"), Phrase.Of($"The time you set is {TokenHours.Written(hours)} h. Nothing is stopped."), keep: true, Place.Usage);
     }
 }

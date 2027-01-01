@@ -38,7 +38,7 @@ internal partial class NameDialog : Window
         foreach (var group in model.Groups)
             dialog.AppChoice.Items.Add(new ComboBoxItem { Content = group.LabelAndState, Tag = group });
         dialog.AppChoice.SelectedIndex = 0;
-        dialog.FromFile.Visibility = Visibility.Visible;
+        dialog.FromFile.Visibility = dialog.TemporaryPart.Visibility = Visibility.Visible;
         return dialog;
     }
 
@@ -109,6 +109,24 @@ internal partial class NameDialog : Window
         Close();
         if (!HiddenNames.MayShowReal(owner)) return;
         new FolderDialog((MainModel)owner.DataContext, app, name) { Owner = owner }.ShowDialog();
+    }
+
+    private async void TemporaryClick(object sender, RoutedEventArgs e)
+    {
+        var chosen = new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose the folder the session works in. What it changes there stays") };
+        if (chosen.ShowDialog(this) == true) await StartTemporaryAsync(chosen.FolderName);
+    }
+
+    internal async Task StartTemporaryAsync(string folder)
+    {
+        TemporaryButton.IsEnabled = false;
+        var problem = await model!.OpenTemporaryAsync(Chosen.Provider, folder);
+        TemporaryButton.IsEnabled = true;
+        if (problem is null) { Close(); return; }
+        (Problem.Text, Problem.Visibility) = (problem, Visibility.Visible);
+        UpdateLayout();
+        Problem.BringIntoView();
+        MainWindow.Announce(Problem);
     }
 
     private async Task<string?> AddAsync(string name)

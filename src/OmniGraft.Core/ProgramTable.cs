@@ -35,7 +35,7 @@ internal sealed partial class ProgramTable(ConsoleHelper? consoles = null) : IPr
                     var (next, created, number) = (Marshal.ReadInt32(at), Marshal.ReadInt64(at, 32), (int)Marshal.ReadInt64(at, 80));
                     // The first ones are Windows itself, which has no file and no time.
                     if (number > 4 && created > 0 && Marshal.ReadIntPtr(at, 64) is var letters and not 0 && Marshal.PtrToStringUni(letters, (ushort)Marshal.ReadInt16(at, 56) / 2) is var name)
-                        found.Add(new(new(number, DateTimeOffset.FromFileTime(created)), (int)Marshal.ReadInt64(at, 88), name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name, Marshal.ReadInt64(at, 8)));
+                        found.Add(new(new(number, DateTimeOffset.FromFileTime(created)), (int)Marshal.ReadInt64(at, 88), name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name, Marshal.ReadInt64(at, 8), Marshal.ReadInt64(at, 40) + Marshal.ReadInt64(at, 48)));
                     if (next == 0) break;
                     at += next;
                 }

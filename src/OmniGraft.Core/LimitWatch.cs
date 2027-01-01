@@ -9,7 +9,8 @@ public sealed record WatchedLimits(Account Account, LastReading? Reading, string
 
 /// <summary>Keeps a view of the limits up to date. What the app or another command has read is used first, and a service is asked only when that has become too old.</summary>
 /// <param name="every">How old the figures get before an account is asked again.</param>
-public sealed class LimitWatch(TimeSpan every, Func<Account, Task<UsageReport>> read, Func<Account, LastReading?> last, Func<DateTimeOffset> now)
+/// <param name="allows">Whether an account may be used on the network of now.</param>
+public sealed class LimitWatch(TimeSpan every, Func<Account, Task<UsageReport>> read, Func<Account, LastReading?> last, Func<DateTimeOffset> now, Func<Account, bool>? allows = null)
 {
     /// IsKept says that others can use the reading too, as long as the same person is signed in.
     private sealed record Answer(LastReading? Reading, string? Problem, DateTimeOffset Next, bool IsKept = false)
@@ -33,7 +34,7 @@ public sealed class LimitWatch(TimeSpan every, Func<Account, Task<UsageReport>> 
         var due = accounts.Where(a => last(a) is var its && !IsFresh(its) && (!(asked.GetValueOrDefault(Key(a)) is var answer && IsAnswered(answer))
             // The sign-in has changed since, so the figures of then can't be shown any more.
             || its is null && answer is { IsKept: true })).ToList();
-        foreach (var (account, answer) in await Usage.OnceEachAsync(due, AskAsync)) asked[Key(account)] = answer with { At = now() };
+        foreach (var (account, answer) in await Usage.OnceEachAsync(due, AskAsync, allows)) asked[Key(account)] = answer with { At = now() };
         return accounts.Select(a =>
         {
             var answer = asked.GetValueOrDefault(Key(a));

@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
@@ -91,6 +93,16 @@ internal partial class ToolsPage : AppPage
     private async void EditPlace(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) await model.OpenAsync(Of(sender), edits: true); }
     private async void ShowPlace(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) await model.OpenAsync(Of(sender), edits: false); }
     private async void TestPlace(object sender, RoutedEventArgs e) => await model.TestAsync(Of(sender));
+    private async void LookPlace(object sender, RoutedEventArgs e)
+    {
+        var place = Of(sender);
+        if (await model.LookAsync(place) is { } update && IsVisible) OpenDialog(new SkillUpdateDialog(Host, model, place, update));
+    }
+    private async void UpdatePlace(object sender, RoutedEventArgs e)
+    {
+        var place = Of(sender);
+        if (Confirm(Phrase.Of($"Update “{HiddenNames.Own(place.Tool.Name)}” of {place.Name}? A plugin can bring hooks and programs that run with your rights, and its maker decides what the new version does."))) await DoAsync(() => model.UpdatePluginAsync(place));
+    }
     private async void PutBack(object sender, RoutedEventArgs e) => await DoAsync(model.PutBackAsync);
 
     private async void RemovePlace(object sender, RoutedEventArgs e)
@@ -110,7 +122,30 @@ internal partial class ToolsPage : AppPage
         if (hadKeyboard && IsActive && Keyboard.FocusedElement is null or Window) FocusRow();
     }
 
-    private void Add(object sender, RoutedEventArgs e) { if (model.CanAdd) OpenDialog(new AddToolDialog(Host, model)); }
+    private void Add(object sender, RoutedEventArgs e)
+    {
+        if (!model.CanAdd) return;
+        var menu = AddMenu();
+        (menu.PlacementTarget, menu.Placement) = (AddButton, PlacementMode.Bottom);
+        menu.IsOpen = true;
+    }
+
+    internal ContextMenu AddMenu()
+    {
+        var menu = new ContextMenu { LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale) };
+        void Item(string words, Func<Window> dialog, bool isEnabled = true)
+        {
+            var item = new MenuItem { Header = words, IsEnabled = isEnabled };
+            item.Click += (_, _) => OpenDialog(dialog());
+            menu.Items.Add(item);
+        }
+        Item(Phrase.Of("_Tool, skill, command or hook…"), () => new AddToolDialog(Host, model));
+        Item(Phrase.Of("_Skill from the internet…"), () => new SkillFinderDialog(Host, model));
+        Item(Phrase.Of("Several _commands as one…"), () => new CombineDialog(Host, model), model.Combiners.Count > 0);
+        menu.Items.Add(new Separator());
+        Item(Phrase.Of("Sa_ved sets…"), () => new ToolSetsDialog(Host, model));
+        return menu;
+    }
     private void CopyMissing(object sender, RoutedEventArgs e)
     {
         var sources = model.CopySources;

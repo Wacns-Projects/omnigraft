@@ -17,6 +17,22 @@ internal partial interface IBackend
     Tool MakeTool(Account to, ToolKind kind, string name, string what);
     void AddHook(Account to, string when, string tools, string command);
     Task<ToolAnswer> TestToolAsync(Account account, Tool tool);
+    Task<IReadOnlyList<SkillPlace>> FindSkillsAsync(string words, CancellationToken cancel);
+    Task<SkillList> ListSkillsAsync(string address, CancellationToken cancel);
+    Task<IReadOnlyList<SkillContent>> DownloadSkillAsync(FoundSkill its, CancellationToken cancel);
+    string AddSkill(Account to, FoundSkill its, IReadOnlyList<SkillContent> files);
+    /// Null when there is none.
+    Task<SkillUpdate?> LookForSkillAsync(Account account, Tool tool, CancellationToken cancel);
+    void UpdateSkill(Account account, Tool tool, SkillUpdate update);
+    /// Hands back what the app's command said.
+    Task<string> UpdatePluginAsync(Account account, Tool tool, CancellationToken cancel);
+    /// With the names of what isn't carried over.
+    (string Text, IReadOnlyList<string> LeftOut) CombinedText(IReadOnlyList<Tool> parts);
+    Tool CombineTools(Account to, IReadOnlyList<Tool> parts, string name, string what);
+    (IReadOnlyList<ToolSet> Sets, int Unread) ToolSets();
+    ToolSet KeepToolSet(Account from, string name, IReadOnlyList<Tool> its);
+    ToolSetGiven GiveToolSet(ToolSet its, Account to);
+    void DropToolSet(ToolSet its);
     /// In Explorer.
     void ShowTool(Tool tool);
     /// In Windows' own editor for texts.
@@ -25,7 +41,7 @@ internal partial interface IBackend
 
 internal sealed partial class LiveBackend
 {
-    private ToolShelf Shelf => new() { Borrows = account => SetupOf(account)?.Parts ?? SetupParts.None };
+    private ToolShelf Shelf => new() { Borrows = account => SetupOf(account)?.Parts ?? SetupParts.None, Origins = new(store.Root) };
     public ToolList ToolsOf(Account account) => Shelf.Of(account);
     public void SwitchTool(Account account, Tool tool, bool on) => Shelf.Switch(account, tool, on);
     public Action? RemoveTool(Account account, Tool tool) => Shelf.Remove(account, tool);
@@ -35,6 +51,21 @@ internal sealed partial class LiveBackend
     public Tool MakeTool(Account to, ToolKind kind, string name, string what) => Shelf.Make(to, kind, name, what);
     public void AddHook(Account to, string when, string tools, string command) => Shelf.AddHook(to, when, tools, command);
     public Task<ToolAnswer> TestToolAsync(Account account, Tool tool) => Shelf.TestAsync(account, tool);
+
+    public Task<IReadOnlyList<SkillPlace>> FindSkillsAsync(string words, CancellationToken cancel) => SkillSource.FindAsync(words, cancel);
+    public Task<SkillList> ListSkillsAsync(string address, CancellationToken cancel) => SkillSource.ListAsync(address, cancel);
+    public Task<IReadOnlyList<SkillContent>> DownloadSkillAsync(FoundSkill its, CancellationToken cancel) => SkillSource.DownloadAsync(its, null, cancel);
+    public string AddSkill(Account to, FoundSkill its, IReadOnlyList<SkillContent> files) => Shelf.AddSkill(to, its, files);
+    public Task<SkillUpdate?> LookForSkillAsync(Account account, Tool tool, CancellationToken cancel) => Shelf.LookForNewerAsync(account, tool, cancel);
+    public void UpdateSkill(Account account, Tool tool, SkillUpdate update) => Shelf.UpdateSkill(account, tool, update);
+    public Task<string> UpdatePluginAsync(Account account, Tool tool, CancellationToken cancel) => PluginUpdate.RunAsync(account, tool, new AccountStarts(store.Root), cancel);
+    public (string Text, IReadOnlyList<string> LeftOut) CombinedText(IReadOnlyList<Tool> parts) => (ToolShelf.Combined(parts), ToolShelf.LeftOut(parts));
+    public Tool CombineTools(Account to, IReadOnlyList<Tool> parts, string name, string what) => Shelf.Combine(to, parts, name, what);
+    private ToolSets Sets => new(store.Root, Shelf);
+    public (IReadOnlyList<ToolSet> Sets, int Unread) ToolSets() => Sets.Load();
+    public ToolSet KeepToolSet(Account from, string name, IReadOnlyList<Tool> its) => Sets.Keep(from, name, its);
+    public ToolSetGiven GiveToolSet(ToolSet its, Account to) => Sets.Give(its, to);
+    public void DropToolSet(ToolSet its) => Sets.Drop(its);
 
     public void ShowTool(Tool tool)
     {
@@ -60,7 +91,7 @@ internal partial class DemoBackend
         var home = $@"C:\Users\you\{(account.IsDefault ? "" : $@".omnigraft\accounts\{account.Name}\")}.{Providers.Key(account.Provider)}";
         Tool Make(ToolKind kind, string name, string what, bool? on = null) => new(kind, name, what, Path.Combine(home, kind.ToString().ToLowerInvariant(), name)) { IsOn = on };
         bool? servers = account.Provider == Provider.Claude ? null : true;
-        List<Tool> its = [Make(ToolKind.Server, "github", "https://api.githubcopilot.com", servers) with { Hands = ["Authorization"], MayHoldKeys = true }, Make(ToolKind.Skill, "release-notes", "Writes the notes for a release from the merged changes", true)];
+        List<Tool> its = [Make(ToolKind.Server, "github", "https://api.githubcopilot.com", servers) with { Hands = ["Authorization"], MayHoldKeys = true }, Make(ToolKind.Skill, "release-notes", "Writes the notes for a release from the merged changes", true) with { From = account.Provider == Provider.Claude ? "example/skills" : "" }];
         if (account.IsDefault)
         {
             its.Add(Make(ToolKind.Server, "playwright", "npx", servers) with { MayHoldKeys = true });
@@ -69,6 +100,8 @@ internal partial class DemoBackend
         }
         if (account.Provider == Provider.Claude)
         {
+            its.Add(Make(ToolKind.Command, "check-change", "Reads the change and names what could go wrong"));
+            its.Add(Make(ToolKind.Command, "write-tests", "Writes the tests that are missing"));
             its.Add(Make(ToolKind.Agent, "reviewer", "Reads a change and looks for mistakes"));
             its.Add(Make(ToolKind.Plugin, "commit-commands", "claude-plugins-official", account.IsDefault));
             if (account.IsDefault) { its.Add(Make(ToolKind.Hook, "PostToolUse (Edit)", "prettier.cmd")); its.Add(Make(ToolKind.Memory, "C--Projects-website", "The shop runs on the second server")); }

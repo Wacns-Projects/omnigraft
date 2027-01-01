@@ -24,7 +24,7 @@ public sealed partial class TokensWindowTests
     });
 
     [Theory]
-    [InlineData("Unattended")] [InlineData("Control")] [InlineData("Phone")]
+    [InlineData("Unattended")] [InlineData("Control")] [InlineData("Memory")] [InlineData("Phone")]
     public void A_risk_is_accepted_only_with_the_tick(string risk) => OnWindowThread(async () =>
     {
         var dialog = Off(RiskDialog.Example(null, Enum.Parse<Risk>(risk)));

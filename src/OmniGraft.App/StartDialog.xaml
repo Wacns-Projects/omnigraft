@@ -64,6 +64,9 @@
               </StackPanel>
             </local:SettingLine.Below>
           </local:SettingLine>
+          <local:SettingLine x:Name="NetworkLine" Text="Only on this net_work" Note="Elsewhere OmniGraft doesn’t open this account or read its limits. An app that is open already stays open, and what you open without OmniGraft isn’t held back" Control="{Binding ElementName=NetworkChoice}">
+            <ComboBox x:Name="NetworkChoice" Style="{StaticResource Choice}" SelectedValuePath="Key" DisplayMemberPath="Value" AutomationProperties.Name="Only on this network" />
+          </local:SettingLine>
         </local:SettingCard>
         <local:SettingCard x:Name="KeyCard" Heading="Key instead of a sign-in" Note="For the command only, not the app. An API key is paid for apart from any plan, and there are no limits to show for it.">
           <local:SettingLine Text="_Kind" local:Languages.About="of a key">

@@ -184,7 +184,7 @@ public static class Launcher
         }
     }
 
-    private static string RealHome => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    internal static string RealHome => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     /// Opens the desktop app, or brings it forward if it is already open.
     public static void Open(Account account) => Open(account, null);

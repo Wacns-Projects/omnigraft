@@ -23,7 +23,7 @@ internal static partial class WatchView
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
             limit.CancelAfter(TimeSpan.FromSeconds(60));
             return await Usage.ReadAsync(a, gate, store.All(), limit.Token);
-        }, a => LastReading.Of(a, gate), () => DateTimeOffset.UtcNow);
+        }, a => LastReading.Of(a, gate), () => DateTimeOffset.UtcNow, a => AccountNetwork.Allows(a, store.Root));
 
         var isScreen = !Console.IsOutputRedirected && OpenScreen();
         using var plain = isScreen ? null : Plain();

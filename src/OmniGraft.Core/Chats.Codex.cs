@@ -172,10 +172,10 @@ internal sealed partial class CodexChats : ChatReader
         IsHelper = IsHelper(head.Meta),
     };
 
-    private static bool IsHelper(JsonElement meta) => meta.Field("thread_source").Text() == "subagent" || meta.Field("source").Field("subagent") is not null;
+    internal static bool IsHelper(JsonElement meta) => meta.Field("thread_source").Text() == "subagent" || meta.Field("source").Field("subagent") is not null;
 
     /// The last part of the path that tells the agents of a chat apart, or else a made-up first name. Null for a chat.
-    private static string? NameOfHelper(JsonElement meta)
+    internal static string? NameOfHelper(JsonElement meta)
     {
         var from = meta.Field("source").Field("subagent").Field("thread_spawn");
         return (meta.Field("agent_path") ?? from.Field("agent_path")).Text()?.TrimEnd('/').Split('/')[^1] is { Length: > 0 } name ? name : (meta.Field("agent_nickname") ?? from.Field("agent_nickname")).Text();

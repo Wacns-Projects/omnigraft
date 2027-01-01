@@ -111,8 +111,9 @@ internal sealed partial class TokensModel : Observable
         (this.backend, this.listed, this.now, this.windows) = (backend, listed, now, windows ?? (() => []));
         this.plans = plans ?? (() => ([], ""));
         MonthBudget = new(() => Choices, Save);
+        Hours = new(() => Choices, Save);
         // When everything here may have changed, so may what it shows.
-        PropertyChanged += (_, e) => { if (e.PropertyName is "") MonthBudget.Again(); };
+        PropertyChanged += (_, e) => { if (e.PropertyName is not "") return; MonthBudget.Again(); Hours.Again(); };
         var today = now().LocalDateTime.Date;
         own = (ownFrom, ownTo) = (today.AddDays(-29), today);
         LookAtAccounts();
@@ -294,6 +295,10 @@ internal sealed partial class TokensModel : Observable
         : Budget.Compares(Choices) ? "" : Phrase.Of($"Your budget is {Budget.Written(budget)}. To compare it, choose {budget.Currency} under More > Prices and currency, or save an amount in {Choices.Currency}.");
     /// The amount beside that, which can be typed and saved.
     public TokenBudget MonthBudget { get; }
+    /// The hours that the person set, and how many were used. All accounts together, whatever is chosen here.
+    public TokenHours Hours { get; }
+    private (TimeSpan Day, TimeSpan Week) used;
+    public string HoursText => IsOff || Choices.Hours is null ? "" : Phrase.Of($"So far {TokenHours.Written(used.Day.TotalHours)} h today and {TokenHours.Written(used.Week.TotalHours)} h this week.");
 
     /// Every model that was counted, whatever is chosen here, and every one with a price of its own. Those without a price come first.
     public IReadOnlyList<string> PricedModels() =>
@@ -310,6 +315,7 @@ internal sealed partial class TokensModel : Observable
         catch (GraftException e) { (Choices, ChoicesProblem) = (new() { Places = Choices.Places }, e.Message + " " + Phrase.Of("Until then, list prices and US dollars are used, new chats aren’t counted and folders you added may be missing.")); }
         prices = new(Choices);
         MonthBudget.Fill();
+        Hours.Fill();
     }
 
     /// The file may have been put right since the last count.
@@ -328,6 +334,7 @@ internal sealed partial class TokensModel : Observable
         catch (Exception e) when (IsUnreadable(e)) { return App.Problem.Describe(e, Phrase.Of("This couldn’t be saved.")); }
         prices = new(Choices);
         MonthBudget.Fill();
+        Hours.Fill();
         _ = ShowAsync();
         return "";
     }
@@ -731,7 +738,7 @@ internal sealed partial class TokensModel : Observable
         // The budget is for every account, also those that aren't chosen.
         var (every, notAll) = (counted.Values.ToList(), missing.Count > 0 || accounts.Any(a => !counted.ContainsKey(Key(a))));
         // Hundreds of thousands of replies take a moment to add up.
-        var (made, madeYear, fits, sinceReset, compared, month, allModels, allProjects) = await Task.Run(() =>
+        var (made, madeYear, fits, sinceReset, compared, month, hours, allModels, allProjects) = await Task.Run(() =>
         {
             var all = uses.SelectMany(a => a.Count.Uses);
             var (inModels, inProjects) = (all.Select(u => u.Model).ToHashSet(models.Comparer), all.Select(u => u.Project).ToHashSet(projects.Comparer));
@@ -750,7 +757,7 @@ internal sealed partial class TokensModel : Observable
                 (fitted, whole, $"{(parts.Count > 0 ? Phrase.Of($"Counts only {And(parts)}.") : "")} {(unreadable ? Phrase.Of("Some records couldn’t be read, so tokens may be missing.") : "")}".Trim()),
                 running.Join(uses, w => Key(w.Account), a => Key(a.Account), (w, a) => Since(w, a.Count, Fits, moment, choice.prices)).ToList(),
                 uses.Where(a => !a.Account.IsPlace).Select(a => Compared(a.Account, a.Count, paid.List, time, incomplete.Contains(Key(a.Account)), choice.prices)).ToList(),
-                Budget.Of(every, notAll, time, choice.prices),
+                Budget.Of(every, notAll, time, choice.prices), HoursUsed.Of(every.SelectMany(c => c.Uses).Select(u => u.At), time, weekStart),
                 Sorted(inModels.Select(m => (m, ModelOf(m), ""))), Sorted(inProjects.Select(p => (p.ToLowerInvariant(), shared.Contains(Folder(p)) ? HiddenNames.Folder(p) : Folder(p), HiddenNames.Folder(p)))));
         });
         if (turn != asked) return; // Something else was chosen meanwhile.
@@ -761,7 +768,7 @@ internal sealed partial class TokensModel : Observable
         (view, year, fitting, SinceReset, shownWindows) = (made with { Made = time }, madeYear, fits, sinceReset, running);
         few = view.Lines.Take(FewLines).ToList();
         GroupLimits();
-        Month = month;
+        (Month, used) = (month, hours);
         (Plans, shownPlans) = (PlanValue.OnOneScale(compared.Select(c => c.Line).OfType<PlanLine>()), paid);
         var unpaid = compared.Where(c => c is { Line: null, Used: true }).Select(c => c.Name).ToList();
         PlansNote = paid.Problem.Length > 0 ? paid.Problem : unpaid.Count > 0 ? Phrase.Of($"No price in your list for {string.Join(Phrase.Comma, unpaid)}. Add what you pay under Subscriptions and choose the account there.") : "";

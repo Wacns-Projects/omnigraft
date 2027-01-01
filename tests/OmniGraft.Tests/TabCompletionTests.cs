@@ -47,8 +47,8 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal(cases.Count + 1, Regex.Matches(switched, @"^ {0,8}case ", RegexOptions.Multiline).Count);
         cases["resume"] += Regex.Match(Source("RunCommands.cs"), @"static int Resume\(.*?\n    \}", RegexOptions.Singleline).Value;
         static string Options(IEnumerable<string> all) => string.Join(' ', all.Distinct().Order(StringComparer.Ordinal));
-        // "run" and "with" stand before the others, as what follows it isn't ours. The version has other spellings too.
-        Assert.Equal(Options(cases.Keys.Concat(["run", "with", "help", "--version"])), Options(Forms.Select(f => f.Command)));
+        // "run", "with" and "temp" stand before the others, as what follows it isn't ours. The version has other spellings too.
+        Assert.Equal(Options(cases.Keys.Concat(["run", "with", "temp", "help", "--version"])), Options(Forms.Select(f => f.Command)));
         foreach (var (command, code) in cases)
             Assert.Equal(command + ": " + Options(Regex.Matches(code, @"""(--[a-z-]+)""").Select(m => m.Groups[1].Value)),
                 command + ": " + Options(Forms.Where(f => f.Command == command).SelectMany(f => f.Options).Select(o => o.Name)));
