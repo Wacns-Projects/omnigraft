@@ -340,6 +340,7 @@ internal sealed partial class ChatModel : Observable
             {
                 var read = backend.ReadChat(Chat, progress, closed.Token);
                 var (made, found) = Join(read.Steps);
+                Claims = ClaimLine.Of(read);
                 return (read, made, found);
             });
             if (closed.IsCancellationRequested) return;

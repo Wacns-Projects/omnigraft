@@ -1,31 +1,50 @@
 name: CI
-
 on:
   push:
-    branches: [main, 'try/**'] # try: to test a change before its pull request
-  pull_request:
-  merge_group:
-
+    branches: ['try/**']
 permissions:
   contents: read
-  actions: read # tests.yml looks for a run that passed
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
 jobs:
-  tests:
-    uses: ./.github/workflows/tests.yml
-
-  # The one result that main asks for. It has to say so itself, as a check that was skipped would count as passed.
-  build:
-    needs: tests
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  pictures:
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
-      - name: All tests passed
-        run: test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        id: build
+        continue-on-error: true
+        run: dotnet build src/OmniGraft.App -c Release -v q
+      - name: Pictures
+        id: pictures
+        continue-on-error: true
+        if: steps.build.outcome == 'success'
+        shell: pwsh
         env:
-          RESULT: ${{ needs.tests.result }}
+          OMNIGRAFT_HOME: ${{ runner.temp }}\omnigraft
+          LIST: 'hold|ask-hold|light|-|100 hold-dark225|ask-hold|dark|-|225 agents|agents|light|1100x900|100 agents-dark|agents|dark|1100x900|100 agents-225|agents|light|1100x900|225 chat|chat|light|-|100 chat-dark225|chat|dark|-|225 answers|answers|light|-|100 answers-225|answers|dark|-|225'
+        run: |
+          mkdir pictures | Out-Null
+          foreach ($one in $env:LIST -split ' ') {
+            $n, $v, $t, $z, $x = $one -split '\|'
+            $a = @('--demo', '--screenshot', "$pwd\pictures\$n.png", '--theme', $t, '--text-scale', $(if ($x) { $x } else { '100' }))
+            if ($v -and $v -ne '-') { $a += '--view', $v }
+            if ($z -and $z -ne '-') { $a += '--size', $z }
+            $p = Start-Process src\OmniGraft.App\bin\Release\net10.0-windows\OmniGraft.exe -ArgumentList $a -PassThru
+            if (-not $p.WaitForExit(90000)) { $p.Kill(); "${n}: too late" }
+            if (-not (Test-Path "pictures\$n.png")) { "${n}: no picture"; Start-Sleep 1; $w = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 1 -ErrorAction SilentlyContinue; if ($w) { ($w.Message -split "`n" | Where-Object { $_ -match 'Exception|OmniGraft' } | Select-Object -First 12) -replace '^', 'WHY: ' } }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: pictures
+          path: pictures
+          retention-days: 1

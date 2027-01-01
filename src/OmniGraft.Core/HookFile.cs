@@ -9,8 +9,8 @@ using System.Text.Unicode;
 namespace OmniGraft.Core;
 
 /// <summary>Ask: Claude Code or Codex asks OmniGraft when it waits for a permission. Say: Claude Code starts a small program of ours with each session, which
-/// hands over the messages a person writes in OmniGraft.</summary>
-public enum HookKind { Ask, Say }
+/// hands over the messages a person writes in OmniGraft. Hold: both ask before they start a helper agent, which matters when little of a limit is left.</summary>
+public enum HookKind { Ask, Say, Hold }
 
 /// <summary>Elsewhere means that our entry starts a program in another place, or isn't written as it is now.</summary>
 public enum HookState { Off, On, Elsewhere, Unreadable }
@@ -40,6 +40,8 @@ public sealed class HookFile(AccountStore store, string program, string instance
 {
     /// What Codex calls our entry. Another text would mean that everybody has to trust it again.
     public const string NameInCodex = "Asking in OmniGraft for up to 30 seconds";
+    /// The same for the one about helper agents.
+    public const string HoldInCodex = "Looking in OmniGraft whether enough of the limits is left";
 
     private enum Aim { Add, Repair, Remove }
 
@@ -49,7 +51,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
         public string Id { get; } = HomeId(Home);
         public string File { get; } = Path.Combine(Home, IsCodex ? "hooks.json" : "settings.json");
         public string App => IsCodex ? "Codex" : "Claude Code";
-        public HookKind[] Kinds => IsCodex ? [HookKind.Ask] : Enum.GetValues<HookKind>();
+        public HookKind[] Kinds => IsCodex ? [HookKind.Ask, HookKind.Hold] : Enum.GetValues<HookKind>();
         public static Place Of(Account account) => new(Files.Full(TokenRecords.Home(account)), account.Provider == Provider.ChatGpt);
     }
 
@@ -60,7 +62,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
     private readonly string instance = instance.Length == 16 && instance.All(char.IsAsciiHexDigit) ? instance : throw new ArgumentException("16 hex digits are needed.", nameof(instance));
     private readonly Lock gate = new();
     private string Own => Path.Combine(store.Root, "hooks");
-    private string Kept(Place place, HookKind kind) => Path.Combine(Own, place.Id + (place.IsCodex ? ".codex" : kind == HookKind.Say ? ".say" : ""));
+    private string Kept(Place place, HookKind kind) => Path.Combine(Own, place.Id + (kind, place.IsCodex) switch { (HookKind.Hold, true) => ".codexhold", (_, true) => ".codex", (HookKind.Say, _) => ".say", (HookKind.Hold, _) => ".hold", _ => "" });
     private string NoteOf(Place place, HookKind kind) => Kept(place, kind) + ".json";
     private string BackupOf(Place place, HookKind kind) => Kept(place, kind) + ".backup";
 
@@ -169,7 +171,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
 
     private static string? Refusal(Account account, HookKind kind) =>
         !AppParts.HasSessions(account.Provider) ? Phrase.Of("This works only for accounts of Claude and ChatGPT.")
-        : account.Provider != Provider.Claude && kind != HookKind.Ask ? Phrase.Of("This works only for accounts of Claude.")
+        : account.Provider != Provider.Claude && kind == HookKind.Say ? Phrase.Of("This works only for accounts of Claude.")
         : account.LimitsOnly ? Account.OnlyRead
         : account.IsPlace || account.IsExport ? Phrase.Of("OmniGraft only reads this folder, so it changes nothing in it.")
         : Wsl.IsPath(TokenRecords.Home(account)) ? Phrase.Of($"This account's folder is inside Linux, where {Place.Of(account).App} can't start OmniGraft.")
@@ -234,7 +236,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
             }
             BeforeWrite?.Invoke();
             if (!Replace(file, before, after)) continue;
-            if (aim == Aim.Remove && note is not null && !place.IsCodex) PassOn(place, kind, note);
+            if (aim == Aim.Remove && note is not null) PassOn(place, kind, note);
             return true;
         }
         throw new GraftException(Phrase.Of($"Another program keeps changing {file}, so OmniGraft left it alone. Try again in a moment."));
@@ -244,11 +246,14 @@ public sealed class HookFile(AccountStore store, string program, string instance
     /// saw what was between the brackets.
     private void PassOn(Place place, HookKind from, Note note)
     {
-        var to = from == HookKind.Ask ? HookKind.Say : HookKind.Ask;
-        if (ReadNote(place, to) is not { Made: >= HookMade.List } its || note.Made < its.Made || note.Made == its.Made && note.Blank.Length == 0) return;
-        if (File.Exists(BackupOf(place, from))) Files.WriteAtomic(BackupOf(place, to), File.ReadAllBytes(BackupOf(place, from)), isPrivate: true);
-        else File.Delete(BackupOf(place, to));
-        Files.WriteAtomic(NoteOf(place, to), JsonSerializer.Serialize(its with { Made = note.Made, Blank = note.Blank }));
+        foreach (var to in place.Kinds.Where(k => k != from))
+        {
+            if (ReadNote(place, to) is not { Made: >= HookMade.List } its || note.Made < its.Made || note.Made == its.Made && note.Blank.Length == 0) continue;
+            if (File.Exists(BackupOf(place, from))) Files.WriteAtomic(BackupOf(place, to), File.ReadAllBytes(BackupOf(place, from)), isPrivate: true);
+            else File.Delete(BackupOf(place, to));
+            Files.WriteAtomic(NoteOf(place, to), JsonSerializer.Serialize(its with { Made = note.Made, Blank = note.Blank }));
+            return;
+        }
     }
 
     private HookText? Load(Place place, HookKind kind) => Files.Retry(() => Read(place.File)) is { } bytes ? new(bytes, place.File, instance, place.Id, kind, place.IsCodex) : null;
@@ -392,7 +397,7 @@ internal sealed partial class HookText
 
     /// How Codex names our entry, behind the file, and what it is trusted by.
     public (string Place, string Hash)? Trusted => ours is not [var (group, handlers, handler)] ? null
-        : ($":permission_request:{list!.Inside.IndexOf(group)}:{handlers.Inside.IndexOf(handler)}", CodexConfig.HashOf(Matcher(kind, true), Value(handler).GetProperty("command").GetString()!, CodexTimeout, CodexMessage));
+        : ($":{EventInCodex(kind)}:{list!.Inside.IndexOf(group)}:{handlers.Inside.IndexOf(handler)}", CodexConfig.HashOf(Matcher(kind, true), Value(handler).GetProperty("command").GetString()!, CodexTimeout, CodexMessage(kind), EventInCodex(kind)));
 
     /// Throws when anything in it isn't as expected, so that nothing is changed.
     public HookText(byte[] bytes, string file, string instance, string home, HookKind kind, bool isCodex)
@@ -458,28 +463,33 @@ internal sealed partial class HookText
         && args.EnumerateArray().Select(a => a.GetString()).SequenceEqual(Arguments(kind, instance, home), StringComparer.OrdinalIgnoreCase);
 
     // Codex asks the person to review the entry again after any change to these texts, to the line or to the matcher. So they stay as they are.
-    private const string CodexMatcher = "^(Bash|apply_patch)$", CodexMessage = HookFile.NameInCodex;
+    private const string CodexMatcher = "^(Bash|apply_patch)$", CodexHolds = "^spawn_agent$";
     private const int CodexTimeout = 40;
+    private static string CodexMessage(HookKind kind) => kind == HookKind.Hold ? HookFile.HoldInCodex : HookFile.NameInCodex;
+    private static string EventInCodex(HookKind kind) => kind == HookKind.Hold ? "pre_tool_use" : "permission_request";
 
     /// For PowerShell, which takes the four curved quotes for the straight one.
-    private static string Line(string program, string instance, string home) => $"& '{Quote().Replace(Files.Full(program), "$0$0")}' hook codex {instance} {home}";
+    private static string Line(HookKind kind, string program, string instance, string home) => $"& '{Quote().Replace(Files.Full(program), "$0$0")}' hook {(kind == HookKind.Hold ? "hold " : "")}codex {instance} {home}";
 
     /// Null for a line that isn't one of ours.
-    private string? ProgramIn(string line) => CodexLine().Match(line) is { Success: true } its
-        && its.Groups[2].Value.Equals(instance, StringComparison.OrdinalIgnoreCase) && its.Groups[3].Value.Equals(home, StringComparison.OrdinalIgnoreCase)
+    private string? ProgramIn(string line) => CodexLine().Match(line) is { Success: true } its && its.Groups[2].Success == (kind == HookKind.Hold)
+        && its.Groups[3].Value.Equals(instance, StringComparison.OrdinalIgnoreCase) && its.Groups[4].Value.Equals(home, StringComparison.OrdinalIgnoreCase)
         && Pairs().Replace(its.Groups[1].Value, m => m.Value[1..]) is var program
         && Path.GetFileName(program).Equals("omnigraft.exe", StringComparison.OrdinalIgnoreCase) ? program : null;
 
-    private static string Event(HookKind kind) => kind == HookKind.Say ? "SessionStart" : "PermissionRequest";
+    private static string Event(HookKind kind) => kind switch { HookKind.Say => "SessionStart", HookKind.Hold => "PreToolUse", _ => "PermissionRequest" };
     /// One program serves a session until it ends, also after /clear, so it is only started with a session.
-    private static string Matcher(HookKind kind, bool isCodex) => isCodex ? CodexMatcher : kind == HookKind.Say ? "startup|resume" : "*";
-    private static string[] Arguments(HookKind kind, string instance, string home) => kind == HookKind.Say ? ["hook", "listen", "claude", instance, home] : ["hook", "claude", instance, home];
+    private static string Matcher(HookKind kind, bool isCodex) => isCodex ? kind == HookKind.Hold ? CodexHolds : CodexMatcher : kind switch { HookKind.Say => "startup|resume", HookKind.Hold => "Agent|Task", _ => "*" };
+    private static string[] Arguments(HookKind kind, string instance, string home) => kind switch
+    {
+        HookKind.Say => ["hook", "listen", "claude", instance, home], HookKind.Hold => ["hook", "hold", "claude", instance, home], _ => ["hook", "claude", instance, home],
+    };
     /// Without "async", Claude Code would wait for the program that stays.
     private static object Handler(string program, string instance, string home, HookKind kind, bool isCodex) => isCodex
-        ? new { type = "command", command = Line(program, instance, home), timeout = CodexTimeout, statusMessage = CodexMessage }
+        ? new { type = "command", command = Line(kind, program, instance, home), timeout = CodexTimeout, statusMessage = CodexMessage(kind) }
         : kind == HookKind.Say
         ? new { type = "command", command = Files.Full(program), args = Arguments(kind, instance, home), async = true, timeout = 600 }
-        : new { type = "command", command = Files.Full(program), args = Arguments(kind, instance, home), timeout = 600 };
+        : new { type = "command", command = Files.Full(program), args = Arguments(kind, instance, home), timeout = kind == HookKind.Hold ? 40 : 600 };
 
     /// Whether there is one of ours, as it would be written now.
     public bool IsRight(string program)
@@ -614,7 +624,7 @@ internal sealed partial class HookText
 
     [GeneratedRegex(@"['\u2018-\u201B]")] private static partial Regex Quote();
     [GeneratedRegex(@"['\u2018-\u201B]{2}")] private static partial Regex Pairs();
-    [GeneratedRegex(@"^& '((?:[^'\u2018-\u201B]|['\u2018-\u201B]{2})+)' hook codex ([0-9A-Fa-f]{16}) ([0-9A-Fa-f]{16})\z", RegexOptions.CultureInvariant)] private static partial Regex CodexLine();
+    [GeneratedRegex(@"^& '((?:[^'\u2018-\u201B]|['\u2018-\u201B]{2})+)' hook (hold )?codex ([0-9A-Fa-f]{16}) ([0-9A-Fa-f]{16})\z", RegexOptions.CultureInvariant)] private static partial Regex CodexLine();
 }
 
 /// <summary>Claude Code and Codex start the program by themselves, as the person who uses it. So nobody else may be able to put another in its place.</summary>

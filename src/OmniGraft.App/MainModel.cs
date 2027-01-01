@@ -74,7 +74,7 @@ internal sealed partial class MainModel : Observable
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
         Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = TakesDictationKey, WhyOffline = () => WhyOffline, HasIcon = () => ShowsTrayIcon, Now = this.now, MayKeep = () => backup?.IsErasing != true, MayTrim = () => !Settings.AreNotOwn };
         StartKeys();
-        Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
+        Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token) { LowOf = LowOf };
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now, IsMuted = a => Mutes(a.Home.Provider), IsQuiet = () => Quiet.IsOn, UnseenBefore = Settings.Finished };
         AgentAlerts.OnScreenChanged += () => { Changed(nameof(OnScreen)); Changed(nameof(OnScreenText)); };
         Faults = new(backend, Groups, () => Settings.ShowFaults && !IsOffline, this.now, quitting.Token);

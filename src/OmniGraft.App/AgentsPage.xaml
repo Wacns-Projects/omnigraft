@@ -168,6 +168,19 @@
             <TextBlock Text="Last steps" Style="{StaticResource PaneHeading}" Margin="0,12,0,2" />
             <ItemsControl ItemsSource="{Binding Selected.Steps}" ItemTemplate="{StaticResource StepLine}" Focusable="False" AutomationProperties.Name="Last steps" />
           </StackPanel>
+          <StackPanel x:Name="ClaimsPart" Visibility="{Binding HasClaims, Converter={StaticResource Shown}}">
+            <TextBlock Text="What it says it did" Style="{StaticResource PaneHeading}" Margin="0,12,0,2" />
+            <ItemsControl x:Name="ClaimList" ItemsSource="{Binding Claims}" Focusable="False" AutomationProperties.Name="What it says it did">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:ClaimLine}">
+                  <TextBlock TextWrapping="Wrap" Margin="0,2,0,0">
+                    <Run Text="{Binding Said, Mode=OneWay}" /><Run Text=": " /><Hyperlink Click="OpenClaim" AutomationProperties.Name="{Binding Spoken, Mode=OneWay}"><Run Text="{Binding Found, Mode=OneWay}" /></Hyperlink>
+                  </TextBlock>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding AboutClaims, Mode=OneWay}" Style="{StaticResource Quiet}" Margin="0,2,0,0" />
+          </StackPanel>
           <StackPanel x:Name="MessagePart" Visibility="{Binding HasMessages, Converter={StaticResource Shown}}">
             <Label Content="_Message to this session" Target="{Binding ElementName=MessageBoxText}" FontWeight="SemiBold" Padding="0" Margin="0,16,0,6" />
             <TextBox x:Name="MessageBoxText" AutomationProperties.Name="Message to this session" Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MaxLines="8" MaxLength="{x:Static local:AgentsModel.LongestMessage}" VerticalScrollBarVisibility="Auto" PreviewKeyDown="MessageKey"

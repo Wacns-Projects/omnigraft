@@ -248,8 +248,8 @@ internal partial class DemoBackend : IBackend
     public (nint Window, bool IsUsed) Front() => (0, true);
     public bool Mark(nint window, AgentState? state) => true;
     public IDisposable KeepAwake() => new CancellationTokenSource();
-    private readonly HashSet<string> hooks = ["workAsk", "workSay", Account.DefaultName + "Say", "Codex/work", "Codex/research"];
-    private static string HookKey(Account account, HookKind kind) => account.Provider == Provider.ChatGpt ? $"Codex/{account.Name}" : account.Name + kind;
+    private readonly HashSet<string> hooks = ["workAsk", "workSay", "workHold", Account.DefaultName + "Say", "Codex/work", "Codex/research"];
+    private static string HookKey(Account account, HookKind kind) => account.Provider == Provider.ChatGpt ? $"Codex/{account.Name}{(kind == HookKind.Hold ? kind : "")}" : account.Name + kind;
     // As if this one had been imported.
     public IReadOnlyList<SentName> NamesSent() { lock (gate) return [.. accounts.Select(a => new SentName(a.Provider, a.Name == "studio" ? "account 3" : a.Name, a.Name))]; }
     public string HookProgram => @"C:\Users\you\AppData\Local\OmniGraft\current\cli\omnigraft.exe";

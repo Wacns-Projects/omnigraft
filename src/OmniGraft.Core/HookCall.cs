@@ -13,6 +13,8 @@ public sealed record HookRequest(string Home, string Session, string Tool, JsonE
 {
     /// Claude or ChatGpt. For Codex, Folder is that of the session: it doesn't say where a command runs.
     public Provider App { get; init; } = Provider.Claude;
+    /// It is about to start a helper agent, and asks whether to. Nobody is asked about rights here.
+    public bool Holds { get; init; }
     /// These three only for Codex. HelperId is "" when the session itself asks, and Record is the file of whoever asks.
     public string Turn { get; init; } = "";
     public string HelperId { get; init; } = "";
@@ -41,23 +43,25 @@ public static class HookCall
     public const int CodexSeconds = 30;
     internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(Seconds - 10), ToConnect = TimeSpan.FromMilliseconds(300), WhileBusy = TimeSpan.FromSeconds(5);
     /// One that doesn't know the number of the other hands back. So does an app from before Codex.
-    private const int Version = 1, OfCodex = 2;
+    private const int Version = 1, OfCodex = 2, OfHolding = 3;
 
     public static string PipeName(string instance) => $"OmniGraft.App.{instance.ToUpperInvariant()}.Ask";
 
     /// The app beside the folder of the command.
     public static Task RunAsync(string[] args, Stream input, Stream output) =>
-        RunAsync(args, input, output, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "OmniGraft.exe")), args is ["codex", ..] ? TimeSpan.FromSeconds(CodexSeconds) : Patience);
+        RunAsync(args, input, output, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "OmniGraft.exe")), args is ["codex" or "hold", ..] ? TimeSpan.FromSeconds(CodexSeconds) : Patience);
 
     internal static async Task RunAsync(string[] args, Stream input, Stream output, string app, TimeSpan patience)
     {
         try
         {
             if (args is ["listen", ..]) { await HookListen.RunAsync(args[1..], input, app); return; }
+            var holds = args is ["hold", ..];
+            if (holds) args = args[1..];
             if (args is not ["claude" or "codex", { Length: 16 } instance, { Length: 16 } home] || !(instance + home).All(char.IsAsciiHexDigit)) return;
             if (await ReadAllAsync(input) is not { } bytes) return;
             using var asked = JsonDocument.Parse(bytes);
-            if ((args[0] == "codex" ? RequestOfCodex(asked.RootElement, home) : Request(asked.RootElement, home)) is not { } request) return;
+            if ((holds ? RequestToStart(asked.RootElement, home, args[0] == "codex") : args[0] == "codex" ? RequestOfCodex(asked.RootElement, home) : Request(asked.RootElement, home)) is not { } request) return;
 
             using var pipe = new NamedPipeClientStream(".", PipeName(instance), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             await ConnectAsync(pipe, PipeName(instance));
@@ -124,10 +128,27 @@ public static class HookCall
         _ => false,
     };
 
+    /// What starts a helper agent in each of the two.
+    private static bool Starts(string tool, bool isCodex) => isCodex ? tool == "spawn_agent" : tool is "Agent" or "Task";
+
+    internal static HookRequest? RequestToStart(JsonElement asked, string home, bool isCodex) =>
+        asked.Field("hook_event_name").Text() == "PreToolUse" && asked.Field("session_id").Text() is { Length: > 0 } session && asked.Field("tool_name").Text() is { } tool && Starts(tool, isCodex)
+        && asked.Field("tool_input") is { ValueKind: JsonValueKind.Object } input
+            ? new(home, session, tool, input, asked.Field("cwd").Text() ?? "", asked.Field("agent_type").Text() ?? "", asked.Field("permission_mode").Text() ?? "", "", "") { App = isCodex ? Provider.ChatGpt : Provider.Claude, Holds = true } : null;
+
     /// What Claude Code and Codex read. Null for no decision.
     internal static byte[]? Decision(HookRequest request, HookAnswer answer)
     {
         if (answer.Do == HookDecision.None) return null;
+        // Never a yes: that would also skip what they ask by themselves.
+        if (request.Holds) return answer.Do != HookDecision.Deny ? null : Json(json =>
+        {
+            json.WriteStartObject("hookSpecificOutput");
+            json.WriteString("hookEventName", "PreToolUse");
+            json.WriteString("permissionDecision", "deny");
+            json.WriteString("permissionDecisionReason", answer.Say.Length > 0 ? answer.Say : "The user held this helper agent back in OmniGraft.");
+            json.WriteEndObject();
+        });
         return Json(json =>
         {
             json.WriteStartObject("hookSpecificOutput");
@@ -155,7 +176,7 @@ public static class HookCall
 
     internal static byte[] Write(HookRequest request) => Json(json =>
     {
-        json.WriteNumber("v", request.App == Provider.ChatGpt ? OfCodex : Version);
+        json.WriteNumber("v", request.Holds ? OfHolding : request.App == Provider.ChatGpt ? OfCodex : Version);
         json.WriteString("home", request.Home);
         json.WriteString("session", request.Session);
         json.WriteString("tool", request.Tool);
@@ -166,7 +187,8 @@ public static class HookCall
         json.WriteString("mode", request.Mode);
         json.WriteString("server", request.Server);
         json.WriteString("source", request.Source);
-        if (request.App != Provider.ChatGpt) return;
+        if (request.Holds) json.WriteString("app", request.App == Provider.ChatGpt ? "codex" : "claude");
+        if (request.Holds || request.App != Provider.ChatGpt) return;
         json.WriteString("turn", request.Turn);
         json.WriteString("helperId", request.HelperId);
         json.WriteString("record", request.Record);
@@ -180,6 +202,9 @@ public static class HookCall
             using var read = JsonDocument.Parse(bytes);
             var all = read.RootElement;
             string Text(string name) => all.Field(name).Text() ?? "";
+            if (all.Field("v").Number() == OfHolding)
+                return Text("app") is "claude" or "codex" && (Text("app") == "codex") is var ofCodex && Text("home").Length > 0 && Text("session").Length > 0 && Starts(Text("tool"), ofCodex) && all.Field("input") is { ValueKind: JsonValueKind.Object } its
+                    ? new(Text("home"), Text("session"), Text("tool"), its.Clone(), Text("folder"), Text("helper"), Text("mode"), "", "") { App = ofCodex ? Provider.ChatGpt : Provider.Claude, Holds = true } : null;
             var isOfCodex = all.Field("v").Number() == OfCodex;
             return (isOfCodex || all.Field("v").Number() == Version) && all.Field("input") is { ValueKind: JsonValueKind.Object } input && Text("home").Length > 0 && Text("session").Length > 0 && Text("tool").Length > 0
                 && (!isOfCodex || ChatResume.IsId(Text("session")) && Text("helperId") is var by && (by.Length == 0 || ChatResume.IsId(by)) && Text("turn").Length > 0 && Text("record").Length > 0 && IsOfCodex(Text("tool"), input))

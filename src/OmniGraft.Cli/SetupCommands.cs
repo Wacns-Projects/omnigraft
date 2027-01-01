@@ -30,7 +30,7 @@ internal static class SetupCommands
                     HookTrust.Unknown => "added, unknown whether Codex trusts it", _ => "on",
                 } + (look.NeverAsks ? "; Codex is set to never ask" : ""),
             };
-            WriteTable(["APP", "NAME", "ANSWERS IN OMNIGRAFT", "MESSAGES", "FILE"], all.Select(a => new[] { a.Provider == Provider.ChatGpt ? "Codex" : "Claude Code", a.Name, Said(hooks.Look(a)), a.Provider == Provider.Claude ? Said(hooks.Look(a, HookKind.Say)) : "", HookFile.FileOf(a) }));
+            WriteTable(["APP", "NAME", "ANSWERS IN OMNIGRAFT", "MESSAGES", "HELPER AGENTS", "FILE"], all.Select(a => new[] { a.Provider == Provider.ChatGpt ? "Codex" : "Claude Code", a.Name, Said(hooks.Look(a)), a.Provider == Provider.Claude ? Said(hooks.Look(a, HookKind.Say)) : "", Said(hooks.Look(a, HookKind.Hold)), HookFile.FileOf(a) }));
             return 0;
         }
         using var ends = HookListen.EndAll(Environment.ProcessPath!);

@@ -82,7 +82,7 @@ internal sealed class AgentRow(Agent agent) : TalkRow
 }
 
 /// <summary>The sessions that are open now. It looks again every moment while its window is open, and keeps no list of them. Used from the UI thread only.</summary>
-internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>> accounts, Func<DateTimeOffset> now, CancellationToken quit) : Observable
+internal sealed partial class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>> accounts, Func<DateTimeOffset> now, CancellationToken quit) : Observable
 {
     private readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(quit);
     private bool looked;
@@ -351,6 +351,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     private void ShowChosen()
     {
         foreach (var name in new[] { nameof(CanGo), nameof(CanOpen), nameof(CanStop), nameof(NoMessages) }) Changed(name);
+        LookAtClaims();
         ShowMessage();
     }
     private void ShowMessage() { foreach (var name in new[] { nameof(CanWrite), nameof(HasMessages), nameof(Message), nameof(CanSend), nameof(MessageStatus), nameof(MessageNote), nameof(CanTakeBack) }) Changed(name); }

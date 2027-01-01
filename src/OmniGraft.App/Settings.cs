@@ -12,7 +12,7 @@ internal enum Theme { System, Light, Dark }
 internal sealed partial class Settings
 {
     internal static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-    public static readonly int[] AlertChoices = [0, 5, 10, 20];
+    public static readonly int[] AlertChoices = [0, 5, 10, 20], HoldChoices = [0, 10, 20, 30, 50];
     public const string LowestLimit = "lowest";
     public const int OnlyByHand = 0, WhenShown = -1;
     public static readonly int[] RefreshChoices = [5, 10, 15, 30, 60, WhenShown, OnlyByHand];
@@ -93,6 +93,8 @@ internal sealed partial class Settings
     public bool WarnOfRunaways { get; set; }
     /// Dollars an hour, 0 for never.
     public int WarnOfCost { get; set; }
+    /// What has to be left for a helper agent to start without a question, in percent. 0 for never.
+    public int HoldAgentsBelow { get; set; }
     /// One on each line.
     public string WarnOfWords { get; set; } = "";
     /// The sound of notifications about agents: "" for that of Windows, Silent, or the path of a .wav file.
@@ -304,6 +306,7 @@ internal sealed partial class Settings
             catch (Exception e) when (e is JsonException or InvalidOperationException) { }
         if (saved.ContainsKey(nameof(Offline)) && saved[nameof(Offline)] is null) settings.LeaveOffline();
         if (!AlertChoices.Contains(settings.AlertBelow)) settings.AlertBelow = 10;
+        if (!HoldChoices.Contains(settings.HoldAgentsBelow)) settings.HoldAgentsBelow = 0;
         if (!RefreshChoices.Contains(settings.RefreshEvery)) settings.RefreshEvery = 10;
         if (!RedChoices.Contains(settings.RedBelow)) settings.RedBelow = 10;
         if (!AmberChoices.Contains(settings.AmberBelow)) settings.AmberBelow = 30;

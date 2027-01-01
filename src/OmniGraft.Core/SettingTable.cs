@@ -137,6 +137,7 @@ public static class SettingTable
         One("agent-secrets", "WarnOfSecrets", Agents, "Warn when an agent uses a file with passwords or keys", Switch, "off", NeedsConversations),
         One("agent-failing", "WarnOfRunaways", Agents, "Warn when an agent keeps failing or fills the disk", Switch, "off", NeedsConversations),
         One("agent-cost", "WarnOfCost", Agents, "Warn when an agent costs", [new("never", "0"), .. new[] { 5, 20, 50, 100 }.Select(c => new SettingValue($"{c}", $"{c}", $"${c} or more an hour"))], "never", NeedsConversations),
+        One("hold-agents", "HoldAgentsBelow", Agents, "Ask before an agent starts helpers", Percent(0, 10, 20, 30, 50), "never"),
 
         One("reopen-after-update", "ReopenAfterUpdate", Files, "Open accounts again after an update of their app", Switch, "on"),
         One("update-claude-quietly", "UpdateClaudeQuietly", Files, "Update Claude while nothing is at work", Switch, "off")

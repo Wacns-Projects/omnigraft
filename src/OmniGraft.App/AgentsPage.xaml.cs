@@ -337,6 +337,12 @@ internal partial class AgentsPage : AppPage
 
     private async void Open(object sender, RoutedEventArgs e) { if (await model.ChatAsync() is { } chat && IsLoaded) OpenChat(chat, "", null); }
 
+    private async void OpenClaim(object sender, RoutedEventArgs e)
+    {
+        var place = ((ClaimLine)((FrameworkContentElement)sender).DataContext).Place;
+        if (await model.ChatAsync() is { } chat && IsLoaded) OpenChat(chat, "", place);
+    }
+
     private void OpenRow(object sender, MouseButtonEventArgs e)
     {
         if (e.ChangedButton != MouseButton.Left) return;

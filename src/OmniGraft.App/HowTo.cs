@@ -98,6 +98,7 @@ internal static class HowTos
             Phrase.Of("In Settings, choose the accounts and tick Let me answer here. For Codex, also trust the new entry in Codex itself."),
             Phrase.Of("Begin a new session. One that is open already doesn’t ask here. With Codex, it has to be in a terminal."),
             Phrase.Of("When the agent asks for something, a small window comes up, but not while you use the window of the session. Allow it or deny it there."),
+            Phrase.Of("You can also be asked before an agent starts helpers while a limit is low. Choose the level in Settings, and tick it for the account."),
         ]) { Setting = "Answer agents here", Caution = Phrase.Of("What you allow is done with the rights the session has. Read a command to its end first.") },
     ];
 

@@ -116,6 +116,7 @@
           <DockPanel>
             <!-- About the whole conversation, so beside its name. -->
             <WrapPanel x:Name="AboutButtons" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="16,0,0,0">
+              <Button x:Name="ClaimsButton" Content="{Binding ClaimsText, Mode=OneWay}" Click="ShowClaims" Margin="0,0,8,4" ToolTip="{x:Static local:ClaimLine.About}" Visibility="{Binding ClaimsText, Mode=OneWay, Converter={StaticResource HasText}}" />
               <Button x:Name="FilesButton" Content="{Binding FilesText, Mode=OneWay}" Click="ShowFiles" Margin="0,0,8,4" ToolTip="{local:Said 'The files that this conversation wrote or changed'}" Visibility="{Binding FilesText, Mode=OneWay, Converter={StaticResource HasText}}" />
               <Button x:Name="HelpersButton" Content="{Binding HelpersText}" Click="ShowHelpers" Margin="0,0,0,4" ToolTip="The agents that worked for this conversation" Visibility="{Binding HelpersText, Converter={StaticResource HasText}}" />
             </WrapPanel>

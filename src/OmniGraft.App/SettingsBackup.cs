@@ -145,6 +145,7 @@ internal static class SettingsBackup
         new(nameof(Settings.WarnOfRunaways), OfAgents, () => Phrase.Of("Warn when an agent keeps failing or fills the disk")),
         new(nameof(Settings.WarnOfCost), OfAgents, () => Phrase.Of("Warn when an agent costs"), Cost),
         new(nameof(Settings.WarnOfWords), OfAgents, () => Phrase.Of("Words to warn about"), _ => ""),
+        new(nameof(Settings.HoldAgentsBelow), OfAgents, () => Phrase.Of("Ask before an agent starts helpers"), Percent),
         new(nameof(Settings.Dictation), OfDictation, () => Phrase.Of("Dictation")),
         new(nameof(Settings.ReopenAfterUpdate), OfFiles, () => Phrase.Of("Open accounts again after an update of their app")),
         new(nameof(Settings.UpdateClaudeQuietly), OfFiles, () => Phrase.Of("Update Claude while nothing is at work"), Travels: false),

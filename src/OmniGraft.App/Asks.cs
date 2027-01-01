@@ -37,7 +37,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
     public event Action? Came;
 
     /// A session whose question is on screen here needs no notification too.
-    public bool IsAsking(Agent agent) => open.Any(o => o.Key == agent.Key) || before.TryGetValue(agent.Key, out var ended) && (agent.Since is { } since ? since <= ended : (now() - ended).Duration() < TimeSpan.FromSeconds(5));
+    public bool IsAsking(Agent agent) => open.Any(o => o.Key == agent.Key && !o.Request.Holds) || before.TryGetValue(agent.Key, out var ended) && (agent.Since is { } since ? since <= ended : (now() - ended).Duration() < TimeSpan.FromSeconds(5));
     /// Its question can still be on the way, because the command needs a moment.
     public bool MayAsk(Agent agent) => pipe is not null && KeyOf(agent.Home) is { } key && on.Contains(key);
     public bool IsBlocked => pipe is { IsTaken: true };
@@ -59,12 +59,50 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
         (name, sayName) = (pipeName ?? name, sayPipeName ?? sayName);
         if (name is null && sayName is null || isStopped || quit.IsCancellationRequested) return;
         var all = accounts();
-        (on, var saysAnywhere) = await Task.Run(() => (all.Where(a => IsOn(a, HookKind.Ask)).Select(a => KeyOf(a)!).ToHashSet(StringComparer.OrdinalIgnoreCase), all.Any(a => IsOn(a, HookKind.Say))), quit);
+        (on, var saysAnywhere, var holdsAnywhere) = await Task.Run(() => (all.Where(a => IsOn(a, HookKind.Ask)).Select(a => KeyOf(a)!).ToHashSet(StringComparer.OrdinalIgnoreCase), all.Any(a => IsOn(a, HookKind.Say)), all.Any(a => IsOn(a, HookKind.Hold))), quit);
         if (isStopped) return;
         if (sayName is not null && saysAnywhere) says ??= new(sayName, backend.HookProgram, SaysOfAsync);
-        if (name is null || on.Count == 0 || pipe is not null) return;
+        if (name is null || on.Count == 0 && !holdsAnywhere || pipe is not null) return;
         pipe = new(name, backend.HookProgram, HomeOfAsync, AskAsync);
         pipe.Arrived += (request, why) => OnUi(() => Note(request, why));
+    }
+
+    /// What is low in an account, in words, or null while there is enough or nobody knows. Asked on the UI thread.
+    public Func<Account, string?> LowOf { get; init; } = _ => null;
+    /// The last answer about helper agents in each session. Several often start at once, and nobody wants to be asked for each.
+    private readonly Dictionary<string, (DateTimeOffset At, AskModel Model)> held = [];
+    internal static readonly TimeSpan Counts = TimeSpan.FromMinutes(10);
+
+    /// Whether a helper agent may start. Only a clear no holds it back.
+    private async Task<HookAnswer> HoldAsync(Asked asked, Account account, CancellationToken gone)
+    {
+        var (request, key) = (asked.Request, new Agent(account, asked.Request.Session, default, null).Key);
+        var found = new TaskCompletionSource<(AskModel? Model, Open? Its)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        OnUi(() =>
+        {
+            try
+            {
+                if (gone.IsCancellationRequested || LowOf(account) is not { } low) { found.SetResult((null, null)); return; }
+                foreach (var old in held.Where(h => now() - h.Value.At >= Counts).Select(h => h.Key).ToList()) held.Remove(old);
+                if (held.TryGetValue(key, out var last)) { found.SetResult((last.Model, null)); return; }
+                var model = AskModel.OfHelper(request, () => HiddenNames.Name(account), low, asked.Until, now);
+                var its = new Open(model, key, request, asked.Until);
+                held[key] = (now(), model);
+                open.Add(its);
+                found.SetResult((model, its));
+                Next();
+            }
+            // Whatever an agent thinks of, it isn't held up by that.
+            catch (Exception e) when (e is not OutOfMemoryException) { found.TrySetResult((null, null)); }
+        });
+        var (shownTo, mine) = await found.Task;
+        if (shownTo is null) return HookAnswer.None;
+        // Of several, only the first has the window, and the others take its answer.
+        if (mine is null) return await shownTo.Answered.WaitAsync(gone);
+        using var end = gone.Register(shownTo.HandBack);
+        var answer = await shownTo.Answered;
+        OnUi(() => { if (open.Remove(mine)) Next(); });
+        return answer;
     }
 
     /// Our programs in its sessions have nothing to do any more.
@@ -102,7 +140,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
         all.FirstOrDefault(a => a.Provider == app && id.Equals(HookFile.IdOf(a), StringComparison.OrdinalIgnoreCase));
 
     /// Codex goes on calling in sessions that were open when it was turned off.
-    private async Task<string?> HomeOfAsync(HookRequest request) => Find(await AllAsync(), request.App, request.Home) is { } account && IsOn(account, HookKind.Ask) ? Path.GetDirectoryName(HookFile.FileOf(account)) : null;
+    private async Task<string?> HomeOfAsync(HookRequest request) => Find(await AllAsync(), request.App, request.Home) is { } account && IsOn(account, request.Holds ? HookKind.Hold : HookKind.Ask) ? Path.GetDirectoryName(HookFile.FileOf(account)) : null;
 
     /// Settings that can't be read or were changed aren't turned off.
     private async Task<(string? Home, bool IsOff)> SaysOfAsync(string id)
@@ -122,6 +160,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
 
     private void Note(HookRequest request, string problem)
     {
+        if (request.Holds) return;
         last[KeyOf(request.App, request.Home)] = (now(), problem);
         Came?.Invoke();
     }
@@ -133,9 +172,10 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
         var request = asked.Request;
         var all = await AllAsync();
         if (Find(all, request.App, request.Home) is not { } account) return HookAnswer.None;
+        if (request.Holds) return asked.IsOfApp && SharesFolder(account, all) ? HookAnswer.None : await HoldAsync(asked, account, gone);
         var isCodex = request.App == Provider.ChatGpt;
         // In the usual folder, the Claude app keeps the sessions of all its accounts together.
-        var unclear = asked.IsOfApp && account.IsDefault && all.Count(a => a is { Provider: Provider.Claude, LimitsOnly: false }) > 1 ? Phrase.Of("of the Claude app, which doesn’t say which", "an account") : null;
+        var unclear = asked.IsOfApp && SharesFolder(account, all) ? Phrase.Of("of the Claude app, which doesn’t say which", "an account") : null;
         AskModel? model = null;
         var (agent, problem) = isCodex ? await OnScreenAsync(account, request, all, gone)
             : (new Agent(account, request.Session, AgentState.Waiting, now()) { Process = asked.Process, Folder = request.Folder }, "");
@@ -154,7 +194,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
             if (gone.IsCancellationRequested) return;
             open.Add(its);
             // Each of Codex waits by itself, and none can be answered there meanwhile.
-            if (!isCodex && open.Where(o => o.Key == its.Key).ToList() is { Count: > 1 } several) foreach (var one in several) one.Model.IsOneOfSeveral();
+            if (!isCodex && open.Where(o => o.Key == its.Key && !o.Request.Holds).ToList() is { Count: > 1 } several) foreach (var one in several) one.Model.IsOneOfSeveral();
             Next();
         });
         using var end = gone.Register(model.HandBack);
@@ -190,6 +230,8 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
         async Task TellAsync() { var outcome = await asked.Outcome; OnUi(() => model.Tell(outcome)); }
     }
 
+    private static bool SharesFolder(Account account, IReadOnlyList<Account> all) => account.IsDefault && all.Count(a => a is { Provider: Provider.Claude, LimitsOnly: false }) > 1;
+
     /// The server of Codex goes on without the terminal, and an answer would do something in a session that nobody sees any more.
     private async Task<bool> ClosedAsync(int terminal, AskModel model, CancellationToken done)
     {
@@ -221,7 +263,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
             late.Model.HandBack();
         }
         shown = Current;
-        waiting = open.Where(o => o.Request.App == Provider.ChatGpt).GroupBy(o => o.Key).ToDictionary(g => g.Key, g => g.Min(o => o.Model.Began));
+        waiting = open.Where(o => o.Request is { App: Provider.ChatGpt, Holds: false }).GroupBy(o => o.Key).ToDictionary(g => g.Key, g => g.Min(o => o.Model.Began));
         Changed?.Invoke();
     }
 
