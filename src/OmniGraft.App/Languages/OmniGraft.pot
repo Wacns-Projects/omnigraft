@@ -34302,6 +34302,11 @@ msgstr ""
 msgid "The skill was changed meanwhile, so nothing was updated. Look for the newer version again."
 msgstr ""
 
+#. {0}: change.Name
+#: ToolShelf.Skills.cs
+msgid "Something of yours stands where the newer version needs “{0}”, so nothing was updated."
+msgstr ""
+
 #: ToolShelf.Skills.cs
 msgid "The newer version couldn’t be put in its place. The version before is in the Recycle Bin."
 msgstr ""

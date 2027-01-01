@@ -216,6 +216,27 @@ public sealed class SkillSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_can_take_the_place_of_a_folder_and_the_other_way_round()
+    {
+        var (account, tool) = await Added();
+        hub.Commit = new('b', 40);
+        hub.Files.Remove("skills/tidy/scripts/run it.py");
+        hub.Files.Remove("skills/tidy/notes");
+        hub.Put("skills/tidy/scripts", "one file");
+        hub.Put("skills/tidy/notes/first", "now a folder");
+        File.WriteAllText(Path.Combine(tool.Path, "scripts", "mine.py"), "mine");
+        var update = (await Shelf.LookForNewerAsync(account, tool, default, web))!;
+        Assert.Contains("“scripts”", Assert.Throws<GraftException>(() => Shelf.UpdateSkill(account, tool, update)).Message);
+        Assert.Equal("print(1)", File.ReadAllText(Path.Combine(tool.Path, "scripts", "run it.py")));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(tool.Path)!, "*.tmp"));
+
+        File.Delete(Path.Combine(tool.Path, "scripts", "mine.py"));
+        Shelf.UpdateSkill(account, tool, (await Shelf.LookForNewerAsync(account, tool, default, web))!);
+        Assert.Equal("one file", File.ReadAllText(Path.Combine(tool.Path, "scripts")));
+        Assert.Equal("now a folder", File.ReadAllText(Path.Combine(tool.Path, "notes", "first")));
+    }
+
+    [Fact]
     public void Lines_that_come_and_go_are_marked()
     {
         Assert.Equal("", LineChanges.Of("a\nb", "a\nb"));

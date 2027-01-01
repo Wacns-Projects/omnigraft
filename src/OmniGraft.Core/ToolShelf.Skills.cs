@@ -86,9 +86,13 @@ public sealed partial class ToolShelf
         try
         {
             SetupShare.CopyFolder(tool.Path, next, whole: true);
-            foreach (var change in update.Changes)
-                if (change.Kind == SkillChangeKind.Gone) File.Delete(At(next, change.Name));
-                else if (change.Kind != SkillChangeKind.Kept) Write(next, change.Name, change.Now!);
+            // First, as a file can take the place of a folder, and a folder that of a file.
+            foreach (var change in update.Changes.Where(c => c.Kind == SkillChangeKind.Gone)) TakeOut(next, change.Name);
+            foreach (var change in update.Changes.Where(c => c.Kind is not (SkillChangeKind.Gone or SkillChangeKind.Kept)))
+            {
+                if (IsTaken(next, change.Name)) throw new GraftException(Phrase.Of($"Something of yours stands where the newer version needs “{change.Name}”, so nothing was updated."));
+                Write(next, change.Name, change.Now!);
+            }
             Recycle(tool.Path);
             PutIn(next, tool.Path);
         }
@@ -126,6 +130,23 @@ public sealed partial class ToolShelf
         var file = At(folder, name);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllBytes(file, bytes);
+    }
+
+    /// With the folders that are empty then.
+    private static void TakeOut(string folder, string name)
+    {
+        var file = At(folder, name);
+        File.Delete(file);
+        for (var at = Path.GetDirectoryName(file)!; at.Length > folder.Length && Directory.Exists(at) && !Directory.EnumerateFileSystemEntries(at).Any(); at = Path.GetDirectoryName(at)!) Directory.Delete(at);
+    }
+
+    /// By a folder, or by a file where it needs a folder.
+    private static bool IsTaken(string folder, string name)
+    {
+        var file = At(folder, name);
+        if (Directory.Exists(file)) return true;
+        for (var at = Path.GetDirectoryName(file)!; at.Length > folder.Length; at = Path.GetDirectoryName(at)!) if (File.Exists(at)) return true;
+        return false;
     }
 
     /// Made beside its place, and there only once it is whole.
