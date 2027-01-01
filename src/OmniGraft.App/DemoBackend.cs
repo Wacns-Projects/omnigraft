@@ -95,7 +95,7 @@ internal partial class DemoBackend : IBackend
     public bool IsUpdated { get; init; }
     public ClaudeVersions? ClaudeVersions() => HasNoApps ? null : IsUpdated ? new(Newest) : new(new(19, 39161, 7, 0), Newest);
     public void NameWindows(bool on) { }
-    public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).Select(a => new OpenAccount(a, false) { Old = HasOldRuns && a.Provider == Provider.Claude ? new("19.39161.7", "19.56994.1") : null }).ToList(); }
+    public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).Select(a => new OpenAccount(a, false) { Use = new(1_310L << 20, 4, 9), Old = HasOldRuns && a.Provider == Provider.Claude ? new("19.39161.7", "19.56994.1") : null }).ToList(); }
     /// The accounts of Claude that are open have been so since before its update.
     public bool HasOldRuns { get; init; }
 
@@ -196,13 +196,22 @@ internal partial class DemoBackend : IBackend
             for (var chat = 0; chat < chats; chat++)
             {
                 var (model, project) = (models[random.Next(models.Length)], projects[Math.Min(random.Next(4), random.Next(4))]);
+                // By the day alone, so that the other figures stay as they were.
+                var (helper, tool) = ((day + chat) % 4 == 0 ? "Explore" : "", new[] { "Edit", "Bash\nRead", "", "Read" }[(day + chat) % 4]);
                 for (var reply = 0; reply < 12; reply++)
-                    uses.Add(new(date.AddHours(-random.Next(0, 9)), model, $@"C:\Users\you\Projects\{project}", $"{day}-{chat}", (long)(random.Next(200, 3000) * share),
-                        (long)(random.Next(20_000, 160_000) * share), (long)(random.Next(500, 9000) * share), 0, (long)(random.Next(300, 6000) * share)));
+                    uses.Add(WithDetails(new(date.AddHours(-random.Next(0, 9)), model, $@"C:\Users\you\Projects\{project}", $"{day}-{chat}", (long)(random.Next(200, 3000) * share),
+                        (long)(random.Next(20_000, 160_000) * share), (long)(random.Next(500, 9000) * share), 0, (long)(random.Next(300, 6000) * share)), account.Provider, helper, tool, day));
             }
         }
         return new(uses.OrderBy(u => u.At).ToList(), DateTimeOffset.MinValue);
     }
+
+    /// Made up from the counts themselves.
+    private static TokenUse WithDetails(TokenUse its, Provider app, string helper, string tool, int day) => app is not (Provider.Claude or Provider.ChatGpt) ? its : its with
+    {
+        Details = new(helper, day % 3 == 0 ? "main" : "new-checkout", tool, (int)(1500 + its.Output * (its.Model.Contains("opus") ? 9 : 7))),
+        Pull = app == Provider.Claude && day % 3 != 0 ? $"shop#{120 - day / 9}" : null,
+    };
 
     public void OfferLinks(bool on) { }
     public ChatList LoadChats(Account account, CancellationToken cancel) => DemoChats.List(account) is var list && deleted.Count == 0 ? list : list with { Chats = list.Chats.Where(c => deleted.All(d => d.Deleted!.Place != c.Key)).ToList() };
@@ -343,6 +352,7 @@ internal partial class DemoBackend : IBackend
         _ = Terminals.Chosen(Terminal, FindTerminals());
         throw new GraftException(Phrase.Of("The demo doesn’t open a terminal."));
     }
+    public void OpenTemporary(Provider app, string folder) => OpenTerminal(Account.Default(app));
     public bool IsTerminalGone { get; init; }
     public IReadOnlyList<TerminalApp> FindTerminals() => [.. new[] { Terminals.Usual, Terminals.Windows, Terminals.Newer, Terminals.Older }.Where(k => !IsTerminalGone || k != Terminal).Select(k => new TerminalApp(k, Terminals.NameOf(k), ""))];
     public string Terminal { get; set; } = Terminals.Windows;

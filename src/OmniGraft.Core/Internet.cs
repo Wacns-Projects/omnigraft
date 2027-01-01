@@ -10,7 +10,7 @@ namespace OmniGraft.Core;
 public enum ProxyUse { Windows, None, Own }
 
 /// <summary>What OmniGraft connects to the internet for by itself.</summary>
-public enum InternetUse { Limits, Faults, Updates, Commands, Claude, Speech, Messages, Storage, Address, Tools, Services, Check }
+public enum InternetUse { Limits, Faults, Updates, Commands, Claude, Speech, Messages, Storage, Address, Tools, Services, Skills, Check }
 
 /// <summary>One of them, as the person reads it. Hosts are those that are asked first; a download can lead on to another one.</summary>
 public sealed record InternetPlace(InternetUse Use, IReadOnlyList<string> Hosts)
@@ -29,6 +29,7 @@ public sealed record InternetPlace(InternetUse Use, IReadOnlyList<string> Hosts)
         InternetUse.Address => Phrase.Of("your public address and the speed"),
         InternetUse.Tools => Phrase.Of("the test of a connected tool"),
         InternetUse.Services => Phrase.Of("models, test and balance of your API services"),
+        InternetUse.Skills => Phrase.Of("skills that you look for on GitHub"),
         _ => Phrase.Of("the health check and the test of the connection"),
     };
 }
@@ -190,6 +191,7 @@ public static class Internet
         new(InternetUse.Tools, ["mcp.example.com"]),
         // Only those that the person added.
         new(InternetUse.Services, ["api.example.com"]),
+        new(InternetUse.Skills, ["api.github.com", "raw.githubusercontent.com"]),
         new(InternetUse.Check, ["status.claude.com", "status.openai.com", "github.com"]),
     ];
 

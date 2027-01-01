@@ -93,7 +93,7 @@ public sealed class SessionChangesTests : IDisposable
     /// Every file and folder of the accounts, with text and time.
     private Dictionary<string, string> All(params Account[] of) => of.SelectMany(a => Directory.EnumerateFileSystemEntries(a.HomeDir!, "*", SearchOption.AllDirectories))
         .ToDictionary(f => Path.GetRelativePath(root, f), f => Directory.Exists(f) ? "folder" : $"{File.ReadAllText(f)} {File.GetLastWriteTimeUtc(f):o} {File.GetAttributes(f).HasFlag(FileAttributes.ReadOnly)}");
-    private static string Texts(Dictionary<string, string> all) => string.Join("\n", all.OrderBy(f => f.Key).Select(f => f.Key + f.Value.Split("2026-")[0]));
+    private static string Texts(Dictionary<string, string> all) => string.Join("\n", all.OrderBy(f => f.Key).Select(f => f.Key + System.Text.RegularExpressions.Regex.Split(f.Value, "20[0-9][0-9]-")[0]));
     private void Delete(Chat chat) => deleted.Delete(chat, [chat.Home], default);
     private Chat Gone(Account of) => Assert.Single(deleted.List([of]));
 

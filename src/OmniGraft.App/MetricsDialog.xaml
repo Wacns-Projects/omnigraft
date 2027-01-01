@@ -1,0 +1,37 @@
+<Window x:Class="OmniGraft.App.MetricsDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="Monitoring systems" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </Window.Resources>
+  <Grid x:Name="Root" Background="Transparent">
+    <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="24,16,24,0">
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Text="OmniGraft can write your limits and token counts into a file in the text format of Prometheus, which other systems read too. It is written every 10 minutes while OmniGraft runs." />
+        <local:SettingCard x:Name="Card" Heading="Where the file goes" IsEnabled="False">
+          <local:SettingLine Text="_Folder" Note="For Prometheus, the folder of the textfile collector. The file is called omnigraft.prom. Leave it empty to write none" Control="{Binding ElementName=FolderBox}">
+            <local:SettingLine.Below>
+              <DockPanel Margin="0,8,0,4">
+                <Button x:Name="BrowseButton" DockPanel.Dock="Right" Content="Browse…" Click="Browse" Margin="8,0,0,0" AutomationProperties.Name="Browse for the folder" />
+                <TextBox x:Name="FolderBox" MaxLength="1000" AutomationProperties.Name="Folder" />
+              </DockPanel>
+            </local:SettingLine.Below>
+          </local:SettingLine>
+        </local:SettingCard>
+        <TextBlock x:Name="StateText" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Style="{StaticResource Quiet}" Margin="0,8,0,0" Text="It has the apps and names of your accounts, their limits, and tokens and estimated cost of 30 days. It has no email address, folder or conversation. Whoever can read the folder can read it. The command omnigraft metrics prints the same." />
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Margin="24,8,24,24">
+      <TextBlock x:Name="ProblemText" local:Messages.SaysAgain="True" TextWrapping="Wrap" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+        <Button x:Name="SaveButton" Click="SaveClick" IsEnabled="False" Style="{DynamicResource AccentButtonStyle}" MinWidth="96" AutomationProperties.Name="Save"><AccessText Text="_Save" /></Button>
+        <Button Content="Close" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+</Window>

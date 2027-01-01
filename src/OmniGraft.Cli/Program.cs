@@ -95,6 +95,8 @@ static async Task<int> Dispatch(string[] args)
     if (command == "run" && rest.FirstOrDefault() is not ("--help" or "-h")) return Run(rest);
     if (command == "with" && rest.FirstOrDefault() is not ("--help" or "-h")) return RunWith(rest);
 
+    if (command == "temp" && rest.FirstOrDefault() is not ("--help" or "-h")) return Temporary(rest);
+
     if (command is "help" or "--help" or "-h" or "/?" || rest.Any(a => a is "--help" or "-h")) return ShowHelp();
     switch (command)
     {
@@ -174,7 +176,7 @@ static async Task<int> Dispatch(string[] args)
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
         case "web": return Web(Read(rest, "omnigraft web <app> <name> [chats | projects | artifacts | usage]", 2, 3));
         case "hooks": return Hooks(Read(rest, "omnigraft hooks [remove]", 0, 1));
-        case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
+        case "agents": return Agents(Read(rest, "omnigraft agents [--json] [--needs]", 0, 0, "--json", "--needs"));
         case "stopped": return Stopped(Read(rest, StoppedCommands.Usage, 0, 0, "--json"));
         case "programs": return Programs(Read(rest, LeftCommands.Usage, 0, 2, "--json"));
         case "pc":
@@ -184,6 +186,10 @@ static async Task<int> Dispatch(string[] args)
             // The same as in the file, as another OmniGraft reads it.
             if (pc.Has("--json")) { Console.WriteLine(ownUse.Written()); return 0; }
             foreach (var line in PcView.Lines(ownUse, pc.Has("--others") ? await new OtherPcs(AccountStore.DefaultRoot).ReadAsync(default) : null)) Console.WriteLine(line);
+            return 0;
+        case "metrics":
+            Read(rest, "omnigraft metrics", 0, 0);
+            Console.Write(Metrics.Text(PcUsage.Of(AccountStore.DefaultRoot, DateTimeOffset.Now)));
             return 0;
         case "resume": return Resume(rest);
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));

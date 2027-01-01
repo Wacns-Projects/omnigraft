@@ -12,7 +12,7 @@ public static partial class SessionProgram
     [GeneratedRegex(@"^[0-9a-f]+-[0-9a-f]+\z")] internal static partial Regex Named();
 
     /// Whether these words begin a session that stays in the terminal.
-    public static bool Starts(IReadOnlyList<string> args) => args.Count > 0 && args[0].ToLowerInvariant() is "run" or "with" or "resume" or "login" or "linux" or "ask";
+    public static bool Starts(IReadOnlyList<string> args) => args.Count > 0 && args[0].ToLowerInvariant() is "run" or "with" or "resume" or "login" or "linux" or "ask" or "temp";
 
     /// The second name, made when it isn't there. The program itself where there can be none, as on another drive: an update then waits for the session.
     /// <param name="root">OmniGraft's own folder.</param>

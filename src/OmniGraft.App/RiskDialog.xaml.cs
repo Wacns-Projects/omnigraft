@@ -5,7 +5,7 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// What a person has to accept once before it can be used.
-internal enum Risk { Unattended, Control, Phone }
+internal enum Risk { Unattended, Control, Memory, Phone }
 
 /// <summary>Says what can go wrong before something risky is turned on for the first time, and how to undo it. Nothing is turned on without the tick.</summary>
 internal partial class RiskDialog : Window
@@ -34,6 +34,11 @@ internal partial class RiskDialog : Window
              Phrase.Of("It then learns the names of your accounts, as you see them in OmniGraft."),
              Phrase.Of("An assistant can be misled by what it reads, so connect only one that asks you before it uses a tool.")],
             Phrase.Of("To undo it, turn the switch off. It counts at once, also for what is connected.")),
+        Risk.Memory => (Phrase.Of("Other programs will read your past conversations"),
+            [Phrase.Of("An assistant that you connect can search what you and all your assistants wrote on this PC, in every account, and sends what it reads to its maker."),
+             Phrase.Of("Keys and passwords of known kinds are hidden, but not everything private looks like one. Conversations that you hide in OmniGraft are left out."),
+             Phrase.Of("An assistant can be misled by what it reads, also to search for something else. Connect only one that asks you before it uses a tool.")],
+            Phrase.Of("To undo it, turn the switch off. It counts at once. What an assistant has read already stays with its maker.")),
         _ => (Phrase.Of("Your limits will be seen in your network"),
             [Phrase.Of("OmniGraft shows a small page to devices that you add, as long as it runs. Windows can ask whether to allow it in private networks."),
              Phrase.Of("The page isn’t encrypted, so somebody in the same network could read along. It holds only names of accounts, plans and limits, and can’t change anything."),

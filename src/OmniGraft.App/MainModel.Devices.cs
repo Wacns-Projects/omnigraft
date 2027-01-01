@@ -13,8 +13,9 @@ internal sealed partial class MainModel
     /// By itself, so nobody is told when a drive is away. The dialog says it.
     public async Task ShareUsageAsync()
     {
-        try { await Task.Run(backend.ShareUsage); }
-        catch (Exception e) when (e is not OutOfMemoryException) { Problem.Describe(e, ""); }
+        foreach (var write in new[] { backend.ShareUsage, backend.WriteMetrics })
+            try { await Task.Run(write); }
+            catch (Exception e) when (e is not OutOfMemoryException) { Problem.Describe(e, ""); }
     }
 
     public bool PhonePage => Settings.PhonePage;

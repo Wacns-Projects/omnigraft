@@ -39,6 +39,8 @@ AccountStore.Backup
 Shortcuts
 AccountMarks
 AccountStarts
+AccountNetwork
+TemporarySession
 CodexLogin
 AccountMark
 AccountPane
@@ -213,3 +215,13 @@ no: for violation of Terms of Service
 # Only the command says these: omnigraft run.
 no: The {0} account '{1}' that you prefer isn't in the list any more. Nothing was started. Choose another with 'omnigraft prefer {2} <name>'.
 no:  For everywhere: 'omnigraft prefer {0} <name>'.
+# How a VPN's adapter is told from a cable.
+no: \b(vpn|tap|tun|wintun|wireguard|tailscale|zerotier|openconnect|anyconnect|fortinet|pangp|globalprotect|juniper|pulse secure|cloudflare)\b
+no: Teredo
+# Only the command says these: omnigraft temp.
+no: omnigraft temp <app> [--] [args...]
+no: in use
+no: go on
+no: A temporary session of {0}. Its sign-in, history and settings are deleted when it ends. What it changes in {1} stays.
+no: Not all of it could be deleted, as a program still uses it. OmniGraft tries again later: {0}
+no: The temporary session is deleted.

@@ -2,6 +2,35 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.10.0
+
+**Tools and skills**
+
+- **Skills from the internet.** Find skills on GitHub, see all their files and add one. OmniGraft looks for a newer version only when you ask, and shows what would change first.
+- **Update a plugin** of Claude or Grok from the list, in accounts that you added.
+- **Put several commands together** into a new one, in your order.
+- **Save sets of tools, skills and commands** and give them to other accounts. Connected tools that may have a key in them are left out.
+
+**Usage and cost**
+
+- **Speed and savings…** under **More** shows how fast each model replied, and what helpers, Git branches, pull requests and tools cost. Tips show what the same tokens would have cost otherwise.
+- **Hours of your own** for a day and a week. OmniGraft tells you when they are used up and stops nothing.
+- **Figures of your own** in the details of an account: a limit you guess where none is reported, or what a command of yours prints.
+- **Monitoring systems…** writes limits and token counts into a file for Prometheus and similar programs. `omnigraft metrics` prints them.
+- The list you can save has new columns at its end: helper, branch, pull request, tools and seconds.
+- The first count after this update reads the records of Claude and Codex once more, so it takes longer.
+
+**Conversations**
+
+- **Map of past work…** shows what each project was about. It counts words on your PC and asks no model.
+- A connected assistant can **search your past conversations** if you allow it. Keys and passwords are masked, and hidden conversations stay hidden.
+
+**Accounts and agents**
+
+- **A temporary session** runs an app in a terminal without an account, and deletes its sign-in, history and settings when it ends. Start one from **Add account** or with `omnigraft temp claude`.
+- **Only on this network:** choose a network or VPN in the **Terminal options…** of an account, and OmniGraft opens it only while that is on.
+- See how much **memory and processor** each session and account needs, also with `omnigraft agents --needs`.
+
 ## 0.9.0
 
 **Tools and skills**

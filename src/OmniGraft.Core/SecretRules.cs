@@ -146,6 +146,23 @@ internal static class SecretRules
         return found;
     }
 
+    /// The text with every secret that is found hidden.
+    public static string Masked(string text)
+    {
+        var (shown, from) = (new StringBuilder(), 0);
+        foreach (var match in In(text))
+        {
+            var (start, length) = match.Value.GetOffsetAndLength(text.Length);
+            if (start < from) continue;
+            shown.Append(Between(from, start)).Append(Dots);
+            from = start + length;
+        }
+        return from == 0 ? text : shown.Append(Between(from, text.Length)).ToString();
+
+        // One find can hide another that began in it and goes on behind it.
+        string Between(int from, int to) => from == 0 || from == to ? text[from..to] : Masked(text[from..to]);
+    }
+
     /// What two finds of one secret have in common. The lines of a private key can be numbered, indented or have \n between them.
     public static string Same(SecretKind kind, string value)
     {

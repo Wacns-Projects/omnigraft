@@ -165,7 +165,7 @@ public sealed partial class SyncTests : IDisposable
             "HideNames", "HideEmails", "HideDetails", "Offline", "ShowFaults", "CheckForUpdates", "UpdatesEvery", "DownloadUpdates", "InstallUpdates", "TestVersions", "ReopenAfterUpdate", "ReopenAfterRestart", "NameWindows", "UpdateClaudeQuietly",
             "TrayShows", "TrayAccounts", "TrayLimit", "MiniLimits", "OwnLevels", "OwnPaces", "ShowConversations", "KeepOldChats", "KeepHistory", "KeepNotices", "LogDetail", "BackUpDaily", "Dictation",
             "WarnOfSecrets", "WarnOfRunaways", "WarnOfCost", "WarnOfWords", "AlertWhenAgentWaits", "AlertWhenAgentIsDone", "AgentSound", "MarkAgents", "NameOnScreen", "NameInFront", "AwakeForAgents", "OpenKey", "UsageKey", "LowResources", "NoGraphicsCard",
-            "ControlByPrograms", "PhonePage",
+            "ControlByPrograms", "MemoryForPrograms", "PhonePage",
             // Nobody can choose one yet. It is decided with the first language, and SettingTable has to have it for that.
             "Language",
         ];

@@ -16,7 +16,7 @@ public sealed class InternetPlacesTests
         // PhonePage answers devices in the same network and calls nobody.
         Assert.All(Connections.OfItself(Core), c => Assert.Matches(@"^(Internet|OnThisPc|OneTimeAddress|LocalProxy|PhonePage)\.", c));
         var (all, stoppable) = Connections.Clients(Core);
-        Assert.Equal(["ClaudeInstall.Client", "CommandNews.cctor", "HealthSources.cctor", "MessageSender.cctor", "PublicAddress.cctor", "Releases.cctor", "ServiceClient.cctor", "ServiceStatus.cctor", "ToolTest.cctor", "Usage.cctor", "WebFolder.cctor"], all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")));
+        Assert.Equal(["ClaudeInstall.Client", "CommandNews.cctor", "HealthSources.cctor", "MessageSender.cctor", "PublicAddress.cctor", "Releases.cctor", "ServiceClient.cctor", "ServiceStatus.cctor", "SkillSource.cctor", "ToolTest.cctor", "Usage.cctor", "WebFolder.cctor"], all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")));
         Assert.Equal(all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")), stoppable);
         Assert.Empty(Connections.OfItself(typeof(WatchView).Assembly));
         Assert.Empty(Connections.Clients(typeof(WatchView).Assembly).All);
@@ -30,8 +30,8 @@ public sealed class InternetPlacesTests
     [Fact]
     public void Every_program_that_is_started_is_known()
     {
-        // A prompt that the person gave or planned, a newer Claude that they asked for, one setting of Windows that needs an administrator, accounts and terminals that the person opens, the version of a command, their own program for limits, this command for an assistant that may control it, a connected tool that they test, ssh to their own other computers, and Linux on this PC. Only the one for usage is for something that OmniGraft reads by itself.
-        Assert.Equal("AgentRun.AskAsync, ClaudeInstall.RunAsync, ClaudePolicy.RunAsAdministratorAsync, Commands.Ask, ConsoleHelper.Start, Launcher.Leave, Launcher.Start, LimitCommand.RunAsync, McpControl.RunAsync, OtherPcs.AskAsync, ToolTest.Begin, Usage.WithCommandAsync, Wsl.Ask", string.Join(", ", Connections.Starts(Core)));
+        // A prompt that the person gave or planned, a newer Claude that they asked for, one setting of Windows that needs an administrator, accounts and terminals that the person opens, the version of a command, their own program for limits, their own command for figures, which they allowed, this command for an assistant that may control it, a connected tool that they test, a plugin that they update, ssh to their own other computers, and Linux on this PC. Only the one for usage is for something that OmniGraft reads by itself.
+        Assert.Equal("AgentRun.AskAsync, ClaudeInstall.RunAsync, ClaudePolicy.RunAsAdministratorAsync, Commands.Ask, ConsoleHelper.Start, Launcher.Leave, Launcher.Start, LimitCommand.RunAsync, McpControl.RunAsync, OtherPcs.AskAsync, OwnFigures.RunAsync, PluginUpdate.AskAsync, ToolTest.Begin, Usage.WithCommandAsync, Wsl.Ask", string.Join(", ", Connections.Starts(Core)));
         // The first two read limits. The others send a message, move a conversation or sign in, which the person asked for.
         Assert.Equal("Usage.AskAntigravityAsync, Usage.AskCodexAsync, Usage.RunCodexAsync, Usage.SignInByCommandAsync, Usage.SignInToCodexAsync, Usage.WithCodexAsync", string.Join(", ", Connections.Uses(Core, "WithCommandAsync")));
         Assert.Empty(Connections.Starts(typeof(WatchView).Assembly));

@@ -255,6 +255,8 @@ internal sealed partial class Settings
     public List<string> AcceptedRisks { get; set; } = [];
     /// Whether an assistant that is connected may also open and close accounts and ask agents. The name is in McpControl too.
     public bool ControlByPrograms { get; set; }
+    /// Whether it may also search past conversations. The name is in McpMemory too.
+    public bool MemoryForPrograms { get; set; }
     /// Whether devices that were added may see the limits in the same network.
     public bool PhonePage { get; set; }
     /// Alerts already shown: account and limit, with the reset time of that window.
@@ -266,6 +268,8 @@ internal sealed partial class Settings
     public string CalendarId { get; set; } = "";
     /// The budget warning already shown: its month and amount.
     public string BudgetTold { get; set; } = "";
+    /// The same for the hours: the days and weeks whose end was told.
+    public string HoursTold { get; set; } = "";
 
     /// Makes a small backup of the choices and the list of accounts once a day, when something changed.
     public bool BackUpDaily { get; set; } = true;
@@ -306,6 +310,7 @@ internal sealed partial class Settings
         settings.Dictation = DictationSettings.Checked(settings.Dictation);
         LowUsage.MoveMarks(settings);
         settings.BudgetTold ??= "";
+        settings.HoursTold ??= "";
         settings.MadeByCommand ??= [];
         settings.TrayLimit ??= "";
         settings.TrayAccounts = (settings.TrayAccounts ?? []).Where(a => a is { Length: > 0 }).Distinct().ToList();
@@ -314,6 +319,7 @@ internal sealed partial class Settings
         settings.AcceptedRisks = (settings.AcceptedRisks ?? []).Where(r => r is { Length: > 0 }).Distinct().ToList();
         // A backup from another PC doesn't turn it on where nobody read the warning.
         settings.ControlByPrograms &= settings.AcceptedRisks.Contains($"{Risk.Control}");
+        settings.MemoryForPrograms &= settings.AcceptedRisks.Contains($"{Risk.Memory}");
         settings.PhonePage &= settings.AcceptedRisks.Contains($"{Risk.Phone}");
         settings.StartAnswered = (settings.StartAnswered ?? []).Where(f => f is { Length: > 0 }).Distinct().ToList();
         if (!Enum.IsDefined(settings.ProxyUse)) settings.ProxyUse = ProxyUse.Windows;

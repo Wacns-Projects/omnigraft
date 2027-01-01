@@ -1534,11 +1534,11 @@ public sealed partial class TokensWindowTests
             more.RaiseEvent(new(ButtonBase.ClickEvent));
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             Assert.Equal((true, scale), (more.ContextMenu.IsOpen, ((ScaleTransform)more.ContextMenu.LayoutTransform).ScaleX));
-            Assert.Equal(["_Make a picture…", "_Prices and currency…", "Other _folders…", "Other _computers…", "On your p_hone…", "Start _over…", "_Erase and stop counting…"], more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.Header));
+            Assert.Equal(["_Speed and savings…", "_Make a picture…", "_Prices and currency…", "Other _folders…", "Other _computers…", "On your p_hone…", "Moni_toring systems…", "Start _over…", "_Erase and stop counting…"], more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.Header));
             // Some of it has to wait for the count.
             IEnumerable<bool> On() => more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.IsEnabled);
             Assert.False(model.CanCount);
-            Assert.Equal([false, true, true, true, true, false, false], On());
+            Assert.Equal([true, false, true, true, true, true, true, false, false], On());
             backend.Gate.Set();
             while (!model.CanCount) await Task.Delay(20);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);

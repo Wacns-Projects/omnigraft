@@ -30,6 +30,8 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public DateTimeOffset? Started { get; init; }
     /// The program its terminal belongs to, or 0. It can have other sessions too, so it is only good for finding the window and is never ended.
     public int Terminal { get; init; }
+    /// What its program needs of this PC. Null when that isn't known.
+    public ProgramUse? Use { get; init; }
     /// For Codex: the server in the background that runs it, or 0 when its terminal does so itself. It can go on without a terminal.
     public int Server { get; init; }
     /// For Codex: it is the one that its terminal shows. False also when that isn't known.

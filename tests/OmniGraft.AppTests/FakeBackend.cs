@@ -651,6 +651,8 @@ internal sealed partial class FakeBackend : IBackend
     public List<(string Name, string? Folder)> OpenedTerminals { get; } = [];
     public Exception? TerminalProblem { get; set; }
     public Action? OpeningTerminal { get; set; }
+    public List<(Provider App, string Folder)> Temporary { get; } = [];
+    public void OpenTemporary(Provider app, string folder) { if (TerminalProblem is { } e) throw e; Temporary.Add((app, folder)); }
     public void OpenTerminal(Account account, string? folder = null) { OpeningTerminal?.Invoke(); if (TerminalProblem is { } e) throw e; OpenedTerminals.Add((account.Name, folder)); }
     public List<TerminalApp> TerminalsHere { get; } = [new("", "Command Prompt", "cmd.exe"), new("pwsh", "PowerShell 7", "pwsh.exe")];
     public IReadOnlyList<TerminalApp> FindTerminals() => TerminalsHere;

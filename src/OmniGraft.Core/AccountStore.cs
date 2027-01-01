@@ -497,6 +497,7 @@ public sealed partial class AccountStore(string root)
         new LimitHistory(Root).Forget(account);
         new AccountStarts(Root).Forget(account);
         new ApiServices(Root).Forget(account);
+        new OwnFigures(Root).Forget(account);
         new SetupShare(Root).Forget(account);
         new ChatShares(Root).Forget(account);
         new ReadGate(Root).ForgetAnswer(account, whose);

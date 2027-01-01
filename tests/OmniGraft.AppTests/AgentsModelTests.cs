@@ -30,6 +30,19 @@ public sealed class AgentsModelTests
     }
 
     [Fact]
+    public async Task TheChosenSessionSaysWhatItNeedsOfThePc()
+    {
+        ProgramUse use = new(640L << 20, 3.2, 4);
+        backend.Sessions = _ => [One("a", AgentState.Working) with { Use = use }, One("b", AgentState.Working) with { Process = 8, Use = use with { Processor = 0.2, Sessions = 2 } }, One("c", AgentState.Working) with { Process = 0 }];
+        await model.LookAsync();
+        Assert.Equal(["Needs 640 MB of memory and 3% of the processor", "Its program needs 640 MB of memory and less than 1% of the processor, for 2 sessions together", ""], model.Rows.Select(r => r.NeedsText));
+        Assert.Equal("All open sessions of this account need 1.3 GB of memory and 3% of the processor", model.Rows[0].AccountNeeds);
+        backend.Sessions = _ => [One("a", AgentState.Working) with { Use = use with { Processor = null } }];
+        await model.LookAsync();
+        Assert.Equal(("Needs 640 MB of memory", ""), (model.Rows[0].NeedsText, model.Rows[0].AccountNeeds));
+    }
+
+    [Fact]
     public async Task RowsStandUnderTheirStateAndStayTheSameWhenTheyMove()
     {
         backend.Sessions = _ => [One("a", AgentState.Waiting) with { WaitingFor = "permission" }, One("b", AgentState.Working, 90, "one", "two"), One("c", AgentState.Working, 0)];

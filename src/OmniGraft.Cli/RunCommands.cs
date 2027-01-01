@@ -35,11 +35,27 @@ internal static class RunCommands
         var all = Store().All();
         using var consoles = ConsoleHelper.Shared = new(Environment.ProcessPath!);
         var agents = new AgentWatch().Look(all.Concat(TokenPlaces.Accounts(TokenChoices.Load(Store().Root), all)).ToList(), default);
+        var needs = input.Has("--needs");
+        if (needs)
+        {
+            var watch = new UseWatch();
+            _ = watch.With(agents);
+            // The share of the processor is told from two looks.
+            if (agents.Count > 0) Thread.Sleep(1100);
+            agents = watch.With(agents);
+        }
         static string Name(AgentState state) => state switch { AgentState.Waiting => "waiting", AgentState.Working => "working", AgentState.Idle => "finished", _ => "unknown" };
         if (input.Has("--json"))
-            WriteJson(agents.Select(a => new { app = Providers.Key(a.Home.Provider), name = a.Home.Name, id = a.Id, state = Name(a.State), waitingFor = a.WaitingFor, since = a.Since, title = a.Chat?.Title ?? "", folder = a.Folder, cachedUntil = a.Cache is { } cache && cache.IsKept(DateTimeOffset.Now) ? cache.Until : (DateTimeOffset?)null, lastStep = a.Steps.LastOrDefault() ?? "" }));
+            WriteJson(agents.Select(a => new { app = Providers.Key(a.Home.Provider), name = a.Home.Name, id = a.Id, state = Name(a.State), waitingFor = a.WaitingFor, since = a.Since, title = a.Chat?.Title ?? "", folder = a.Folder, cachedUntil = a.Cache is { } cache && cache.IsKept(DateTimeOffset.Now) ? cache.Until : (DateTimeOffset?)null, lastStep = a.Steps.LastOrDefault() ?? "",
+                memoryBytes = a.Use?.Memory, processorPercent = a.Use?.Processor is { } share ? Math.Round(share, 1) : (double?)null, sessionsInProgram = a.Use?.Sessions }));
         else if (agents.Count == 0) Console.WriteLine("No session of Claude Code, Codex, Antigravity, Kimi or Grok is open.");
-        else WriteTable(["APP", "NAME", "STATE", "SINCE", "CONVERSATION"], agents.Select(a => new[] { Providers.Label(a.Home.Provider), a.Home.Name, Name(a.State), a.Since?.ToLocalTime().ToString("g") ?? "-", a.Chat?.Title is { Length: > 0 } title ? title : a.Id }));
+        else
+        {
+            WriteTable(["APP", "NAME", "STATE", "SINCE", .. needs ? ["MEMORY", "PROCESSOR"] : Array.Empty<string>(), "CONVERSATION"], agents.Select(a => new[] { Providers.Label(a.Home.Provider), a.Home.Name, Name(a.State), a.Since?.ToLocalTime().ToString("g") ?? "-" }
+                .Concat(needs ? [a.Use is { } use ? $"{use.Memory >> 20} MB{(use.Sessions > 1 ? " *" : "")}" : "-", a.Use?.Processor is { } part ? $"{part:0.#}%" : "-"] : Array.Empty<string>())
+                .Append(a.Chat?.Title is { Length: > 0 } title ? title : a.Id).ToArray()));
+            if (needs && agents.Any(a => a.Use?.Sessions > 1)) Console.WriteLine("\n* One program has several of these sessions, so this is for all of them together.");
+        }
         return 0;
     }
 
@@ -133,6 +149,12 @@ internal static class RunCommands
         var (account, rest, why) = AccountCommands.WhomToRun(store, App(args[1]), args[2..], Environment.CurrentDirectory);
         if (why is not null) Console.Error.WriteLine(why);
         return Launcher.Run(account, rest, new(store.Root), args[0]);
+    }
+
+    public static int Temporary(string[] args)
+    {
+        if (args.Length == 0 || args[0].StartsWith('-')) throw new UsageError($"Usage: {TemporarySession.Usage}");
+        return TemporarySession.Run(App(args[0]), args[1..] is ["--", .. var behind] ? behind : args[1..], Console.Error.WriteLine);
     }
 
     public static int Resume(string[] args)

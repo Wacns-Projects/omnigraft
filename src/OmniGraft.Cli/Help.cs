@@ -48,6 +48,7 @@ internal static class Help
         Conversations
           agents [--json]                    Show which sessions of Claude Code, Codex, Kimi and Grok are open, and
                                              whether each is working, has finished or waits for you
+              --needs                        With the memory and the share of the processor each needs. It takes a second longer
           stopped [--json]                   Show the sessions that were cut off at work or stopped at a limit, and are open
                                              nowhere now. 'resume' continues one
           programs [--json]                  Show the programs that agents started and that still run although the session
@@ -79,6 +80,8 @@ internal static class Help
           service <app> <name> --off         Back to the sign-in
           with <service> <app> [<name>] [--] [args...]
                                              The same as run, with this service for this one session
+          temp <app> [--] [args...]          Run claude, codex, agy, kimi or grok once without an account. You sign in there, and the
+                                             sign-in, history and settings are deleted when it ends. Changes in this folder stay
           ask <app> [<name>]                 Give the agent of an account one prompt without a window, and print its answer. For
                                              scripts and other programs. It uses the limits of the account. The prompt comes
                                              from --text, or from the input, such as: Get-Content task.txt | omnigraft ask claude work
@@ -119,6 +122,7 @@ internal static class Help
               --every <minutes>              Ask an account again after this long, 5 minutes if you don't say. 1 is the least
           pc [--json]                        Show what this PC used in 30 days and its limits, as your other computers get it
               --others                       With your other computers, as set in the window under Usage and cost
+          metrics                            Print the same for monitoring systems, in the text format of Prometheus
           resets [<app> [<name>]] [--json]   Show when limits reset and plans renew next, the soonest first. From what OmniGraft
                                              last read and the plans you added in the window. No service is asked
           check <app> <name>                 For scripts: whether an account has enough left. See the exit codes below
@@ -145,7 +149,8 @@ internal static class Help
               --project <folder>             Only this folder, by its name or full path. Can be used more than once
               --by-model, --by-project, --by-day
               --json, --csv                  For other programs, with costs in US dollars. --csv lists every reply,
-                                             and is_at_least says yes where the app marked a count as too low
+                                             is_at_least says yes where the app marked a count as too low, and the
+                                             last columns have what the record says about helper, branch and tools
               --csv --out <file>             Save that list as a file for a spreadsheet.
                                              PowerShell's own > can lose letters of other alphabets
           commands [--json]                  Show every copy of claude, codex, agy, kimi and grok, which one is used, and the

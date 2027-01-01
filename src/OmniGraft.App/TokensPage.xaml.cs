@@ -76,6 +76,8 @@ internal partial class TokensPage : AppPage
         Languages.Dress(this);
         // The model says when it isn't saved.
         TypedText.Keep(BudgetBox);
+        TypedText.Keep(DayHoursBox);
+        TypedText.Keep(WeekHoursBox);
         // It stays the same while they move from tab to tab, or the boxes would lose their choice on the way.
         Filters.DataContext = model;
         SetBinding(IsPlainProperty, new Binding { Path = new("(0)", typeof(SystemParameters).GetProperty(nameof(SystemParameters.HighContrast))), Mode = BindingMode.OneWay });
@@ -180,6 +182,12 @@ internal partial class TokensPage : AppPage
             MainWindow.Announce(BudgetAnswer);
             // It can take a line of its own, below what is on screen.
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => BudgetAnswer.BringIntoView());
+        };
+        model.Hours.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(TokenHours.Answer) || model.Hours.Answer.Length == 0) return;
+            MainWindow.Announce(HoursAnswer);
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => HoursAnswer.BringIntoView());
         };
         Calendar.Moved += () =>
         {
@@ -387,12 +395,24 @@ internal partial class TokensPage : AppPage
         e.Handled = true;
         model.MonthBudget.Save();
     }
+    private void SaveHours(object sender, RoutedEventArgs e) => model.Hours.Save();
+    private void HoursKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        model.Hours.Save();
+    }
     private void ShowSubscriptions(object sender, RoutedEventArgs e) => OpenSubscriptions();
     private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = Host }.ShowDialog();
 
     /// Opened by the window, which has all accounts.
     public Action OpenComputers { get; init; } = () => { };
     public Action OpenPhone { get; init; } = () => { };
+    public Action OpenMetrics { get; init; } = () => { };
+    public Action<Window, Account> OpenCodeSettings { get; init; } = (_, _) => { };
+    // Names of helpers, branches and pull requests are real ones.
+    private void ShowSavings(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) new SavingsDialog(Host, model, OpenCodeSettings).ShowDialog(); }
+    private void ShowMetrics(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) OpenMetrics(); }
     private void ShowComputers(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) OpenComputers(); }
     private void ShowPhone(object sender, RoutedEventArgs e) => OpenPhone();
 

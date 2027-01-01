@@ -191,6 +191,7 @@ letters, digits, `-` and `_`.
 | `omnigraft ask claude work --text "…"` | Gives the agent of an account one prompt without a window and prints its answer. It only reads, unless you add `--edit`. Add `--json` for other programs |
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
+| `omnigraft metrics` | Prints limits and token counts in the form that Prometheus and similar programs read |
 | `omnigraft share <app> <name> <other>` | Lets two accounts of Claude, ChatGPT or Kimi show the same conversations of this PC, for going on with the other one. Alone, it lists which do, and `omnigraft unshare` ends it |
 | `omnigraft linux <app> <name>` | Runs the command of Claude, Codex, Kimi or Grok inside Linux on Windows (WSL) as this account |
 | `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. Kimi and Grok do it only in the folder it belongs to. With `--copy`, as a new one, except in Antigravity, and for Claude with `--as <name>` as another account |
@@ -198,7 +199,8 @@ letters, digits, `-` and `_`.
 | `omnigraft pc` | Shows what this PC used in 30 days and its limits. With `--others`, also your other computers from the window. `--json` is what another computer reads through `ssh` |
 | `omnigraft stopped` | Shows the sessions that were cut off at work or stopped at a limit, and are open nowhere now. `omnigraft resume` continues one. Add `--json` for other programs |
 | `omnigraft secrets` | Looks for keys and passwords left in conversations, on this PC alone, and shows them masked. Add `--json` for other programs. Returns 3 when it found something |
-| `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
+| `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--needs` for the memory and processor each needs, and `--json` for other programs |
+| `omnigraft temp <app>` | Runs the app's command once in this folder without an account. Its sign-in, history and settings are deleted when it ends |
 | `omnigraft hooks` | Shows for which accounts Claude Code or Codex can be answered in OmniGraft, or Claude Code sent messages. `omnigraft hooks remove` takes the entries for that out of their settings everywhere |
 | `omnigraft web claude work artifacts` | Opens claude.ai in a browser only for that account, here at its artifacts. `chats`, `projects` and `usage` work too |
 | `omnigraft shortcut chatgpt work` | Puts a shortcut on your desktop |
@@ -227,10 +229,12 @@ letters, digits, `-` and `_`.
 - Bring in profiles from Claude Graft and accounts from Codex Account Switcher.
 - Move accounts to another PC in a file, with ChatGPT logins behind a password if you want them.
 - Start Claude Code's or Antigravity's own remote control on an account you choose.
-- Open an account through a proxy that runs on your PC.
+- Open an account through a proxy that runs on your PC, or only while a network or VPN you chose is on.
+- Run an app once in a temporary session that deletes its sign-in and history when it ends.
 
 **Tools, projects and API services**
 - See the connected tools (MCP servers), skills, commands, plugins and hooks of every account in one list, and add, test, copy or remove them.
+- Find skills on GitHub, see all their files before you add one, and keep sets of tools, skills and commands for other accounts.
 - Edit the instructions and memory files of an account, and the settings and permission rules of Claude Code.
 - Keep your project folders in one list with names, colours and groups, and open them in Explorer, a terminal or your editor.
 - Let the commands `claude`, `codex`, `kimi` and `grok` of an account use an API service such as OpenRouter, DeepSeek or Ollama, and go back to the sign-in at any time.
@@ -265,7 +269,8 @@ letters, digits, `-` and `_`.
 - Add up what all your computers used, and see the limits on your phone in your own network. Both are off until you set them up.
 - See the tokens used since each limit last reset. Look closer at one limit: which projects used it, what one percent of it buys, and how full it was before.
 - Compare the estimated cost of the last 30 days with the plan prices you typed in.
-- Type a budget for the month, and be told when the estimated cost of all accounts reaches it.
+- Type a budget for the month or hours for a day and a week, and be told when they are used up.
+- See which models, helpers, branches and tools cost the most, how fast models reply, and what could cost less.
 - See a year of activity at a glance, with your streaks of days in a row.
 - Look at today, the last 7 or 30 days, all time or your own dates, and at only some
   models or projects.

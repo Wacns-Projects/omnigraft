@@ -105,6 +105,27 @@ ToolShelf.Hooks
 ToolsModel
 ToolsPage
 CopyToolsDialog
+SkillSource
+SkillOrigins
+ToolShelf.Skills
+ToolShelf.Combine
+ToolShelf.Sets
+ToolSets
+PluginUpdate
+MainModel.Skills
+ToolsModel.More
+SkillFinderDialog
+SkillUpdateDialog
+CombineDialog
+ToolSetsDialog
+no: Do all of these parts, one after another and in this order.
+no: Reads the change and names what could go wrong
+no: Writes the tests that are missing
+no: Checks the change and writes its tests
+no: release notes
+no: Name
+no: App
+no: Servers
 AddToolDialog
 ToolShelf.Add
 ToolTest

@@ -68,7 +68,12 @@
           <Button x:Name="RefreshButton" Command="local:AppCommands.Refresh" Margin="0,0,8,0" local:KeyTip.For="Refresh" local:KeyTip.Text="Look again" AutomationProperties.Name="Refresh the list">
             <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" />
           </Button>
-          <Button x:Name="AddButton" Content="A_dd…" Click="Add" IsEnabled="{Binding CanAdd}" Margin="0,0,8,0" ToolTip="Adds a connected tool, a skill, a command or instructions to an account that you added" ToolTipService.ShowOnDisabled="True" />
+          <Button x:Name="AddButton" Click="Add" IsEnabled="{Binding CanAdd}" Margin="0,0,8,0" ToolTip="Adds a connected tool, a skill, a command or instructions to an account that you added" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Add">
+            <StackPanel Orientation="Horizontal">
+              <AccessText Style="{StaticResource ButtonWord}" Text="A_dd" />
+              <TextBlock Style="{StaticResource MenuArrow}" />
+            </StackPanel>
+          </Button>
           <Button x:Name="CopyButton" Content="_Copy to an account…" Click="CopyMissing" IsEnabled="{Binding CanCopy}" ToolTip="Gives an account that you added the connected tools and skills that it lacks" ToolTipService.ShowOnDisabled="True" />
         </WrapPanel>
         <TextBlock x:Name="TitleText" Text="Tools and skills" Style="{StaticResource PageTitle}" />
@@ -125,6 +130,8 @@
                       <WrapPanel>
                         <Button Content="{Binding SwitchWord}" Click="SwitchPlace" Style="{StaticResource PlaceButton}" AutomationProperties.Name="{Binding SwitchSpoken}" Visibility="{Binding CanSwitch, Converter={StaticResource Shown}}" />
                         <Button Content="{local:Said Test}" Click="TestPlace" Style="{StaticResource PlaceButton}" ToolTip="{local:Said Starts it or calls its address and asks what it offers}" AutomationProperties.Name="{Binding TestSpoken}" Visibility="{Binding CanTest, Converter={StaticResource Shown}}" />
+                        <Button Content="{local:Said Look for a newer version}" Click="LookPlace" Style="{StaticResource PlaceButton}" ToolTip="{local:Said Asks GitHub and shows what would change}" AutomationProperties.Name="{Binding LookSpoken}" Visibility="{Binding CanLook, Converter={StaticResource Shown}}" />
+                        <Button Content="{local:Said Update…}" Click="UpdatePlace" Style="{StaticResource PlaceButton}" ToolTip="{local:Said Runs the app’s own command for it}" AutomationProperties.Name="{Binding UpdateSpoken}" Visibility="{Binding CanUpdate, Converter={StaticResource Shown}}" />
                         <Button Content="{local:Said Edit}" Click="EditPlace" Style="{StaticResource PlaceButton}" ToolTip="{local:Said Opens its text in Notepad}" AutomationProperties.Name="{Binding EditSpoken}" Visibility="{Binding CanEdit, Converter={StaticResource Shown}}" />
                         <Button Content="{local:Said Show in folder}" Click="ShowPlace" Style="{StaticResource PlaceButton}" AutomationProperties.Name="{Binding ShowSpoken}" />
                         <Button Content="{local:Said Remove…}" Click="RemovePlace" Style="{StaticResource PlaceButton}" AutomationProperties.Name="{Binding RemoveSpoken}" Visibility="{Binding CanRemove, Converter={StaticResource Shown}}" />

@@ -51,19 +51,43 @@ public static class CodexSandbox
         if (group is not null) DenySecrets(home, group);
         if (!Files.Same(source, home) && !(File.Exists(to) && File.Exists(Path.Combine(home, Marker)) && File.ReadAllText(to) == File.ReadAllText(from)))
         {
-            var secrets = Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            // As ChatGPT's own setup does, and before the passwords are in it.
-            if (group is not null) Deny(secrets, group);
-            Files.WriteAtomic(to, File.ReadAllText(from));
-            // The time tells which copy is the latest.
-            File.SetLastWriteTimeUtc(to, File.GetLastWriteTimeUtc(from));
-            Files.WriteAtomic(Path.Combine(home, Marker), File.ReadAllText(Path.Combine(source, Marker)));
+            CopySetup(source, home, group);
         }
         var config = Path.Combine(home, "config.toml");
         var text = File.Exists(config) ? File.ReadAllText(config) : "";
         if (!Regex.IsMatch(text, @"^\s*(\[\s*windows\s*[\].]|windows\s*[.=])", RegexOptions.Multiline) && IsElevated(source))
             Files.WriteAtomic(config, (text.Length == 0 ? "" : text.TrimEnd() + "\n\n") + "[windows]\nsandbox = \"elevated\"\n");
     }
+
+    private static void CopySetup(string source, string home, SecurityIdentifier? group)
+    {
+        var (from, to) = (Path.Combine(source, Users), Path.Combine(home, Users));
+        var secrets = Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        // As ChatGPT's own setup does, and before the passwords are in it.
+        if (group is not null) Deny(secrets, group);
+        Files.WriteAtomic(to, File.ReadAllText(from));
+        // The time tells which copy is the latest.
+        File.SetLastWriteTimeUtc(to, File.GetLastWriteTimeUtc(from));
+        Files.WriteAtomic(Path.Combine(home, Marker), File.ReadAllText(Path.Combine(source, Marker)));
+    }
+
+    private static IReadOnlyList<string> Extras(string root) => Path.Combine(root, "profiles", Providers.Key(Provider.ChatGpt)) is var all && Directory.Exists(all) ? [.. Directory.GetDirectories(all).Select(d => Path.Combine(d, "home")).Where(Directory.Exists)] : [];
+
+    /// Of the usual home and all extra ones, the one with the newest setup. For a home that isn't beside them, such as that of a temporary session.
+    internal static string NewestHome(string root, string defaultHome)
+    {
+        try { return Extras(root).Prepend(defaultHome).Where(IsWhole).MaxBy(h => File.GetLastWriteTimeUtc(Path.Combine(h, Users))) ?? defaultHome; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return defaultHome; }
+    }
+
+    /// Before a home goes. A setup made in it gave the two users new passwords, which nobody would know any more. The usual home is left alone as long as there is another.
+    internal static void KeepSetup(string home, string root, string defaultHome) => Quietly(() =>
+    {
+        if (!IsWhole(home)) return;
+        var newest = NewestHome(root, defaultHome);
+        if (IsWhole(newest) && File.GetLastWriteTimeUtc(Path.Combine(newest, Users)) >= File.GetLastWriteTimeUtc(Path.Combine(home, Users))) return;
+        if (Extras(root).Append(defaultHome).FirstOrDefault(Directory.Exists) is { } lasting) CopySetup(home, lasting, FindGroup());
+    });
 
     /// <summary>For commands that Codex can't run any more. Gives the account the setup that works for another one, or when it has that already, lets ChatGPT make a new one.
     /// Says whether the next start asks for administrator permission.</summary>

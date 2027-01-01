@@ -4,6 +4,14 @@ ComputersDialog
 PhoneDialog
 MainModel.Devices
 OtherPcs
+MainModel.Own
+OwnFigures
+OwnFiguresDialog
+Metrics
+MetricsDialog
+SavingsDialog
+TokensModel.Parts
+TokenHours
 PcUsage
 TokenBudget
 TokenLines

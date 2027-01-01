@@ -96,6 +96,7 @@ internal partial class AccountsPage : AppPage
         new(SeveralWork.Limits, "\uE72C", _ => Phrase.Of("Refr_esh usage"), r => r.ChecksUsage, async r => await model.RefreshOneAsync(r)),
         new(SeveralWork.Limits, "\uE9D2", _ => Phrase.Of("L_imits in detail…"), r => r.HasLimits, r => new LimitWindow(Host, model, r).ShowDialog()),
         new(SeveralWork.Limits, "\uE90E", _ => Phrase.Of("Status _line in the terminal…"), r => !r.Account.LimitsOnly && AppParts.HasStatusLine(r.Provider), r => { if (HiddenNames.MayShowReal(Host)) new StatusLineDialog(Host, model, r).ShowDialog(); }),
+        new(SeveralWork.Limits, "\uE9D9", _ => Phrase.Of("Own figures…"), _ => true, r => { if (HiddenNames.MayShowReal(Host)) new OwnFiguresDialog(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE77B", r => r.SignInAction, r => r.SignsIn, r => new BrowserSignInDialog(Host, new(model, r)).ShowDialog()),
         new(SeveralWork.Account, "\uE8FA", _ => Phrase.Of("Keep this sign-in as an account…"), r => LoginMove.CanMove(r.Account) && r.SignIn is { SignedIn: true }, r => { if (HiddenNames.MayShowReal(Host)) NameDialog.Keep(Host, model, r).ShowDialog(); }),
         new(SeveralWork.Account, "\uE8EC", _ => Phrase.Of("Colour, ta_gs and note…"), _ => true, r => { if (HiddenNames.MayShowReal(Host)) new DetailsDialog(Host, model, r).ShowDialog(); }),

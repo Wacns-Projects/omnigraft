@@ -69,7 +69,7 @@ internal static class UsageCommands
         }
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var all = Store().All();
-        var readings = (await Usage.OnceEachAsync(accounts, a => Task.Run(() => ReadUsage(a, all, timeout.Token)))).Select(r => r.Answer with { Account = r.Account }).ToList();
+        var readings = (await Usage.OnceEachAsync(accounts, a => Task.Run(() => ReadUsage(a, all, timeout.Token)), a => AccountNetwork.Allows(a, AccountStore.DefaultRoot))).Select(r => r.Answer with { Account = r.Account }).ToList();
         var (now, (daysOff, refreshEvery), shares) = (DateTimeOffset.UtcNow, DayChoices(), new Dictionary<(Account, Limit), DailyShare?>());
         foreach (var r in readings.Where(r => r.Usage.Limits.Count > 0))
         {

@@ -32,9 +32,9 @@ public static partial class Erase
     /// Everything of ours in the folder but the accounts, the gate and the backups, which go last.
     internal static readonly IReadOnlySet<string> Items = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", ProjectNotes.FileName, SettingSets.FileName, ApiServices.FileName, PlannedWorks.FileName, OtherPcs.FileName, Phones.FileName, "subscriptions.json",
+        "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", ProjectNotes.FileName, SettingSets.FileName, ApiServices.FileName, PlannedWorks.FileName, OtherPcs.FileName, Phones.FileName, SkillOrigins.FileName, OwnFigures.FileName, Metrics.FileName, ToolSets.FolderName, "subscriptions.json",
         "conversations.json", HarmlessSecrets.FileName, ChosenPrograms.FileName, AppLock.FileName, WebFolder.FileName, WebFolder.MirrorName, WebFolder.PendingName, "limits.json", "tokens.json", "sync.json", "notices.jsonl", PastDictations.FileName, LeftWatch.FileName, StoppedWatch.FileName, CommandNews.FileName, ClaudeStop.FileName, LastOpen.FileName, SignedAs.FileName, AccountBin.FileName, PreferredAccounts.FileName, RemovedKeys.FileName, ChatShares.FileName, SetupShare.FileName, SetupShare.FolderName, "usage-log.txt", "usage-log.old.txt", ProblemLog.FileName, ProblemLog.OldName, "hooks left behind.txt", "wallpaper.jpg",
-        NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", AccountPictures.FolderName, "kept", "deleted", "exports", OnlinePages.FolderName, "short-commands", "short-commands-old", SessionProgram.FolderName,
+        NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", AccountPictures.FolderName, "kept", "deleted", "exports", OnlinePages.FolderName, "short-commands", "short-commands-old", SessionProgram.FolderName, TemporarySession.FolderName,
     };
     internal const string Aside = "erased OmniGraft files", Backups = "backups";
 
@@ -176,13 +176,17 @@ public static partial class Erase
     internal static IReadOnlyList<string> Rest(AccountStore store, Action<string> recycle, BinWatch watch)
     {
         if (!Directory.Exists(store.Root)) return [];
-        var (aside, went) = (Path.Combine(store.Root, Aside), false);
+        var (aside, went, figures) = (Path.Combine(store.Root, Aside), false, "");
+        try { figures = new Metrics(store.Root).Load(); }
+        catch (GraftException) { }
         IReadOnlyList<string> left;
         // Also when it stops before anything of it was moved here.
         try { left = store.Alone(Go); }
         catch (GraftException) { PutBackEarlier(); throw; }
         // Outside of what puts them back, as they went.
         if (went) watch.After(aside);
+        // A monitoring system would go on with figures that nobody keeps up to date.
+        if (went && figures.Length > 0) Metrics.TakeAway(figures);
         return left;
 
         IReadOnlyList<string> Go()

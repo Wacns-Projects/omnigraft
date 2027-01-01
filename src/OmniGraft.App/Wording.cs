@@ -7,6 +7,14 @@ namespace OmniGraft.App;
 /// <summary>Text shown to the person that depends on numbers or times.</summary>
 internal static partial class Wording
 {
+    /// Inside a sentence. Without the processor at the first look, as that takes two.
+    public static string Needs(ProgramUse use) => use.Processor switch
+    {
+        null => Phrase.Of($"{StorageModel.Size(use.Memory)} of memory"),
+        < 1 => Phrase.Of($"{StorageModel.Size(use.Memory)} of memory and less than 1% of the processor"),
+        var share => Phrase.Of($"{StorageModel.Size(use.Memory)} of memory and {Math.Round(share.Value).ToString("0", Numbers.Of())}% of the processor"),
+    };
+
     public static string Left(double remaining) => remaining <= 0 ? Phrase.Of("None left") : Phrase.Of($"{Figure(remaining, false)} left");
     public static string Used(double remaining) => remaining <= 0 ? Phrase.Of("All used") : Phrase.Of($"{Figure(remaining, true)} used");
 

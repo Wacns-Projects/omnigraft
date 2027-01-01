@@ -51,8 +51,8 @@ public enum LeftEnd { Stopped, Gone, Refused, Partly, Changed }
 /// <summary>Why is said for Refused. Still is what goes on although it was to end, or began just then. Now is what to ask about when it has changed.</summary>
 public sealed record LeftResult(LeftEnd End, string Why = "", IReadOnlyList<LeftPart>? Still = null, LeftProgram? Now = null);
 
-/// <summary>A line of Windows' own list of programs.</summary>
-internal sealed record ProgramNow(ProgramId Id, int Parent, string Name, long Memory);
+/// <summary>A line of Windows' own list of programs. Worked is how long it kept a processor busy since it began, in ticks.</summary>
+internal sealed record ProgramNow(ProgramId Id, int Parent, string Name, long Memory, long Worked = 0);
 
 /// <summary>What is only looked up for the few programs it matters for. Nothing of what a program was started with is kept but this.</summary>
 /// <param name="WhyNot">Why this person's OmniGraft may not end it, or "".</param>

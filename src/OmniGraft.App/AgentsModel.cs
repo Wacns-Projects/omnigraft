@@ -32,6 +32,10 @@ internal sealed class AgentRow(Agent agent) : TalkRow
     public string StateLine => WaitText.Length > 0 ? WaitText : StateText;
     /// How long its cached text is still kept, or "" when that isn't known.
     public string CacheText { get; private set; } = "";
+    /// What it needs of this PC, or "" when that isn't known.
+    public string NeedsText { get; private set { if (field != value) { field = value; Changed(nameof(NeedsText)); } } } = "";
+    /// All of its account, when that has more than this one.
+    public string AccountNeeds { get; private set { if (field != value) { field = value; Changed(nameof(AccountNeeds)); } } } = "";
     public string TimeText => Time.Length == 0 || isJustNow ? Time : Phrase.Of($"for {Time}");
     private bool isJustNow;
     /// Its last steps, the newest last.
@@ -50,7 +54,7 @@ internal sealed class AgentRow(Agent agent) : TalkRow
     public string Warning { get; private set; } = "";
     public string WarningText => Warning.Length > 0 ? Phrase.Of($"Have a look: {Warning}.") : "";
 
-    public void Show(Agent agent, int first, bool isLast, DateTimeOffset now, string warning, bool isGone = false, bool takesMessages = false)
+    public void Show(Agent agent, int first, bool isLast, DateTimeOffset now, string warning, bool isGone = false, bool takesMessages = false, ProgramUse? ofAccount = null)
     {
         // It can name a file or what is asked.
         agent = agent with { WaitingFor = HiddenNames.Own(agent.WaitingFor) };
@@ -66,6 +70,10 @@ internal sealed class AgentRow(Agent agent) : TalkRow
         Letter = LetterOf(agent.Home);
         Picture = HiddenNames.Picture(agent.Home);
         CacheText = AgentsModel.CacheOf(agent.Cache, now);
+        // These change at nearly every look, which must not write the whole row anew.
+        NeedsText = agent.Use is not { } use ? "" : use.Sessions == 1 ? Phrase.Of($"Needs {Wording.Needs(use)}")
+            : Phrase.Count(use.Sessions, $"Its program needs {Wording.Needs(use)}", $"Its program needs {Wording.Needs(use)}, for {Numbers.Count(use.Sessions):count} sessions together");
+        AccountNeeds = ofAccount is null ? "" : Phrase.Of($"All open sessions of this account need {Wording.Needs(ofAccount)}");
         var next = string.Join("\n", [CacheText, Letter, Colour ?? "", Picture ?? "", Title, $"{agent.State}", Time, Detail, Heading, $"{isLast}", Warning, .. Steps]);
         if (next == shown) return;
         shown = next;
@@ -164,9 +172,11 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         Messages.Listed(open);
         // One that is gone stays as long as something of the person's is with it. Another one must not come under what they are typing.
         var gone = Messages.All.Where(t => (t.IsInUse || chosen is { IsGone: true } && chosen.Agent.Key == t.Agent.Key) && open.All(a => a.Key != t.Agent.Key))
-            .Select(t => t.Agent with { State = AgentState.Unknown, Since = null, WaitingFor = "", Process = 0, Terminal = 0, Server = 0, IsOnScreen = false, HasPlan = false, Steps = [] }).ToList();
+            .Select(t => t.Agent with { State = AgentState.Unknown, Since = null, WaitingFor = "", Process = 0, Terminal = 0, Server = 0, IsOnScreen = false, HasPlan = false, Steps = [], Use = null }).ToList();
         IReadOnlyList<Agent> agents = [.. open, .. gone];
         Messages.Shown(agents);
+        // Of one program there is nothing to add up.
+        var needs = open.GroupBy(a => a.Home).Where(g => g.Where(a => a.Use is not null).Select(UseWatch.RootOf).Distinct().Count() > 1).ToDictionary(g => g.Key, ProgramUse.Sum);
         for (var i = Rows.Count - 1; i >= 0; i--) if (agents.All(a => a.Key != Rows[i].Agent.Key)) Rows.RemoveAt(i);
         for (var i = 0; i < agents.Count; i++)
         {
@@ -176,7 +186,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             else if (at != i) Rows.Move(at, i);
             bool Together(int one, int other) => one >= 0 && other < agents.Count && agents[one].State == agents[other].State && one >= open.Count == other >= open.Count;
             var many = Together(i - 1, i) ? 0 : Enumerable.Range(i, agents.Count - i).TakeWhile(n => Together(i, n)).Count();
-            Rows[i].Show(agents[i], many, !Together(i, i + 1), now(), WarningOf(agents[i].Key), i >= open.Count, TakesMessages(agents[i]));
+            Rows[i].Show(agents[i], many, !Together(i, i + 1), now(), WarningOf(agents[i].Key), i >= open.Count, TakesMessages(agents[i]), i < open.Count ? needs.GetValueOrDefault(agents[i].Home) : null);
         }
         Selected = chosen is not null && Rows.Contains(chosen) ? chosen : Rows.FirstOrDefault();
         ShowChosen();

@@ -77,7 +77,7 @@ internal static class DemoChats
             // This one and the one of Kimi only when the demo has these apps.
             (Of(Provider.Grok, true, 0), AgentState.Working, 3, "", ["Look for texts that are too long", "read_file: pages/start.html"]),
             (Of(Provider.Claude, true, 0), AgentState.Idle, 23, "", ["The total is right again, and all 43 tests pass."]),
-        }.Where(a => a.Chat is not null).Select((a, i) => new Agent(a.Chat!.Home, a.Chat.Id, a.State, now.AddMinutes(-a.Minutes)) { WaitingFor = a.For, Folder = a.Chat.Folder, Chat = a.Chat, Steps = a.Steps, Cache = a.State == AgentState.Working || a.Chat.Home.Provider != Provider.Claude ? null : new(now.AddMinutes(-a.Minutes), TimeSpan.FromHours(1)), Process = a.Chat.Home.Provider is Provider.ChatGpt or Provider.Grok ? 0 : i + 1, Started = now.AddHours(-1), IsOnScreen = a.Chat.Home.Provider == Provider.ChatGpt }).ToList();
+        }.Where(a => a.Chat is not null).Select((a, i) => new Agent(a.Chat!.Home, a.Chat.Id, a.State, now.AddMinutes(-a.Minutes)) { WaitingFor = a.For, Folder = a.Chat.Folder, Chat = a.Chat, Steps = a.Steps, Cache = a.State == AgentState.Working || a.Chat.Home.Provider != Provider.Claude ? null : new(now.AddMinutes(-a.Minutes), TimeSpan.FromHours(1)), Process = a.Chat.Home.Provider is Provider.ChatGpt or Provider.Grok ? 0 : i + 1, Started = now.AddHours(-1), Use = new((640L - i * 70) << 20, a.State == AgentState.Working ? 9 - i : 0.3, 5 - i / 2), IsOnScreen = a.Chat.Home.Provider == Provider.ChatGpt }).ToList();
     }
 
     public static ChatText Read(Chat chat) => new(Steps(chat).Select(s => s.Text.Length > 4000 ? s with { Text = s.Text[..4000], IsCut = true } : s).ToList(), StartsMidway: false)
@@ -140,7 +140,7 @@ internal static class DemoChats
             }
     }
 
-    private static List<ChatStep> Steps(Chat chat)
+    internal static List<ChatStep> Steps(Chat chat)
     {
         var steps = new List<ChatStep>();
         var at = chat.Started ?? chat.Last;

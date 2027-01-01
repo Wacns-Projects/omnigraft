@@ -344,6 +344,8 @@ internal partial class MainWindow : Window
         pages[place] = page = place switch
         {
             Place.Usage => new TokensPage(model.Tokens()) { Resets = new(model), OpenComputers = () => new ComputersDialog(GetWindow(pages[Place.Usage]) ?? this, model).ShowDialog(), OpenPhone = () => new PhoneDialog(GetWindow(pages[Place.Usage]) ?? this, model).ShowDialog(),
+                OpenMetrics = () => new MetricsDialog(GetWindow(pages[Place.Usage]) ?? this, model).ShowDialog(),
+                OpenCodeSettings = (from, its) => { if (model.AllRows.FirstOrDefault(r => r.Account.Provider == its.Provider && r.Account.DataDir == its.DataDir) is { } row && CodeSettings.Has(row.Account)) new CodeSettingsDialog(from, model, row).ShowDialog(); },
                 OpenSubscriptions = () => { if (IsOut(Place.Usage) && !IsOut(Place.Subscriptions)) ComeForward(); GoTo(Place.Subscriptions); } },
             Place.Conversations => new ChatsPage(model.Chats()) { OpenChat = OpenChat },
             Place.Agents => new AgentsPage(model.Agents()) { Planned = model.Planned, OpenPlanned = () => new PlannedDialog(GetWindow(pages[Place.Agents]) ?? this, model).ShowDialog(), OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage, OpenLeft = left => new LeftDialog(model, left) { Owner = GetWindow(pages[Place.Agents]) ?? this }.ShowDialog(),

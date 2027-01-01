@@ -15,9 +15,31 @@ public sealed record TokenUse(DateTimeOffset At, string Model, string Project, s
     public ulong Id { get; init; }
     /// The other chats in which the same reply stands, one a line.
     public string? Also { get; init; }
+    /// What else its record says. Null when that wasn't read, as with counts of before 0.10 whose record is gone.
+    public UseDetails? Details { get; init; }
+    /// The pull request that its conversation names, such as shop#12. Null without one.
+    public string? Pull { get; init; }
     /// Everything that was sent, which some prices depend on.
     public long Prompt => Input + CacheRead + CacheWrite + CacheWriteLong;
     public long Total => Prompt + Output;
+}
+
+/// <summary>What a record says about a reply beside its counts. Each part is null where the record doesn't say it.</summary>
+/// <param name="Helper">The kind of helper agent that wrote it, Nameless for one without a name, "" for the conversation itself.</param>
+/// <param name="Branch">"" for none.</param>
+/// <param name="Tools">The tools it called, one a line, "" for none.</param>
+/// <param name="Took">Milliseconds from what was sent last to the end of the reply, with the wait before it began.</param>
+public sealed record UseDetails(string? Helper, string? Branch, string? Tools, int? Took)
+{
+    public const string Nameless = "*";
+
+    /// A reply can be saved in parts, and only some of them say everything.
+    internal static UseDetails? Join(UseDetails? one, UseDetails? other)
+    {
+        if (one is null || other is null || ReferenceEquals(one, other) || one == other) return one ?? other;
+        var tools = one.Tools is null || other.Tools is null ? one.Tools ?? other.Tools : string.Join('\n', one.Tools.Split('\n').Union(other.Tools.Split('\n')).Where(t => t.Length > 0));
+        return new(one.Helper ?? other.Helper, one.Branch ?? other.Branch, tools, one.Took is { } a && other.Took is { } b ? Math.Max(a, b) : one.Took ?? other.Took);
+    }
 }
 
 /// <summary>Finds token counts in the chat records Claude Code, Codex, Antigravity, Kimi Code and Grok Build keep on this PC. Nothing else in them is kept.</summary>
@@ -29,7 +51,11 @@ internal static class TokenRecords
     internal readonly record struct Found(ulong Id, TokenUse Use);
 
     /// <summary>What reading a file gave. Offset is where the first unread line begins.</summary>
-    internal sealed record Reading(List<Found> Uses, long Offset, string Project);
+    internal sealed record Reading(List<Found> Uses, long Offset, string Project)
+    {
+        /// The pull requests that the record names, and when.
+        public List<(long At, string Pull)> Links { get; init; } = [];
+    }
 
     /// The folder the account's tool keeps its records in.
     internal static string Home(Account account) => account.Provider == Provider.Antigravity
@@ -106,6 +132,48 @@ internal static class TokenRecords
         return agents > 0 ? parts[agents - 1] : Path.GetFileNameWithoutExtension(parts[^1]);
     }
 
+    /// Whether a record is one of a helper agent, as far as its name says that.
+    internal static string? HelperIn(Provider app, string key)
+    {
+        var parts = key.Split('\\', '/');
+        return app switch
+        {
+            Provider.Claude => Array.IndexOf(parts, "subagents") > 0 ? UseDetails.Nameless : "",
+            Provider.Kimi => parts is [_, "agents", not "main", _] ? UseDetails.Nameless : "",
+            _ => null,
+        };
+    }
+
+    /// The time in a line, without making anything of the rest, which can be a whole file.
+    private static DateTimeOffset? TimeOf(ReadOnlySpan<byte> line)
+    {
+        var reader = new Utf8JsonReader(line, new JsonReaderOptions { MaxDepth = 256 });
+        try
+        {
+            if (!reader.Read()) return null;
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                var isTime = reader.ValueTextEquals("timestamp"u8);
+                if (!reader.Read()) return null;
+                if (isTime) return reader.TokenType == JsonTokenType.String && reader.TryGetDateTimeOffset(out var at) ? at : null;
+                reader.Skip();
+            }
+        }
+        catch (JsonException) { }
+        return null;
+    }
+
+    /// Longer than an hour is a PC that slept, and no reply.
+    private static int? Took(DateTimeOffset? asked, DateTimeOffset ended) => asked is { } from && (ended - from).TotalMilliseconds is > 0 and <= 3_600_000 and var took ? (int)took : null;
+
+    /// What is told of a reply while its parts are read.
+    private sealed record Making(DateTimeOffset? Asked, string? Helper, string? Branch)
+    {
+        public DateTimeOffset Ended { get; set; }
+        public List<string> Tools { get; } = [];
+        public UseDetails Made() => new(Helper, Branch, string.Join('\n', Tools.Distinct()), Took(Asked, Ended));
+    }
+
     /// Agents work in copies of a project, which belong to it.
     internal static string ProjectOf(string folder)
     {
@@ -148,21 +216,42 @@ internal static class TokenRecords
     {
         var found = new List<Found>();
         var session = Session(key);
+        var links = new List<(long, string)>();
+        // When the person, or a tool, last answered.
+        DateTimeOffset? asked = null;
+        var making = new Dictionary<ulong, Making>();
+        var inHelper = HelperIn(Provider.Claude, key)!;
         stream.Seek(from, SeekOrigin.Begin);
         var read = EachLine(stream, line =>
         {
             if (project.Length == 0 && line.Span.IndexOf("\"cwd\""u8) >= 0 && Parse(line) is { } any)
                 using (any) project = ProjectOf(any.RootElement.Field("cwd").Text() ?? "");
-            if (line.Span.IndexOf("\"usage\""u8) < 0 || line.Span.IndexOf("\"assistant\""u8) < 0 || Parse(line) is not { } parsed) return;
+            var isLink = line.Length < 4096 && line.Span.IndexOf("\"pr-link\""u8) >= 0;
+            if (!isLink && (line.Span.IndexOf("\"usage\""u8) < 0 || line.Span.IndexOf("\"assistant\""u8) < 0))
+            {
+                if (line.Span.IndexOf("\"type\":\"user\""u8) >= 0) asked = TimeOf(line.Span) ?? asked;
+                return;
+            }
+            if (Parse(line) is not { } parsed) return;
             using (parsed)
             {
                 var entry = parsed.RootElement;
                 var message = entry.Field("message");
+                if (isLink && entry.Field("type").Text() == "pr-link" && entry.Field("timestamp").Date() is { } linked && PullOf(entry) is { } pull) links.Add((linked.UtcTicks, pull));
+                // Its text can have those words in it.
+                if (entry.Field("type").Text() == "user") asked = entry.Field("timestamp").Date() ?? asked;
                 if (entry.Field("type").Text() != "assistant" || entry.Field("timestamp").Date() is not { } at
                     || message.Field("usage") is not { } usage || message.Field("model").Text() is not { } model || model.StartsWith('<')) return;
                 // Each part of a reply is saved with the counts of the whole reply, and a resumed chat repeats old ones.
                 var origin = entry.Field("entrypoint").Text() is { Length: > 0 } made ? ClaudeChats.IsApp(made) ? UseOrigin.App : UseOrigin.Other : UseOrigin.Unsaid;
                 var id = $"{message.Field("id").Text() ?? entry.Field("uuid").Text()}/{entry.Field("requestId").Text()}";
+                var mark = Hash(id);
+                if (!making.TryGetValue(mark, out var its))
+                    making[mark] = its = new(asked, entry.Field("attributionAgent").Text() is { Length: > 0 } agent && (inHelper.Length > 0 || IsTrue(entry, "isSidechain")) ? agent
+                        : IsTrue(entry, "isSidechain") ? UseDetails.Nameless : inHelper, entry.Field("gitBranch").Text() is { } branch ? branch == "HEAD" ? "" : branch : null);
+                its.Ended = at;
+                foreach (var part in message.Field("content").Items())
+                    if (part.Field("type").Text() is "tool_use" or "server_tool_use" && part.Field("name").Text() is { Length: > 0 } tool) its.Tools.Add(tool);
                 Add(id, model, usage);
                 // Another model that was asked for advice is not in those counts.
                 var number = 0;
@@ -179,8 +268,16 @@ internal static class TokenRecords
                 }
             }
         }, cancel);
-        return new(found.Select(f => f with { Use = f.Use with { Project = project } }).ToList(), from + read, project);
+        var made = making.ToDictionary(m => m.Key, m => m.Value.Made());
+        // Advice inside a reply has no time and no tools of its own.
+        return new(found.Select(f => f with { Use = f.Use with { Project = project, Details = made.GetValueOrDefault(f.Id) ?? new(inHelper, null, null, null) } }).ToList(), from + read, project) { Links = links };
     }
+
+    private static bool IsTrue(JsonElement? entry, string name) => entry.Field(name) is { ValueKind: JsonValueKind.True };
+
+    /// Such as shop#12, without who owns it.
+    private static string? PullOf(JsonElement? entry) => entry.Field("prNumber").Number() is > 0 and < 1e9 and var number && entry.Field("prRepository").Text() is { Length: > 0 } from
+        ? $"{from.TrimEnd('/').Split('/')[^1]}#{(long)number}" : null;
 
     private static Reading ReadCodex(string key, Stream stream, CancellationToken cancel)
     {
@@ -189,9 +286,26 @@ internal static class TokenRecords
         (long Input, long Read, long Write, long Output)? before = null;
         // A helper can begin with lines of the chat that started it, which are counted there.
         var (named, own) = (false, 0.0);
+        // Who writes it stands once at the beginning, as does the branch.
+        string? helper = null, branch = null;
+        DateTimeOffset? asked = null;
+        var tools = new List<string>();
         var read = EachLine(stream, line =>
         {
             var text = line.Span;
+            // What was sent before a reply: the person's words or what a tool gave.
+            if (text.IndexOf("_call_output\""u8) >= 0 || text.IndexOf("\"user_message\""u8) >= 0) { asked = TimeOf(text) ?? asked; return; }
+            if (text.IndexOf("\"function_call\""u8) >= 0 || text.IndexOf("\"custom_tool_call\""u8) >= 0 || text.IndexOf("\"web_search_call\""u8) >= 0)
+            {
+                if (Parse(line) is not { } call) return;
+                using (call)
+                {
+                    JsonElement? its = call.RootElement;
+                    if (its.Field("type").Text() == "response_item" && !(its.Field("ordinal").Number() < own) && its.Field("payload").Field("type").Text() is "function_call" or "custom_tool_call" or "web_search_call")
+                        tools.Add(its.Field("payload").Field("name").Text() is { Length: > 0 } name ? name : "web_search");
+                }
+                return;
+            }
             if (text.IndexOf("\"token_count\""u8) < 0 && text.IndexOf("\"token_usage_record\""u8) < 0 && text.IndexOf("\"session_meta\""u8) < 0
                 && text.IndexOf("\"turn_context\""u8) < 0 && text.IndexOf("\"thread_settings_applied\""u8) < 0) return;
             if (Parse(line) is not { } parsed) return;
@@ -204,17 +318,23 @@ internal static class TokenRecords
                 {
                     case "session_meta":
                         if (own == 0) own = payload.Field("subagent_history_start_ordinal").Number() ?? 0;
+                        if (helper is null && payload is { } meta)
+                        {
+                            helper = CodexChats.IsHelper(meta) ? CodexChats.NameOfHelper(meta) is { Length: > 0 } name ? name : UseDetails.Nameless : "";
+                            if (meta.Field("git") is { ValueKind: JsonValueKind.Object } git) branch = git.Field("branch").Text() ?? "";
+                        }
                         if (project.Length == 0) project = ProjectOf(payload.Field("cwd").Text() ?? "");
                         return;
                     case not "event_msg" when copied: return;
                     case "turn_context":
                         model = payload.Field("model").Text() ?? model;
+                        asked = entry.Field("timestamp").Date() ?? asked;
                         return;
                     // Newer versions save each reply by itself, also those the running total leaves out.
                     case "token_usage_record" when payload.Field("usage") is { } usage && payload.Field("response_id").Text() is { } reply:
                         model = payload.Field("model").Text() ?? model;
                         named = true;
-                        if (entry.Field("timestamp").Date() is { } time) Add(reply, time, Counts(usage));
+                        if (entry.Field("timestamp").Date() is { } time) Add(reply, time, Counts(usage), Took(asked, time));
                         return;
                     case "event_msg" when payload.Field("type").Text() == "thread_settings_applied":
                         if (copied) return;
@@ -237,16 +357,20 @@ internal static class TokenRecords
                 if (copied || use.Input + use.Output == 0) return;
                 // Already counted, one by one.
                 if (named) { named = false; return; }
-                Add($"{entry.Field("timestamp").Text()}/{total.Input}/{total.Output}", at, use);
+                // These come after the tools of the reply have run, so nothing says how long it took.
+                Add($"{entry.Field("timestamp").Text()}/{total.Input}/{total.Output}", at, use, null);
             }
         }, cancel);
         return new(found.Select(f => f with { Use = f.Use with { Project = project } }).ToList(), read, project);
 
-        void Add(string id, DateTimeOffset at, (long Input, long Read, long Write, long Output) use)
+        void Add(string id, DateTimeOffset at, (long Input, long Read, long Write, long Output) use, int? took)
         {
+            var details = new UseDetails(helper, branch, string.Join('\n', tools.Distinct()), took);
+            tools.Clear();
+            asked = null;
             // Codex counts the cache as part of the input.
             if (use.Input + use.Output > 0)
-                found.Add(new(Hash(id), new(at, model, "", Session(key), Math.Max(0, use.Input - use.Read - use.Write), use.Read, use.Write, 0, use.Output)));
+                found.Add(new(Hash(id), new(at, model, "", Session(key), Math.Max(0, use.Input - use.Read - use.Write), use.Read, use.Write, 0, use.Output) { Details = details }));
         }
 
         static (long Input, long Read, long Write, long Output) Counts(JsonElement e) =>

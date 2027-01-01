@@ -9,7 +9,7 @@ public static partial class McpSetup
 {
     /// Shown wherever this is set up.
     public static string Sent => Phrase.Of("When you ask, the assistant reads your figures here and sends them to its maker: Anthropic for Claude, OpenAI for Codex. That holds for all your accounts, also those of the other maker.");
-    public static string What => Phrase.Of("It gets plans, percentages, times, models, tokens, estimated costs and the names below. OmniGraft gives it no email addresses, account IDs, folders, conversations or sign-ins.")
+    public static string What => Phrase.Of("It gets plans, percentages, times, models, tokens, estimated costs and the names below. Unless you allow more in OmniGraft, it gets no email addresses, account IDs, folders, conversations or sign-ins.")
         + " " + Phrase.Of("A name that may come from an email address is sent as a number, until you rename the account.");
     /// Before the lines of SentNames.
     public static string Names => Phrase.Of("These names are sent. If one says too much, rename the account first:");

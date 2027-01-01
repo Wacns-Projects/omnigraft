@@ -20,6 +20,8 @@ RecycleBin
 RecycleBin.Room
 SecretsModel
 SecretsWindow
+PastMapModel
+PastMapWindow
 Backend.Secrets
 SecretRules
 SecretRecord

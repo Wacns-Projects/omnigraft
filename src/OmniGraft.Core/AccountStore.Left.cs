@@ -8,8 +8,10 @@ public sealed partial class AccountStore
     internal Func<Provider, Space.Usual> Usual { get; init; } = Space.UsualOf;
 
     /// Before anything opens an account or starts a command for it, which would make its folder anew. The apps' own accounts are never erased.
+    /// Nor on another network than the one it is kept to.
     public void RefuseToOpen(Account account)
     {
+        AccountNetwork.Require(account, Root);
         if (account.IsDefault) return;
         if (EraseWork.IsUnderWay(Root)) throw new GraftException(Phrase.Of("OmniGraft is erasing its data, so this account can’t be opened now. If it isn’t, quit OmniGraft and open it again."));
         if (!IsListed(account)) throw new GraftException(Phrase.Of("This account isn’t in the list any more, so it wasn’t opened."));

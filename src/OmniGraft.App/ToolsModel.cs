@@ -14,11 +14,16 @@ internal sealed class ToolPlace(AccountRow row, Tool tool) : Observable
         tool.IsOn switch { true => Phrase.Of("On"), false => Phrase.Of("Off"), _ => "" },
         tool.IsOfApp ? Phrase.Of("In the Claude app") : "",
         tool.IsShared ? Phrase.Of("One folder for all accounts") : "",
+        tool.From.Length > 0 ? Phrase.Of($"From {tool.From} on GitHub") : "",
     }.Where(s => s.Length > 0));
     public bool CanSwitch { get; } = ToolShelf.CanSwitch(row.Account, tool);
     public bool CanRemove { get; } = ToolShelf.CanRemove(row.Account, tool);
     public bool CanTest { get; } = tool.Kind == ToolKind.Server;
     public string TestSpoken => $"{Phrase.Of("Test")}{Phrase.Comma}{Name}";
+    public bool CanLook { get; } = ToolShelf.CanUpdate(row.Account, tool);
+    public string LookSpoken => $"{Phrase.Of("Look for a newer version")}{Phrase.Comma}{Name}";
+    public bool CanUpdate { get; } = PluginUpdate.Can(row.Account, tool);
+    public string UpdateSpoken => $"{Phrase.Of("Update…")}{Phrase.Comma}{Name}";
     public bool CanEdit { get; } = ToolShelf.TextOf(tool) is not null;
     public string SwitchWord => tool.IsOn == true ? Phrase.Of("Switch off") : Phrase.Of("Switch on");
     public string SwitchSpoken => $"{SwitchWord}{Phrase.Comma}{Name}";
@@ -81,7 +86,7 @@ internal sealed class ToolRow : TalkRow
 }
 
 /// <summary>Everything the assistants of all accounts work with, in one list. Used from the UI thread only.</summary>
-internal sealed class ToolsModel(MainModel main) : Observable
+internal sealed partial class ToolsModel(MainModel main) : Observable
 {
     private const string Every = "";
     private IReadOnlyList<(AccountRow Row, ToolList List)> found = [];
@@ -135,7 +140,10 @@ internal sealed class ToolsModel(MainModel main) : Observable
     public ToolPlace? CopyFrom => Selected?.Places.FirstOrDefault(p => CopyTargets(p.Row).Any(to => Missing(p.Row, to).Contains(p.Tool)));
     public bool CanCopySelected => IsFree && CopyFrom is not null;
     /// Why the buttons are few.
-    public string Note => Selected is not { Kind: ToolKind.Server or ToolKind.Skill or ToolKind.Command or ToolKind.Agent } row || row.Places.All(p => p.CanRemove || p.CanSwitch) ? ""
+    public string Note => Selected is { Kind: ToolKind.Plugin } plugin ? plugin.Places.Any(p => p.CanUpdate) ? ""
+            : plugin.Places.All(p => p.Row.Account.IsDefault) ? Phrase.Of("OmniGraft reads the accounts of the apps themselves and changes nothing in them. It changes only accounts that you added.")
+            : Phrase.Of("This plugin is updated in the app itself. It has no command for that which OmniGraft could use.")
+        : Selected is not { Kind: ToolKind.Server or ToolKind.Skill or ToolKind.Command or ToolKind.Agent } row || row.Places.All(p => p.CanRemove || p.CanSwitch) ? ""
         : row.Places.All(p => p.Row.Account.IsDefault) ? Phrase.Of("OmniGraft reads the accounts of the apps themselves and changes nothing in them. It changes only accounts that you added.")
         : row.Places.Any(p => p.Tool.IsShared) ? Phrase.Of("What is in a folder for all accounts stays as it is, as a change would count for each of them.")
         : Phrase.Of("Codex and Grok keep their connected tools in a file with all their settings. OmniGraft reads it and doesn’t write to it.");

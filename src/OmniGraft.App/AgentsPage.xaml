@@ -161,6 +161,8 @@
             <Button x:Name="StopButton" Content="_Stop…" Click="Stop" IsEnabled="{Binding CanStop}" Margin="0,0,8,8" ToolTip="End the selected session and the commands it runs. Not where one program can have several sessions, as with Codex and Grok" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Stop the selected session" />
           </WrapPanel>
           <TextBlock x:Name="CacheText" Text="{Binding Selected.CacheText}" Style="{StaticResource Quiet}" Visibility="{Binding Selected.CacheText, FallbackValue=Collapsed, Converter={StaticResource HasText}}" />
+          <TextBlock x:Name="NeedsText" Text="{Binding Selected.NeedsText}" Style="{StaticResource Quiet}" Visibility="{Binding Selected.NeedsText, FallbackValue=Collapsed, Converter={StaticResource HasText}}" />
+          <TextBlock x:Name="AccountNeeds" Text="{Binding Selected.AccountNeeds}" Style="{StaticResource Quiet}" Visibility="{Binding Selected.AccountNeeds, FallbackValue=Collapsed, Converter={StaticResource HasText}}" />
           <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
           <StackPanel x:Name="StepsPart">
             <TextBlock Text="Last steps" Style="{StaticResource PaneHeading}" Margin="0,12,0,2" />

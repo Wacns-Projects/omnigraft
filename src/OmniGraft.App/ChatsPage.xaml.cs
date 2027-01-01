@@ -69,7 +69,7 @@ internal partial class ChatsPage : AppPage
         };
         model.Showing += () => anchor = isComingBack ? FirstOnScreen() : null;
         model.Shown += () => { if (anchor is { } place) Return(place); };
-        Closed += (_, _) => { helpers?.Close(); secrets?.Close(); model.Close(); };
+        Closed += (_, _) => { helpers?.Close(); secrets?.Close(); map?.Close(); model.Close(); };
     }
 
     public Task<Chat?> FindAsync(ChatLink link) => model.FindAsync(link);
@@ -92,7 +92,7 @@ internal partial class ChatsPage : AppPage
         var closed = IsNarrow && FilterButton.IsChecked != true;
         // With hardly any height the list needs its line, and it comes with the filters.
         var looksForSecrets = model.CanLookForSecrets && !(isShort && closed);
-        SecretsButton.Visibility = looksForSecrets ? Visibility.Visible : Visibility.Collapsed;
+        MapButton.Visibility = SecretsButton.Visibility = looksForSecrets ? Visibility.Visible : Visibility.Collapsed;
         (StatusText.TextWrapping, StatusText.MaxWidth) = isShort ? (model.IsIncomplete ? TextWrapping.Wrap : TextWrapping.NoWrap, Math.Max(100, width - 48 - (model.KeepText.Length > 0 ? 250 : 0) - (model.IsSearching ? 70 : model.CanSearchHelpers ? 190 : looksForSecrets ? 220 : 0))) : (TextWrapping.Wrap, double.PositiveInfinity);
         AppFont.SetMost(StatusText, isShort ? 34 : double.PositiveInfinity);
         Grid.SetRow(SearchPart, row);
@@ -203,7 +203,7 @@ internal partial class ChatsPage : AppPage
         var held = Held;
         // The list itself takes the keyboard from a row that is made anew.
         var inList = IsInList(held);
-        if (!inList && held != StopButton && held != KeepButton && held != ClearButton && held != HelpersButton && held != SecretsButton) return;
+        if (!inList && held != StopButton && held != KeepButton && held != ClearButton && held != HelpersButton && held != SecretsButton && held != MapButton) return;
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
             // A place chosen meanwhile is left alone. Without one, the window still names the old one, the list or itself.
@@ -547,6 +547,24 @@ internal partial class ChatsPage : AppPage
         helpers = new(list) { Owner = Host, OpenChat = (chat, _, _) => OpenChat(chat, words, placeIn(chat)) };
         helpers.Closed += (sender, _) => { if (helpers == sender) helpers = null; };
         helpers.Show();
+    }
+
+    private PastMapWindow? map;
+
+    private void ShowMap(object sender, RoutedEventArgs e) => ShowMap();
+
+    internal void ShowMap()
+    {
+        // All of it is names.
+        if (!HiddenNames.MayShowReal(Host)) return;
+        if (map is null)
+        {
+            map = new(model.PastMap()) { Owner = Host, Search = word => { (model.View, model.Account, model.Search) = (ChatsModel.Current, "", word); WindowFamily.BringForward(Host); SearchBox.Focus(); } };
+            map.Closed += (_, _) => map = null;
+            map.Show();
+        }
+        if (map.WindowState == WindowState.Minimized) map.WindowState = WindowState.Normal;
+        WindowFamily.BringForward(map);
     }
 
     private SecretsWindow? secrets;
